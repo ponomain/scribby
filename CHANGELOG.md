@@ -54,10 +54,16 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
 - Security check (Settings, "Security and Updates"): dependency audit via
   `pip-audit` and osv.dev, outdated and known-compromised package checks,
   Hugging Face token and gated-access checks, engine self-tests, disk space
-  and FFmpeg CVE candidates. An Offline mode turns off every network request
-  of the check.
+  and FFmpeg CVE candidates. The GUI runs it automatically at start when the
+  last check is more than 24 hours old. An Offline mode turns off every
+  network request of the check.
 - Hugging Face token from the `HF_TOKEN` environment variable or the token
-  file written by `hf auth login`.
+  file written by `hf auth login`. The setup advice (README, engine error
+  message, security-check hints) does not ask you to type the token into a
+  command line (`setx`, `$env:HF_TOKEN = ...`): use `hf auth login` at its
+  prompt, or the Windows environment-variable dialog.
+- Automated tests that keep the public docs accurate (network-use, pinning and
+  token claims) and guard against token-on-command-line advice.
 - Licence (GPL-3.0-or-later), `NOTICE.md`, `SECURITY.md`.
 
 ### Security
@@ -65,7 +71,7 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
 - Model revisions are pinned (Whisper tiny/small/medium/large-v3, the
   diarization pipeline, both summary models) and downloaded model files are
   verified by SHA256 against Hugging Face's published hashes; a mismatch stops
-  the run. (`base` and `large-v2` are not pinned.)
+  the run. (`base` and `large-v2` are not pinned; README and SECURITY.md say so.)
 - Input decoding is restricted to an allowlist of real audio/video container
   formats and to local files, because FFmpeg chooses the demuxer from file
   content, not the extension. Decoding fails closed if the restriction cannot
@@ -75,12 +81,15 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
 - pyannote.audio usage telemetry, which is on by default upstream, is forced
   off in the engine and in every process the GUI starts.
 - The Hugging Face token is validated, never logged, and sent only to Hugging
-  Face for the gated pipeline; public model repositories are fetched without it.
+  Face: for the gated pipeline and, in the security check, to the `whoami` and
+  gated-access endpoints. Public model repositories are fetched without it.
 - Text that comes from the user (folders, file names, glossary text) is passed
   to child processes in a form that cannot be taken for an option.
 - Deletion of Live recordings and temporary files is limited to exact,
   app-generated names, checked by file type immediately before deleting;
   symbolic links and junctions are never followed or removed.
+- `certifi` is pinned to 2026.10.18 (fixes PYSEC-2026-4320, the emSign root
+  certificates).
 - Packages that are sensitive to the GPU/CUDA setup, and `av` (because its
   bundled FFmpeg changes with the wheel), are pinned; drift is reported by the
   security check.
