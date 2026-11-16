@@ -90,6 +90,11 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   symbolic links and junctions are never followed or removed.
 - `certifi` is pinned to 2026.10.18 (fixes PYSEC-2026-4320, the emSign root
   certificates).
+- `urllib3` 2.8.0, `Mako` 1.4.2, `msgpack` 1.2.3, `multidict` 6.9.1,
+  `setuptools` 84.1.0 (engine environment) and `pypdf` 6.21.4 (GUI
+  environment) are pinned to releases that fix published advisories. Larger or
+  riskier updates (`pillow` 13, `filelock` 4, `aiohttp`, `opentelemetry-*`) were
+  not made; the advisories for them concern code Scribby does not use.
 - Packages that are sensitive to the GPU/CUDA setup, and `av` (because its
   bundled FFmpeg changes with the wheel), are pinned; drift is reported by the
   security check.
