@@ -1,0 +1,20 @@
+{
+  "generated_utc": "2026-09-20T17:31:07.189171+00:00",
+  "note": "Known-good snapshot of FRAGILE_PACKAGES' installed versions, written by hand via `security_check.py --update-pinned-baseline`. Regenerate only after confirming the environment actually works -- never automatically, and never right after a `pip install` you haven't verified yet. Drift from this snapshot is reported by check_pinned_versions() in security_check.py.Most entries are pinned for GPU/CUDA compatibility; `av` is pinned because its bundled FFmpeg changes with the wheel -- upgrade deliberately once a patched wheel exists (see PIN_REASONS in security_check.py).",
+  "venvs": {
+    "venv312": {
+      "av": "18.1.0",
+      "ctranslate2": "4.8.1",
+      "lightning": "2.6.6",
+      "nvidia-cublas-cu12": "12.9.2.10",
+      "nvidia-cuda-runtime-cu12": "12.9.79",
+      "nvidia-cudnn-cu12": "9.24.0.43",
+      "pyannote-audio": "4.0.7",
+      "torch": "2.13.0+cu130",
+      "torchaudio": "2.11.0+cu130"
+    },
+    "venv_gui": {
+      "llama_cpp_python": "0.3.35"
+    }
+  }
+}

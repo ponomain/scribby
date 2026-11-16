@@ -1,0 +1,183 @@
+# coding: utf-8
+"""Qt tests (offscreen) for the "Terminology presets" management section
+added to SettingsTab (feature-roadmap.md Phase B1) -- the dynamic
+"Terms glossary" combo, the New/Edit/Delete list, and GlossaryEditDialog's
+own validation. Uses the same main_window/no_live_workers fixtures as the
+rest of gui_pyside/tests/ -- no_live_workers isolates both settings.json
+and glossaries.GLOSSARIES_DIR (see conftest.py) so nothing here touches the
+real %APPDATA%/Scribby/.
+"""
+from PySide6.QtWidgets import QMessageBox
+
+import glossaries
+import settings_tab
+from settings_tab import GlossaryEditDialog
+
+
+# ---------------------------------------------------------------- preset combo
+
+def test_preset_combo_lists_defaults_plus_none(main_window):
+    st = main_window.settings_tab
+    labels = [st.preset_combo.itemText(i) for i in range(st.preset_combo.count())]
+    assert labels == ["Android", "Java", "None"]
+    ids = [st.preset_combo.itemData(i) for i in range(st.preset_combo.count())]
+    assert ids == ["android", "java", "none"]
+
+
+def test_collect_reads_prompt_preset_from_combo_current_data(main_window):
+    st = main_window.settings_tab
+    st.preset_combo.setCurrentIndex(st.preset_combo.findData("java"))
+    assert st.collect()["prompt_preset"] == "java"
+
+
+def test_collect_falls_back_to_none_for_unmatched_selection(main_window):
+    st = main_window.settings_tab
+    st.preset_combo.setCurrentIndex(st.preset_combo.findData("none"))
+    assert st.collect()["prompt_preset"] == "none"
+
+
+# ---------------------------------------------------------------- list <-> buttons gating
+
+def test_edit_and_delete_buttons_disabled_with_no_selection(main_window):
+    st = main_window.settings_tab
+    st.glossary_list.setCurrentRow(-1)
+    assert not st.edit_glossary_btn.isEnabled()
+    assert not st.delete_glossary_btn.isEnabled()
+
+
+def test_edit_and_delete_buttons_enabled_once_a_row_is_selected(main_window):
+    st = main_window.settings_tab
+    st.glossary_list.setCurrentRow(0)
+    assert st.edit_glossary_btn.isEnabled()
+    assert st.delete_glossary_btn.isEnabled()
+
+
+# ---------------------------------------------------------------- New… / Edit… (fake dialog)
+
+class _FakeAcceptingDialog:
+    """Stands in for GlossaryEditDialog: records the constructor args it
+    was called with and simulates a successful Save without opening a real
+    modal event loop (a real .exec() would hang the offscreen test)."""
+    last_instance = None
+
+    def __init__(self, existing_id, existing_name, existing_text, dark, parent=None):
+        self.existing_id = existing_id
+        self.existing_name = existing_name
+        self.existing_text = existing_text
+        if existing_id:
+            self.saved_info = glossaries.update_glossary(existing_id, "Renamed", existing_text)
+        else:
+            self.saved_info = glossaries.create_glossary("Custom preset", "Custom terms.")
+        _FakeAcceptingDialog.last_instance = self
+
+    def exec(self):
+        return True
+
+
+def test_new_glossary_button_adds_preset_to_list_and_combo(main_window, monkeypatch):
+    st = main_window.settings_tab
+    monkeypatch.setattr(settings_tab, "GlossaryEditDialog", _FakeAcceptingDialog)
+
+    st._on_new_glossary_clicked()
+
+    combo_names = [st.preset_combo.itemText(i) for i in range(st.preset_combo.count())]
+    assert "Custom preset" in combo_names
+    list_names = [st.glossary_list.item(i).text() for i in range(st.glossary_list.count())]
+    assert "Custom preset" in list_names
+
+
+def test_edit_glossary_button_passes_current_selection_to_dialog(main_window, monkeypatch):
+    st = main_window.settings_tab
+    monkeypatch.setattr(settings_tab, "GlossaryEditDialog", _FakeAcceptingDialog)
+    # Select "Android" in the list (seeded default, index 0 once sorted: Android, Java)
+    st._reload_glossary_list(select_id="android")
+
+    st._on_edit_glossary_clicked()
+
+    assert _FakeAcceptingDialog.last_instance.existing_id == "android"
+    assert _FakeAcceptingDialog.last_instance.existing_name == "Android"
+    combo_names = [st.preset_combo.itemText(i) for i in range(st.preset_combo.count())]
+    assert "Renamed" in combo_names
+
+
+# ---------------------------------------------------------------- Delete
+
+def test_delete_glossary_button_removes_it_and_confirms_via_message_box(main_window, monkeypatch):
+    st = main_window.settings_tab
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    st._reload_glossary_list(select_id="java")
+
+    st._on_delete_glossary_clicked()
+
+    combo_ids = [st.preset_combo.itemData(i) for i in range(st.preset_combo.count())]
+    assert "java" not in combo_ids
+    assert glossaries.get_glossary_text("java") is None
+
+
+def test_delete_glossary_falls_back_combo_to_none_when_current_selection_deleted(main_window, monkeypatch):
+    st = main_window.settings_tab
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    st.preset_combo.setCurrentIndex(st.preset_combo.findData("android"))
+    st._reload_glossary_list(select_id="android")
+
+    st._on_delete_glossary_clicked()
+
+    assert st.preset_combo.currentData() == "none"
+
+
+def test_delete_glossary_declined_confirmation_keeps_the_preset(main_window, monkeypatch):
+    st = main_window.settings_tab
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
+    st._reload_glossary_list(select_id="java")
+
+    st._on_delete_glossary_clicked()
+
+    assert glossaries.get_glossary_text("java") is not None
+
+
+# ---------------------------------------------------------------- GlossaryEditDialog validation
+
+def test_dialog_rejects_empty_name(qapp, no_live_workers):
+    dialog = GlossaryEditDialog(None, "", "", dark=True)
+    dialog.name_edit.setText("")
+    dialog.text_edit.setPlainText("Some text")
+
+    dialog._on_save()
+
+    assert dialog.saved_info is None
+    assert dialog.error_lbl.text()
+
+
+def test_dialog_rejects_empty_text(qapp, no_live_workers):
+    dialog = GlossaryEditDialog(None, "", "", dark=True)
+    dialog.name_edit.setText("Backend")
+    dialog.text_edit.setPlainText("")
+
+    dialog._on_save()
+
+    assert dialog.saved_info is None
+    assert dialog.error_lbl.text()
+
+
+def test_dialog_rejects_duplicate_name(qapp, no_live_workers):
+    glossaries.list_glossaries()  # seeds "Android" / "Java"
+    dialog = GlossaryEditDialog(None, "", "", dark=True)
+    dialog.name_edit.setText("Android")
+    dialog.text_edit.setPlainText("Some text")
+
+    dialog._on_save()
+
+    assert dialog.saved_info is None
+    assert "already exists" in dialog.error_lbl.text()
+
+
+def test_dialog_creates_preset_on_valid_input(qapp, no_live_workers):
+    dialog = GlossaryEditDialog(None, "", "", dark=True)
+    dialog.name_edit.setText("Backend")
+    dialog.text_edit.setPlainText("Spring, Kafka.")
+
+    dialog._on_save()
+
+    assert dialog.saved_info is not None
+    assert dialog.saved_info.name == "Backend"
+    assert glossaries.get_glossary_text(dialog.saved_info.id) == "Spring, Kafka."

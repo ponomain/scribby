@@ -1,0 +1,262 @@
+# coding: utf-8
+"""
+Recognition parameter constants and the recommendation heuristic.
+
+Originally duplicated (not imported) from the now-retired CustomTkinter GUI
+(gui_transcribe.py, removed 2026-08-30) to avoid pulling its customtkinter
+dependency into the PySide6 process. Kept as its own copy here rather than
+folded back into a shared module -- this is pure data/logic with no UI
+coupling, so a small synced copy was always cheaper than a refactor, and
+that's still true now that this is the only GUI.
+"""
+import functools
+import os
+
+
+def QT_TRANSLATE_NOOP(_context, text):
+    """Marker for pyside6-lupdate only (same name/shape as Qt's macro):
+    returns `text` unchanged, the lookup happens in language_display_name()."""
+    return text
+
+
+MODELS = ["tiny", "base", "small", "medium", "large-v2", "large-v3"]
+COMPUTE_TYPES = ["int8", "int8_float16", "float16", "float32"]
+BEAM_SIZES = [1, 2, 3, 5, 8, 10]
+PROMPT_PRESETS = ["none", "android", "java"]
+
+# feature-roadmap.md Phase C4(b). Code set (everything except "auto") is
+# the exact 100-entry faster_whisper.tokenizer._LANGUAGE_CODES tuple from
+# the installed faster-whisper 1.2.1 in venv312 -- confirmed by direct
+# inspection (`python -c "from faster_whisper.tokenizer import
+# _LANGUAGE_CODES; print(sorted(_LANGUAGE_CODES))"`), not typed from
+# memory. This module stays stdlib-only on purpose (see the module
+# docstring -- it's imported into venv_gui, which never installs
+# faster-whisper/torch/ctranslate2, so the codes are hardcoded here rather
+# than imported live). tests/test_gui_language_list_matches_faster_whisper.py
+# (root suite, venv312 -- the only place both faster_whisper and this
+# module can be imported together) cross-checks this dict's keys against
+# the real installed library on every test run, so a future faster-whisper
+# upgrade that changes the supported set gets caught instead of silently
+# drifting.
+#
+# Display names are the ENGLISH SOURCE text of the "Languages" translation
+# context: each value is wrapped in QT_TRANSLATE_NOOP so pyside6-lupdate
+# extracts it (params.py is in the lupdate file list, see I18N-GLOSSARY.md),
+# and the UI shows language_display_name(code), never this raw value, so a
+# Russian UI reads "Русский", not "Russian". They are cosmetic labels only,
+# never sent to the engine: what actually reaches `--language` is always the
+# ISO code key, e.g. "fr", and the combos keep the code as their userData, so
+# saved settings do not depend on the UI language. The wrapper is a local
+# identity function (not PySide6's own) so this module stays importable in
+# venv312, which has no PySide6.
+LANGUAGE_NAMES = {
+    "auto": QT_TRANSLATE_NOOP("Languages", "Auto-detect"),
+    "af": QT_TRANSLATE_NOOP("Languages", "Afrikaans"),
+    "am": QT_TRANSLATE_NOOP("Languages", "Amharic"),
+    "ar": QT_TRANSLATE_NOOP("Languages", "Arabic"),
+    "as": QT_TRANSLATE_NOOP("Languages", "Assamese"),
+    "az": QT_TRANSLATE_NOOP("Languages", "Azerbaijani"),
+    "ba": QT_TRANSLATE_NOOP("Languages", "Bashkir"),
+    "be": QT_TRANSLATE_NOOP("Languages", "Belarusian"),
+    "bg": QT_TRANSLATE_NOOP("Languages", "Bulgarian"),
+    "bn": QT_TRANSLATE_NOOP("Languages", "Bengali"),
+    "bo": QT_TRANSLATE_NOOP("Languages", "Tibetan"),
+    "br": QT_TRANSLATE_NOOP("Languages", "Breton"),
+    "bs": QT_TRANSLATE_NOOP("Languages", "Bosnian"),
+    "ca": QT_TRANSLATE_NOOP("Languages", "Catalan"),
+    "cs": QT_TRANSLATE_NOOP("Languages", "Czech"),
+    "cy": QT_TRANSLATE_NOOP("Languages", "Welsh"),
+    "da": QT_TRANSLATE_NOOP("Languages", "Danish"),
+    "de": QT_TRANSLATE_NOOP("Languages", "German"),
+    "el": QT_TRANSLATE_NOOP("Languages", "Greek"),
+    "en": QT_TRANSLATE_NOOP("Languages", "English"),
+    "es": QT_TRANSLATE_NOOP("Languages", "Spanish"),
+    "et": QT_TRANSLATE_NOOP("Languages", "Estonian"),
+    "eu": QT_TRANSLATE_NOOP("Languages", "Basque"),
+    "fa": QT_TRANSLATE_NOOP("Languages", "Persian"),
+    "fi": QT_TRANSLATE_NOOP("Languages", "Finnish"),
+    "fo": QT_TRANSLATE_NOOP("Languages", "Faroese"),
+    "fr": QT_TRANSLATE_NOOP("Languages", "French"),
+    "gl": QT_TRANSLATE_NOOP("Languages", "Galician"),
+    "gu": QT_TRANSLATE_NOOP("Languages", "Gujarati"),
+    "ha": QT_TRANSLATE_NOOP("Languages", "Hausa"),
+    "haw": QT_TRANSLATE_NOOP("Languages", "Hawaiian"),
+    "he": QT_TRANSLATE_NOOP("Languages", "Hebrew"),
+    "hi": QT_TRANSLATE_NOOP("Languages", "Hindi"),
+    "hr": QT_TRANSLATE_NOOP("Languages", "Croatian"),
+    "ht": QT_TRANSLATE_NOOP("Languages", "Haitian Creole"),
+    "hu": QT_TRANSLATE_NOOP("Languages", "Hungarian"),
+    "hy": QT_TRANSLATE_NOOP("Languages", "Armenian"),
+    "id": QT_TRANSLATE_NOOP("Languages", "Indonesian"),
+    "is": QT_TRANSLATE_NOOP("Languages", "Icelandic"),
+    "it": QT_TRANSLATE_NOOP("Languages", "Italian"),
+    "ja": QT_TRANSLATE_NOOP("Languages", "Japanese"),
+    "jw": QT_TRANSLATE_NOOP("Languages", "Javanese"),
+    "ka": QT_TRANSLATE_NOOP("Languages", "Georgian"),
+    "kk": QT_TRANSLATE_NOOP("Languages", "Kazakh"),
+    "km": QT_TRANSLATE_NOOP("Languages", "Khmer"),
+    "kn": QT_TRANSLATE_NOOP("Languages", "Kannada"),
+    "ko": QT_TRANSLATE_NOOP("Languages", "Korean"),
+    "la": QT_TRANSLATE_NOOP("Languages", "Latin"),
+    "lb": QT_TRANSLATE_NOOP("Languages", "Luxembourgish"),
+    "ln": QT_TRANSLATE_NOOP("Languages", "Lingala"),
+    "lo": QT_TRANSLATE_NOOP("Languages", "Lao"),
+    "lt": QT_TRANSLATE_NOOP("Languages", "Lithuanian"),
+    "lv": QT_TRANSLATE_NOOP("Languages", "Latvian"),
+    "mg": QT_TRANSLATE_NOOP("Languages", "Malagasy"),
+    "mi": QT_TRANSLATE_NOOP("Languages", "Maori"),
+    "mk": QT_TRANSLATE_NOOP("Languages", "Macedonian"),
+    "ml": QT_TRANSLATE_NOOP("Languages", "Malayalam"),
+    "mn": QT_TRANSLATE_NOOP("Languages", "Mongolian"),
+    "mr": QT_TRANSLATE_NOOP("Languages", "Marathi"),
+    "ms": QT_TRANSLATE_NOOP("Languages", "Malay"),
+    "mt": QT_TRANSLATE_NOOP("Languages", "Maltese"),
+    "my": QT_TRANSLATE_NOOP("Languages", "Myanmar"),
+    "ne": QT_TRANSLATE_NOOP("Languages", "Nepali"),
+    "nl": QT_TRANSLATE_NOOP("Languages", "Dutch"),
+    "nn": QT_TRANSLATE_NOOP("Languages", "Nynorsk"),
+    "no": QT_TRANSLATE_NOOP("Languages", "Norwegian"),
+    "oc": QT_TRANSLATE_NOOP("Languages", "Occitan"),
+    "pa": QT_TRANSLATE_NOOP("Languages", "Punjabi"),
+    "pl": QT_TRANSLATE_NOOP("Languages", "Polish"),
+    "ps": QT_TRANSLATE_NOOP("Languages", "Pashto"),
+    "pt": QT_TRANSLATE_NOOP("Languages", "Portuguese"),
+    "ro": QT_TRANSLATE_NOOP("Languages", "Romanian"),
+    "ru": QT_TRANSLATE_NOOP("Languages", "Russian"),
+    "sa": QT_TRANSLATE_NOOP("Languages", "Sanskrit"),
+    "sd": QT_TRANSLATE_NOOP("Languages", "Sindhi"),
+    "si": QT_TRANSLATE_NOOP("Languages", "Sinhala"),
+    "sk": QT_TRANSLATE_NOOP("Languages", "Slovak"),
+    "sl": QT_TRANSLATE_NOOP("Languages", "Slovenian"),
+    "sn": QT_TRANSLATE_NOOP("Languages", "Shona"),
+    "so": QT_TRANSLATE_NOOP("Languages", "Somali"),
+    "sq": QT_TRANSLATE_NOOP("Languages", "Albanian"),
+    "sr": QT_TRANSLATE_NOOP("Languages", "Serbian"),
+    "su": QT_TRANSLATE_NOOP("Languages", "Sundanese"),
+    "sv": QT_TRANSLATE_NOOP("Languages", "Swedish"),
+    "sw": QT_TRANSLATE_NOOP("Languages", "Swahili"),
+    "ta": QT_TRANSLATE_NOOP("Languages", "Tamil"),
+    "te": QT_TRANSLATE_NOOP("Languages", "Telugu"),
+    "tg": QT_TRANSLATE_NOOP("Languages", "Tajik"),
+    "th": QT_TRANSLATE_NOOP("Languages", "Thai"),
+    "tk": QT_TRANSLATE_NOOP("Languages", "Turkmen"),
+    "tl": QT_TRANSLATE_NOOP("Languages", "Tagalog"),
+    "tr": QT_TRANSLATE_NOOP("Languages", "Turkish"),
+    "tt": QT_TRANSLATE_NOOP("Languages", "Tatar"),
+    "uk": QT_TRANSLATE_NOOP("Languages", "Ukrainian"),
+    "ur": QT_TRANSLATE_NOOP("Languages", "Urdu"),
+    "uz": QT_TRANSLATE_NOOP("Languages", "Uzbek"),
+    "vi": QT_TRANSLATE_NOOP("Languages", "Vietnamese"),
+    "yi": QT_TRANSLATE_NOOP("Languages", "Yiddish"),
+    "yo": QT_TRANSLATE_NOOP("Languages", "Yoruba"),
+    "yue": QT_TRANSLATE_NOOP("Languages", "Cantonese"),
+    "zh": QT_TRANSLATE_NOOP("Languages", "Chinese"),
+}
+
+# "auto" first (maps to language=None, i.e. "let the model detect it" --
+# not itself a language), the rest alphabetically by ENGLISH name. This is
+# the locale-independent canonical order (code lists, tests); the Settings
+# combos re-sort by the translated name for the current UI locale via
+# sorted_language_codes().
+LANGUAGES = ["auto"] + sorted(
+    (code for code in LANGUAGE_NAMES if code != "auto"),
+    key=lambda code: LANGUAGE_NAMES[code],
+)
+
+LANGUAGES_CONTEXT = "Languages"
+
+
+def spoken_language_for_ui_locale(locale_name):
+    """Spoken-language code that matches a UI locale ("zh_CN" -> "zh",
+    "pt_BR" -> "pt", "de" -> "de"); "en" for anything unknown. The default
+    spoken language while settings.json "language" is "" (automatic, see
+    store.DEFAULT_SETTINGS)."""
+    if not isinstance(locale_name, str):
+        return "en"
+    base = locale_name.split("_")[0]
+    return base if base in LANGUAGE_NAMES and base != "auto" else "en"
+
+
+def language_display_name(code):
+    """The language's name in the current UI language (Qt "Languages"
+    context); the English source name when no translator covers it or Qt is
+    unavailable. Unknown codes come back as the code itself."""
+    english = LANGUAGE_NAMES.get(code)
+    if english is None:
+        return code
+    try:
+        from PySide6.QtCore import QCoreApplication
+    except ImportError:  # venv312 (engine) has no PySide6
+        return english
+    return QCoreApplication.translate(LANGUAGES_CONTEXT, english)
+
+
+def sorted_language_codes(locale_name="en", include_auto=True):
+    """Language codes ordered by their TRANSLATED display name using a
+    QCollator for `locale_name` (a UI locale code such as "ru", "zh_CN"),
+    case-insensitive. "auto" (when included) always comes first. Falls back
+    to the English-name order (`LANGUAGES`) when Qt is unavailable."""
+    codes = [c for c in LANGUAGES if c != "auto"]
+    try:
+        from PySide6.QtCore import QCollator, QLocale, Qt
+    except ImportError:
+        return (["auto"] if include_auto else []) + codes
+    collator = QCollator(QLocale(locale_name))
+    collator.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+    names = {c: language_display_name(c) for c in codes}
+    codes.sort(key=functools.cmp_to_key(lambda a, b: collator.compare(names[a], names[b])))
+    return (["auto"] if include_auto else []) + codes
+
+# Memory/download-size heuristics used by the Task tab's hardware-warning
+# banner (ported from gui_transcribe.py's estimate_memory_gb/MODEL_DOWNLOAD_MB
+# / _model_cached, same duplication rationale as above).
+MODEL_PARAMS_B = {
+    "tiny": 0.039, "base": 0.074, "small": 0.244,
+    "medium": 0.769, "large-v2": 1.55, "large-v3": 1.55,
+}
+BYTES_PER_PARAM = {"int8": 1.0, "int8_float16": 1.2, "float16": 2.0, "float32": 4.0}
+MEMORY_OVERHEAD_GB = 2.5
+MODEL_DOWNLOAD_MB = {
+    "tiny": 75, "base": 145, "small": 484,
+    "medium": 1500, "large-v2": 3000, "large-v3": 3000,
+}
+
+
+def estimate_memory_gb(model, compute_type):
+    params = MODEL_PARAMS_B.get(model, 1.55)
+    per_param = BYTES_PER_PARAM.get(compute_type, 2.0)
+    return round(params * per_param + MEMORY_OVERHEAD_GB, 1)
+
+
+def model_cached(model):
+    cache = os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "hub")
+    if not os.path.isdir(cache):
+        return False
+    try:
+        return any(model in name for name in os.listdir(cache))
+    except Exception:
+        return False
+
+
+def recommend_settings(system):
+    rec = {"device": "cpu", "model": "small", "compute_type": "int8", "beam_size": 5}
+    if system and system.get("cuda_available") and system.get("vram_gb"):
+        vram = system["vram_gb"]
+        rec["device"] = "cuda"
+        if vram >= 10:
+            rec.update({"model": "large-v3", "compute_type": "float16"})
+        elif vram >= 7:
+            rec.update({"model": "large-v3", "compute_type": "int8_float16"})
+        elif vram >= 5:
+            rec.update({"model": "medium", "compute_type": "int8_float16"})
+        elif vram >= 3.5:
+            rec.update({"model": "small", "compute_type": "int8_float16"})
+        else:
+            rec.update({"model": "base", "compute_type": "int8"})
+    else:
+        ram = (system or {}).get("ram_gb") or 8
+        if ram >= 16:
+            rec.update({"model": "small", "compute_type": "int8", "beam_size": 3})
+        else:
+            rec.update({"model": "base", "compute_type": "int8", "beam_size": 1})
+    return rec

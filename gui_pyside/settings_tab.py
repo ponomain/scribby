@@ -1,0 +1,2239 @@
+# coding: utf-8
+"""
+Settings screen content -- design_handoff_scribby_ui/README.md's "Окно
+настроек" section. This module builds the *content widget*; main.py wraps
+it in a modal QDialog (own titlebar "Settings", 560px wide, "Done" button)
+rather than hosting the dialog-level chrome itself. The widget itself
+doesn't know it's inside a dialog -- kept that way so a future agent could
+still drop it into something else.
+
+Internally the content is a SegmentedControl-driven QStackedWidget (same
+pattern as task_tab.py's Result panel Transcript/Summary toggle) with four
+pages -- Recognition, Privacy, Summarization, General --
+rather than one long scrolling column of every section. This replaced an
+earlier single-column layout once the section count grew from the original
+3 (Recognition/Parameters/System) to 7 as glossaries/voice-ID/PII/
+summarization were added, past the point a single scroll stayed usable.
+Native QTabWidget tabs were deliberately not used -- SegmentedControl
+already matches this app's own design tokens in both themes, where a
+native QTabWidget tab bar would look like a foreign OS-chrome element
+dropped into an otherwise fully custom-painted UI.
+
+"Security & updates" used to live in this module too, but doesn't
+conceptually belong under Settings -- it's now its own module
+(security_tab.py) with its own modal dialog, parallel to this one (see
+main.py's module docstring for the current three-surface structure).
+
+Recognition/System subprocess wiring (system_scan.py via workers.py,
+settings.json via store.py) is unchanged from the previous tab-based build
+-- only the layout, colors, English strings, and the new Appearance
+day/night toggle are new here.
+"""
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QStringListModel, Signal
+from PySide6.QtGui import QFont, QFontMetrics
+from PySide6.QtWidgets import (
+    QComboBox,
+    QCompleter,
+    QDialog,
+    QFileDialog,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QStackedWidget,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
+)
+
+from qfluentwidgets import Slider
+
+import glossaries
+import i18n
+import params
+import pii_patterns
+import speaker_profiles
+import store
+import theme as th
+from transcript_export import strip_bidi_controls
+from widgets import Card, HelpIcon, LinkButton, SectionHeader, SegmentedControl, ThemeDayNightToggle, ToggleSwitch, row_divider, wrap_tooltip
+from workers import BASE_DIR, SystemScanWorker
+
+# summarize.py lives at the project root (BASE_DIR, same one workers.py
+# computes for SCRIPT_PATH), parallel to transcribe_with_speakers.py, not
+# inside gui_pyside/ -- it's the summarization *engine* (see its own
+# docstring), imported directly here (unlike transcribe_with_speakers.py,
+# which only ever runs as a venv312 subprocess) because llama-cpp-python is
+# installed in this venv (venv_gui) specifically so summarization can run
+# in-process. This import gives the Settings UI the model catalog's
+# labels/tooltips from one source of truth instead of a duplicated list.
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+import summarize
+
+# Per-row "?" tooltip text for the 7 Recognition/Parameters settings that
+# have one (Appearance/System rows don't). Kept as a single module-level
+# dict of the raw (English, untranslated) source strings -- tests assert
+# against these literal values (test_settings_help_icons.py), and
+# SettingsTab._build_help_text() below wraps each one in a literal
+# self.tr("...") call to build the actually-displayed, locale-aware
+# dict (see that method's docstring for why "self.tr(HELP_TEXT[key])",
+# tried first, doesn't work with pyside6-lupdate's static extraction).
+# See widgets.HelpIcon's docstring for the tooltip mechanism/contrast
+# rationale.
+HELP_TEXT = {
+    "model": (
+        "Speech recognition model size. Bigger = more accurate but slower "
+        "and more memory-hungry. tiny/base = rough draft, small/medium = "
+        "good balance, large-v2/large-v3 = max accuracy, needs a powerful "
+        "GPU."
+    ),
+    "precision": (
+        "Computation precision, trading quality for speed/memory. int8 = "
+        "most economical, noticeable quality loss. int8_float16 = "
+        "economical, minimal quality loss (usual GPU choice). float16 = "
+        "more accurate, more VRAM. float32 = max accuracy, very "
+        "memory-hungry. On CPU only int8 makes sense."
+    ),
+    "beam_size": (
+        "How many transcription candidates the model considers before "
+        "picking the best one. 1 = fast but more errors. 5 = default, good "
+        "balance. 8-10 = slightly more accurate but noticeably slower."
+    ),
+    "language": (
+        "Language spoken in the recording. Specifying it is more accurate "
+        "than auto. auto = model detects it itself, useful when unknown in "
+        "advance, but can be less accurate on mixed speech. Type to search "
+        "the full list (faster-whisper's ~100 supported languages)."
+    ),
+    "terms": (
+        "Hints the model about expected terminology, so English terms "
+        "don't turn into phonetic mush. android = Android dev terms, "
+        "java = Java/backend dev terms, none = no hint. Also used by "
+        "summarization (see 'Summary model' below) if enabled, so the "
+        "summary doesn't mangle the same terms."
+    ),
+    "device": (
+        "Where to run computation. cuda = NVIDIA GPU, several times "
+        "faster. cpu = works everywhere but slowly. If cuda is "
+        "unavailable, no suitable GPU was found or drivers/libraries are "
+        "misconfigured."
+    ),
+    "vad": (
+        "Cuts out silent stretches before recognition. Speeds up "
+        "processing and removes hallucinated text during pauses. Usually "
+        "best left on."
+    ),
+    "second_language": (
+        "Use when the recording has speech in two languages: Scribby picks "
+        "one of the two for each speech segment. Set the main language in "
+        "'Language' (not auto). Needs the VAD filter (kept on "
+        "automatically) and is slower, about 1.4x on large-v3, more on "
+        "smaller models. Live mode uses only the main language."
+    ),
+    "translate": (
+        "Translates the speech to English text instead of transcribing it "
+        "in its original language (faster-whisper's own task=translate, "
+        "not a separate translation pass). Output filenames get an '_en' "
+        "suffix, so a translated run never overwrites a plain "
+        "transcription of the same file."
+    ),
+    "speaker_id": (
+        "After a run, suggests renaming a detected speaker to a name "
+        "you've previously confirmed (e.g. 'Speaker 1' -> 'Nikolai'), "
+        "based on voice similarity -- never automatic, always a "
+        "suggestion you confirm in the Rename speakers dialog. When on, "
+        "the app computes and can save a voice profile for EVERY speaker "
+        "in a recording you confirm, not just your own voice -- other "
+        "participants may not know this is happening. Getting their "
+        "consent is your responsibility, the same way it already is for "
+        "recording the conversation at all. Off by default. Saved "
+        "profiles are listed below and can be deleted at any time, "
+        "including after turning this off."
+    ),
+    "pii_masking": (
+        "Regex-only first pass over common, "
+        "well-structured PII shapes -- phone numbers, email addresses, "
+        "credit/debit card numbers, and SSN/passport-shaped national IDs "
+        "-- plus any custom patterns you add below. This is a best-effort "
+        "detector, not a guarantee: it can both miss real PII in an "
+        "unusual format and flag ordinary numbers (a date, a case number) "
+        "that happen to look like one of these shapes -- always review a "
+        "redacted export before sharing it. When on, a new 'Export "
+        "redacted' button appears next to the other export buttons; it "
+        "never changes the existing TXT/SRT/VTT/DOCX/PDF exports, which "
+        "always stay the full, unredacted transcript."
+    ),
+    "generate_summary": (
+        "After transcription finishes, also generate a text summary using a "
+        "local LLM (llama.cpp). Runs after speech recognition/diarization "
+        "are done and their GPU memory is freed, so it doesn't compete with "
+        "them for VRAM. Needs a one-time model download (see 'Summary "
+        "model' below for sizes)."
+    ),
+    "summary_model": (
+        "Which local LLM to use for the summary. Hover an item in the list "
+        "for what it's best for. " + " | ".join(
+            f"{spec.label}: {spec.tooltip}" for spec in summarize.MODEL_CATALOG.values()
+        )
+    ),
+    "summary_template": (
+        "The section structure the summary is written to (Overview, Key "
+        "topics, Decisions, ...). 'Add template...' lets you use your own "
+        "structure from a .md file; 'Export' saves the selected template's "
+        "markdown so you can inspect or edit it."
+    ),
+}
+
+
+class LabeledSlider(QWidget):
+    """"Model" / "Precision" / "Beam size" row -- README: label 82px,
+    slider, value 68px right-aligned bold. The label column is widened to
+    96px (from the README's original 82px) to make room for the help "?"
+    icon added alongside the label; the slider/value columns keep their
+    original sizing so the row still aligns with the other two."""
+
+    LABEL_COL_WIDTH = 96
+
+    indexChanged = Signal(int)
+
+    def __init__(self, label_text, display_values, tok, help_text, parent=None):
+        super().__init__(parent)
+        self.display_values = display_values
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(16)
+
+        label_col = QWidget()
+        label_col.setFixedWidth(self.LABEL_COL_WIDTH)
+        label_lay = QHBoxLayout(label_col)
+        label_lay.setContentsMargins(0, 0, 0, 0)
+        label_lay.setSpacing(6)
+        self.label = QLabel(label_text)
+        label_lay.addWidget(self.label)
+        self.help_icon = HelpIcon(help_text, tok)
+        label_lay.addWidget(self.help_icon)
+        label_lay.addStretch(1)
+        layout.addWidget(label_col)
+
+        self.slider = Slider(Qt.Orientation.Horizontal)
+        self.slider.setRange(0, len(display_values) - 1)
+        self.slider.setSingleStep(1)
+        self.slider.setPageStep(1)
+        layout.addWidget(self.slider, 1)
+
+        self.value_label = QLabel(str(display_values[0]))
+        self.value_label.setFixedWidth(68)
+        self.value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        vf = QFont()
+        vf.setWeight(QFont.Weight.DemiBold)
+        self.value_label.setFont(vf)
+        layout.addWidget(self.value_label)
+
+        self.slider.valueChanged.connect(self._on_change)
+        self.apply_theme(tok)
+
+    def _on_change(self, i):
+        self.value_label.setText(str(self.display_values[i]))
+        self.indexChanged.emit(i)
+
+    def index(self):
+        return self.slider.value()
+
+    def set_by_value(self, value):
+        try:
+            i = self.display_values.index(value)
+        except ValueError:
+            i = 0
+        self.slider.blockSignals(True)
+        self.slider.setValue(i)
+        # qfluentwidgets.Slider only repositions its round handle widget
+        # from a `valueChanged`-connected slot (`_adjustHandlePos`) -- with
+        # signals blocked that slot never runs, so setValue() alone moves
+        # the groove fill but leaves the handle behind. Its own resizeEvent
+        # calls this same private method directly for the same reason, so
+        # doing it here too is the intended correction path, not a hack.
+        self.slider._adjustHandlePos()
+        self.slider.blockSignals(False)
+        self.value_label.setText(str(self.display_values[i]))
+
+    def apply_theme(self, tok):
+        self.label.setStyleSheet(f"color: {tok['fg']}; font-size: 13px; border: none; background: transparent;")
+        self.value_label.setStyleSheet(f"color: {tok['fg']}; font-size: 12.5px; border: none; background: transparent;")
+        self.help_icon.apply_theme(tok)
+
+
+def _combo_style(tok):
+    return f"""
+        QComboBox {{
+            font-size: 12.5px; padding: 5px 10px; border: 1px solid {tok['btnLine']};
+            border-radius: 6px; color: {tok['fg']}; background: {tok['btn']};
+        }}
+        QComboBox:hover {{ background: {tok['btnHi']}; }}
+        QComboBox:disabled {{ color: {tok['dis']}; background: transparent; border-color: {tok['line2']}; }}
+        QComboBox::drop-down {{ border: none; width: 20px; }}
+        QComboBox QAbstractItemView {{
+            background: {tok['card']}; color: {tok['fg']}; border: 1px solid {tok['line']};
+            selection-background-color: {tok['btnHi']};
+        }}
+    """
+
+
+# Reserve (px) subtracted from a QComboBox's own sizeHint() width to get a
+# safe budget for manually eliding its *closed-state* label text -- needed
+# because QComboBox's built-in current-text eliding (normally automatic,
+# QCommonStyle::drawControl(CE_ComboBoxLabel) calling QFontMetrics::elidedText
+# against the style's own SC_ComboBoxEditField sub-control rect) does not
+# actually happen once _combo_style()'s QSS is applied: verified empirically
+# (local-ai-app-ux-designer UX audit, 2026-09-16) that QStyleOptionComboBox's
+# own subControlRect(SC_ComboBoxEditField) reports a wider text area (134px
+# at this combo's 176px minimumContentsLength(16) sizeHint) than what
+# actually paints without hard mid-glyph clipping (needed <=116px at the same
+# 176px sizeHint to show a full, uncut "…" -- anything narrower than that
+# clipped the ellipsis glyph itself down to what read as a stray "." or a
+# bare unterminated word, e.g. "Qwen2.5-3B-Instruct (bala" with no "…" at
+# all). This is a QStyleSheetStyle-with-custom-::drop-down-width quirk, not
+# something this codebase can fix by adjusting the QSS box model further --
+# manually pre-eliding each item's *display* text before it reaches the
+# combo box sidesteps native eliding entirely rather than trying to coax it
+# into working. 65px is that measured 60px gap plus a small safety margin;
+# both this combo style's font-size (12.5px, fixed in the QSS above, not
+# DPI-scaled text) and Qt's own device-pixel-ratio handling keep this a
+# logical-pixel constant that shouldn't need to vary per monitor.
+_COMBO_ELIDE_RESERVE_PX = 65
+
+
+def _elide_combo_item_text(combo, text, reserve=_COMBO_ELIDE_RESERVE_PX):
+    """Returns `text`, elided with a trailing "…" if it wouldn't fit this
+    combo box's own closed-state display width -- see
+    _COMBO_ELIDE_RESERVE_PX's comment for why this can't be left to
+    QComboBox's normal built-in eliding. Only shortens the combo's own
+    *label*; callers that also want the untruncated string on hover still
+    need to set it explicitly via Qt.ItemDataRole.ToolTipRole (or, for
+    summary_model_combo, its richer per-model tooltip text already carries
+    the full name regardless)."""
+    avail = combo.sizeHint().width() - reserve
+    if avail <= 0:
+        return text
+    fm = QFontMetrics(combo.font())
+    return fm.elidedText(text, Qt.TextElideMode.ElideRight, avail)
+
+
+class GlossaryEditDialog(QDialog):
+    """Modal Name+Terms form for feature-roadmap.md Phase B1's terminology
+    preset manager -- used for both "New…" (existing_id is None) and
+    "Edit…" (existing_id/existing_name/existing_text pre-filled from the
+    selected glossaries.GlossaryInfo). Mirrors the RenameSpeakersDialog
+    pattern in task_tab.py: this class owns only the form/validation, all
+    actual storage I/O is delegated to gui_pyside/glossaries.py.
+
+    `.saved_info` is None until a successful Save -- callers check it after
+    `.exec()` returns truthy to know what was created/updated (mirrors
+    RenameSpeakersDialog's `.saved` flag)."""
+
+    def __init__(self, existing_id, existing_name, existing_text, dark, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(self.tr("Edit terminology preset") if existing_id else self.tr("New terminology preset"))
+        self.setModal(True)
+        self.setMinimumWidth(420)
+        self._existing_id = existing_id
+        self.saved_info = None
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(20, 18, 20, 16)
+        outer.setSpacing(10)
+
+        self.name_lbl = QLabel(self.tr("Name"))
+        outer.addWidget(self.name_lbl)
+        self.name_edit = QLineEdit(existing_name or "")
+        outer.addWidget(self.name_edit)
+
+        self.terms_lbl = QLabel(self.tr("Terms"))
+        outer.addWidget(self.terms_lbl)
+        self.text_edit = QTextEdit(existing_text or "")
+        self.text_edit.setMinimumHeight(120)
+        outer.addWidget(self.text_edit)
+
+        self.error_lbl = QLabel("")
+        self.error_lbl.setWordWrap(True)
+        outer.addWidget(self.error_lbl)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
+        btn_row.addStretch(1)
+        self.cancel_btn = QPushButton(self.tr("Cancel"))
+        self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.cancel_btn.clicked.connect(self.reject)
+        btn_row.addWidget(self.cancel_btn)
+        self.save_btn = QPushButton(self.tr("Save"))
+        self.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.save_btn.clicked.connect(self._on_save)
+        btn_row.addWidget(self.save_btn)
+        outer.addLayout(btn_row)
+
+        self.apply_theme(dark)
+
+    def _on_save(self):
+        name = self.name_edit.text()
+        text = self.text_edit.toPlainText()
+        try:
+            if self._existing_id:
+                self.saved_info = glossaries.update_glossary(self._existing_id, name, text)
+            else:
+                self.saved_info = glossaries.create_glossary(name, text)
+        except glossaries.GlossaryError as e:
+            self.error_lbl.setText(str(e))
+            return
+        self.accept()
+
+    def apply_theme(self, dark):
+        tok = th.tokens(dark)
+        self.setStyleSheet(f"QDialog {{ background-color: {tok['bg']}; color: {tok['fg']}; }}")
+        for lbl in (self.name_lbl, self.terms_lbl):
+            lbl.setStyleSheet(f"color: {tok['fg']}; font-size: 12.5px;")
+        # th.STOP is the project's one fixed (theme-independent) red, already
+        # used for the Stop button / titlebar close-hover (see theme.py's
+        # module docstring) -- reused here rather than inventing a new color,
+        # since theme.py's tokens() dict has no dedicated error/danger token
+        # (only the amber warnIcon/warnFg pair, which reads as "caution", not
+        # "rejected").
+        self.error_lbl.setStyleSheet(f"color: {th.STOP}; font-size: 12px;")
+        field_style = f"""
+            background: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']};
+            border-radius: 6px; padding: 6px 9px; font-size: 12.5px;
+        """
+        self.name_edit.setStyleSheet(f"QLineEdit {{ {field_style} }} QLineEdit:focus {{ border: 1px solid {tok['acc']}; }}")
+        self.text_edit.setStyleSheet(f"QTextEdit {{ {field_style} }} QTextEdit:focus {{ border: 1px solid {tok['acc']}; }}")
+        for btn in (self.cancel_btn, self.save_btn):
+            btn.setStyleSheet(f"""
+                QPushButton {{
+                    background: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']};
+                    border-radius: 6px; padding: 6px 14px; font-size: 12.5px;
+                }}
+                QPushButton:hover {{ background: {tok['btnHi']}; }}
+            """)
+
+
+class PIIPatternEditDialog(QDialog):
+    """Modal Label+Pattern form for feature-roadmap.md C2's custom-PII-
+    pattern manager -- used for both "New…" (existing_id is None) and
+    "Edit…" (existing_id/existing_label/existing_pattern pre-filled from
+    the selected pii_patterns.PIIPatternInfo). Same shape as
+    GlossaryEditDialog above (owns only the form/validation, all storage
+    I/O delegated to gui_pyside/pii_patterns.py) -- the only difference is
+    the second field is a single-line regex (QLineEdit), not multi-line
+    prose (QTextEdit), and validation additionally rejects a pattern that
+    doesn't compile as a regex (pii_patterns.create_pattern()/
+    update_pattern() do that check, this dialog just surfaces the error).
+
+    `.saved_info` is None until a successful Save -- callers check it after
+    `.exec()` returns truthy, same convention as GlossaryEditDialog."""
+
+    def __init__(self, existing_id, existing_label, existing_pattern, dark, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(self.tr("Edit PII pattern") if existing_id else self.tr("New PII pattern"))
+        self.setModal(True)
+        self.setMinimumWidth(420)
+        self._existing_id = existing_id
+        self.saved_info = None
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(20, 18, 20, 16)
+        outer.setSpacing(10)
+
+        self.label_lbl = QLabel(self.tr("Label"))
+        outer.addWidget(self.label_lbl)
+        self.label_edit = QLineEdit(existing_label or "")
+        outer.addWidget(self.label_edit)
+
+        self.pattern_lbl = QLabel(self.tr("Pattern (regular expression)"))
+        outer.addWidget(self.pattern_lbl)
+        self.pattern_edit = QLineEdit(existing_pattern or "")
+        outer.addWidget(self.pattern_edit)
+
+        self.error_lbl = QLabel("")
+        self.error_lbl.setWordWrap(True)
+        outer.addWidget(self.error_lbl)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
+        btn_row.addStretch(1)
+        self.cancel_btn = QPushButton(self.tr("Cancel"))
+        self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.cancel_btn.clicked.connect(self.reject)
+        btn_row.addWidget(self.cancel_btn)
+        self.save_btn = QPushButton(self.tr("Save"))
+        self.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.save_btn.clicked.connect(self._on_save)
+        btn_row.addWidget(self.save_btn)
+        outer.addLayout(btn_row)
+
+        self.apply_theme(dark)
+
+    def _on_save(self):
+        label = self.label_edit.text()
+        pattern = self.pattern_edit.text()
+        try:
+            if self._existing_id:
+                self.saved_info = pii_patterns.update_pattern(self._existing_id, label, pattern)
+            else:
+                self.saved_info = pii_patterns.create_pattern(label, pattern)
+        except pii_patterns.PIIPatternError as e:
+            self.error_lbl.setText(str(e))
+            return
+        self.accept()
+
+    def apply_theme(self, dark):
+        tok = th.tokens(dark)
+        self.setStyleSheet(f"QDialog {{ background-color: {tok['bg']}; color: {tok['fg']}; }}")
+        for lbl in (self.label_lbl, self.pattern_lbl):
+            lbl.setStyleSheet(f"color: {tok['fg']}; font-size: 12.5px;")
+        self.error_lbl.setStyleSheet(f"color: {th.STOP}; font-size: 12px;")
+        field_style = f"""
+            background: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']};
+            border-radius: 6px; padding: 6px 9px; font-size: 12.5px;
+        """
+        self.label_edit.setStyleSheet(f"QLineEdit {{ {field_style} }} QLineEdit:focus {{ border: 1px solid {tok['acc']}; }}")
+        self.pattern_edit.setStyleSheet(f"QLineEdit {{ {field_style} }} QLineEdit:focus {{ border: 1px solid {tok['acc']}; }}")
+        for btn in (self.cancel_btn, self.save_btn):
+            btn.setStyleSheet(f"""
+                QPushButton {{
+                    background: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']};
+                    border-radius: 6px; padding: 6px 14px; font-size: 12.5px;
+                }}
+                QPushButton:hover {{ background: {tok['btnHi']}; }}
+            """)
+
+
+class SettingsTab(QWidget):
+    paramsChanged = Signal()
+    themeToggled = Signal(bool)  # emits the new `dark` value
+    uiLanguageChanged = Signal(str)  # emits the new locale code (feature-roadmap.md C4a)
+    securityRequested = Signal()  # "Security & Updates…" clicked -- MainWindow opens its dialog
+
+    def __init__(self, get_output_dir, dark=True, parent=None):
+        super().__init__(parent)
+        self._get_output_dir = get_output_dir
+        self.dark = dark
+        self.settings = store.load_settings()
+        self.system = self.settings.get("system")
+        self._workers = []  # keep QThread refs alive while running
+        # Bilingual mode (second language set): VAD is forced on and its
+        # switch disabled; _vad_user remembers the user's own choice so it
+        # is restored (and persisted) when bilingual mode ends.
+        self._vad_user = True
+        self._vad_forced = False
+        self._bilingual_ready = False
+        # Name of a removed summary model the loaded settings still named
+        # (see summary_model_migration()); None otherwise.
+        self._retired_summary_model = None
+        # True while the user hasn't picked a summary model: the combo then
+        # follows summarize.recommended_model_key() for the scanned VRAM and
+        # "summary_model" is persisted as "" (see store.DEFAULT_SETTINGS).
+        # Any pick in the combo makes it False for good.
+        self._summary_model_auto = True
+        # Set while the code itself moves the combo to the recommendation,
+        # so _on_summary_model_picked() doesn't mistake that for a pick.
+        self._applying_auto_summary_model = False
+        # Same pattern for the spoken language: True while the user hasn't
+        # picked one, the combo then follows the UI language
+        # (params.spoken_language_for_ui_locale) and "language" is persisted
+        # as "" (see store.DEFAULT_SETTINGS).
+        self._language_auto = False
+        self._applying_auto_language = False
+
+        self._help_texts = self._build_help_text()
+        self._build_ui()
+        self._load_from_settings()
+
+        if not self.settings.get("first_run_done") or not self.system:
+            self.start_system_scan(first_run=True)
+        else:
+            self._render_system(self.system)
+
+    # -------------------------------------------------------------- build
+
+    def _build_help_text(self):
+        """Locale-aware version of the module-level HELP_TEXT dict above,
+        rebuilt (not cached across a language switch -- see
+        retranslate_ui()) via one literal self.tr("...") call per key.
+
+        Deliberately NOT `{k: self.tr(v) for k, v in HELP_TEXT.items()}` or
+        the `self.tr(HELP_TEXT[key])` shape this code originally used at
+        each `_param_row(...)` call site: pyside6-lupdate's extraction only
+        recognizes a string *literal* passed directly to tr() -- a dict
+        subscript or loop variable evaluates to the right string at
+        runtime, but lupdate never sees a source-code literal to extract,
+        so every HELP_TEXT-sourced tooltip silently got ZERO translatable
+        entries in scribby_ru.ts until this was found and fixed during the
+        C4a extraction pass (see ui-localization-plan.md and
+        task_tab.TaskTab._stage_title()'s docstring for the same bug
+        pattern found and fixed there). Each self.tr("...") call below
+        must stay byte-identical to its corresponding HELP_TEXT[key] value
+        -- test_settings_help_icons.py asserts against HELP_TEXT directly,
+        and a drift between the two would silently break translation
+        lookup for that key (the .ts entry's <source> would no longer
+        match what's actually passed to tr() at runtime)."""
+        # Each value below is a literal string passed directly to
+        # self.tr(...) -- and must stay byte-identical to the
+        # correspondingly-keyed value in the module-level HELP_TEXT dict
+        # above (which stays the raw-English source of truth
+        # test_settings_help_icons.py asserts against). Yes, this
+        # duplicates that dict's text; seemingly avoidable-looking
+        # shortcuts (self.tr(HELP_TEXT[key]), a comprehension over
+        # HELP_TEXT.items()) both silently defeat pyside6-lupdate's
+        # extraction -- see this method's own docstring above.
+        return {
+            "model": self.tr(
+                "Speech recognition model size. Bigger = more accurate but slower "
+                "and more memory-hungry. tiny/base = rough draft, small/medium = "
+                "good balance, large-v2/large-v3 = max accuracy, needs a powerful "
+                "GPU."
+            ),
+            "precision": self.tr(
+                "Computation precision, trading quality for speed/memory. int8 = "
+                "most economical, noticeable quality loss. int8_float16 = "
+                "economical, minimal quality loss (usual GPU choice). float16 = "
+                "more accurate, more VRAM. float32 = max accuracy, very "
+                "memory-hungry. On CPU only int8 makes sense."
+            ),
+            "beam_size": self.tr(
+                "How many transcription candidates the model considers before "
+                "picking the best one. 1 = fast but more errors. 5 = default, good "
+                "balance. 8-10 = slightly more accurate but noticeably slower."
+            ),
+            "language": self.tr(
+                "Language spoken in the recording. Specifying it is more accurate "
+                "than auto. auto = model detects it itself, useful when unknown in "
+                "advance, but can be less accurate on mixed speech. Type to search "
+                "the full list (faster-whisper's ~100 supported languages)."
+            ),
+            "terms": self.tr(
+                "Hints the model about expected terminology, so English terms "
+                "don't turn into phonetic mush. android = Android dev terms, "
+                "java = Java/backend dev terms, none = no hint. Also used by "
+                "summarization (see 'Summary model' below) if enabled, so the "
+                "summary doesn't mangle the same terms."
+            ),
+            "device": self.tr(
+                "Where to run computation. cuda = NVIDIA GPU, several times "
+                "faster. cpu = works everywhere but slowly. If cuda is "
+                "unavailable, no suitable GPU was found or drivers/libraries are "
+                "misconfigured."
+            ),
+            "vad": self.tr(
+                "Cuts out silent stretches before recognition. Speeds up "
+                "processing and removes hallucinated text during pauses. Usually "
+                "best left on."
+            ),
+            "second_language": self.tr(
+                "Use when the recording has speech in two languages: Scribby picks "
+                "one of the two for each speech segment. Set the main language in "
+                "'Language' (not auto). Needs the VAD filter (kept on "
+                "automatically) and is slower, about 1.4x on large-v3, more on "
+                "smaller models. Live mode uses only the main language."
+            ),
+            "translate": self.tr(
+                "Translates the speech to English text instead of transcribing it "
+                "in its original language (faster-whisper's own task=translate, "
+                "not a separate translation pass). Output filenames get an '_en' "
+                "suffix, so a translated run never overwrites a plain "
+                "transcription of the same file."
+            ),
+            "speaker_id": self.tr(
+                "After a run, suggests renaming a detected speaker to a name "
+                "you've previously confirmed (e.g. 'Speaker 1' -> 'Nikolai'), "
+                "based on voice similarity -- never automatic, always a "
+                "suggestion you confirm in the Rename speakers dialog. When on, "
+                "the app computes and can save a voice profile for EVERY speaker "
+                "in a recording you confirm, not just your own voice -- other "
+                "participants may not know this is happening. Getting their "
+                "consent is your responsibility, the same way it already is for "
+                "recording the conversation at all. Off by default. Saved "
+                "profiles are listed below and can be deleted at any time, "
+                "including after turning this off."
+            ),
+            "pii_masking": self.tr(
+                "Regex-only first pass over common, "
+                "well-structured PII shapes -- phone numbers, email addresses, "
+                "credit/debit card numbers, and SSN/passport-shaped national IDs "
+                "-- plus any custom patterns you add below. This is a best-effort "
+                "detector, not a guarantee: it can both miss real PII in an "
+                "unusual format and flag ordinary numbers (a date, a case number) "
+                "that happen to look like one of these shapes -- always review a "
+                "redacted export before sharing it. When on, a new 'Export "
+                "redacted' button appears next to the other export buttons; it "
+                "never changes the existing TXT/SRT/VTT/DOCX/PDF exports, which "
+                "always stay the full, unredacted transcript."
+            ),
+            "generate_summary": self.tr(
+                "After transcription finishes, also generate a text summary using a "
+                "local LLM (llama.cpp). Runs after speech recognition/diarization "
+                "are done and their GPU memory is freed, so it doesn't compete with "
+                "them for VRAM. Needs a one-time model download (see 'Summary "
+                "model' below for sizes)."
+            ),
+            # Dynamic model-catalog portion (spec.label/spec.tooltip, from
+            # summarize.py) deliberately stays OUTSIDE the tr() call and
+            # untranslated -- same "engine/backend module, not gui_pyside UI
+            # chrome" boundary this task's scope draws everywhere else (see
+            # ui-localization-plan.md's scope section). Only the static
+            # lead-in sentence is a real translatable UI string.
+            "summary_model": self.tr(
+                "Which local LLM to use for the summary. Hover an item in the list "
+                "for what it's best for."
+            ) + " " + " | ".join(
+                f"{spec.label}: {spec.tooltip}" for spec in summarize.MODEL_CATALOG.values()
+            ),
+            "summary_template": self.tr(
+                "The section structure the summary is written to (Overview, Key "
+                "topics, Decisions, ...). 'Add template...' lets you use your own "
+                "structure from a .md file; 'Export' saves the selected template's "
+                "markdown so you can inspect or edit it."
+            ),
+        }
+
+    def _build_ui(self):
+        tok = th.tokens(self.dark)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(22, 2, 22, 22)
+        outer.setSpacing(18)
+
+        self.title_lbl = QLabel(self.tr("Settings"))
+        tf = QFont()
+        tf.setPointSize(14)
+        tf.setWeight(QFont.Weight.DemiBold)
+        self.title_lbl.setFont(tf)
+        outer.addWidget(self.title_lbl)
+
+        self.settings_seg = SegmentedControl(
+            [("recognition", self.tr("Recognition")), ("privacy", self.tr("Privacy")),
+             ("summarization", self.tr("Summarization")), ("general", self.tr("General"))], tok)
+        self.settings_seg.currentChanged.connect(self._on_settings_page_changed)
+        outer.addWidget(self.settings_seg)
+
+        self.settings_stack = QStackedWidget()
+        outer.addWidget(self.settings_stack, 1)
+
+        self.recognition_page = QWidget()
+        rec_page_lay = QVBoxLayout(self.recognition_page)
+        rec_page_lay.setContentsMargins(0, 0, 0, 0)
+        rec_page_lay.setSpacing(18)
+        self.settings_stack.addWidget(self.recognition_page)
+
+        self.privacy_page = QWidget()
+        priv_page_lay = QVBoxLayout(self.privacy_page)
+        priv_page_lay.setContentsMargins(0, 0, 0, 0)
+        priv_page_lay.setSpacing(18)
+        self.settings_stack.addWidget(self.privacy_page)
+
+        self.summarization_page = QWidget()
+        sum_page_lay = QVBoxLayout(self.summarization_page)
+        sum_page_lay.setContentsMargins(0, 0, 0, 0)
+        sum_page_lay.setSpacing(18)
+        self.settings_stack.addWidget(self.summarization_page)
+
+        self.general_page = QWidget()
+        gen_page_lay = QVBoxLayout(self.general_page)
+        gen_page_lay.setContentsMargins(0, 0, 0, 0)
+        gen_page_lay.setSpacing(18)
+        self.settings_stack.addWidget(self.general_page)
+
+        # ---- Recognition ------------------------------------------------
+        rec_col = QVBoxLayout()
+        rec_col.setSpacing(8)
+        self.hdr_recognition = SectionHeader(self.tr("Recognition"), tok)
+        rec_col.addWidget(self.hdr_recognition)
+
+        self.recognition_card = Card(tok)
+        rec_lay = QVBoxLayout(self.recognition_card)
+        rec_lay.setContentsMargins(18, 9, 18, 9)
+        rec_lay.setSpacing(9)
+        self.model_slider = LabeledSlider(self.tr("Model"), params.MODELS, tok, self._help_texts["model"])
+        self.compute_slider = LabeledSlider(self.tr("Precision"), params.COMPUTE_TYPES, tok, self._help_texts["precision"])
+        self.beam_slider = LabeledSlider(self.tr("Beam size"), params.BEAM_SIZES, tok, self._help_texts["beam_size"])
+        self._rec_dividers = []
+        for i, s in enumerate((self.model_slider, self.compute_slider, self.beam_slider)):
+            if i:
+                d = row_divider(tok)
+                self._rec_dividers.append(d)
+                rec_lay.addWidget(d)
+            rec_lay.addWidget(s)
+            s.indexChanged.connect(self._on_param_change)
+        rec_col.addWidget(self.recognition_card)
+        rec_page_lay.addLayout(rec_col)
+
+        # ---- Parameters card (Language / Terms / Device / VAD)
+        self.params_card = Card(tok)
+        params_lay = QVBoxLayout(self.params_card)
+        params_lay.setContentsMargins(0, 0, 0, 0)
+        params_lay.setSpacing(0)
+
+        # feature-roadmap.md C4(b) -- params.LANGUAGES covers the full
+        # faster-whisper language set (~100 entries, see that module for
+        # how it's verified against the installed library), not just
+        # ru/en/auto -- a plain non-searchable QComboBox is poor UX at that
+        # size, so this one is editable with a filtering QCompleter over
+        # the display names ("standard PySide6 pattern" per the task; no
+        # searchable-combo precedent existed elsewhere in this codebase to
+        # follow instead). NoInsert keeps stray typed text from being
+        # added as a bogus new item -- collect() below always falls back
+        # to a valid code ("auto") if the box is left on unmatched text,
+        # so a bad/partial search string can never reach the engine
+        # subprocess, only look visually odd until corrected.
+        # Items/completers are filled by _populate_language_combos() (also
+        # re-run by retranslate_ui()): names come from
+        # params.language_display_name(), ordered by the translated name for
+        # the current UI locale. The ISO code stays each item's userData.
+        self.lang_combo = QComboBox()
+        self.second_lang_combo = QComboBox()
+        self._lang_completer_models = {}
+        for combo in (self.lang_combo, self.second_lang_combo):
+            combo.setEditable(True)
+            combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+            model = QStringListModel(combo)
+            self._lang_completer_models[combo] = model
+            completer = QCompleter(model, combo)
+            completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+            completer.setFilterMode(Qt.MatchFlag.MatchContains)
+            completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+            completer.activated[str].connect(lambda text, c=combo: self._on_language_completion(c, text))
+            combo.setCompleter(completer)
+        self._populate_language_combos()
+        # Connected before _on_param_change, so its persist already sees the
+        # pick as explicit. `activated` also covers re-selecting the item
+        # already shown.
+        self.lang_combo.currentIndexChanged.connect(self._on_language_picked)
+        self.lang_combo.activated.connect(self._on_language_picked)
+        self.lang_combo.currentIndexChanged.connect(self._on_param_change)
+        self.language_row = self._param_row(self.tr("Language"), self.lang_combo, help_text=self._help_texts["language"])
+        params_lay.addWidget(self.language_row)
+        params_lay.addWidget(row_divider(tok))
+
+        # Optional second spoken language (bilingual recordings). Same list
+        # as the Language combo minus "auto" (the engine rejects auto +
+        # second language), plus a leading "None" (data "") = single-language.
+        self.second_lang_combo.currentIndexChanged.connect(self._on_param_change)
+        self.second_language_row = self._param_row(
+            self.tr("Second language"), self.second_lang_combo, help_text=self._help_texts["second_language"])
+        params_lay.addWidget(self.second_language_row)
+        params_lay.addWidget(row_divider(tok))
+
+        # Placed directly under Language -- it's the same knob's "and also
+        # translate it" extension (feature-roadmap.md Phase A #1), not an
+        # unrelated recognition parameter like Terms glossary/Device/VAD.
+        self.translate_switch = ToggleSwitch(tok)
+        self.translate_switch.toggled.connect(self._on_param_change)
+        self.translate_row = self._param_row(
+            self.tr("Translate to English"), self.translate_switch,
+            sub=self.tr("Output text in English instead of the spoken language"), help_text=self._help_texts["translate"])
+        params_lay.addWidget(self.translate_row)
+        params_lay.addWidget(row_divider(tok))
+
+        self.preset_combo = QComboBox()
+        self._reload_preset_combo()
+        self.preset_combo.currentIndexChanged.connect(self._on_param_change)
+        self.terms_row = self._param_row(self.tr("Terms glossary"), self.preset_combo, help_text=self._help_texts["terms"])
+        params_lay.addWidget(self.terms_row)
+        params_lay.addWidget(row_divider(tok))
+
+        self.device_seg = SegmentedControl([("cuda", self.tr("GPU (cuda)")), ("cpu", self.tr("CPU"))], tok)
+        self.device_seg.currentChanged.connect(lambda k: self._set_device(k))
+        self.device_row = self._param_row(self.tr("Device"), self.device_seg, help_text=self._help_texts["device"])
+        params_lay.addWidget(self.device_row)
+        params_lay.addWidget(row_divider(tok))
+
+        self.vad_switch = ToggleSwitch(tok)
+        self.vad_switch.toggled.connect(self._on_vad_toggled)
+        self.vad_row = self._param_row(
+            self.tr("VAD filter"), self.vad_switch, sub=self.tr("Skip stretches without speech"), help_text=self._help_texts["vad"])
+        params_lay.addWidget(self.vad_row)
+
+        rec_page_lay.addWidget(self.params_card)
+
+        reset_row = QHBoxLayout()
+        reset_row.addStretch(1)
+        self.reset_link = LinkButton(self.tr("Reset to recommended"))
+        self.reset_link.clicked.connect(self.apply_recommended)
+        reset_row.addWidget(self.reset_link)
+        rec_page_lay.addLayout(reset_row)
+
+        # ---- Terminology presets (feature-roadmap.md Phase B1) ---------
+        gloss_col = QVBoxLayout()
+        gloss_col.setSpacing(8)
+        self.hdr_glossaries = SectionHeader(self.tr("Terminology presets"), tok)
+        gloss_col.addWidget(self.hdr_glossaries)
+
+        self.glossaries_card = Card(tok)
+        gloss_lay = QVBoxLayout(self.glossaries_card)
+        gloss_lay.setContentsMargins(18, 12, 18, 12)
+        gloss_lay.setSpacing(10)
+
+        self.glossary_list = QListWidget()
+        self.glossary_list.setFixedHeight(120)
+        self.glossary_list.currentRowChanged.connect(self._on_glossary_selection_changed)
+        gloss_lay.addWidget(self.glossary_list)
+
+        gloss_btn_row = QHBoxLayout()
+        gloss_btn_row.setSpacing(8)
+        gloss_btn_row.addStretch(1)
+        self.new_glossary_btn = QPushButton(self.tr("New…"))
+        self.new_glossary_btn.clicked.connect(self._on_new_glossary_clicked)
+        gloss_btn_row.addWidget(self.new_glossary_btn)
+        self.edit_glossary_btn = QPushButton(self.tr("Edit…"))
+        self.edit_glossary_btn.clicked.connect(self._on_edit_glossary_clicked)
+        gloss_btn_row.addWidget(self.edit_glossary_btn)
+        self.delete_glossary_btn = QPushButton(self.tr("Delete"))
+        self.delete_glossary_btn.clicked.connect(self._on_delete_glossary_clicked)
+        gloss_btn_row.addWidget(self.delete_glossary_btn)
+        gloss_lay.addLayout(gloss_btn_row)
+
+        gloss_col.addWidget(self.glossaries_card)
+        rec_page_lay.addLayout(gloss_col)
+        rec_page_lay.addStretch(1)
+
+        self._reload_glossary_list()
+
+        # ---- Voice identification (feature-roadmap.md B2) --------------
+        # speaker-identity-plan.md: off-by-default opt-in toggle plus a
+        # visible/deletable profile list, per
+        # .claude/skills/local-biometric-data's consent/retention
+        # guidance -- see that plan's Section 0 for how the skill's
+        # guidance was applied. The profile list stays visible and usable
+        # (view + delete) regardless of the toggle's state, so a user can
+        # always see and remove what's already been saved even after
+        # turning the feature off -- the skill treats this as
+        # non-negotiable, not conditional on the feature being enabled.
+        speaker_col = QVBoxLayout()
+        speaker_col.setSpacing(8)
+        self.hdr_speaker_id = SectionHeader(self.tr("Voice identification"), tok)
+        speaker_col.addWidget(self.hdr_speaker_id)
+
+        self.speaker_id_card = Card(tok)
+        speaker_lay = QVBoxLayout(self.speaker_id_card)
+        speaker_lay.setContentsMargins(0, 0, 0, 0)
+        speaker_lay.setSpacing(0)
+
+        self.speaker_id_switch = ToggleSwitch(tok)
+        self.speaker_id_switch.toggled.connect(self._on_param_change)
+        self.speaker_id_row = self._param_row(
+            self.tr("Recognize speakers across recordings"), self.speaker_id_switch,
+            sub=self.tr("Saves a voice profile for everyone in the recording, not just you"),
+            help_text=self._help_texts["speaker_id"])
+        speaker_lay.addWidget(self.speaker_id_row)
+        speaker_lay.addWidget(row_divider(tok))
+
+        profiles_widget = QWidget()
+        profiles_inner = QVBoxLayout(profiles_widget)
+        profiles_inner.setContentsMargins(18, 12, 18, 12)
+        profiles_inner.setSpacing(10)
+        # 2026-11-05 (SECURITY-TRUST-BOUNDARY.md §5): the old text promised
+        # "delete a profile at any time to forget that voice", but the
+        # recordings' _speakers.json sidecars keep every speaker's voice.
+        # Same source string again in retranslate_ui() -- keep them equal.
+        self.profiles_hint_lbl = QLabel(self.tr(
+            "Saved voice profiles. These identify real people. Deleting a "
+            "profile also removes that voice from the _speakers.json file it "
+            "was saved from (if Scribby recorded that file). Other "
+            "_speakers.json files next to your transcripts keep every "
+            "speaker's voice until you delete them -- turning this feature "
+            "off doesn't delete them."))
+        self.profiles_hint_lbl.setWordWrap(True)
+        profiles_inner.addWidget(self.profiles_hint_lbl)
+
+        self.profiles_list = QListWidget()
+        self.profiles_list.setFixedHeight(100)
+        self.profiles_list.currentRowChanged.connect(self._on_profile_selection_changed)
+        profiles_inner.addWidget(self.profiles_list)
+
+        profiles_btn_row = QHBoxLayout()
+        profiles_btn_row.setSpacing(8)
+        profiles_btn_row.addStretch(1)
+        self.rename_profile_btn = QPushButton(self.tr("Rename…"))
+        self.rename_profile_btn.clicked.connect(self._on_rename_profile_clicked)
+        profiles_btn_row.addWidget(self.rename_profile_btn)
+        self.delete_profile_btn = QPushButton(self.tr("Delete"))
+        self.delete_profile_btn.clicked.connect(self._on_delete_profile_clicked)
+        profiles_btn_row.addWidget(self.delete_profile_btn)
+        profiles_inner.addLayout(profiles_btn_row)
+
+        speaker_lay.addWidget(profiles_widget)
+
+        speaker_col.addWidget(self.speaker_id_card)
+        priv_page_lay.addLayout(speaker_col)
+
+        self._reload_profiles_list()
+
+        # ---- PII masking (feature-roadmap.md C2) ------------------------
+        # Regex-only first pass, off by default -- same opt-in posture as
+        # Voice identification above (see HELP_TEXT["pii_masking"] and
+        # store.py's DEFAULT_SETTINGS comment for the reasoning). Unlike
+        # Voice identification, the toggle here doesn't just gate a
+        # suggestion UI inside another dialog -- it gates whether
+        # TaskTab's Result panel shows the "Export redacted" button AT ALL
+        # (hidden, not disabled, when off -- see TaskTab._on_settings_changed).
+        pii_col = QVBoxLayout()
+        pii_col.setSpacing(8)
+        self.hdr_pii = SectionHeader(self.tr("PII masking"), tok)
+        pii_col.addWidget(self.hdr_pii)
+
+        self.pii_card = Card(tok)
+        pii_lay = QVBoxLayout(self.pii_card)
+        pii_lay.setContentsMargins(0, 0, 0, 0)
+        pii_lay.setSpacing(0)
+
+        self.pii_masking_switch = ToggleSwitch(tok)
+        self.pii_masking_switch.toggled.connect(self._on_param_change)
+        self.pii_masking_row = self._param_row(
+            self.tr("Mask PII in redacted export"), self.pii_masking_switch,
+            sub=self.tr("Phone/email/card/ID numbers -- built-in patterns plus your own"),
+            help_text=self._help_texts["pii_masking"])
+        pii_lay.addWidget(self.pii_masking_row)
+        pii_lay.addWidget(row_divider(tok))
+
+        pii_patterns_widget = QWidget()
+        pii_patterns_inner = QVBoxLayout(pii_patterns_widget)
+        pii_patterns_inner.setContentsMargins(18, 12, 18, 12)
+        pii_patterns_inner.setSpacing(10)
+        self.pii_patterns_hint_lbl = QLabel(self.tr(
+            "Custom patterns (e.g. case numbers, patient IDs) applied in "
+            "addition to the built-in detectors above."))
+        self.pii_patterns_hint_lbl.setWordWrap(True)
+        pii_patterns_inner.addWidget(self.pii_patterns_hint_lbl)
+
+        self.pii_patterns_list = QListWidget()
+        self.pii_patterns_list.setFixedHeight(100)
+        self.pii_patterns_list.currentRowChanged.connect(self._on_pii_pattern_selection_changed)
+        pii_patterns_inner.addWidget(self.pii_patterns_list)
+
+        pii_patterns_btn_row = QHBoxLayout()
+        pii_patterns_btn_row.setSpacing(8)
+        pii_patterns_btn_row.addStretch(1)
+        self.new_pii_pattern_btn = QPushButton(self.tr("New…"))
+        self.new_pii_pattern_btn.clicked.connect(self._on_new_pii_pattern_clicked)
+        pii_patterns_btn_row.addWidget(self.new_pii_pattern_btn)
+        self.edit_pii_pattern_btn = QPushButton(self.tr("Edit…"))
+        self.edit_pii_pattern_btn.clicked.connect(self._on_edit_pii_pattern_clicked)
+        pii_patterns_btn_row.addWidget(self.edit_pii_pattern_btn)
+        self.delete_pii_pattern_btn = QPushButton(self.tr("Delete"))
+        self.delete_pii_pattern_btn.clicked.connect(self._on_delete_pii_pattern_clicked)
+        pii_patterns_btn_row.addWidget(self.delete_pii_pattern_btn)
+        pii_patterns_inner.addLayout(pii_patterns_btn_row)
+
+        pii_lay.addWidget(pii_patterns_widget)
+
+        pii_col.addWidget(self.pii_card)
+        priv_page_lay.addLayout(pii_col)
+        priv_page_lay.addStretch(1)
+
+        self._reload_pii_patterns_list()
+
+        # ---- Summarization (LLM, llama.cpp) -----------------------------
+        sum_col = QVBoxLayout()
+        sum_col.setSpacing(8)
+        self.hdr_summary = SectionHeader(self.tr("Summarization"), tok)
+        sum_col.addWidget(self.hdr_summary)
+
+        self.summary_card = Card(tok)
+        sum_lay = QVBoxLayout(self.summary_card)
+        sum_lay.setContentsMargins(0, 0, 0, 0)
+        sum_lay.setSpacing(0)
+
+        self.summary_switch = ToggleSwitch(tok)
+        self.summary_switch.toggled.connect(self._on_summary_toggle)
+        self.summary_row = self._param_row(
+            self.tr("Generate summary"), self.summary_switch,
+            sub=self.tr("Local LLM, runs after transcription"), help_text=self._help_texts["generate_summary"])
+        sum_lay.addWidget(self.summary_row)
+        sum_lay.addWidget(row_divider(tok))
+
+        self.summary_model_combo = QComboBox()
+        # QComboBox.minimumSizeHint() always measures its *widest item*
+        # (regardless of which one is selected), so the catalog's longest
+        # label ("Vikhr-Qwen-2.5-1.5B-Instruct (fastest, RU-tuned)") alone
+        # used to force this one control to ~668px -- comfortably wider
+        # than SETTINGS_DIALOG_WIDTH's 560px floor on its own, before any
+        # other row is even considered (test_dialog_resize.py's former
+        # xfail finding, fixed 2026-09-16). minimumContentsLength caps that
+        # at a character count instead, with AdjustToMinimumContentsLengthWithIcon
+        # so it actually takes effect (per QComboBox docs, the default
+        # AdjustToContentsOnFirstShow policy ignores minimumContentsLength).
+        # Both are set *before* the addItem loop below -- with this policy,
+        # sizeHint() no longer depends on item content at all, so
+        # _elide_combo_item_text() can call it safely right away rather than
+        # after the combo has a full item list.
+        self.summary_model_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.summary_model_combo.setMinimumContentsLength(16)
+        # A label longer than the cap needs a visible "…" cue, not a silent
+        # mid-word cut -- QComboBox's own built-in eliding of the closed-
+        # state label does not actually happen with this combo's QSS applied
+        # (see _elide_combo_item_text()'s docstring/_COMBO_ELIDE_RESERVE_PX's
+        # comment for why), so each item's *display* label is pre-elided by
+        # hand here. Full text stays reachable via the per-item tooltip set
+        # below (while the dropdown is open) and _update_summary_model_tooltip
+        # (while it's closed, on the combo box itself) -- neither of those
+        # reads the (now possibly-elided) item label, so nothing else needs
+        # to change to keep the full name discoverable.
+        for spec in summarize.MODEL_CATALOG.values():
+            self.summary_model_combo.addItem(_elide_combo_item_text(self.summary_model_combo, spec.label), userData=spec.key)
+        for i, spec in enumerate(summarize.MODEL_CATALOG.values()):
+            self.summary_model_combo.setItemData(i, wrap_tooltip(spec.tooltip), Qt.ItemDataRole.ToolTipRole)
+        # Connected before _on_param_change: that one emits paramsChanged,
+        # whose TaskTab._revalidate() must already see the note cleared.
+        self.summary_model_combo.currentIndexChanged.connect(self._on_summary_model_picked)
+        # `activated` fires only for a user pick, also when it re-selects the
+        # item already shown (choosing the recommended model explicitly).
+        self.summary_model_combo.activated.connect(self._on_summary_model_picked)
+        self.summary_model_combo.currentIndexChanged.connect(self._on_param_change)
+        self.summary_model_combo.currentIndexChanged.connect(self._update_summary_model_tooltip)
+        self._update_summary_model_tooltip()
+        # The caption under "Summary model" is rewritten by
+        # _update_summary_model_hint() (automatic vs. the recommendation).
+        self.summary_model_row = self._param_row(
+            self.tr("Summary model"), self.summary_model_combo,
+            sub=self.tr("Picked automatically for this PC"), help_text=self._help_texts["summary_model"])
+        sum_lay.addWidget(self.summary_model_row)
+        sum_lay.addWidget(row_divider(tok))
+
+        # Previously one QHBoxLayout (`template_row_widget`) holding the
+        # combo *and* both buttons side by side, passed as _param_row's
+        # single "control" -- that put "Summary template" 's own label
+        # column, the combo, and two buttons' full text widths all in one
+        # unbreakable horizontal row (~872px minimum), on top of the
+        # combo's own unbounded-by-longest-item-text sizing (same
+        # minimumSizeHint() quirk as summary_model_combo above). No amount
+        # of capping the combo alone gets that under SETTINGS_DIALOG_WIDTH's
+        # 560px floor -- the two buttons' own text needs real space too
+        # (test_dialog_resize.py's former xfail finding, fixed 2026-09-16).
+        # Restructured to match this file's own established convention for
+        # "control plus several action buttons" elsewhere in the same
+        # SettingsTab (Terminology presets' gloss_btn_row, Voice
+        # identification's profiles_btn_row, PII masking's
+        # pii_patterns_btn_row): the combo is its own row via _param_row
+        # like summary_model_row above it, and Add/Export get their own
+        # right-aligned row underneath instead of sharing the combo's row.
+        self.summary_template_combo = QComboBox()
+        # Policy set *before* the initial _reload_template_combo() populate
+        # below -- see summary_model_combo's own comment above for why this
+        # order matters to _elide_combo_item_text().
+        self.summary_template_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.summary_template_combo.setMinimumContentsLength(16)
+        self._reload_template_combo()
+        self.summary_template_combo.currentIndexChanged.connect(self._on_param_change)
+        self.summary_template_combo.currentIndexChanged.connect(self._update_summary_template_tooltip)
+        self.summary_template_row = self._param_row(
+            self.tr("Summary template"), self.summary_template_combo, help_text=self._help_texts["summary_template"])
+        sum_lay.addWidget(self.summary_template_row)
+
+        template_btn_row = QWidget()
+        template_btn_lay = QHBoxLayout(template_btn_row)
+        # Horizontal 18px matches _param_row's own side margins, so these
+        # buttons line up with the row content above instead of the card's
+        # raw edge; top 0/bottom 10 mirrors _param_row's own (18, 10, 18, 10).
+        template_btn_lay.setContentsMargins(18, 0, 18, 10)
+        template_btn_lay.setSpacing(8)
+        template_btn_lay.addStretch(1)
+        self.add_template_btn = QPushButton(self.tr("Add template…"))
+        self.add_template_btn.clicked.connect(self._on_add_template_clicked)
+        template_btn_lay.addWidget(self.add_template_btn)
+        self.export_template_btn = QPushButton(self.tr("Export"))
+        self.export_template_btn.clicked.connect(self._on_export_template_clicked)
+        template_btn_lay.addWidget(self.export_template_btn)
+        sum_lay.addWidget(template_btn_row)
+
+        sum_col.addWidget(self.summary_card)
+        sum_page_lay.addLayout(sum_col)
+        sum_page_lay.addStretch(1)
+
+        # ---- Appearance (theme + interface language) --------------------
+        # Deliberately its own row/control, not merged into the "Language"
+        # combo up in Recognition -- that one picks the *spoken/
+        # transcription* language (params.LANGUAGES, faster-whisper's ~100
+        # codes, feature-roadmap.md C4b), a conceptually separate axis from
+        # which language the GUI's own chrome is displayed in. Grouped here
+        # with the day/night toggle since both are GUI-presentation
+        # settings, neither is a recognition parameter.
+        appearance_col = QVBoxLayout()
+        appearance_col.setSpacing(8)
+        self.hdr_appearance = SectionHeader(self.tr("Appearance"), tok)
+        appearance_col.addWidget(self.hdr_appearance)
+
+        self.appearance_card = Card(tok)
+        appearance_lay = QVBoxLayout(self.appearance_card)
+        appearance_lay.setContentsMargins(0, 0, 0, 0)
+        appearance_lay.setSpacing(0)
+
+        self.theme_toggle = ThemeDayNightToggle(self.dark, tok)
+        self.theme_toggle.toggled.connect(self._on_theme_toggle)
+        self.appearance_row = self._param_row(self.tr("Appearance"), self.theme_toggle)
+        appearance_lay.addWidget(self.appearance_row)
+        appearance_lay.addWidget(row_divider(tok))
+
+        # Item text is each language's own endonym (i18n.SUPPORTED_UI_LOCALES),
+        # never wrapped in self.tr() -- see that module's docstring.
+        self.ui_lang_combo = QComboBox()
+        for code, name in i18n.SUPPORTED_UI_LOCALES:
+            self.ui_lang_combo.addItem(name, userData=code)
+        self.ui_lang_combo.currentIndexChanged.connect(self._on_ui_language_change)
+        self.ui_language_row = self._param_row(self.tr("Interface language"), self.ui_lang_combo)
+        appearance_lay.addWidget(self.ui_language_row)
+
+        appearance_col.addWidget(self.appearance_card)
+        gen_page_lay.addLayout(appearance_col)
+
+        # ---- System -------------------------------------------------
+        sys_col = QVBoxLayout()
+        sys_col.setSpacing(8)
+        self.hdr_system = SectionHeader(
+            self.tr("System"), tok, link_text=self.tr("Rescan"),
+            on_link=lambda: self.start_system_scan(False))
+        sys_col.addWidget(self.hdr_system)
+
+        self.system_card = Card(tok)
+        sys_lay = QVBoxLayout(self.system_card)
+        sys_lay.setContentsMargins(0, 0, 0, 0)
+        sys_lay.setSpacing(0)
+        self.sys_rows = {}
+        self._sys_dividers = []
+        self._sys_row_labels = {"gpu": self.tr("GPU"), "ram": self.tr("RAM"), "cpu": self.tr("CPU"), "torch": "torch"}
+        for i, key in enumerate(("gpu", "ram", "cpu", "torch")):
+            if i:
+                d = row_divider(tok)
+                self._sys_dividers.append(d)
+                sys_lay.addWidget(d)
+            k_lbl = QLabel(self._sys_row_labels[key])
+            v_lbl = QLabel("—")
+            v_lbl.setWordWrap(True)
+            v_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            row = QWidget()
+            rl = QHBoxLayout(row)
+            rl.setContentsMargins(18, 8, 18, 8)
+            rl.setSpacing(14)
+            k_lbl.setFixedWidth(82)
+            rl.addWidget(k_lbl)
+            rl.addWidget(v_lbl, 1)
+            sys_lay.addWidget(row)
+            self.sys_rows[key] = (k_lbl, v_lbl)
+        sys_col.addWidget(self.system_card)
+        gen_page_lay.addLayout(sys_col)
+
+        # ---- Security & Updates entry point ---------------------------
+        # The only UI path into MainWindow's SecurityDialog since the
+        # header's Security button was hidden (product feedback
+        # 2026-09-23) -- the HF_TOKEN banner / "Run anyway?" dialog point
+        # here by name. Only emits securityRequested; MainWindow owns and
+        # opens the one dialog instance (_show_security).
+        security_row = QHBoxLayout()
+        security_row.setContentsMargins(0, 0, 0, 0)
+        self.security_updates_btn = QPushButton(self.tr("Security & Updates…"))
+        self.security_updates_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.security_updates_btn.clicked.connect(self.securityRequested)
+        security_row.addWidget(self.security_updates_btn)
+        security_row.addStretch(1)
+        gen_page_lay.addLayout(security_row)
+        gen_page_lay.addStretch(1)
+
+        self.settings_stack.setCurrentWidget(self.recognition_page)
+        self.apply_theme(self.dark)
+
+    def _param_row(self, label_text, control, sub=None, help_text=None):
+        tok = th.tokens(self.dark)
+        row = QWidget()
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(18, 10, 18, 10)
+        lay.setSpacing(14)
+
+        label_row = QHBoxLayout()
+        label_row.setSpacing(6)
+        lbl = QLabel(label_text)
+        # Same reasoning as sub_lbl's setWordWrap(True) below -- an
+        # unwrapped main label's minimumSizeHint() is its full single-line
+        # width, and at least one ("Recognize speakers across recordings",
+        # 38 chars) was still wide enough on its own to keep SettingsTab's
+        # minimumSizeHint() over SETTINGS_DIALOG_WIDTH's 560px floor even
+        # after every sub caption in this method was wrapped. At the row
+        # widths this dialog actually opens at, a short label like "Device"
+        # never wraps -- this only changes what happens once the row is
+        # squeezed narrower than the label needs.
+        lbl.setWordWrap(True)
+        label_row.addWidget(lbl)
+        help_icon = HelpIcon(help_text, tok) if help_text else None
+        if help_icon:
+            label_row.addWidget(help_icon)
+        # QLabel's default size policy has GrowFlag, so with no stretch item
+        # of its own, `lbl` (not the fixed-size `help_icon`) is what absorbs
+        # any leftover width label_row is given -- normally invisible since
+        # label_row's own sizeHint is all `lay` grants it (lay's addStretch
+        # below claims the rest at the outer level), but when `sub` makes
+        # the row wide, `label_row` inherits that width straight down from
+        # `col` and there's nothing else to stop `lbl` from stretching into
+        # it, visibly shoving the icon away from the label text (VAD filter
+        # row, reported 2026-08-30). This stretch item claims that leftover
+        # instead, in both branches, so `lbl`+`help_icon` always stay packed.
+        label_row.addStretch(1)
+
+        if sub:
+            col = QVBoxLayout()
+            col.setSpacing(1)
+            col.addLayout(label_row)
+            sub_lbl = QLabel(sub)
+            # Word-wrap, not a single unbroken line -- an unwrapped caption's
+            # minimumSizeHint() equals its full single-line width (up to
+            # ~780px for the longest one in English, worse in longer-
+            # translated locales), which used to force the whole row --
+            # and with it SettingsTab.minimumSizeHint() -- wider than
+            # SETTINGS_DIALOG_WIDTH's 560px floor (test_dialog_resize.py's
+            # former xfail findings, fixed 2026-09-16). Wrapping lets a long
+            # caption grow the row taller instead of forcing the dialog
+            # wider, consistent with this row's existing rhythm (col's 1px
+            # spacing between label and caption stays the same whether the
+            # caption is one line or several).
+            sub_lbl.setWordWrap(True)
+            col.addWidget(sub_lbl)
+            lay.addLayout(col)
+            row._sub_label = sub_lbl
+        else:
+            lay.addLayout(label_row)
+        row._label = lbl
+        row._help_icon = help_icon
+        lay.addStretch(1)
+        lay.addWidget(control)
+        return row
+
+    def _on_settings_page_changed(self, key):
+        page = {
+            "recognition": self.recognition_page,
+            "privacy": self.privacy_page,
+            "summarization": self.summarization_page,
+            "general": self.general_page,
+        }[key]
+        self.settings_stack.setCurrentWidget(page)
+
+    # -------------------------------------------------------------- settings I/O
+
+    def _populate_language_combos(self):
+        """(Re)builds the Language and Second language combos and their
+        completers for the current UI locale, keeping each selection BY CODE.
+        Signals are blocked for the whole rebuild: this is a display refresh,
+        not a user edit, so it must not persist settings or run
+        _sync_bilingual() (the VAD / same-language side effects)."""
+        codes = params.sorted_language_codes(i18n.current_locale(), include_auto=False)
+        names = {c: params.language_display_name(c) for c in params.LANGUAGES}
+        for combo, lead in ((self.lang_combo, [("auto", names["auto"])]),
+                            (self.second_lang_combo, [("", self.tr("None"))])):
+            current = combo.currentData()
+            combo.blockSignals(True)
+            combo.clear()
+            for code, text in lead + [(c, names[c]) for c in codes]:
+                combo.addItem(text, userData=code)
+            idx = combo.findData(current if current is not None else combo.itemData(0))
+            combo.setCurrentIndex(idx if idx >= 0 else 0)
+            combo.blockSignals(False)
+            # Completer: the translated names first, then the English names
+            # that differ -- a user on a Russian UI who types "English" (or
+            # reads the language's name in the docs/engine log) still finds
+            # it; _on_language_completion() maps either text back to the code.
+            shown = [combo.itemText(i) for i in range(combo.count())]
+            english = [params.LANGUAGE_NAMES[c] for c in codes]
+            extra = [e for e in english if e not in shown]
+            self._lang_completer_models[combo].setStringList(shown + extra)
+
+    def _on_language_completion(self, combo, text):
+        """A completer popup entry was chosen. Translated names are real
+        combo items (the combo selects them itself); an English-name entry
+        isn't, so map it to its code here."""
+        needle = text.strip().casefold()
+        for code, english in params.LANGUAGE_NAMES.items():
+            if code == "auto" or english.casefold() != needle:
+                continue
+            idx = combo.findData(code)
+            if idx >= 0 and combo.currentIndex() != idx:
+                combo.setCurrentIndex(idx)
+            return
+
+    def _load_from_settings(self):
+        s = self.settings
+        self._bilingual_ready = False  # no persisting from half-loaded widgets, see _on_param_change
+        self.model_slider.set_by_value(s.get("model", "medium"))
+        self.compute_slider.set_by_value(s.get("compute_type", "int8_float16"))
+        beam = s.get("beam_size", 5)
+        self.beam_slider.set_by_value(beam if beam in params.BEAM_SIZES else 5)
+        # findData(), not a hardcoded {"ru": 0, "en": 1, "auto": 2} index
+        # map -- that map broke the instant the combo grew past 3 fixed
+        # entries. params.LANGUAGES still contains every code an old
+        # settings.json could have on disk (old installs only ever wrote
+        # "ru"/"en"/"auto"), so this keeps loading them correctly; an
+        # unrecognized value (hand-edited file, a future code this list
+        # doesn't have yet) falls back to "auto" rather than silently
+        # landing on whatever item happens to be at index 0.
+        lang = s.get("language", "")
+        self._language_auto = lang == ""
+        if self._language_auto:
+            lang = params.spoken_language_for_ui_locale(s.get("ui_language", i18n.DEFAULT_UI_LOCALE))
+        lang_idx = self.lang_combo.findData(lang)
+        if lang_idx < 0:
+            lang_idx = self.lang_combo.findData("auto")
+        self.lang_combo.setCurrentIndex(lang_idx)
+        second_idx = self.second_lang_combo.findData(s.get("second_language", ""))
+        self.second_lang_combo.setCurrentIndex(second_idx if second_idx >= 0 else 0)
+        self.translate_switch.setChecked(bool(s.get("translate", False)))
+        ui_lang_idx = self.ui_lang_combo.findData(s.get("ui_language", i18n.DEFAULT_UI_LOCALE))
+        self.ui_lang_combo.setCurrentIndex(ui_lang_idx if ui_lang_idx >= 0 else 0)
+        self._reload_preset_combo(select_key=s.get("prompt_preset", "none"))
+        # The persisted "vad" is the user's own choice (see _persist), so
+        # load it as such and let _sync_bilingual() re-apply the forcing.
+        self._vad_user = bool(s.get("vad", True))
+        self._vad_forced = False
+        self.vad_switch.setEnabled(True)
+        self.vad_switch.setChecked(self._vad_user)
+        self._set_device(s.get("device", "cuda"), persist=False)
+        self.speaker_id_switch.setChecked(bool(s.get("speaker_id_enabled", False)))
+        self.pii_masking_switch.setChecked(bool(s.get("pii_masking_enabled", False)))
+
+        self.summary_switch.setChecked(bool(s.get("generate_summary", False)))
+        # A catalog key is the user's explicit pick and is kept. Anything else
+        # -- "" (automatic), missing, the removed "qwen3b", a hand-edited
+        # value -- means automatic: the model recommended for the scanned
+        # VRAM (never combo item 0 by accident). A non-"" value of that kind
+        # is rewritten as "" below so the next start loads it cleanly.
+        saved_model = s.get("summary_model", "")
+        if not isinstance(saved_model, str):
+            saved_model = ""
+        explicit = saved_model in summarize.MODEL_CATALOG
+        self._summary_model_auto = not explicit
+        model_key = saved_model if explicit else self.recommended_summary_model()
+        self.summary_model_combo.setCurrentIndex(self.summary_model_combo.findData(model_key))
+        self.summary_model_combo.setEnabled(self.summary_switch.isChecked())
+        self._retired_summary_model = None if explicit else summarize.RETIRED_MODEL_KEYS.get(saved_model)
+        self._update_summary_model_hint()
+
+        self._reload_template_combo(select_key=s.get("summary_template", summarize.DEFAULT_TEMPLATE_KEY))
+
+        self._bilingual_ready = True
+        self._sync_bilingual()
+        if not explicit and saved_model != "":
+            self._persist()
+
+    def collect(self):
+        return {
+            "model": self.model_slider.display_values[self.model_slider.index()],
+            "compute_type": self.compute_slider.display_values[self.compute_slider.index()],
+            "beam_size": self.beam_slider.display_values[self.beam_slider.index()],
+            "language": self.lang_combo.currentData() or "auto",
+            "second_language": self._effective_second_language(),
+            "translate": self.translate_switch.isChecked(),
+            "prompt_preset": self.preset_combo.currentData() or "none",
+            "device": self.device_seg.currentKey() or "cpu",
+            "vad": True if self._effective_second_language() else self.vad_switch.isChecked(),
+            "speaker_id_enabled": self.speaker_id_switch.isChecked(),
+            "pii_masking_enabled": self.pii_masking_switch.isChecked(),
+            "generate_summary": self.summary_switch.isChecked(),
+            "summary_model": self.summary_model_combo.currentData() or summarize.DEFAULT_MODEL_KEY,
+            "summary_template": self.summary_template_combo.currentData() or summarize.DEFAULT_TEMPLATE_KEY,
+        }
+
+    def _effective_second_language(self):
+        """Second-language code, or "" when none / Language is Auto / same
+        as the primary language (the engine rejects all three)."""
+        primary = self.lang_combo.currentData() or "auto"
+        second = self.second_lang_combo.currentData() or ""
+        if primary == "auto" or second == primary:
+            return ""
+        return second
+
+    def _on_vad_toggled(self, checked):
+        if not self._vad_forced:
+            self._vad_user = bool(checked)
+        self._on_param_change()
+
+    def _sync_bilingual(self):
+        """Keeps the Second language row and the VAD switch consistent with
+        Language: disabled on Auto, same-as-primary resets to None, and VAD
+        forced on (user's own choice remembered) while bilingual."""
+        if not self._bilingual_ready:
+            return
+        primary = self.lang_combo.currentData() or "auto"
+        auto = primary == "auto"
+        if (self.second_lang_combo.currentData() or "") == primary and not auto:
+            self.second_lang_combo.blockSignals(True)
+            self.second_lang_combo.setCurrentIndex(0)
+            self.second_lang_combo.blockSignals(False)
+        self.second_lang_combo.setEnabled(not auto)
+        bilingual = bool(self._effective_second_language())
+        if bilingual != self._vad_forced:
+            self._vad_forced = bilingual
+            self.vad_switch.blockSignals(True)
+            self.vad_switch.setChecked(True if bilingual else self._vad_user)
+            self.vad_switch.blockSignals(False)
+            self.vad_switch.setEnabled(not bilingual)
+        self._apply_bilingual_tooltips()
+
+    def _apply_bilingual_tooltips(self):
+        auto = (self.lang_combo.currentData() or "auto") == "auto"
+        self.second_lang_combo.setToolTip(wrap_tooltip(
+            self.tr("Pick a specific Language first: two languages can't be combined with Auto-detect.")
+            if auto else
+            self.tr("A second language spoken in the recording. VAD filter stays on.")))
+        self.vad_switch.setToolTip(
+            wrap_tooltip(self.tr("Always on while a second language is set.")) if self._vad_forced else "")
+
+    def _persist(self):
+        # Read-modify-write against the file rather than the long-lived
+        # self.settings cache -- mirrors TaskTab._persist(). TaskTab,
+        # SettingsTab and SecurityTab are independent components each free
+        # to save at any time, and each only ever *sets* the keys it owns
+        # here (everything except output_dir/speaker_mode/speakers, which
+        # are TaskTab's, and security_last_check/security_result, which are
+        # SecurityTab's), so writing self.settings back verbatim would
+        # silently clobber whatever another component saved last with this
+        # tab's stale in-memory copy of those fields. self.settings is
+        # refreshed to the merged result afterwards so this tab's own reads
+        # (system, ...) stay accurate and pick up the other components'
+        # latest fields too.
+        s = store.load_settings()
+        s.update(self.collect())
+        s["vad"] = self._vad_user  # the user's own VAD choice, not the forced-on value
+        # collect() reports the model a run uses; on disk, automatic stays ""
+        # so it keeps following the hardware (see store.DEFAULT_SETTINGS).
+        if self._summary_model_auto:
+            s["summary_model"] = ""
+        if self._language_auto:
+            s["language"] = ""
+        s["system"] = self.system
+        s["first_run_done"] = self.settings.get("first_run_done", False)
+        s["theme"] = self.settings.get("theme", "dark")
+        s["ui_language"] = self.settings.get("ui_language", i18n.DEFAULT_UI_LOCALE)
+        store.save_settings(s)
+        self.settings = s
+
+    def _on_param_change(self, *_args):
+        if not self._bilingual_ready:
+            return  # still inside _load_from_settings(): widgets are half-populated, don't persist that
+        self._sync_bilingual()
+        self._persist()
+        self.paramsChanged.emit()
+
+    def _on_summary_model_picked(self, *_args):
+        # A real user choice: not _load_from_settings(), not the automatic
+        # re-selection after a system scan.
+        if not self._bilingual_ready or self._applying_auto_summary_model:
+            return
+        self._retired_summary_model = None
+        if self._summary_model_auto:
+            self._summary_model_auto = False
+            self._update_summary_model_hint()
+            # `activated` on the item already shown changes no index, so
+            # _on_param_change won't run -- persist the explicit pick here.
+            self._persist()
+
+    def _on_language_picked(self, *_args):
+        """A real pick in the Language combo ends automatic mode for good.
+        Not a pick: _load_from_settings() (not ready yet), the combo rebuild
+        on a UI switch (signals blocked), the automatic follow itself."""
+        if not self._bilingual_ready or self._applying_auto_language or not self._language_auto:
+            return
+        self._language_auto = False
+        # `activated` on the item already shown changes no index, so
+        # _on_param_change won't run -- persist the explicit pick here.
+        self._persist()
+
+    def _apply_auto_language(self):
+        """While automatic, moves the Language combo to the UI language's
+        match. Its currentIndexChanged persists ("" stays on disk) and emits
+        paramsChanged as usual."""
+        if not self._language_auto:
+            return
+        code = params.spoken_language_for_ui_locale(self.settings.get("ui_language", i18n.DEFAULT_UI_LOCALE))
+        idx = self.lang_combo.findData(code)
+        if idx >= 0 and idx != self.lang_combo.currentIndex():
+            self._applying_auto_language = True
+            try:
+                self.lang_combo.setCurrentIndex(idx)
+            finally:
+                self._applying_auto_language = False
+
+    def recommended_summary_model(self):
+        """summarize.recommended_model_key() for the last system scan's VRAM
+        (vikhr1_5b while there is no scan or no CUDA GPU)."""
+        return summarize.recommended_model_key((self.system or {}).get("vram_gb"))
+
+    def summary_model_is_auto(self):
+        return self._summary_model_auto
+
+    def _apply_auto_summary_model(self):
+        """While automatic, moves the combo to the current recommendation
+        (e.g. after a rescan found a different GPU) without counting as a
+        user pick. Its currentIndexChanged persists/emits as usual."""
+        if self._summary_model_auto:
+            idx = self.summary_model_combo.findData(self.recommended_summary_model())
+            if idx >= 0 and idx != self.summary_model_combo.currentIndex():
+                self._applying_auto_summary_model = True
+                try:
+                    self.summary_model_combo.setCurrentIndex(idx)
+                finally:
+                    self._applying_auto_summary_model = False
+        self._update_summary_model_hint()
+
+    def _update_summary_model_hint(self):
+        if self._summary_model_auto:
+            text = self.tr("Picked automatically for this PC")
+        else:
+            # Catalog labels are untranslated data (see _build_help_text).
+            label = summarize.MODEL_CATALOG[self.recommended_summary_model()].label
+            text = self.tr("Recommended for this PC: {model}").format(model=label)
+        self.summary_model_row._sub_label.setText(text)
+
+    def summary_model_pending_download(self):
+        """(label, approx GB) when the summary model a run would use is not
+        in the local Hugging Face cache yet, else None. Local cache lookup
+        only (summarize.is_model_cached), never the network. TaskTab turns it
+        into an info note in its warning banner."""
+        spec = summarize.MODEL_CATALOG.get(self.summary_model_combo.currentData())
+        if spec is None or summarize.is_model_cached(spec):
+            return None
+        return spec.label, spec.approx_download_gb
+
+    def summary_model_migration(self):
+        """(removed model name, label of the model now used) when this
+        session's settings named a summary model that has since been removed
+        from the catalog and the user hasn't picked another one yet; else
+        None. TaskTab turns it into an info note in its warning banner."""
+        if not self._retired_summary_model:
+            return None
+        current = summarize.MODEL_CATALOG[summarize.resolve_model_key(self.summary_model_combo.currentData())]
+        return self._retired_summary_model, current.label
+
+    def _update_summary_model_tooltip(self, *_args):
+        """Mirrors the currently selected item's own ToolTipRole text onto
+        the combo box widget itself, so hovering the *closed* box (its
+        label may be elided -- see summary_model_combo's minimumContentsLength
+        cap above) still surfaces the full description, not just while the
+        dropdown list itself is open."""
+        idx = self.summary_model_combo.currentIndex()
+        tip = self.summary_model_combo.itemData(idx, Qt.ItemDataRole.ToolTipRole) if idx >= 0 else ""
+        self.summary_model_combo.setToolTip(tip or "")
+
+    def _update_summary_template_tooltip(self, *_args):
+        """Same reasoning as _update_summary_model_tooltip above -- reads
+        the item's own ToolTipRole (the full, un-elided label,
+        set by _reload_template_combo()), not combo.currentText() --
+        currentText() now returns the possibly hand-elided *display* string
+        (see _elide_combo_item_text()), which would otherwise just mirror
+        the truncated text back as its own tooltip."""
+        idx = self.summary_template_combo.currentIndex()
+        tip = self.summary_template_combo.itemData(idx, Qt.ItemDataRole.ToolTipRole) if idx >= 0 else ""
+        self.summary_template_combo.setToolTip(tip or "")
+
+    def _set_device(self, device, persist=True):
+        self.device_seg.setCurrent(device)
+        if persist:
+            self._persist()
+        self.paramsChanged.emit()
+
+    def _on_summary_toggle(self, checked):
+        self.summary_model_combo.setEnabled(checked)
+        self._on_param_change()
+
+    def _reload_preset_combo(self, select_key=None):
+        """(Re)populates preset_combo from glossaries.list_glossaries() plus
+        a trailing "None" item (userData "none") -- same
+        repopulate-without-triggering-_on_param_change pattern as
+        _reload_template_combo, kept as a separate method because
+        terminology presets and summary templates are unrelated lists with
+        unrelated fallback keys."""
+        combo = self.preset_combo
+        current = select_key if select_key is not None else (combo.currentData() or "none")
+        combo.blockSignals(True)
+        combo.clear()
+        for info in glossaries.list_glossaries():
+            combo.addItem(info.name, userData=info.id)
+        combo.addItem(self.tr("None"), userData="none")
+        idx = combo.findData(current)
+        combo.setCurrentIndex(idx if idx >= 0 else combo.count() - 1)
+        combo.blockSignals(False)
+
+    def _reload_glossary_list(self, select_id=None):
+        lst = self.glossary_list
+        current = select_id if select_id is not None else self._current_glossary_id()
+        lst.blockSignals(True)
+        lst.clear()
+        for info in glossaries.list_glossaries():
+            item = QListWidgetItem(info.name)
+            item.setData(Qt.ItemDataRole.UserRole, info.id)
+            lst.addItem(item)
+        lst.blockSignals(False)
+        row_to_select = -1
+        if current:
+            for i in range(lst.count()):
+                if lst.item(i).data(Qt.ItemDataRole.UserRole) == current:
+                    row_to_select = i
+                    break
+        lst.setCurrentRow(row_to_select)
+        self._update_glossary_buttons_enabled()
+
+    def _current_glossary_id(self):
+        item = self.glossary_list.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _update_glossary_buttons_enabled(self):
+        enabled = self._current_glossary_id() is not None
+        self.edit_glossary_btn.setEnabled(enabled)
+        self.delete_glossary_btn.setEnabled(enabled)
+
+    def _on_glossary_selection_changed(self, _row):
+        self._update_glossary_buttons_enabled()
+
+    def _on_new_glossary_clicked(self):
+        dialog = GlossaryEditDialog(None, "", "", self.dark, parent=self)
+        if dialog.exec():
+            self._reload_preset_combo(select_key=dialog.saved_info.id)
+            self._reload_glossary_list(select_id=dialog.saved_info.id)
+            self._on_param_change()
+
+    def _on_edit_glossary_clicked(self):
+        preset_id = self._current_glossary_id()
+        if not preset_id:
+            return
+        current_item = self.glossary_list.currentItem()
+        current_text = glossaries.get_glossary_text(preset_id) or ""
+        dialog = GlossaryEditDialog(preset_id, current_item.text(), current_text, self.dark, parent=self)
+        if dialog.exec():
+            self._reload_preset_combo(select_key=self.preset_combo.currentData())
+            self._reload_glossary_list(select_id=dialog.saved_info.id)
+            self._on_param_change()
+
+    def _on_delete_glossary_clicked(self):
+        preset_id = self._current_glossary_id()
+        if not preset_id:
+            return
+        name = self.glossary_list.currentItem().text()
+        reply = QMessageBox.question(
+            self, self.tr("Delete terminology preset"),
+            self.tr('Delete "{name}"? This can\'t be undone.').format(name=name),
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        was_current = self.preset_combo.currentData() == preset_id
+        glossaries.delete_glossary(preset_id)
+        self._reload_glossary_list()
+        self._reload_preset_combo(select_key="none" if was_current else None)
+        self._on_param_change()
+
+    # ---------------------------------------------------------- voice profiles (B2)
+
+    def _reload_profiles_list(self, select_id=None):
+        """Same reload/reselect pattern as _reload_glossary_list() above --
+        called on initial build and after Rename/Delete, so the list
+        always reflects what's actually on disk in
+        speaker_profiles.SPEAKER_PROFILES_DIR."""
+        lst = self.profiles_list
+        current = select_id if select_id is not None else self._current_profile_id()
+        lst.blockSignals(True)
+        lst.clear()
+        for info in speaker_profiles.list_profiles():
+            created_date = info.created.split("T")[0] if info.created else "?"
+            item = QListWidgetItem(self.tr("{name}  ·  saved {date}").format(name=info.name, date=created_date))
+            item.setData(Qt.ItemDataRole.UserRole, info.id)
+            lst.addItem(item)
+        lst.blockSignals(False)
+        row_to_select = -1
+        if current:
+            for i in range(lst.count()):
+                if lst.item(i).data(Qt.ItemDataRole.UserRole) == current:
+                    row_to_select = i
+                    break
+        lst.setCurrentRow(row_to_select)
+        self._update_profile_buttons_enabled()
+
+    def _current_profile_id(self):
+        item = self.profiles_list.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _update_profile_buttons_enabled(self):
+        enabled = self._current_profile_id() is not None
+        self.rename_profile_btn.setEnabled(enabled)
+        self.delete_profile_btn.setEnabled(enabled)
+
+    def _on_profile_selection_changed(self, _row):
+        self._update_profile_buttons_enabled()
+
+    def _on_rename_profile_clicked(self):
+        profile_id = self._current_profile_id()
+        if not profile_id:
+            return
+        current = next((p for p in speaker_profiles.list_profiles() if p.id == profile_id), None)
+        if current is None:
+            self._reload_profiles_list()
+            return
+        new_name, ok = QInputDialog.getText(self, self.tr("Rename voice profile"), self.tr("Name"), text=current.name)
+        if not ok:
+            return
+        try:
+            renamed = speaker_profiles.rename_profile(profile_id, new_name)
+        except speaker_profiles.SpeakerProfileError as e:
+            QMessageBox.warning(self, self.tr("Couldn't rename profile"), str(e))
+            return
+        self._reload_profiles_list(select_id=renamed.id)
+
+    def _on_delete_profile_clicked(self):
+        profile_id = self._current_profile_id()
+        if not profile_id:
+            return
+        item = self.profiles_list.currentItem()
+        name = item.text().split("  ·  ")[0] if item else profile_id
+        reply = QMessageBox.question(
+            self, self.tr("Delete voice profile"),
+            self.tr(
+                'Delete the saved voice profile "{name}"? This can\'t be undone -- the app will no '
+                'longer suggest this name for that voice in future recordings.').format(name=name),
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        # Also strips this voice from the _speakers.json sidecar(s) the
+        # profile was saved from (2026-11-05). The returned list of sidecars
+        # that could not be cleaned (locked/unreadable) is not shown yet --
+        # that needs a new translated message; open item in
+        # SECURITY-TRUST-BOUNDARY.md §5.
+        speaker_profiles.delete_profile(profile_id)
+        self._reload_profiles_list()
+
+    # ---------------------------------------------------------- custom PII patterns (C2)
+
+    def _reload_pii_patterns_list(self, select_id=None):
+        """Same reload/reselect pattern as _reload_glossary_list() above --
+        rebuilds pii_patterns_list from pii_patterns.list_patterns() and
+        restores the previous selection (or `select_id`) by id if it still
+        exists."""
+        lst = self.pii_patterns_list
+        current = select_id if select_id is not None else self._current_pii_pattern_id()
+        lst.blockSignals(True)
+        lst.clear()
+        for info in pii_patterns.list_patterns():
+            item = QListWidgetItem(info.label)
+            item.setData(Qt.ItemDataRole.UserRole, info.id)
+            lst.addItem(item)
+        lst.blockSignals(False)
+        row_to_select = -1
+        if current:
+            for i in range(lst.count()):
+                if lst.item(i).data(Qt.ItemDataRole.UserRole) == current:
+                    row_to_select = i
+                    break
+        lst.setCurrentRow(row_to_select)
+        self._update_pii_pattern_buttons_enabled()
+
+    def _current_pii_pattern_id(self):
+        item = self.pii_patterns_list.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _update_pii_pattern_buttons_enabled(self):
+        enabled = self._current_pii_pattern_id() is not None
+        self.edit_pii_pattern_btn.setEnabled(enabled)
+        self.delete_pii_pattern_btn.setEnabled(enabled)
+
+    def _on_pii_pattern_selection_changed(self, _row):
+        self._update_pii_pattern_buttons_enabled()
+
+    def _on_new_pii_pattern_clicked(self):
+        dialog = PIIPatternEditDialog(None, "", "", self.dark, parent=self)
+        if dialog.exec():
+            self._reload_pii_patterns_list(select_id=dialog.saved_info.id)
+
+    def _on_edit_pii_pattern_clicked(self):
+        pattern_id = self._current_pii_pattern_id()
+        if not pattern_id:
+            return
+        current_item = self.pii_patterns_list.currentItem()
+        current = next((p for p in pii_patterns.list_patterns() if p.id == pattern_id), None)
+        current_pattern = current.pattern if current else ""
+        dialog = PIIPatternEditDialog(pattern_id, current_item.text(), current_pattern, self.dark, parent=self)
+        if dialog.exec():
+            self._reload_pii_patterns_list(select_id=dialog.saved_info.id)
+
+    def _on_delete_pii_pattern_clicked(self):
+        pattern_id = self._current_pii_pattern_id()
+        if not pattern_id:
+            return
+        name = self.pii_patterns_list.currentItem().text()
+        reply = QMessageBox.question(
+            self, self.tr("Delete PII pattern"),
+            self.tr('Delete "{name}"? This can\'t be undone.').format(name=name),
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        pii_patterns.delete_pattern(pattern_id)
+        self._reload_pii_patterns_list()
+
+    def _reload_template_combo(self, select_key=None):
+        """(Re)populates summary_template_combo from summarize.list_templates()
+        -- called on initial build, after settings load, and after a new
+        template is added, so the combo always reflects what's actually on
+        disk (builtin + %APPDATA%\\Scribby\\summary_templates\\) instead of
+        drifting from it. blockSignals so a repopulate never fires
+        _on_param_change on its own -- only an actual user selection should."""
+        combo = self.summary_template_combo
+        current = select_key if select_key is not None else combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        for info in summarize.list_templates():
+            # info.label is derived from a user-chosen filename for
+            # non-builtin templates ("Add template...", see
+            # summarize.add_user_template()/_prettify_template_name()) --
+            # unlike this app's other combo sources (MODEL_CATALOG's
+            # hardcoded labels, glossaries/pii_patterns' own already-plain
+            # QListWidget rendering), this is the one combo-item label in
+            # this file whose text a user actually controls end to end. Two
+            # defensive passes before it reaches any widget, matching this
+            # codebase's existing discipline elsewhere (SECURITY-TRUST-
+            # BOUNDARY.md's strip_bidi_controls() scope decision documented
+            # for transcript export/display, and wrap_tooltip()'s own
+            # html.escape() below): strip_bidi_controls()
+            # so a filename crafted with Trojan-Source-class bidi-override
+            # characters can't spoof the displayed label/tooltip text, and
+            # routing the tooltip (but not the plain combo-item label, which
+            # QComboBox never interprets as rich text) through wrap_tooltip()
+            # so a filename containing "<...>"-shaped text can't be
+            # misinterpreted by QToolTip's own rich-text auto-detection --
+            # see wrap_tooltip()'s escape() call. Impact was already bounded
+            # to a cosmetic display glitch even unfixed (tooltips aren't
+            # clickable, so this was never an <a href> navigation risk the
+            # way the 2026-09-05 QLabel finding was) -- fixed anyway for
+            # consistency with this codebase's established handling of any
+            # user-controlled text that reaches a rendering surface.
+            label = strip_bidi_controls(info.label)
+            combo.addItem(_elide_combo_item_text(combo, label), userData=info.key)
+            combo.setItemData(combo.count() - 1, wrap_tooltip(label), Qt.ItemDataRole.ToolTipRole)
+        idx = combo.findData(current) if current else -1
+        combo.setCurrentIndex(idx if idx >= 0 else 0)
+        combo.blockSignals(False)
+        # blockSignals() above means currentIndexChanged never fires here,
+        # even across a real selection change -- update the tooltip
+        # explicitly so it can't go stale after a reload, the same reason
+        # _load_from_settings/_on_add_template_clicked don't need their own
+        # separate call.
+        self._update_summary_template_tooltip()
+
+    def _on_add_template_clicked(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, self.tr("Add summary template"), "", self.tr("Markdown files (*.md)"))
+        if not path:
+            return
+        try:
+            info = summarize.add_user_template(path)
+        except summarize.TemplateError as e:
+            QMessageBox.warning(self, self.tr("Add template"), str(e))
+            return
+        self._reload_template_combo(select_key=info.key)
+        self._on_param_change()
+
+    def _on_export_template_clicked(self):
+        key = self.summary_template_combo.currentData()
+        if not key:
+            return
+        try:
+            content = summarize.read_template_file(key)
+        except summarize.TemplateError as e:
+            QMessageBox.warning(self, self.tr("Export template"), str(e))
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, self.tr("Export summary template"), f"{key}.md", self.tr("Markdown files (*.md)"))
+        if not path:
+            return
+        if not path.lower().endswith(".md"):
+            path += ".md"
+        try:
+            Path(path).write_text(content, encoding="utf-8")
+        except OSError as e:
+            QMessageBox.warning(self, self.tr("Export template"), self.tr("Couldn't save '{path}': {error}").format(path=path, error=e))
+
+    def _on_ui_language_change(self, _index):
+        locale = self.ui_lang_combo.currentData() or i18n.DEFAULT_UI_LOCALE
+        self.settings["ui_language"] = locale
+        self._apply_auto_language()
+        self._persist()
+        self.uiLanguageChanged.emit(locale)
+
+    def _on_theme_toggle(self, dark):
+        self.settings["theme"] = "dark" if dark else "light"
+        self._persist()
+        self.themeToggled.emit(dark)
+
+    def apply_recommended(self):
+        if not self.system:
+            return
+        rec = params.recommend_settings(self.system)
+        self.model_slider.set_by_value(rec["model"])
+        self.compute_slider.set_by_value(rec["compute_type"])
+        beam = rec["beam_size"]
+        self.beam_slider.set_by_value(beam if beam in params.BEAM_SIZES else params.BEAM_SIZES[0])
+        self._set_device(rec["device"])
+        self._persist()
+        self.paramsChanged.emit()
+
+    # -------------------------------------------------------------- system scan
+
+    def start_system_scan(self, first_run=False):
+        gpu_lbl, gpu_val = self.sys_rows["gpu"]
+        gpu_val.setText(self.tr("Scanning (first run, ~10s)…") if first_run else self.tr("Scanning…"))
+        self.hdr_system.link.setEnabled(False)
+        worker = SystemScanWorker()
+        worker.done.connect(lambda result: self._on_scan_done(result, first_run, worker))
+        # Released on its own QThread.finished, not in _on_scan_done: done
+        # is emitted from inside run(), so the thread is still running when
+        # that handler executes (dropping the last reference there destroys
+        # a running QThread -- same rule as TaskTab._release_finished_thread).
+        worker.finished.connect(lambda: self._release_finished_worker(worker))
+        self._workers.append(worker)
+        worker.start()
+
+    def _release_finished_worker(self, worker):
+        worker.wait()
+        # The lambdas connected above capture `worker` itself, so the
+        # connections would keep the finished QThread alive forever after
+        # it leaves self._workers -- disconnecting is what actually frees it.
+        worker.done.disconnect()
+        worker.finished.disconnect()
+        if worker in self._workers:
+            self._workers.remove(worker)
+
+    def _on_scan_done(self, result, first_run, worker):
+        self.hdr_system.link.setEnabled(True)
+        self.system = result
+        self._render_system(result)
+        if first_run:
+            self.apply_recommended()
+        # A new scan (first run, Rescan, a GPU change) may change which
+        # summary model is recommended -- followed only while automatic.
+        self._apply_auto_summary_model()
+        self.settings["first_run_done"] = True
+        self._persist()
+        self.paramsChanged.emit()
+
+    def _render_system(self, s):
+        s = s or {}
+        if s.get("error"):
+            self.sys_rows["gpu"][1].setText(self.tr("Error: {error}").format(error=s['error']))
+            for key in ("ram", "cpu", "torch"):
+                self.sys_rows[key][1].setText("—")
+            return
+
+        if s.get("cuda_available"):
+            gpu_text = f"{s.get('gpu_name', '?')} · {i18n.format_decimal(s.get('vram_gb', '?'))} GB"
+        elif s.get("gpu_name"):
+            gpu_text = self.tr("{gpu} · CUDA not working").format(gpu=s['gpu_name'])
+        else:
+            gpu_text = self.tr("No CUDA detected")
+        self.sys_rows["gpu"][1].setText(gpu_text)
+        self.sys_rows["ram"][1].setText(
+            self.tr("{gb} GB").format(gb=i18n.format_decimal(s['ram_gb'])) if s.get("ram_gb") else "—")
+        self.sys_rows["cpu"][1].setText(self.tr("{n} threads").format(n=s['cpu_count']) if s.get("cpu_count") else "—")
+        self.sys_rows["torch"][1].setText(s.get("torch_version") or "—")
+
+        cuda_ok = bool(s.get("cuda_available"))
+        self.device_seg.setKeyEnabled("cuda", cuda_ok)
+        self.device_seg.setKeyToolTip("cuda", "" if cuda_ok else self.tr("CUDA not detected"))
+        if not cuda_ok and self.device_seg.currentKey() == "cuda":
+            # Also reset --compute-type off any float16 variant here, not
+            # just the device: float16/int8_float16 is a hard CPU error in
+            # transcribe_with_speakers.py's own validation (ctranslate2 has
+            # no CPU float16 path). Without this, a returning user whose
+            # saved settings.json still says device=cuda/compute_type=
+            # int8_float16 (the same profile copied to a GPU-less machine,
+            # or a GPU/driver that stopped working) would land on a
+            # self-inflicted critical (⛔) TaskTab warning the instant
+            # Settings opens -- from a combination this self-correction
+            # produced, not one the user actually chose. Confirmed via a
+            # real no-GPU construction (local-ai-app-performance-engineer,
+            # 2026-09-17 CPU audit); recommend_settings()'s own no-CUDA
+            # branch already picks "int8" for exactly this reason on a true
+            # first run -- this mirrors that choice for the returning-user
+            # self-correction path.
+            self._set_device("cpu", persist=False)
+            if self.compute_slider.display_values[self.compute_slider.index()] in ("float16", "int8_float16"):
+                self.compute_slider.set_by_value("int8")
+            self._persist()
+            self.paramsChanged.emit()
+
+    # -------------------------------------------------------------- theme
+
+    def apply_theme(self, dark):
+        self.dark = dark
+        tok = th.tokens(dark)
+        self.setStyleSheet(f"background-color: {tok['bg']}; color: {tok['fg']};")
+        self.title_lbl.setStyleSheet(f"color: {tok['fg']};")
+
+        self.settings_seg.apply_theme(tok)
+        for header in (self.hdr_recognition, self.hdr_appearance, self.hdr_system, self.hdr_summary,
+                       self.hdr_glossaries, self.hdr_speaker_id, self.hdr_pii):
+            header.apply_theme(tok)
+        for slider in (self.model_slider, self.compute_slider, self.beam_slider):
+            slider.apply_theme(tok)
+        for d in self._rec_dividers + self._sys_dividers:
+            d.setStyleSheet(f"background-color: {tok['sep']}; border: none;")
+        for card in (self.recognition_card, self.params_card, self.appearance_card, self.system_card,
+                     self.summary_card, self.glossaries_card, self.speaker_id_card, self.pii_card):
+            card.apply_theme(tok)
+
+        for row in (self.lang_combo.parent(), self.second_lang_combo.parent(), self.translate_switch.parent(), self.preset_combo.parent(),
+                    self.device_seg.parent(), self.vad_switch.parent(), self.theme_toggle.parent(),
+                    self.ui_lang_combo.parent(),
+                    self.summary_switch.parent(), self.summary_model_combo.parent(),
+                    self.summary_template_combo.parent(), self.speaker_id_switch.parent(),
+                    self.pii_masking_switch.parent()):
+            row._label.setStyleSheet(f"color: {tok['fg']}; font-size: 13px; border: none; background: transparent;")
+            if hasattr(row, "_sub_label"):
+                row._sub_label.setStyleSheet(f"color: {tok['fg2']}; font-size: 11.5px; border: none; background: transparent;")
+            if getattr(row, "_help_icon", None):
+                row._help_icon.apply_theme(tok)
+
+        for combo in (self.lang_combo, self.second_lang_combo, self.preset_combo, self.summary_model_combo, self.summary_template_combo,
+                      self.ui_lang_combo):
+            combo.setStyleSheet(_combo_style(tok))
+        self.device_seg.apply_theme(tok)
+        self.vad_switch.apply_theme(tok)
+        self.translate_switch.apply_theme(tok)
+        self.theme_toggle.apply_theme(tok, dark)
+        self.summary_switch.apply_theme(tok)
+        self.speaker_id_switch.apply_theme(tok)
+        self.pii_masking_switch.apply_theme(tok)
+
+        for lst in (self.glossary_list, self.profiles_list, self.pii_patterns_list):
+            lst.setStyleSheet(f"""
+                QListWidget {{
+                    background: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']};
+                    border-radius: 6px; font-size: 12.5px;
+                }}
+                QListWidget::item {{ padding: 5px 8px; }}
+                QListWidget::item:selected {{ background: {tok['btnHi']}; color: {tok['fg']}; }}
+            """)
+        for lbl in (self.profiles_hint_lbl, self.pii_patterns_hint_lbl):
+            lbl.setStyleSheet(f"color: {tok['fg2']}; font-size: 11.5px; border: none; background: transparent;")
+        for btn in (self.add_template_btn, self.export_template_btn, self.security_updates_btn,
+                    self.new_glossary_btn, self.edit_glossary_btn, self.delete_glossary_btn,
+                    self.rename_profile_btn, self.delete_profile_btn,
+                    self.new_pii_pattern_btn, self.edit_pii_pattern_btn, self.delete_pii_pattern_btn):
+            btn.setStyleSheet(
+                f"QPushButton {{ background: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']}; "
+                f"border-radius: 6px; padding: 4px 10px; font-size: 12px; }}"
+                f"QPushButton:hover {{ background: {tok['btnHi']}; }}"
+                f"QPushButton:disabled {{ color: {tok['dis']}; }}"
+            )
+
+        for key in self.sys_rows:
+            k_lbl, v_lbl = self.sys_rows[key]
+            k_lbl.setStyleSheet(f"color: {tok['fg4']}; font-size: 12.5px; border: none; background: transparent;")
+            v_lbl.setStyleSheet(f"color: {tok['fg']}; font-size: 12.5px; border: none; background: transparent;")
+
+        self.reset_link.apply_theme(tok)
+
+    # -------------------------------------------------------------- UI language
+
+    def retranslate_ui(self):
+        """Re-runs every setText(self.tr(...))/setToolTip(self.tr(...)) call
+        this tab made at build time, against whatever translator is now
+        installed -- see i18n.py's module docstring for why this can't
+        happen automatically. Covers this module's own static chrome
+        (section headers, row labels/help text, dialog-trigger buttons,
+        System's dynamic value labels get re-rendered via their normal
+        _render_system()/start_system_scan() calls, not here) -- it does
+        NOT retranslate GlossaryEditDialog/PIIPatternEditDialog (transient,
+        built fresh on every "New…"/"Edit…" click, so they already pick up
+        the current locale at construction time with no separate step
+        needed)."""
+        self._help_texts = self._build_help_text()
+        self.title_lbl.setText(self.tr("Settings"))
+        for key, text in (
+            ("recognition", self.tr("Recognition")), ("privacy", self.tr("Privacy")),
+            ("summarization", self.tr("Summarization")), ("general", self.tr("General")),
+        ):
+            if key in self.settings_seg._buttons:
+                self.settings_seg._buttons[key].setText(text)
+        self.hdr_recognition.title.setText(self.tr("Recognition").upper())
+        self.model_slider.label.setText(self.tr("Model"))
+        self.model_slider.help_icon.setToolTip(self._help_texts["model"])
+        self.compute_slider.label.setText(self.tr("Precision"))
+        self.compute_slider.help_icon.setToolTip(self._help_texts["precision"])
+        self.beam_slider.label.setText(self.tr("Beam size"))
+        self.beam_slider.help_icon.setToolTip(self._help_texts["beam_size"])
+
+        self.language_row._label.setText(self.tr("Language"))
+        self.language_row._help_icon.setToolTip(self._help_texts["language"])
+        self.second_language_row._label.setText(self.tr("Second language"))
+        self.second_language_row._help_icon.setToolTip(self._help_texts["second_language"])
+        self._populate_language_combos()
+        self._apply_bilingual_tooltips()
+        self.translate_row._label.setText(self.tr("Translate to English"))
+        self.translate_row._sub_label.setText(self.tr("Output text in English instead of the spoken language"))
+        self.translate_row._help_icon.setToolTip(self._help_texts["translate"])
+        self.terms_row._label.setText(self.tr("Terms glossary"))
+        self.terms_row._help_icon.setToolTip(self._help_texts["terms"])
+        self.device_row._label.setText(self.tr("Device"))
+        self.device_row._help_icon.setToolTip(self._help_texts["device"])
+        self.device_seg.setKeyToolTip("cuda", "" if self.device_seg._buttons["cuda"].isEnabled() else self.tr("CUDA not detected"))
+        self.vad_row._label.setText(self.tr("VAD filter"))
+        self.vad_row._sub_label.setText(self.tr("Skip stretches without speech"))
+        self.vad_row._help_icon.setToolTip(self._help_texts["vad"])
+        self.reset_link.setText(self.tr("Reset to recommended"))
+
+        self.hdr_glossaries.title.setText(self.tr("Terminology presets").upper())
+        self.new_glossary_btn.setText(self.tr("New…"))
+        self.edit_glossary_btn.setText(self.tr("Edit…"))
+        self.delete_glossary_btn.setText(self.tr("Delete"))
+        self._reload_preset_combo(select_key=self.preset_combo.currentData())
+
+        self.hdr_speaker_id.title.setText(self.tr("Voice identification").upper())
+        self.speaker_id_row._label.setText(self.tr("Recognize speakers across recordings"))
+        self.speaker_id_row._sub_label.setText(self.tr("Saves a voice profile for everyone in the recording, not just you"))
+        self.speaker_id_row._help_icon.setToolTip(self._help_texts["speaker_id"])
+        self.profiles_hint_lbl.setText(self.tr(
+            "Saved voice profiles. These identify real people. Deleting a "
+            "profile also removes that voice from the _speakers.json file it "
+            "was saved from (if Scribby recorded that file). Other "
+            "_speakers.json files next to your transcripts keep every "
+            "speaker's voice until you delete them -- turning this feature "
+            "off doesn't delete them."))
+        self.rename_profile_btn.setText(self.tr("Rename…"))
+        self.delete_profile_btn.setText(self.tr("Delete"))
+        self._reload_profiles_list()
+
+        self.hdr_pii.title.setText(self.tr("PII masking").upper())
+        self.pii_masking_row._label.setText(self.tr("Mask PII in redacted export"))
+        self.pii_masking_row._sub_label.setText(self.tr("Phone/email/card/ID numbers -- built-in patterns plus your own"))
+        self.pii_masking_row._help_icon.setToolTip(self._help_texts["pii_masking"])
+        self.pii_patterns_hint_lbl.setText(self.tr(
+            "Custom patterns (e.g. case numbers, patient IDs) applied in "
+            "addition to the built-in detectors above."))
+        self.new_pii_pattern_btn.setText(self.tr("New…"))
+        self.edit_pii_pattern_btn.setText(self.tr("Edit…"))
+        self.delete_pii_pattern_btn.setText(self.tr("Delete"))
+
+        self.hdr_summary.title.setText(self.tr("Summarization").upper())
+        self.summary_row._label.setText(self.tr("Generate summary"))
+        self.summary_row._sub_label.setText(self.tr("Local LLM, runs after transcription"))
+        self.summary_row._help_icon.setToolTip(self._help_texts["generate_summary"])
+        self.summary_model_row._label.setText(self.tr("Summary model"))
+        self.summary_model_row._help_icon.setToolTip(self._help_texts["summary_model"])
+        self._update_summary_model_hint()
+        self.summary_template_row._label.setText(self.tr("Summary template"))
+        self.summary_template_row._help_icon.setToolTip(self._help_texts["summary_template"])
+        self.add_template_btn.setText(self.tr("Add template…"))
+        self.export_template_btn.setText(self.tr("Export"))
+
+        self.hdr_appearance.title.setText(self.tr("Appearance").upper())
+        self.appearance_row._label.setText(self.tr("Appearance"))
+        self.ui_language_row._label.setText(self.tr("Interface language"))
+
+        self.hdr_system.title.setText(self.tr("System").upper())
+        self.hdr_system.link.setText(self.tr("Rescan"))
+        self._sys_row_labels = {"gpu": self.tr("GPU"), "ram": self.tr("RAM"), "cpu": self.tr("CPU"), "torch": "torch"}
+        for key, (k_lbl, _v_lbl) in self.sys_rows.items():
+            k_lbl.setText(self._sys_row_labels[key])
+        self._render_system(self.system)
+        self.security_updates_btn.setText(self.tr("Security & Updates…"))

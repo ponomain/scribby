@@ -1,0 +1,369 @@
+# Scribby
+
+Scribby is a local transcriber for audio and video recordings, with speaker
+identification (diarization). It runs speech recognition and speaker detection
+on your own NVIDIA GPU, with a desktop GUI and a command-line engine. Your
+audio and transcripts are not sent anywhere.
+
+> **Status: v0.1.0, the first public release. Expect rough edges.** It is
+> developed and tested on one machine (see [Requirements](#requirements)).
+> The command-line flags and the `_result.json` format may change before 1.0.
+
+## What it does
+
+- **Transcription** with [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
+  (Whisper models `tiny` to `large-v3`), with an optional terminology hint
+  ("glossary preset") to help with names and jargon.
+- **Speaker identification** with [pyannote.audio](https://github.com/pyannote/pyannote-audio)
+  (`speaker-diarization-community-1`). Speakers can be renamed afterwards.
+  Recordings with exactly one speaker skip this step entirely.
+- **Batch queue** in the GUI: drop several files in, get one set of results per file.
+- **Live mode**: transcribes the default microphone as you speak, then
+  processes the finished recording. Read the [Live mode warning](#live-mode-warning) first.
+- **Optional local summaries** (GUI only, off by default) with a small LLM run
+  through llama.cpp. Summary structure comes from an editable Markdown template.
+- **Exports:** TXT, SRT, VTT, DOCX and PDF.
+- **Second-language mode:** for recordings that mix two spoken languages
+  (for example Russian with English terms).
+- **Optional extras, off by default:** recognising the same speaker across
+  recordings (stores voice-embedding data locally; this is biometric data, so it
+  is opt-in) and regex-based redaction of phone numbers, e-mails and similar
+  patterns into a separate `.redacted.txt` file (a first pass, not a guarantee).
+- **Security check** (Settings, General, "Security and Updates"): audits the
+  installed Python packages and the local setup. It has an Offline mode toggle.
+- **9 interface languages:** English, Russian (Русский), Simplified Chinese
+  (简体中文), Hindi (हिन्दी), Spanish (Español), French (Français), Arabic
+  (العربية, right-to-left), Brazilian Portuguese (Português (Brasil)) and
+  German (Deutsch). All translations are machine-written and have not been
+  reviewed by native speakers. The spoken language you transcribe is a separate setting.
+
+## Privacy model
+
+- **Audio and transcripts never leave your machine.** There is no cloud
+  transcription and no telemetry. pyannote.audio's own usage metrics are on by
+  default upstream; Scribby forces them off, in the engine and in every process
+  the GUI starts.
+- The network is used only for these things:
+
+| What | Where | When |
+|---|---|---|
+| Model downloads (Whisper, pyannote pipeline, summary models) | `huggingface.co` | First use of each model; later runs use the local cache |
+| Hugging Face token, access and model-hash checks | `huggingface.co` | Diarizing runs, model loads (a hash that was already verified is not re-checked online), and the security check |
+| Security check: dependency audit (`pip-audit` via `osv.dev`), outdated-package check (PyPI), FFmpeg CVE candidates (NVD, sends only the FFmpeg version) | `osv.dev`, `pypi.org`, `services.nvd.nist.gov` | Only when you run the check. **Offline mode** (Security and Updates dialog, or `security_check.py --offline`, or `SCRIBBY_OFFLINE=1`) turns all of these off |
+| Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (PyTorch), `github.com` (the llama-cpp-python wheel) | Installation (`setup.ps1`) and the "update/fix" buttons in the security check, after confirmation |
+
+- Your Hugging Face token is sent only to Hugging Face for the gated
+  pyannote pipeline. The Whisper and summary models are public and are
+  downloaded without a token.
+- Downloaded model files are pinned to specific revisions and their SHA256
+  is verified against what Hugging Face reports.
+- Settings, glossaries and similar data live in `%APPDATA%\Scribby`. Models
+  are cached in the standard Hugging Face cache (`~\.cache\huggingface` unless
+  you changed `HF_HOME`). Transcripts are written next to the input file
+  unless you pick a "Save to" folder.
+
+## Requirements
+
+| | |
+|---|---|
+| OS | Windows 11. Other systems are not supported. |
+| GPU | NVIDIA GPU with a driver that supports CUDA 13 (the PyTorch build is `cu130`); `setup.ps1` warns if the driver is older than 580. **Tested only on an RTX 5070 Ti Laptop GPU, 12 GB (Blackwell, sm_120).** Other GPUs are untested **[unverified]**. |
+| CPU-only | The engine has `--device cpu` and is documented as slow; CPU-only operation has **not** been tested, and neither has the GUI without a GPU **[unverified]**. |
+| Python | **3.12 (64-bit) only.** `setup.ps1` stops on any other version, because the pinned packages were verified on 3.12 only. Developed and verified on CPython 3.12.0; a later 3.12.x patch release is expected to work but was not verified. |
+| Disk | About 7.5 GB for the two Python environments (measured on the development machine: about 5.6 GB engine + 1.8 GB GUI, the GUI figure including about 586 MB of NVIDIA cuBLAS libraries for summaries), plus models. `setup.ps1` checks for about 13 GB of free space (10 GB engine + 3 GB GUI, includes download scratch space). Measured model sizes in the Hugging Face cache: Whisper `large-v3` about 2.9 GB, `medium` about 1.5 GB, `small` about 0.5 GB; the diarization pipeline is small (tens of MB); summary models are listed below. |
+| Network | Needed for installation and for the first download of each model (see [Privacy model](#privacy-model)). |
+
+Why two environments: the engine runs in its own process using `venv312`, and
+the GUI runs in `venv_gui`. The code looks for exactly these folder names next
+to the source, so the setup script creates both there. The GUI environment
+contains no PyTorch; transcription and diarization run only in `venv312`, and
+only summaries run in `venv_gui`.
+
+## Installation
+
+Source release, no prebuilt binary. From PowerShell, in the folder you cloned
+or unpacked:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+```
+
+What `setup.ps1` does (its header comment is the reference; read the script
+before running it):
+
+- It runs as a normal user, needs no administrator rights, and does not change
+  the PowerShell execution policy, the registry or `PATH`. It only creates
+  files inside the project folder, plus a log in `%TEMP%`.
+- It finds Python 3.12 through the `py` launcher (or the interpreter given with
+  `-PythonExe`), creates `venv312` and `venv_gui` next to the script, and
+  installs the exact pins from `requirements-engine.txt` and
+  `requirements-gui.txt`. PyTorch (CUDA 13.0 build, a download of about 2 GB)
+  comes from `download.pytorch.org`; other packages come from PyPI.
+- The summarization step is separate and optional: the llama-cpp-python CUDA
+  wheel (about 220 MB, from the official GitHub release, SHA256-checked by pip)
+  and NVIDIA's cuBLAS 13 libraries (the PyPI packages `nvidia-cublas==13.2.2.2`
+  and `nvidia-cuda-nvrtc==13.2.86`, about 430 MB to download and about 586 MB
+  on disk, under NVIDIA's proprietary licence; see [NOTICE.md](NOTICE.md)). With
+  these packages the CUDA Toolkit is not needed for summaries. If that step
+  fails, setup continues with a warning and only summaries are unavailable;
+  run `setup.ps1` again to retry.
+- It checks Windows, Python, the NVIDIA driver, free disk space and
+  connectivity first, and verifies the installs afterwards (`pip check`,
+  importing PyTorch, PySide6, `llama_cpp`, and the two cuBLAS DLLs).
+- Options: `-DryRun` (print the steps, change nothing), `-SkipEngine`,
+  `-SkipGui`, `-Recreate` (delete and rebuild the selected environments),
+  `-CreateShortcut` (Start menu and desktop shortcuts, off by default),
+  `-PythonExe`. Re-running it resumes where it stopped.
+- It does **not** download any model; each model is fetched the first time you
+  use it.
+
+Then do the [Hugging Face token setup](#hugging-face-token-for-diarization)
+if you want speaker labels.
+
+## Hugging Face token for diarization
+
+The speaker-detection model, `pyannote/speaker-diarization-community-1`, is
+**gated** on Hugging Face: you must accept its terms before it can be
+downloaded. Scribby never ships a token; every user supplies their own.
+
+1. Create a free account at <https://huggingface.co>.
+2. Open <https://huggingface.co/pyannote/speaker-diarization-community-1> and
+   accept the terms. The form asks for some details about you and your use
+   case; read it before submitting.
+3. Create an access token with the **Read** role at
+   <https://huggingface.co/settings/tokens>.
+4. Make the token available in one of two ways. Scribby reads the `HF_TOKEN`
+   environment variable first and, if it is not set, the standard Hugging Face
+   token file (`%HF_TOKEN_PATH%` if set, else `%HF_HOME%\token`, else
+   `~\.cache\huggingface\token`):
+
+```powershell
+# Option A: environment variable, permanent for new PowerShell windows
+setx HF_TOKEN "hf_your_token_here"
+
+# Option B: sign in once; stores the token in the standard Hugging Face token file
+venv312\Scripts\hf.exe auth login
+```
+
+Restart the GUI (and any open terminals) after `setx`. A value that does not
+look like a token (for example a file with spaces or binary content) is
+treated as "no token". You do not need a token
+for recordings with **exactly one speaker** (Speakers set to "Exact = 1" in the
+GUI, or `--speakers 1` on the command line): speaker identification is skipped
+and the transcript has no speaker labels.
+
+## Starting the GUI
+
+From the project folder:
+
+```powershell
+venv_gui\Scripts\pythonw.exe gui_pyside\main.py
+```
+
+(`pythonw.exe` starts it without a console window; use `python.exe` instead if
+you want to see error output.) For Start menu and desktop shortcuts, run
+`setup.ps1 -CreateShortcut` (safe to re-run; delete the two `Scribby.lnk`
+files to undo it). To make one by hand: right-click the desktop, New,
+Shortcut, and set the target to the full path of `venv_gui\Scripts\pythonw.exe`
+followed by the full path of `gui_pyside\main.py`; set "Start in" to the project
+folder. The icon is `assets\icon\scribby.ico`.
+
+Things worth knowing about the GUI defaults on a first run: the Whisper model
+is `medium`, and no terminology preset is selected. The spoken language is
+"automatic": it follows the interface language (for example a German
+interface starts with German speech; an interface language with no matching
+Whisper language falls back to English) and keeps following it if you change
+the interface language, until you pick a spoken language yourself in Settings,
+Parameters. Check it before your first run if your recordings are in another
+language. A `settings.json` saved by an earlier version keeps the values it
+already has (previously Russian and the `android` preset).
+
+## Command line
+
+`transcribe_with_speakers.py` is the engine and has its own CLI. Run it with
+the engine environment. `--help` is the reference for every flag:
+
+```powershell
+venv312\Scripts\python.exe transcribe_with_speakers.py --help
+```
+
+Examples:
+
+```powershell
+# Two or more speakers, speakers detected automatically, English speech
+venv312\Scripts\python.exe transcribe_with_speakers.py meeting.mp3 --language en
+
+# Exactly 3 speakers, a specific model, results into a chosen folder
+venv312\Scripts\python.exe transcribe_with_speakers.py interview.wav --speakers 3 --language en --model large-v3 --output-dir C:\transcripts
+
+# One speaker: no diarization, no Hugging Face token needed
+venv312\Scripts\python.exe transcribe_with_speakers.py lecture.mp4 --speakers 1 --language en
+```
+
+Notes:
+
+- The CLI defaults are `--model large-v3` and `--language ru`; these differ
+  from the GUI's first-run defaults. Pass `--language en` (or another code, or
+  `auto`) for non-Russian speech. No terminology preset is used unless you pass
+  `--prompt-preset`.
+- Results are written next to the input file unless `--output-dir` is given:
+  `<name>_transcript_speakers.txt`, `.srt`, `.vtt` and `<name>_result.json`.
+  DOCX and PDF export are GUI features.
+- `--detect-hardware` prints the detected GPU, VRAM and RAM as JSON without
+  transcribing anything.
+- `--live-session` is an internal mode used by the GUI's Live window; do not
+  call it directly.
+- Summaries are produced only from the GUI.
+
+### Launcher script
+
+`run_transcribe.ps1` is a small wrapper around the engine for quick runs and
+drag and drop. It passes only the file and, optionally, the number of speakers
+(it asks for it if you do not give one; Enter means automatic), so the language
+and model are the engine's defaults (`ru`, `large-v3`). When the run succeeds
+it opens `<name>_transcript_speakers.txt` in Notepad.
+
+```powershell
+powershell -File .\run_transcribe.ps1 C:\path\to\recording.mp3 2
+```
+
+No shortcut for it is shipped; if you create one whose target runs
+`powershell.exe -ExecutionPolicy Bypass -File <path>\run_transcribe.ps1`, a file
+dropped on it is passed as the first argument (per the script's own usage
+text; not re-tested for this README **[unverified]**). For `--language` and the other
+flags, call `transcribe_with_speakers.py` directly.
+
+## Supported input
+
+Audio: `.wav`, `.mp3`, `.m4a`, `.flac`, `.ogg`, `.aac`, `.wma`.
+Video containers: `.mp4`, `.mov`, `.mkv`, `.webm`, `.avi`, `.m4v`.
+
+Audio is decoded directly from the file; no separate extraction step and no
+system FFmpeg are needed. If a file has several audio tracks, Scribby always
+uses the **first** one (there is no track selection). A video without an audio
+track, or a file that decodes to no audio at all, stops with an explicit error.
+The file's extension is only a convenience filter in the GUI; the engine
+decides by the actual content and only accepts real audio/video containers.
+
+## Models and licences
+
+Scribby does not include any model. Each is downloaded from Hugging Face on
+first use. Licences below are as published on each model's Hugging Face page
+when this was written; check the model pages for the current terms.
+
+| Model | Used for | Licence | Notes |
+|---|---|---|---|
+| Whisper via faster-whisper (`Systran/faster-whisper-*`) | Speech recognition | MIT | Public, no token |
+| [`pyannote/speaker-diarization-community-1`](https://huggingface.co/pyannote/speaker-diarization-community-1) | Speaker identification | CC-BY-4.0 | **Gated**: each user accepts the terms on Hugging Face and uses their own token |
+| `Qwen2.5-7B-Instruct` (GGUF, Q4_K_M) | Summaries, best quality | Apache-2.0 | About 4.7 GB download |
+| `Vikhr-Qwen-2.5-1.5B-Instruct` (GGUF, Q4_K_M) | Summaries, small and fast | Apache-2.0 | About 1 GB download |
+
+Which summary model is used is chosen automatically from your GPU's memory:
+Qwen2.5-7B when the GPU has roughly 7.65 GB or more of VRAM, otherwise the
+Vikhr 1.5B model (also used when VRAM is unknown). You can pick one explicitly
+in Settings. The summary model downloads the first time you generate a summary.
+
+Third-party software licences are listed in [NOTICE.md](NOTICE.md).
+
+## Live mode warning
+
+**Live mode records your computer's default microphone.** That captures
+everyone who can be heard, not just you. Recording other people without their
+knowledge or consent may be restricted or illegal where you live, and the
+rules differ by country, state and situation. Getting consent from everyone
+who is recorded is your responsibility; Scribby does not check it.
+
+What happens to the data (as implemented in this version):
+
+- The raw recording is saved as a WAV in `%TEMP%\Scribby\live_recordings`.
+  It is deleted after it has been transcribed successfully.
+- If the transcription fails or is cancelled, the recording is kept so you can
+  retry. It is deleted when a retry succeeds, when you discard it (the
+  "Discard live recording" button), or 24 hours after it was last written.
+  This check only runs while Scribby is open (at start and every 10 minutes),
+  so a file can stay longer if the app is not running.
+- If you close Scribby while a Live recording is running, it asks first; if you
+  confirm, what was recorded so far is not transcribed and is kept in the same
+  temp folder under the same 24-hour limit.
+- **Transcripts and summaries are never deleted automatically.** If you do not
+  set a "Save to" folder, Live transcripts are written next to the recording
+  in the temp folder, so set a folder you will find again.
+- The first time you start Live mode, the app shows a consent dialog. **Its
+  wording is a draft that has not had legal review yet**, and its translations
+  are machine-written. Treat it as a reminder, not as legal advice.
+
+## Known limitations
+
+- **Windows 11 only**, NVIDIA GPU only in practice; tested on a single GPU model.
+- **Input length cap: 6 hours.** The whole recording is decoded into memory
+  before transcription, and feature extraction was measured at roughly
+  3.35 GB of RAM per hour of audio on the development machine. Longer input is
+  refused before any model loads. The cap can be raised by setting the
+  environment variable `SCRIBBY_MAX_INPUT_HOURS`, at your own risk of running
+  out of memory.
+- **Do not feed it audio or video from sources you do not trust.** Media is
+  decoded by FFmpeg inside the PyAV wheel (FFmpeg 8.1.2), which has open CVEs
+  in some decoders, and no PyAV release with a patched FFmpeg exists yet. The
+  engine restricts decoding to real audio/video containers and local files, but
+  this is a risk that is accepted, not eliminated.
+- **Summary quality.** The small default-for-small-GPUs model (Vikhr 1.5B) was
+  measured to be clearly less faithful than Qwen2.5-7B: it can attribute a
+  name or a decision to the wrong person. Check a summary before relying on it.
+- **First summary after the app starts is slow** (about 20 to 30 s was
+  observed on the development GPU, up to about 36 s with a cold driver cache).
+  The summary runtime ships no native kernels for Blackwell (sm_120), so the
+  driver compiles them on the first call. Later summaries are fast.
+- **Summaries need NVIDIA's cuBLAS 13 libraries**, which `setup.ps1` installs
+  into `venv_gui` from the PyPI packages `nvidia-cublas==13.2.2.2` and
+  `nvidia-cuda-nvrtc==13.2.86` (no CUDA Toolkit needed). `setup.ps1` checks
+  that the DLLs are present and that `llama_cpp` loads. The requirements file
+  records a check on a simulated machine without the Toolkit; a real
+  clean-machine install has not been tested **[unverified]**. The minimum NVIDIA driver for cuBLAS 13.2 is not
+  confirmed **[unverified]** (`setup.ps1` warns below driver 580). If the
+  libraries are missing or do not load, only summaries are affected;
+  transcription and diarization use the libraries in `venv312`. Fallback: the
+  NVIDIA CUDA Toolkit 13.x.
+- Running out of GPU memory inside the summary runtime can abort the whole
+  GUI process in some cases. A pre-load VRAM estimate reduces the risk but does
+  not remove it.
+- **Translations are machine-written**, not reviewed by native speakers.
+- Setup, the diarization/Exact = 1 paths, Live mode and summaries have been
+  exercised on the development machine only. Setup on a clean machine is the
+  least-tested part **[unverified]**.
+- No first-run wizard: the Hugging Face token steps above are manual.
+
+## Security
+
+Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md). Do not
+attach recordings or tokens to public issues.
+
+## Running the tests
+
+The two test suites need different environments and are run separately, each
+from its own directory. Do not use a bare `python` or `pytest`: that resolves
+to the system Python, which has none of the dependencies. The test tools
+(`pytest`) must be present in the respective environment.
+
+```powershell
+# GUI suite (venv_gui)
+cd gui_pyside
+..\venv_gui\Scripts\python.exe -m pytest
+
+# Engine suite (venv312), from the project root
+venv312\Scripts\python.exe -m pytest tests
+```
+
+The tests need a Windows machine with the environments installed. They do not
+open a real microphone and (by default) skip tests marked `hardware` and
+`slow`; they are not set up to run on a generic CI runner.
+
+## Licence
+
+Scribby is licensed under the **GNU General Public License v3.0 or later**
+(GPL-3.0-or-later); see [LICENSE](LICENSE). The GUI uses
+PySide6-Fluent-Widgets, which is GPLv3, which is why the project as a whole is
+GPL. Third-party components keep their own licences; see [NOTICE.md](NOTICE.md).
+The application icon and the translations are the author's own work and are
+covered by the same licence.
+
+Copyright (C) the Scribby authors.

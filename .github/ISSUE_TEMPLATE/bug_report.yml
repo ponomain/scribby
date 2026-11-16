@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never attach recordings, transcripts or Hugging Face tokens.** Use a short synthetic example, or describe the file (format, length, number of speakers). Security problems: do not file them here, see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: Scribby version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - GUI
+        - Command line (transcribe_with_speakers.py)
+        - Live mode
+        - Summaries
+        - setup.ps1 / installation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Steps to reproduce, and the exact error text if there is one (remove personal data and file names).
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Your setup
+      description: Windows version, GPU model and VRAM, NVIDIA driver version, Python version. Only the tested setup (RTX 5070 Ti Laptop, Windows 11, Python 3.12) is known to work.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log output (optional)
+      description: Paste only text you have checked for tokens and personal data.
+      render: text

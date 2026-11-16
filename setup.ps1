@@ -1,0 +1,892 @@
+<#
+.SYNOPSIS
+    Sets up Scribby on a Windows machine: creates the two Python environments
+    next to this script and installs the pinned dependencies into them.
+
+.DESCRIPTION
+    Creates, next to this script ($PSScriptRoot):
+      venv312   the engine environment (faster-whisper, pyannote.audio, PyTorch)
+      venv_gui  the GUI environment (PySide6, summarization with llama.cpp)
+    The folder names are fixed on purpose: the application derives its paths
+    from them.
+
+    Runs as a normal user and NEVER needs administrator rights. It does not
+    change the PowerShell execution policy, the registry, PATH or any
+    system-wide setting, and it never executes downloaded text as code. It only
+    creates files inside this folder (plus a log in %TEMP%, and the shortcuts if
+    you pass -CreateShortcut).
+
+    Network access (nothing else is contacted):
+      pypi.org / files.pythonhosted.org          Python packages (pip)
+      download.pytorch.org                       the CUDA 13.0 build of PyTorch
+      github.com / objects.githubusercontent.com the llama-cpp-python CUDA wheel
+    The downloads total several GB (the PyTorch wheel alone is about 1.9 GB) and
+    the two environments occupy about 7.5 GB on disk (5.6 GB + 1.8 GB measured on
+    the development machine). Part of that is for the optional summarization
+    feature: NVIDIA's cuBLAS 13 libraries (the pip packages nvidia-cublas and
+    nvidia-cuda-nvrtc, about 430 MB to download, about 586 MB on disk) come from
+    PyPI under NVIDIA's own licence; they spare you from installing the CUDA
+    Toolkit. AI models are NOT downloaded here; each is fetched
+    on first use (Whisper from Hugging Face, the diarization model after you
+    accept its terms).
+
+    If "running scripts is disabled on this system" appears, run it like this
+    (affects only this one run, changes no setting):
+      powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+    If the folder came from a downloaded ZIP and Windows blocks the file, run
+    Unblock-File .\setup.ps1 first (or Properties > Unblock on the ZIP before
+    extracting it).
+
+    Exit codes:
+      0  success (warnings may have been printed)
+      1  unexpected error
+      2  a prerequisite is missing (Windows, Python 3.12, disk space, files)
+      3  creating or removing a virtual environment failed
+      4  installing packages failed
+      5  the install finished but a verification step failed
+      6  invalid parameters
+
+.PARAMETER DryRun
+    Print every check and every step that would run; change nothing and write no
+    log file.
+.PARAMETER SkipEngine
+    Do not set up venv312 (transcription engine).
+.PARAMETER SkipGui
+    Do not set up venv_gui (the window; summarization).
+.PARAMETER CreateShortcut
+    Also create a "Scribby" shortcut in the Start menu and on the desktop. Off by
+    default. Delete the two .lnk files to undo it; nothing else lives outside
+    this folder.
+.PARAMETER Recreate
+    Delete the selected environment folder(s) and build them again from scratch.
+    Without it an existing environment is kept and only brought up to the pinned
+    state (pip skips what is already installed).
+.PARAMETER PythonExe
+    Full path of a Python 3.12 interpreter, for the case that the "py" launcher is
+    not installed. Normally not needed.
+
+.EXAMPLE
+    .\setup.ps1
+.EXAMPLE
+    .\setup.ps1 -DryRun
+.EXAMPLE
+    .\setup.ps1 -CreateShortcut
+#>
+[CmdletBinding()]
+param(
+    [switch]$DryRun,
+    [switch]$SkipGui,
+    [switch]$SkipEngine,
+    [switch]$CreateShortcut,
+    [switch]$Recreate,
+    [string]$PythonExe,
+    # Test hook: create the environments and stop (no package installs).
+    [Parameter(DontShow)]
+    [switch]$VenvOnly
+)
+
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+$global:LASTEXITCODE = 0
+
+# --------------------------------------------------------------------------
+# Constants. Keep the torch index in step with requirements-engine.txt.
+# --------------------------------------------------------------------------
+$Root           = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+$EngineVenvName = 'venv312'
+$GuiVenvName    = 'venv_gui'
+$EngineReq      = Join-Path $Root 'requirements-engine.txt'
+$GuiReq         = Join-Path $Root 'requirements-gui.txt'
+$PipVersion     = '26.2.1'
+$TorchIndexUrl  = 'https://download.pytorch.org/whl/cu130'
+$MinFreeGbEngine = 10
+$MinFreeGbGui    = 3        # venv_gui is about 1.8 GB on disk (incl. the NVIDIA cuBLAS packages) plus download scratch space
+$MinDriverMajor  = 580      # CUDA 13.x needs driver 580 or newer (NVIDIA CUDA release notes)
+$LongestRelPath  = 200      # longest path inside venv312 relative to the project folder
+$MarkerName      = 'scribby-setup-complete.txt'
+# Where the nvidia-cublas / nvidia-cuda-nvrtc wheels put the CUDA 13 DLLs that
+# llama-cpp-python loads, relative to the venv folder.
+$CuBlasDllDir    = 'Lib\site-packages\nvidia\cu13\bin\x86_64'
+$CuBlasDlls      = @('cublas64_13.dll', 'cublasLt64_13.dll')
+
+$script:Warnings = New-Object System.Collections.ArrayList
+$script:ExitCode = 0
+$script:LogFile  = $null
+$script:Results  = New-Object System.Collections.ArrayList
+
+# --------------------------------------------------------------------------
+# Output helpers (everything printed is also appended to the log file).
+# --------------------------------------------------------------------------
+function Write-Log {
+    param([string]$Text)
+    if ($script:LogFile) {
+        try { Add-Content -LiteralPath $script:LogFile -Value $Text -Encoding UTF8 } catch { }
+    }
+}
+function Say {
+    param([string]$Text, [string]$Color = 'Gray')
+    Write-Host $Text -ForegroundColor $Color
+    Write-Log $Text
+}
+function Say-Step { param([string]$Text) Say '' ; Say ('== ' + $Text) 'Cyan' }
+function Say-Ok   { param([string]$Text) Say ('[ok]   ' + $Text) 'Green' }
+function Say-Info { param([string]$Text) Say ('[..]   ' + $Text) 'Gray' }
+function Say-Warn {
+    param([string]$Text)
+    [void]$script:Warnings.Add($Text)
+    Say ('[warn] ' + $Text) 'Yellow'
+}
+function Say-Dry  { param([string]$Text) Say ('[dry-run] ' + $Text) 'DarkCyan' }
+
+# Stops the whole run with a message, a numbered exit code and optional hints.
+function Stop-Setup {
+    param([int]$Code, [string]$Message, [string[]]$Hints = @())
+    Say ''
+    Say ('[FAIL] ' + $Message) 'Red'
+    foreach ($h in $Hints) { Say ('       ' + $h) 'Red' }
+    $script:ExitCode = $Code
+    throw (New-Object System.InvalidOperationException('setup-stopped'))
+}
+
+# Runs a native command without letting its stderr turn into a terminating
+# error, and returns its exit code. Output goes to the console.
+function Invoke-Native {
+    param([string]$Exe, [string[]]$Arguments)
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        # Out-Host keeps the program's output on the console and OUT of this
+        # function's return value (which must be the exit code only).
+        & $Exe @Arguments | Out-Host
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $old
+    }
+}
+
+# Same, but captures stdout (stderr discarded). Returns @{ExitCode; Text}.
+function Invoke-Capture {
+    param([string]$Exe, [string[]]$Arguments)
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & $Exe @Arguments 2>$null
+        $code = $LASTEXITCODE
+        $text = ''
+        if ($null -ne $out) { $text = (@($out) -join "`n").Trim() }
+        return @{ ExitCode = $code; Text = $text }
+    } finally {
+        $ErrorActionPreference = $old
+    }
+}
+
+# Runs "python -m pip ..." for a given interpreter. pip writes its own verbose
+# log to the same log file (--log), so the console keeps pip's live progress.
+function Invoke-Pip {
+    param([string]$Python, [string[]]$PipArgs)
+    $full = @('-m', 'pip') + $PipArgs + @('--disable-pip-version-check', '--retries', '3', '--timeout', '60')
+    if ($script:LogFile) { $full += @('--log', $script:LogFile) }
+    Write-Log ('> ' + $Python + ' ' + ($full -join ' '))
+    if ($DryRun) {
+        Say-Dry ('would run: python ' + (($full | Where-Object { $_ -ne '--log' -and $_ -ne $script:LogFile }) -join ' '))
+        return 0
+    }
+    return (Invoke-Native $Python $full)
+}
+
+# --------------------------------------------------------------------------
+# Environment hygiene for this process only (restored in the finally block).
+# --------------------------------------------------------------------------
+$SavedEnv = @{}
+function Set-ProcessEnv {
+    param([string]$Name, [string]$Value)
+    if (-not $SavedEnv.ContainsKey($Name)) {
+        $SavedEnv[$Name] = [Environment]::GetEnvironmentVariable($Name, 'Process')
+    }
+    [Environment]::SetEnvironmentVariable($Name, $Value, 'Process')
+}
+function Restore-ProcessEnv {
+    foreach ($k in @($SavedEnv.Keys)) {
+        [Environment]::SetEnvironmentVariable($k, $SavedEnv[$k], 'Process')
+    }
+}
+
+# --------------------------------------------------------------------------
+# Prerequisite checks
+# --------------------------------------------------------------------------
+function Test-Windows {
+    if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') {
+        Stop-Setup 2 'Scribby runs on Windows only; this is not Windows.'
+    }
+    if (-not [Environment]::Is64BitOperatingSystem) {
+        Stop-Setup 2 'A 64-bit Windows is required (the PyTorch and CUDA packages are 64-bit only).'
+    }
+    $v = [System.Environment]::OSVersion.Version
+    if ($v.Major -lt 10) {
+        Say-Warn ('Windows version ' + $v.ToString() + ' is older than Windows 10; this is untested.')
+    } else {
+        Say-Ok ('Windows ' + $v.ToString() + ' (64-bit)')
+    }
+    $isAdmin = $false
+    try {
+        $p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+        $isAdmin = $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch { }
+    if ($isAdmin) {
+        Say-Warn 'This window is running as administrator. That is not needed and not recommended: the environments would belong to the admin account. Re-run from a normal PowerShell window.'
+    }
+}
+
+function Find-Python312 {
+    $candidate = $null
+    if ($PythonExe) {
+        if (-not (Test-Path -LiteralPath $PythonExe -PathType Leaf)) {
+            Stop-Setup 2 ('-PythonExe does not point to a file: ' + $PythonExe)
+        }
+        $candidate = (Resolve-Path -LiteralPath $PythonExe).Path
+    } else {
+        $py = Get-Command py -ErrorAction SilentlyContinue
+        if ($py) {
+            $r = Invoke-Capture $py.Source @('-3.12', '-c', 'import sys; print(sys.executable)')
+            if ($r.ExitCode -eq 0 -and $r.Text) { $candidate = ($r.Text -split "`n")[-1].Trim() }
+        }
+    }
+
+    if (-not $candidate) {
+        $hints = @(
+            'Scribby needs Python 3.12 specifically. Its pinned packages (PyTorch, CTranslate2, pyannote.audio, ...)',
+            'were verified on 3.12 only; other versions, including 3.13 and 3.14, are untested and unsupported.',
+            'Install Python 3.12.x (64-bit) from https://www.python.org/downloads/windows/ and keep the',
+            '"py launcher" option ticked. It installs side by side with other Python versions; then run this script again.'
+        )
+        if ($py) {
+            $list = Invoke-Capture $py.Source @('-0p')
+            if ($list.Text) {
+                $hints += ''
+                $hints += 'Pythons the py launcher can see:'
+                foreach ($line in ($list.Text -split "`n")) { $hints += ('  ' + $line.Trim()) }
+            }
+        } elseif (-not $PythonExe) {
+            $hints += ''
+            $hints += 'The "py" launcher was not found at all. If Python 3.12 is installed without it, pass its path:'
+            $hints += '  .\setup.ps1 -PythonExe "C:\path\to\python.exe"'
+        }
+        Stop-Setup 2 'Python 3.12 was not found.' $hints
+    }
+
+    # No double quotes inside the -c code: Windows PowerShell 5.1 mangles them
+    # when passing arguments to native programs.
+    $r = Invoke-Capture $candidate @('-c', 'import sys; print(sys.version_info[0], sys.version_info[1], sys.version_info[2], sys.maxsize > 2**32)')
+    $parts = @()
+    if ($r.ExitCode -eq 0 -and $r.Text) { $parts = @($r.Text.Split(' ')) }
+    if ($parts.Count -ne 4) {
+        Stop-Setup 2 ('Could not run ' + $candidate + ' to read its version.')
+    }
+    $ver = $parts[0] + '.' + $parts[1] + '.' + $parts[2]
+    if (-not $ver.StartsWith('3.12.')) {
+        Stop-Setup 2 ('The interpreter ' + $candidate + ' is Python ' + $ver + ', not 3.12.') @(
+            'Scribby needs Python 3.12 specifically: its pinned packages (PyTorch, CTranslate2, pyannote.audio, ...)',
+            'were verified on 3.12 only; other versions, including 3.13 and 3.14, are untested and unsupported.',
+            'Install Python 3.12.x (64-bit) from https://www.python.org/downloads/windows/ (side by side with other versions).'
+        )
+    }
+    if ($parts[3] -ne 'True') {
+        Stop-Setup 2 ('The interpreter ' + $candidate + ' is a 32-bit Python; a 64-bit Python 3.12 is required.')
+    }
+    Say-Ok ('Python ' + $ver + ' (64-bit): ' + $candidate)
+    if ($ver -ne '3.12.0') {
+        Say-Info 'The pinned packages were verified with Python 3.12.0; a later 3.12.x patch release is expected to behave the same but was not verified.'
+    }
+    return $candidate
+}
+
+function Test-NvidiaDriver {
+    $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+    if (-not $smi) {
+        Say-Warn 'nvidia-smi was not found: no NVIDIA driver detected. The setup can continue, but Scribby runs its speech engine on an NVIDIA GPU (CUDA); without a working NVIDIA driver transcription will not run on this machine. Install the current driver from https://www.nvidia.com/Download/index.aspx and run this script again if needed.'
+        return
+    }
+    $r = Invoke-Capture $smi.Source @('--query-gpu=name,driver_version', '--format=csv,noheader')
+    if ($r.ExitCode -ne 0 -or -not $r.Text) {
+        Say-Warn 'nvidia-smi is present but did not answer (driver not loaded?). Check the NVIDIA driver installation.'
+        return
+    }
+    $first = ($r.Text -split "`n")[0].Trim()
+    Say-Ok ('NVIDIA GPU: ' + $first)
+    $cols = $first.Split(',')
+    if ($cols.Count -ge 2) {
+        $dv = $cols[$cols.Count - 1].Trim()
+        $major = 0
+        if ([int]::TryParse(($dv -split '\.')[0], [ref]$major) -and $major -lt $MinDriverMajor) {
+            Say-Warn ('NVIDIA driver ' + $dv + ' is older than ' + $MinDriverMajor + ', which the CUDA 13 build of PyTorch requires (per NVIDIA''s CUDA release notes). Update the driver or the GPU engine will not start.')
+        }
+    }
+}
+
+function Test-DiskSpace {
+    param([double]$NeedGb)
+    try {
+        $rootPath = [System.IO.Path]::GetPathRoot($Root)
+        $drive = New-Object System.IO.DriveInfo($rootPath)
+        $freeGb = [math]::Round($drive.AvailableFreeSpace / 1GB, 1)
+        if ($freeGb -lt $NeedGb) {
+            Stop-Setup 2 ('Not enough free disk space on ' + $rootPath + ': ' + $freeGb + ' GB free, about ' + $NeedGb + ' GB needed.') @(
+                'Free some space or move the Scribby folder to a drive with more room, then run this script again.'
+            )
+        }
+        Say-Ok ('Free disk space on ' + $rootPath + ': ' + $freeGb + ' GB (need about ' + $NeedGb + ' GB; models are downloaded later and need more, see the quick start)')
+    } catch [System.InvalidOperationException] {
+        throw
+    } catch {
+        Say-Warn ('Could not measure free disk space for ' + $Root + ' (network path?). About ' + $NeedGb + ' GB are needed.')
+    }
+    # pip keeps its download cache in the user profile, which may be another drive.
+    Say-Info 'pip also caches downloads under %LOCALAPPDATA%\pip\Cache (a few GB, can be deleted later with: pip cache purge).'
+}
+
+function Test-PathLength {
+    $longPaths = $null
+    try {
+        $longPaths = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction Stop).LongPathsEnabled
+    } catch { }
+    $worst = $Root.Length + $LongestRelPath
+    if ($longPaths -ne 1 -and $worst -gt 259) {
+        Say-Warn ('The folder path is long (' + $Root.Length + ' characters) and Windows long-path support is off, so a few files deep inside the environments may exceed the 260-character limit and the install can fail. Use a shorter folder (for example C:\Scribby) or enable long paths (needs an administrator; see https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation).')
+    } else {
+        Say-Ok ('Folder path length (' + $Root.Length + ' characters) is fine')
+    }
+    if ($Root -match 'OneDrive') {
+        Say-Warn 'This folder is inside OneDrive. Syncing tens of thousands of environment files is slow and can lock files during the install; a folder outside OneDrive (for example C:\Scribby) is safer.'
+    }
+    if ($Root -match '^\\\\') {
+        Say-Warn 'This folder is a network path (UNC). Python environments do not work reliably from network shares; use a local drive.'
+    }
+}
+
+function Test-ProjectFiles {
+    $need = @($EngineReq, $GuiReq)
+    if (-not $SkipEngine) { $need += (Join-Path $Root 'transcribe_with_speakers.py') }
+    if (-not $SkipGui)    { $need += (Join-Path $Root 'gui_pyside\main.py') }
+    $missing = @($need | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
+    if ($missing.Count -eq 0) {
+        Say-Ok 'Project files found next to setup.ps1'
+        return
+    }
+    # The requirements files are always essential; the source files are only
+    # reported (not fatal) when nothing is going to be installed.
+    $reqMissing = @($missing | Where-Object { $_ -eq $EngineReq -or $_ -eq $GuiReq })
+    $srcMissing = @($missing | Where-Object { $_ -ne $EngineReq -and $_ -ne $GuiReq })
+    foreach ($m in $missing) { Say-Info ('missing: ' + $m) }
+    if ($reqMissing.Count -gt 0) {
+        Stop-Setup 2 'requirements-engine.txt / requirements-gui.txt are missing next to setup.ps1.' @(
+            'Run setup.ps1 from the complete Scribby folder (download the full release or clone the repository).'
+        )
+    }
+    if ($srcMissing.Count -gt 0) {
+        if ($DryRun -or $VenvOnly) {
+            Say-Warn 'Scribby source files are missing next to setup.ps1 (tolerated only because this is a dry run / environment-only run).'
+        } else {
+            Stop-Setup 2 'Scribby source files are missing next to setup.ps1.' @(
+                'Run setup.ps1 from the complete Scribby folder (download the full release or clone the repository).'
+            )
+        }
+    }
+}
+
+function Test-Connectivity {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    } catch { }
+    $targets = @(
+        @{ Name = 'PyPI';              Url = 'https://pypi.org/simple/pip/' },
+        @{ Name = 'PyTorch index';     Url = $TorchIndexUrl + '/torchaudio/' },
+        @{ Name = 'GitHub releases';   Url = 'https://github.com/abetlen/llama-cpp-python/releases' }
+    )
+    if ($SkipEngine) { $targets = @($targets | Where-Object { $_.Name -ne 'PyTorch index' }) }
+    if ($SkipGui)    { $targets = @($targets | Where-Object { $_.Name -ne 'GitHub releases' }) }
+    $failed = 0
+    foreach ($t in $targets) {
+        try {
+            $null = Invoke-WebRequest -Uri $t.Url -Method Head -UseBasicParsing -TimeoutSec 20
+            Say-Ok ('Reachable: ' + $t.Name + ' (' + ([Uri]$t.Url).Host + ')')
+        } catch {
+            $failed++
+            Say-Warn ('Could not reach ' + $t.Name + ' (' + ([Uri]$t.Url).Host + '): ' + $_.Exception.Message)
+        }
+    }
+    if ($failed -gt 0) {
+        Say-Info 'No internet or a proxy/firewall in the way? pip honours the HTTPS_PROXY environment variable, e.g.:'
+        Say-Info '  $env:HTTPS_PROXY = "http://proxy.example:8080"; .\setup.ps1'
+        Say-Info 'This check is informational: pip may still work (it has its own proxy handling). Continuing.'
+    }
+}
+
+function Test-InterferingEnvironment {
+    foreach ($n in @('PYTHONHOME', 'PYTHONPATH')) {
+        $val = [Environment]::GetEnvironmentVariable($n, 'Process')
+        if ($val) {
+            Say-Warn ($n + ' is set (' + $val + '); it would break the new environments, so it is ignored for this run only.')
+            Set-ProcessEnv $n $null
+        }
+    }
+    foreach ($n in @('PIP_INDEX_URL', 'PIP_EXTRA_INDEX_URL', 'PIP_FIND_LINKS', 'PIP_CONSTRAINT', 'PIP_REQUIRE_VIRTUALENV')) {
+        $val = [Environment]::GetEnvironmentVariable($n, 'Process')
+        if ($val) {
+            Say-Warn ($n + ' is set and will be used by pip. The pinned setup was verified against pypi.org and download.pytorch.org only; an extra index can change which build of a package is installed.')
+        }
+    }
+    # Keep pip non-interactive and let it print non-ASCII text safely.
+    Set-ProcessEnv 'PIP_NO_INPUT' '1'
+    Set-ProcessEnv 'PYTHONUTF8' '1'
+    Set-ProcessEnv 'PYTHONIOENCODING' 'utf-8'
+}
+
+# --------------------------------------------------------------------------
+# Virtual environments
+# --------------------------------------------------------------------------
+function Get-Sha256 {
+    param([string]$Path)
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+function Test-VenvWorks {
+    param([string]$VenvPath)
+    $py = Join-Path $VenvPath 'Scripts\python.exe'
+    if (-not (Test-Path -LiteralPath $py -PathType Leaf)) { return $false }
+    $r = Invoke-Capture $py @('-c', 'import sys; print(sys.version_info[0], sys.version_info[1])')
+    return ($r.ExitCode -eq 0 -and $r.Text -eq '3 12')
+}
+
+function Remove-Venv {
+    param([string]$VenvPath, [string]$Name)
+    # Only ever delete exactly <project>\<name>, and only if it really is a venv.
+    $expected = Join-Path $Root $Name
+    if ($VenvPath -ne $expected) { Stop-Setup 3 ('Refusing to delete unexpected path ' + $VenvPath) }
+    if (-not (Test-Path -LiteralPath $VenvPath)) { return }
+    $item = Get-Item -LiteralPath $VenvPath -Force
+    if (-not $item.PSIsContainer) { Stop-Setup 3 ($VenvPath + ' is a file, not a folder; refusing to delete it.') }
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        Stop-Setup 3 ($VenvPath + ' is a link/junction; refusing to delete it. Remove it yourself if that is intended.')
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $VenvPath 'pyvenv.cfg') -PathType Leaf)) {
+        Stop-Setup 3 ($VenvPath + ' has no pyvenv.cfg, so it does not look like a Python environment; refusing to delete it.')
+    }
+    if ($DryRun) { Say-Dry ('would delete the folder ' + $VenvPath + ' (-Recreate)'); return }
+    Say-Info ('Deleting ' + $VenvPath + ' (-Recreate) ...')
+    try {
+        Remove-Item -LiteralPath $VenvPath -Recurse -Force
+    } catch {
+        Stop-Setup 3 ('Could not delete ' + $VenvPath + ': ' + $_.Exception.Message) @(
+            'Is Scribby (or a transcription) still running from this environment? Close it and try again.'
+        )
+    }
+}
+
+# Returns one of: 'ready' (marker matches, nothing to do), 'install'.
+function Initialize-Venv {
+    param([string]$Name, [string]$BasePython, [string]$ReqFile)
+    $venv = Join-Path $Root $Name
+    $vpy  = Join-Path $venv 'Scripts\python.exe'
+    $marker = Join-Path $venv $MarkerName
+
+    if ($Recreate -and (Test-Path -LiteralPath $venv)) {
+        Remove-Venv $venv $Name
+        if ($DryRun) {
+            Say-Dry ('would run: ' + $BasePython + ' -m venv ' + $venv)
+            return 'install'
+        }
+    }
+
+    if (Test-Path -LiteralPath $venv) {
+        if (-not (Test-VenvWorks $venv)) {
+            if ($DryRun) {
+                Say-Dry ($Name + ' exists but is not a working Python 3.12 environment; a real run would stop and ask for -Recreate.')
+                return 'install'
+            }
+            Stop-Setup 3 ($venv + ' exists but is not a working Python 3.12 environment (moved from another machine, or broken).') @(
+                'Run again with -Recreate to delete it and build a fresh one:',
+                '  .\setup.ps1 -Recreate'
+            )
+        }
+        $want = Get-Sha256 $ReqFile
+        if ((Test-Path -LiteralPath $marker -PathType Leaf) -and ((Get-Content -LiteralPath $marker -Raw) -match ('requirements-sha256=' + $want))) {
+            Say-Ok ($Name + ' already set up from the current requirements file; keeping it (use -Recreate to rebuild).')
+            return 'ready'
+        }
+        Say-Info ($Name + ' exists but its last setup did not finish or the requirements changed; bringing it to the pinned state (nothing is deleted).')
+        return 'install'
+    }
+
+    if ($DryRun) {
+        Say-Dry ('would run: ' + $BasePython + ' -m venv ' + $venv)
+        return 'install'
+    }
+    Say-Info ('Creating ' + $venv + ' ...')
+    $code = Invoke-Native $BasePython @('-m', 'venv', $venv)
+    if ($code -ne 0 -or -not (Test-Path -LiteralPath $vpy -PathType Leaf)) {
+        Stop-Setup 3 ('Creating the virtual environment ' + $venv + ' failed (exit code ' + $code + ').') @(
+            'Is the folder writable (not under Program Files)? Is the "venv"/"pip" component installed with Python 3.12?',
+            'If Python was installed with "pip" unticked, run its installer again and choose Modify > pip.'
+        )
+    }
+    Say-Ok ('Created ' + $venv)
+    return 'install'
+}
+
+function Write-Marker {
+    param([string]$Name, [string]$ReqFile)
+    if ($DryRun) { return }
+    $marker = Join-Path (Join-Path $Root $Name) $MarkerName
+    $lines = @(
+        'requirements-sha256=' + (Get-Sha256 $ReqFile),
+        'completed=' + (Get-Date).ToString('s')
+    )
+    Set-Content -LiteralPath $marker -Value $lines -Encoding ASCII
+}
+
+function Install-Engine {
+    param([string]$BasePython)
+    Say-Step ('Engine environment (' + $EngineVenvName + ')')
+    $state = Initialize-Venv $EngineVenvName $BasePython $EngineReq
+    if ($VenvOnly) { Say-Info '-VenvOnly: not installing packages.'; return }
+    if ($state -eq 'ready') {
+        $vpy = Join-Path (Join-Path $Root $EngineVenvName) 'Scripts\python.exe'
+        Test-EngineInstall $vpy
+        [void]$script:Results.Add('engine: already set up')
+        return
+    }
+    $vpy = Join-Path (Join-Path $Root $EngineVenvName) 'Scripts\python.exe'
+
+    # Pins for the PyTorch CUDA builds come from the requirements file itself.
+    $torchPins = @()
+    foreach ($line in (Get-Content -LiteralPath $EngineReq)) {
+        if ($line -match '^\s*((torch|torchaudio)==[0-9][0-9A-Za-z.]*\+cu[0-9]+)\s*(#.*)?$') { $torchPins += $Matches[1] }
+    }
+    if ($torchPins.Count -lt 1) {
+        Stop-Setup 6 'No torch==...+cuNNN pin found in requirements-engine.txt; the file is damaged.'
+    }
+
+    Say-Info ('Step 1/4: pin pip ' + $PipVersion)
+    if ((Invoke-Pip $vpy @('install', ('pip==' + $PipVersion))) -ne 0) { Stop-PipFailed 'pip' }
+
+    Say-Info ('Step 2/4: PyTorch CUDA 13.0 build from ' + $TorchIndexUrl + ' (' + ($torchPins -join ', ') + '; a download of about 2 GB)')
+    if ((Invoke-Pip $vpy (@('install', '--no-deps', '--index-url', $TorchIndexUrl) + $torchPins)) -ne 0) { Stop-PipFailed 'PyTorch' }
+
+    Say-Info 'Step 3/4: all other engine packages from PyPI (exact pins)'
+    if ((Invoke-Pip $vpy @('install', '-r', $EngineReq)) -ne 0) { Stop-PipFailed 'the engine packages' }
+
+    Say-Info 'Step 4/4: consistency check'
+    if ((Invoke-Pip $vpy @('check')) -ne 0) {
+        Stop-Setup 5 'pip check reported conflicting packages in the engine environment (see above).' @('The log has the details: ' + $script:LogFile)
+    }
+    Test-EngineInstall $vpy
+    Write-Marker $EngineVenvName $EngineReq
+    [void]$script:Results.Add($(if ($DryRun) { 'engine: would be installed' } else { 'engine: installed' }))
+}
+
+function Test-EngineInstall {
+    param([string]$Vpy)
+    if ($DryRun) { Say-Dry 'would run: python -c "import torch; ..." (import and CUDA check)'; return }
+    $r = Invoke-Capture $Vpy @('-c', 'import torch; print(torch.__version__, torch.cuda.is_available())')
+    if ($r.ExitCode -ne 0) {
+        Stop-Setup 5 'The engine environment installed, but "import torch" fails.' @(
+            ('The log has the details: ' + $script:LogFile),
+            'Common causes: the Microsoft Visual C++ Redistributable (x64) is missing (install "vc_redist.x64.exe" from Microsoft), or antivirus quarantined a DLL.'
+        )
+    }
+    $tv = @($r.Text.Split(' '))
+    Say-Ok ('PyTorch ' + $tv[0] + ' imports; CUDA available: ' + $tv[$tv.Count - 1])
+    if ($tv[$tv.Count - 1] -eq 'False') {
+        Say-Warn 'PyTorch cannot see a CUDA GPU here (no NVIDIA driver, or a driver older than 580). Installation is complete, but transcription on the GPU will not work until the driver is fixed.'
+    }
+}
+
+# The cuBLAS 13 DLLs (from the nvidia-cublas / nvidia-cuda-nvrtc pip packages)
+# that are not in this venv; an empty array means both are present.
+function Get-MissingCuBlasDlls {
+    param([string]$Vpy)
+    $dllDir = Join-Path (Split-Path -Parent (Split-Path -Parent $Vpy)) $CuBlasDllDir
+    return @($CuBlasDlls | Where-Object { -not (Test-Path -LiteralPath (Join-Path $dllDir $_) -PathType Leaf) })
+}
+
+function Install-Gui {
+    param([string]$BasePython)
+    Say-Step ('GUI environment (' + $GuiVenvName + ')')
+    $state = Initialize-Venv $GuiVenvName $BasePython $GuiReq
+    if ($VenvOnly) { Say-Info '-VenvOnly: not installing packages.'; return }
+    $vpy = Join-Path (Join-Path $Root $GuiVenvName) 'Scripts\python.exe'
+    if ($state -eq 'ready' -and -not $DryRun -and @(Get-MissingCuBlasDlls $vpy).Count -gt 0) {
+        # Marker matches but the cuBLAS DLLs are gone (package removed or damaged): redo the install.
+        Say-Info ($GuiVenvName + ' is marked as set up, but the NVIDIA cuBLAS 13 libraries are missing; reinstalling the pinned packages.')
+        $state = 'install'
+    }
+    if ($state -eq 'ready') {
+        Test-GuiInstall $vpy
+        [void]$script:Results.Add('gui: already set up')
+        return
+    }
+
+    # The llama-cpp-python line (direct GitHub URL) and the two NVIDIA cuBLAS
+    # pins it needs are installed separately, last: they are only needed for the
+    # optional summarization feature, so a failed download must not fail the rest.
+    $llamaLine = $null
+    $nvidiaLines = New-Object System.Collections.ArrayList
+    $restLines = New-Object System.Collections.ArrayList
+    foreach ($line in (Get-Content -LiteralPath $GuiReq)) {
+        if ($line -match '^\s*llama[_-]cpp[_-]python\s*@\s*https://github\.com/abetlen/llama-cpp-python/releases/download/') {
+            $llamaLine = $line.Trim()
+        } elseif ($line -match '^\s*nvidia-(cublas|cuda-nvrtc)==[0-9][0-9.]*\s*(#.*)?$') {
+            [void]$nvidiaLines.Add($line.Trim())
+        } else {
+            [void]$restLines.Add($line)
+        }
+    }
+    if (-not $llamaLine) {
+        Stop-Setup 6 'The llama_cpp_python line was not found in requirements-gui.txt (or it points somewhere other than the official abetlen/llama-cpp-python releases); the file is damaged.'
+    }
+    if ($nvidiaLines.Count -ne 2) {
+        Stop-Setup 6 'The nvidia-cublas / nvidia-cuda-nvrtc pins were not both found in requirements-gui.txt; the file is damaged.'
+    }
+    $tmpRest  = Join-Path $env:TEMP ('scribby-gui-requirements-' + [Guid]::NewGuid().ToString('N') + '.txt')
+    $tmpLlama = Join-Path $env:TEMP ('scribby-llama-requirement-' + [Guid]::NewGuid().ToString('N') + '.txt')
+    try {
+        if (-not $DryRun) {
+            Set-Content -LiteralPath $tmpRest  -Value @($restLines) -Encoding ASCII
+            Set-Content -LiteralPath $tmpLlama -Value (@($llamaLine) + @($nvidiaLines)) -Encoding ASCII
+        }
+        Say-Info ('Step 1/4: pin pip ' + $PipVersion)
+        if ((Invoke-Pip $vpy @('install', ('pip==' + $PipVersion))) -ne 0) { Stop-PipFailed 'pip' }
+
+        Say-Info 'Step 2/4: GUI packages from PyPI (exact pins)'
+        if ($DryRun) {
+            Say-Dry 'would run: python -m pip install -r <requirements-gui.txt without the llama_cpp_python and nvidia-* lines>'
+        } elseif ((Invoke-Pip $vpy @('install', '-r', $tmpRest)) -ne 0) { Stop-PipFailed 'the GUI packages' }
+
+        Say-Info ('Step 3/4: summarization engine (optional feature): llama-cpp-python CUDA wheel from the official GitHub release (about 220 MB, sha256-checked by pip) and NVIDIA cuBLAS 13 libraries from PyPI (' + ($nvidiaLines -join ', ') + '; about 430 MB, NVIDIA proprietary licence)')
+        if ($DryRun) {
+            Say-Dry ('would run: python -m pip install -r <the llama_cpp_python line of requirements-gui.txt: ' + $llamaLine.Split('#')[0] + '#sha256=..., plus ' + ($nvidiaLines -join ' and ') + '>')
+            $llamaOk = $true
+        } else {
+            $llamaOk = ((Invoke-Pip $vpy @('install', '-r', $tmpLlama)) -eq 0)
+        }
+        if (-not $llamaOk) {
+            Say-Warn 'The summarization engine (llama-cpp-python and the NVIDIA cuBLAS libraries) could not be installed. Everything else works; summaries will be unavailable. Retry later by running .\setup.ps1 again (it needs github.com and pypi.org).'
+        }
+
+        Say-Info 'Step 4/4: consistency check'
+        if ((Invoke-Pip $vpy @('check')) -ne 0) {
+            Stop-Setup 5 'pip check reported conflicting packages in the GUI environment (see above).' @('The log has the details: ' + $script:LogFile)
+        }
+    } finally {
+        foreach ($f in @($tmpRest, $tmpLlama)) {
+            if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    Test-GuiInstall $vpy
+    # A missing llama wheel or cuBLAS DLL leaves the marker unwritten, so a re-run retries it.
+    $dllsOk = ($DryRun -or (@(Get-MissingCuBlasDlls $vpy).Count -eq 0))
+    if ($llamaOk -and $dllsOk) { Write-Marker $GuiVenvName $GuiReq }
+    [void]$script:Results.Add($(if ($DryRun) { 'gui: would be installed' } elseif ($llamaOk -and $dllsOk) { 'gui: installed' } else { 'gui: installed WITHOUT summarization' }))
+}
+
+function Test-GuiInstall {
+    param([string]$Vpy)
+    if ($DryRun) { Say-Dry ('would run: python -c "import PySide6.QtWidgets, qfluentwidgets" and "import llama_cpp"; would check that ' + ($CuBlasDlls -join ' and ') + ' exist in ' + $CuBlasDllDir); return }
+    $r = Invoke-Capture $Vpy @('-c', 'import PySide6.QtWidgets, qfluentwidgets')
+    if ($r.ExitCode -ne 0) {
+        Stop-Setup 5 'The GUI environment installed, but importing PySide6 / qfluentwidgets fails.' @(
+            ('The log has the details: ' + $script:LogFile),
+            'A missing Microsoft Visual C++ Redistributable (x64) is the usual cause: install vc_redist.x64.exe from Microsoft.'
+        )
+    }
+    Say-Ok 'GUI libraries import fine (PySide6, qfluentwidgets)'
+    # The CUDA build of llama-cpp-python needs NVIDIA's cuBLAS 13 DLLs. They
+    # come from the two pinned nvidia-* pip packages, so check they are there.
+    $dllDir = Join-Path (Split-Path -Parent (Split-Path -Parent $Vpy)) $CuBlasDllDir
+    $missingDlls = @(Get-MissingCuBlasDlls $Vpy)
+    if ($missingDlls.Count -eq 0) {
+        Say-Ok ('NVIDIA cuBLAS 13 libraries present (' + ($CuBlasDlls -join ', ') + ')')
+    } else {
+        Say-Warn ('NVIDIA cuBLAS 13 libraries missing: ' + ($missingDlls -join ', ') + ' not found in ' + $dllDir + '. They come from the pip packages nvidia-cublas==13.2.2.2 and nvidia-cuda-nvrtc==13.2.86 (pinned in requirements-gui.txt); run .\setup.ps1 again to retry the download. Fallback: install the NVIDIA CUDA Toolkit 13.x from https://developer.nvidia.com/cuda-downloads (it adds the DLLs and sets CUDA_PATH), then sign out and back in. Transcription and everything else work without them; only the optional summaries are affected.')
+    }
+    # Load llama_cpp the way the app does (summarize.py ensure_llama_runtime):
+    # preload the two DLLs by full path first, so this works with no CUDA
+    # Toolkit on PATH. No double quotes in the -c code (Windows PowerShell 5.1).
+    if ($missingDlls.Count -eq 0) {
+        $code = (Invoke-Capture $Vpy @('-c', 'import ctypes, os, sys; [ctypes.WinDLL(os.path.join(sys.argv[1], n)) for n in (sys.argv[2], sys.argv[3])]; import llama_cpp', $dllDir, $CuBlasDlls[1], $CuBlasDlls[0])).ExitCode
+    } else {
+        $code = (Invoke-Capture $Vpy @('-c', 'import llama_cpp')).ExitCode
+    }
+    if ($code -eq 0) {
+        Say-Ok 'Summarization engine (llama_cpp) loads'
+    } elseif ($missingDlls.Count -eq 0) {
+        Say-Warn ('The summarization engine (llama_cpp) does not load in this environment although the cuBLAS libraries are present. The usual causes are an NVIDIA driver older than ' + $MinDriverMajor + ' or a missing Microsoft Visual C++ Redistributable (x64). Transcription and everything else work without it; only the optional summaries are affected.')
+    } else {
+        Say-Warn 'The summarization engine (llama_cpp) does not load in this environment (see the missing cuBLAS libraries above).'
+    }
+}
+
+function Stop-PipFailed {
+    param([string]$What)
+    Stop-Setup 4 ('Installing ' + $What + ' failed.') @(
+        ('Read the pip error above; the full log is in: ' + $script:LogFile),
+        'No internet, a proxy, or a firewall? Set $env:HTTPS_PROXY (and $env:SSL_CERT_FILE for a company certificate) and run .\setup.ps1 again: it resumes where it stopped.',
+        'A blocked file or antivirus interference can also cause this; the log says which file.'
+    )
+}
+
+# --------------------------------------------------------------------------
+# Shortcuts (only with -CreateShortcut)
+# --------------------------------------------------------------------------
+function New-ScribbyShortcuts {
+    Say-Step 'Shortcuts'
+    $target = Join-Path (Join-Path $Root $GuiVenvName) 'Scripts\pythonw.exe'
+    $main   = Join-Path $Root 'gui_pyside\main.py'
+    $icon   = Join-Path $Root 'assets\icon\scribby.ico'
+    $places = @(
+        (Join-Path ([Environment]::GetFolderPath('Programs')) 'Scribby.lnk'),
+        (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Scribby.lnk')
+    )
+    if ($DryRun) {
+        foreach ($p in $places) { Say-Dry ('would create shortcut ' + $p + ' -> ' + $target + ' "' + $main + '" (start in ' + $Root + ')') }
+        return
+    }
+    foreach ($f in @($target, $main)) {
+        if (-not (Test-Path -LiteralPath $f -PathType Leaf)) {
+            Say-Warn ('No shortcut created: ' + $f + ' does not exist.')
+            return
+        }
+    }
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        foreach ($p in $places) {
+            $lnk = $shell.CreateShortcut($p)
+            $lnk.TargetPath       = $target
+            $lnk.Arguments        = '"' + $main + '"'
+            $lnk.WorkingDirectory = $Root
+            if (Test-Path -LiteralPath $icon -PathType Leaf) { $lnk.IconLocation = $icon + ',0' }
+            $lnk.Description      = 'Scribby - local transcription with speaker labels'
+            $lnk.Save()
+            Say-Ok ('Created ' + $p)
+        }
+        Say-Info 'To remove the shortcuts, just delete those .lnk files. Nothing else is installed outside this folder.'
+    } catch {
+        Say-Warn ('Could not create the shortcuts: ' + $_.Exception.Message + ' (not important: launch Scribby with the command shown below).')
+    }
+}
+
+# --------------------------------------------------------------------------
+# Hugging Face token guidance (presence only; the token is never read)
+# --------------------------------------------------------------------------
+function Test-TokenConfigured {
+    if ([Environment]::GetEnvironmentVariable('HF_TOKEN', 'Process') -or
+        [Environment]::GetEnvironmentVariable('HF_TOKEN', 'User')) { return $true }
+    $hfHome = [Environment]::GetEnvironmentVariable('HF_HOME', 'Process')
+    if (-not $hfHome) { $hfHome = Join-Path (Join-Path $env:USERPROFILE '.cache') 'huggingface' }
+    return (Test-Path -LiteralPath (Join-Path $hfHome 'token') -PathType Leaf)
+}
+
+function Show-NextSteps {
+    $guiPyw = '.\' + $GuiVenvName + '\Scripts\pythonw.exe'
+    $guiPy  = '.\' + $GuiVenvName + '\Scripts\python.exe'
+    $engPy  = '.\' + $EngineVenvName + '\Scripts\python.exe'
+    Say-Step 'Next steps'
+    if (-not $SkipGui) {
+        Say 'Start the app (from this folder; the window opens with no console):'
+        Say ('    ' + $guiPyw + ' .\gui_pyside\main.py') 'White'
+        Say ('  To see error messages while debugging, use ' + $guiPy + ' instead of pythonw.exe.')
+        if (-not $CreateShortcut) {
+            Say '  Want a Start menu / desktop icon? Run  .\setup.ps1 -CreateShortcut  (safe to re-run).'
+        }
+        Say ''
+    }
+    if (-not $SkipEngine) {
+        Say 'Command line (the engine alone, no window):'
+        Say ('    ' + $engPy + ' .\transcribe_with_speakers.py --help') 'White'
+        Say ''
+    }
+    Say 'Speaker labels need a free Hugging Face token (transcription without speakers, and'
+    Say 'single-speaker mode, work without one):'
+    Say '  1. Create a free account at https://huggingface.co/join'
+    Say '  2. Open https://huggingface.co/pyannote/speaker-diarization-community-1 and accept the terms.'
+    Say '  3. Create an access token with the "Read" role at https://huggingface.co/settings/tokens'
+    Say '  4. Give it to Scribby, either way:'
+    Say '       setx HF_TOKEN "hf_xxxxxxxxxxxx"      (then open a NEW terminal / sign out and in)'
+    Say ('       .\' + $EngineVenvName + '\Scripts\hf.exe auth login') 'White'
+    if (Test-TokenConfigured) {
+        Say-Info 'A Hugging Face token already seems to be configured on this machine (not checked for validity).'
+    }
+    Say ''
+    Say 'The first run downloads the speech models from Hugging Face (several GB); keep the'
+    Say 'internet connection on. Audio and transcripts never leave the machine.'
+}
+
+# --------------------------------------------------------------------------
+# Main
+# --------------------------------------------------------------------------
+$exitCode = 0
+try {
+    if ($SkipEngine -and $SkipGui) {
+        Stop-Setup 6 'Nothing to do: both -SkipEngine and -SkipGui were given.'
+    }
+
+    if (-not $DryRun) {
+        $script:LogFile = Join-Path $env:TEMP ('scribby-setup-' + (Get-Date).ToString('yyyyMMdd-HHmmss') + '.log')
+        try { Set-Content -LiteralPath $script:LogFile -Value ('Scribby setup log, started ' + (Get-Date).ToString('s')) -Encoding UTF8 }
+        catch { $script:LogFile = $null }
+    }
+
+    Say 'Scribby setup' 'White'
+    Say ('Folder: ' + $Root)
+    if ($DryRun) { Say 'DRY RUN: nothing will be created, installed or deleted.' 'DarkCyan' }
+    if ($script:LogFile) { Say ('Log: ' + $script:LogFile) }
+
+    Say-Step 'Checking this computer'
+    Test-Windows
+    Test-InterferingEnvironment
+    $python = Find-Python312
+    Test-NvidiaDriver
+    $need = 0
+    if (-not $SkipEngine -and ($Recreate -or -not (Test-Path -LiteralPath (Join-Path $Root $EngineVenvName)))) { $need += $MinFreeGbEngine }
+    if (-not $SkipGui    -and ($Recreate -or -not (Test-Path -LiteralPath (Join-Path $Root $GuiVenvName))))    { $need += $MinFreeGbGui }
+    if ($need -gt 0) { Test-DiskSpace $need } else { Say-Ok 'Environments already exist; no extra disk space check needed' }
+    if (-not $SkipGui) {
+        Say-Info 'The GUI environment includes NVIDIA''s cuBLAS 13 libraries for summaries (pip packages nvidia-cublas and nvidia-cuda-nvrtc from PyPI, NVIDIA proprietary licence): an extra download of about 430 MB, about 586 MB on disk. No CUDA Toolkit is needed.'
+    }
+    Test-PathLength
+    Test-ProjectFiles
+    Test-Connectivity
+
+    if (-not $SkipEngine) { Install-Engine $python }
+    if (-not $SkipGui)    { Install-Gui $python }
+
+    if ($CreateShortcut -and -not $VenvOnly -and -not $SkipGui) { New-ScribbyShortcuts }
+    elseif ($CreateShortcut -and $SkipGui) { Say-Warn '-CreateShortcut needs the GUI environment; no shortcut created because of -SkipGui.' }
+
+    Say-Step 'Summary'
+    foreach ($r in $script:Results) { Say-Ok $r }
+    if ($script:Warnings.Count -gt 0) {
+        Say ($script:Warnings.Count.ToString() + ' warning(s) above need a look; none of them stopped the setup.') 'Yellow'
+    }
+    if ($DryRun) {
+        Say 'Dry run finished. Nothing was changed. Run .\setup.ps1 (without -DryRun) to install.' 'DarkCyan'
+    } elseif ($VenvOnly) {
+        Say 'Environment-only run finished (no packages installed).' 'Gray'
+    } else {
+        Show-NextSteps
+        Say ''
+        Say-Ok 'Setup finished.'
+        if ($script:LogFile) { Say ('Log: ' + $script:LogFile) }
+    }
+} catch {
+    if ($script:ExitCode -eq 0) {
+        $script:ExitCode = 1
+        Say ''
+        Say ('[FAIL] Unexpected error: ' + $_.Exception.Message) 'Red'
+        if ($_.InvocationInfo) { Say ('       at ' + $_.InvocationInfo.PositionMessage.Replace("`n", ' ')) 'Red' }
+        if ($script:LogFile) { Say ('       Log: ' + $script:LogFile) 'Red' }
+    }
+} finally {
+    Restore-ProcessEnv
+}
+exit $script:ExitCode

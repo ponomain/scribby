@@ -1,0 +1,136 @@
+# coding: utf-8
+"""Small screens (local-ai-app-ux-designer, 2026-11-05).
+
+The bug: MainWindow pinned a 620 px minimum height. On a 1366x768 laptop at
+125 % scaling the available logical area is about 1093x576 (taskbar
+excluded), ~537 px of client height under the title bar, so the window's
+bottom ~75 px -- the Log card and its buttons -- sat under the taskbar and
+could not be reached. Below ~800 px Qt also squeezed the cards under their
+own minimums (the Log card was cut to half its height).
+
+The fix, pinned here: MainWindow's page (TaskTab) lives in a vertical-only
+_PageScrollArea and always gets at least its own height; the window's
+minimum height is a 400 px usability floor. On that laptop the window fits
+the available area, Start stays visible without scrolling, and everything
+below the fold is reachable by scrolling. Larger screens are unchanged (no
+scrollbar at the default size).
+
+Geometry is compared against the widgets' own size hints and positions, so
+offscreen font metrics don't matter."""
+from PySide6.QtCore import QMargins, QPoint, QRect, QSize
+from PySide6.QtGui import QColor
+
+SMALL_LAPTOP = QRect(0, 0, 1093, 576)   # 1366x768 at 125 %, minus the taskbar
+WIN_FRAME = QMargins(8, 31, 8, 8)
+
+
+def _settle(qapp):
+    for _ in range(4):
+        qapp.processEvents()
+
+
+def _place_small(win, qapp):
+    from main import place_on_screen
+
+    place_on_screen(win, available=SMALL_LAPTOP)
+    win.show()
+    _settle(qapp)
+    return win
+
+
+def _in_viewport(scroll, widget):
+    vp = scroll.viewport()
+    return QRect(widget.mapTo(vp, QPoint(0, 0)), widget.size())
+
+
+def test_window_fits_the_available_area_of_a_1366x768_screen_at_125_percent(main_window, qapp):
+    win = _place_small(main_window, qapp)
+
+    outer = QRect(win.pos(), win.size().grownBy(WIN_FRAME))
+    assert SMALL_LAPTOP.contains(outer), f"window + frame {outer} leaves the available area {SMALL_LAPTOP}"
+    assert win.minimumHeight() <= SMALL_LAPTOP.height() - WIN_FRAME.top() - WIN_FRAME.bottom()
+    assert win.minimumWidth() <= SMALL_LAPTOP.width() - WIN_FRAME.left() - WIN_FRAME.right()
+
+
+def test_minimum_height_fits_1366x768_at_150_percent():
+    """The floor itself: 768/1.5 = 512 logical px, minus a 48 px taskbar
+    and the title bar/borders -> ~425 px of client height."""
+    from main import MainWindow
+
+    assert MainWindow.MIN_HEIGHT <= 512 - 48 - WIN_FRAME.top() - WIN_FRAME.bottom()
+
+
+def test_start_is_visible_without_scrolling_on_the_small_screen(main_window, qapp):
+    win = _place_small(main_window, qapp)
+    scroll, tt = win.page_scroll, win.task_tab
+
+    assert scroll.verticalScrollBar().value() == 0
+    assert scroll.viewport().rect().contains(_in_viewport(scroll, tt.run_btn)), (
+        f"Start at {_in_viewport(scroll, tt.run_btn)} is outside the visible "
+        f"{scroll.viewport().rect()} before any scrolling")
+
+
+def test_the_page_scrolls_instead_of_squeezing_on_the_small_screen(main_window, qapp):
+    win = _place_small(main_window, qapp)
+    scroll, tt = win.page_scroll, win.task_tab
+    bar = scroll.verticalScrollBar()
+
+    assert tt.height() > scroll.viewport().height(), "precondition: the page is taller than this screen"
+    assert bar.maximum() == tt.height() - scroll.viewport().height(), "the whole page is in scroll range"
+    assert scroll.vScrollBar.isVisible(), "the overlay scrollbar must show that there is more below"
+    assert tt.width() == scroll.viewport().width(), "vertical only: no horizontal overflow"
+    for card in (tt.dropzone, tt.list_card, tt.result_card):
+        assert card.height() >= card.minimumSizeHint().height(), f"{type(card).__name__} squeezed"
+    assert tt.result_stack.height() == tt.result_stack.minimumHeight(), "Log body squeezed"
+
+    bar.setValue(bar.maximum())
+    _settle(qapp)
+    for w in (tt.result_card, tt.open_transcript_btn, tt.rename_speakers_btn):
+        assert scroll.viewport().rect().contains(_in_viewport(scroll, w)), (
+            f"{w.objectName() or type(w).__name__} not reachable even scrolled to the bottom")
+
+
+def test_the_overlay_scrollbar_does_not_cover_page_content(main_window, qapp):
+    win = _place_small(main_window, qapp)
+    scroll, tt = win.page_scroll, win.task_tab
+    bar_left = scroll.vScrollBar.geometry().left()
+
+    for w in (tt.list_card, tt.result_card, tt.dropzone, tt.progress_bar):
+        right = w.mapTo(scroll, QPoint(w.width() - 1, 0)).x()
+        assert right < bar_left, f"{type(w).__name__} ends at x={right}, under the scrollbar at x={bar_left}"
+
+
+def test_default_size_on_a_large_screen_has_no_scrollbar(main_window, qapp):
+    from main import DEFAULT_WINDOW_SIZE, place_on_screen
+
+    win = main_window
+    place_on_screen(win, available=QRect(0, 0, 1920, 1040))
+    win.show()
+    _settle(qapp)
+    scroll = win.page_scroll
+
+    tt = win.task_tab
+    assert win.size() == DEFAULT_WINDOW_SIZE.expandedTo(QSize(win.minimumWidth(), 0))
+    assert tt.heightForWidth(tt.width()) <= scroll.viewport().height(), (
+        "precondition: the page's own height fits the default window")
+    assert scroll.verticalScrollBar().maximum() == 0
+    assert not scroll.vScrollBar.isVisible()
+    assert tt.height() == scroll.viewport().height(), "page fills the window as before"
+
+
+def test_page_background_below_the_fold_matches_the_theme(main_window, qapp):
+    import theme as th
+
+    for dark in (False, True):
+        win = main_window
+        win._on_theme_toggled(dark)
+        _place_small(win, qapp)
+        scroll, tt = win.page_scroll, win.task_tab
+        scroll.verticalScrollBar().setValue(scroll.verticalScrollBar().maximum())
+        _settle(qapp)
+        img = win.grab().toImage()
+        # Bottom-left corner of the visible area: the page's left margin,
+        # never covered by a card or by the (right-hand) scrollbar.
+        p = scroll.viewport().mapTo(win, QPoint(3, scroll.viewport().height() - 3))
+        assert img.pixelColor(p) == QColor(th.tokens(dark)["bg"]), (
+            f"{'dark' if dark else 'light'}: page margin shows {img.pixelColor(p).name()}")

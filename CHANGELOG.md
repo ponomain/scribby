@@ -1,0 +1,116 @@
+# Changelog
+
+All notable changes to Scribby are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+uses [Semantic Versioning](https://semver.org/). Before 1.0, minor versions
+may include breaking changes (command-line flags, the `_result.json` format).
+
+## [0.1.0] - Unreleased
+
+First public release. The date is filled in when the version is tagged.
+Distributed as source plus `setup.ps1`; there is no prebuilt binary.
+
+### Added
+
+- Local transcription with faster-whisper (Whisper `tiny` to `large-v3`) and
+  speaker diarization with pyannote.audio (`speaker-diarization-community-1`),
+  on an NVIDIA GPU. Recordings with exactly one speaker skip diarization and
+  need no Hugging Face token.
+- Desktop GUI (PySide6) and a command-line engine (`transcribe_with_speakers.py`).
+- Batch queue for several files, and Live mode (microphone transcription with
+  a draft consent dialog; see Known issues). A raw Live recording kept after a
+  failed or cancelled run is deleted when a retry succeeds, when it is
+  discarded, or 24 hours after it was last written (checked while the app is
+  open).
+- `setup.ps1`: creates the `venv312` and `venv_gui` environments with Python
+  3.12 and installs the pinned packages, including the CUDA build of
+  llama-cpp-python and NVIDIA's cuBLAS 13 libraries (`nvidia-cublas`,
+  `nvidia-cuda-nvrtc`; about 430 MB to download) for summaries, so the CUDA
+  Toolkit is not needed. `-DryRun`, `-SkipEngine`, `-SkipGui`, `-Recreate`,
+  `-CreateShortcut` and `-PythonExe` options. `run_transcribe.ps1` is a small
+  command-line launcher for the engine.
+- Spoken language "automatic" by default in the GUI: it follows the interface
+  language until you choose one. No terminology preset by default.
+- Input from audio files (wav, mp3, m4a, flac, ogg, aac, wma) and video
+  containers (mp4, mov, mkv, webm, avi, m4v), using the first audio track.
+- Exports: TXT, SRT, VTT (engine) and DOCX, PDF (GUI), plus a JSON result file.
+- Optional local summaries with a Markdown template (built-in and user
+  templates), using Qwen2.5-7B-Instruct or Vikhr-Qwen-2.5-1.5B-Instruct (GGUF,
+  Apache-2.0), chosen automatically by available GPU memory.
+- Glossary presets: editable terminology hints passed to the recogniser and to
+  summaries.
+- Second-language mode (`--second-language`) for recordings that mix two
+  spoken languages.
+- Speaker identity profiles: optional recognition of the same speaker across
+  recordings. Off by default; stores voice-embedding data locally.
+- PII redaction: regex-based first pass (phone, e-mail, card-, SSN- and
+  passport-shaped patterns plus user-defined patterns), written to a separate
+  `.redacted.txt` file. Off by default. Not a guarantee that all personal data
+  is found.
+- Translate-to-English task (`--task translate`).
+- Nine UI languages: English, Russian, Simplified Chinese, Hindi, Spanish,
+  French, Arabic (right-to-left), Brazilian Portuguese and German. The
+  translations are machine-written and not reviewed by native speakers.
+- Security check (Settings, "Security and Updates"): dependency audit via
+  `pip-audit` and osv.dev, outdated and known-compromised package checks,
+  Hugging Face token and gated-access checks, engine self-tests, disk space
+  and FFmpeg CVE candidates. An Offline mode turns off every network request
+  of the check.
+- Hugging Face token from the `HF_TOKEN` environment variable or the token
+  file written by `hf auth login`.
+- Licence (GPL-3.0-or-later), `NOTICE.md`, `SECURITY.md`.
+
+### Security
+
+- Model revisions are pinned (Whisper tiny/small/medium/large-v3, the
+  diarization pipeline, both summary models) and downloaded model files are
+  verified by SHA256 against Hugging Face's published hashes; a mismatch stops
+  the run. (`base` and `large-v2` are not pinned.)
+- Input decoding is restricted to an allowlist of real audio/video container
+  formats and to local files, because FFmpeg chooses the demuxer from file
+  content, not the extension. Decoding fails closed if the restriction cannot
+  be applied.
+- Input that decodes to more than 6 hours of audio is refused before any model
+  loads (override: `SCRIBBY_MAX_INPUT_HOURS`).
+- pyannote.audio usage telemetry, which is on by default upstream, is forced
+  off in the engine and in every process the GUI starts.
+- The Hugging Face token is validated, never logged, and sent only to Hugging
+  Face for the gated pipeline; public model repositories are fetched without it.
+- Text that comes from the user (folders, file names, glossary text) is passed
+  to child processes in a form that cannot be taken for an option.
+- Deletion of Live recordings and temporary files is limited to exact,
+  app-generated names, checked by file type immediately before deleting;
+  symbolic links and junctions are never followed or removed.
+- Packages that are sensitive to the GPU/CUDA setup, and `av` (because its
+  bundled FFmpeg changes with the wheel), are pinned; drift is reported by the
+  security check.
+
+### Known issues
+
+- Windows 11 and NVIDIA GPUs only. Tested on a single GPU model (RTX 5070 Ti
+  Laptop, 12 GB, Blackwell). Other GPUs and CPU-only use are untested.
+- Setup on a clean machine has not been verified.
+- Media from untrusted sources is an accepted risk: the bundled FFmpeg
+  (8.1.2, in PyAV 18.1.0) has open CVEs, and no PyAV release with a patched
+  FFmpeg exists yet.
+- The Live-mode consent text is a draft awaiting legal review, and its
+  translations are machine-written. Live transcripts and summaries are never
+  deleted automatically, and without a "Save to" folder they are written to a
+  temporary folder.
+- Recordings are decoded into memory: input is capped at 6 hours, and feature
+  extraction needs roughly 3.35 GB of RAM per hour of audio.
+- The small summary model (Vikhr 1.5B) is clearly less faithful than
+  Qwen2.5-7B and can attribute names or decisions to the wrong person.
+- The first summary after each app start takes about 20 to 30 s on a Blackwell
+  GPU while the driver compiles GPU kernels.
+- Summaries need NVIDIA's cuBLAS 13 libraries, which `setup.ps1` installs into
+  the GUI environment from PyPI (NVIDIA proprietary licence). Not tested on a
+  real clean machine; the minimum NVIDIA driver for cuBLAS 13.2 is not
+  confirmed (`setup.ps1` warns below driver 580). If they fail to install or
+  load, only summaries are unavailable.
+- Running out of GPU memory in the summary runtime can abort the GUI process.
+- No first-run setup screen for the Hugging Face token; it is configured by hand.
+- The GUI's first-run defaults are the `medium` Whisper model and a spoken
+  language that follows the interface language; check the language in Settings
+  before transcribing. The command-line engine still defaults to `--language ru`
+  and `--model large-v3`.

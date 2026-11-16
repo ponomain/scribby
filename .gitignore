@@ -1,0 +1,108 @@
+# Scribby .gitignore
+# Public repo = source, tests, translations, icon, summary templates, licence,
+# pinned-package snapshot. Everything below is machine-local, generated,
+# user data, or internal working material that is NOT published.
+
+# --- Python environments and caches --------------------------------------
+# venv312 (~5.6 GB) and venv_gui (~1.2 GB): not portable (pyvenv.cfg holds the
+# creating machine's paths). Recreate them from the install instructions.
+venv*/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# --- Developer-machine artifacts ------------------------------------------
+# `nul` is a reserved Windows device name; it breaks `git add` on Windows.
+nul
+/out.log
+/unused.txt
+/unused.srt
+/unused.vtt
+*.log
+*.lnk
+/gui_pyside_pilot/
+# Throwaway GUI verification scripts (docstrings say "not part of the shipped
+# app"; they reference an old venv name and internal plan files).
+/gui_pyside/harness.py
+/gui_pyside/logic_check.py
+/gui_pyside/logic_check_task.py
+
+# --- User data and run output (never commit) ------------------------------
+*_transcript_speakers.*
+*_result.json
+*_speakers.json
+live_recording_*.wav
+verified_model_hashes.json
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.aac
+*.wma
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+*.m4v
+
+# --- Model weights and caches (downloaded by each user; never redistributed)
+*.gguf
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.bin
+huggingface/
+models/
+
+# --- Secrets ----------------------------------------------------------------
+.env
+.env.*
+*.pem
+*.key
+# Secret token FILES only. NOT "hf_token*": that would also ignore the source
+# module hf_token.py, which the engine and the GUI import.
+hf_token
+hf_token.txt
+token*.txt
+
+# --- Editors / OS -------------------------------------------------------------
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# --- Internal working documents (not published) -------------------------------
+# Narrative session history, internal boundary/threat-model documents (they
+# embed the developer's Windows username and local paths), Russian-language
+# plans/roadmap/QA findings, design hand-off packages of unconfirmed licence.
+/HANDOFF.md
+/SECURITY-TRUST-BOUNDARY.md
+/SYSTEM-BOUNDARY.md
+/feature-roadmap.md
+/qa-adversarial-findings-*.md
+/release-readiness-plan.md
+*-plan.md
+/WORKLOG*
+design_handoff_*/
+
+# Agent instructions: contain absolute dev-machine paths, a project history and
+# references to the unpublished documents above. Not published by default.
+/CLAUDE.md
+/.claude/
+
+# Internal legal brief for counsel (Live consent text); not published.
+/live-consent-legal-brief.md
