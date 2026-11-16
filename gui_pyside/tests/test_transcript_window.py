@@ -210,7 +210,7 @@ def test_two_speaker_transcript_shows_the_filter_row(main_window):
 
 
 # ---------------------------------------------------------------- JSON-primary rename fix
-# (feature-roadmap.md Phase A #4 follow-up) -- end-to-end through the real
+# (speaker-rename follow-up) -- end-to-end through the real
 # TaskTab._on_finished() -> _open_transcript_window() path against a real
 # `_result.json` on disk, not just TranscriptWindow.load_rows() called
 # directly with hand-built row dicts like the tests above. This is what

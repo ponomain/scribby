@@ -127,8 +127,8 @@ from faster_whisper.vad import VadOptions, get_speech_timestamps
 # load (missing "full-shared" FFmpeg build) -- this is expected, not a
 # regression, and harmless: this project never uses pyannote's built-in
 # file-path decoding in the first place, it always hands pyannote an
-# already-decoded waveform via decode_audio_or_explain()/av instead (see the
-# whisper-cuda-troubleshooting skill, item 4). Without this filter, that
+# already-decoded waveform via decode_audio_or_explain()/av instead, so
+# torchcodec is never needed. Without this filter, that
 # always-triggered, always-harmless warning shows up verbatim in the GUI's
 # progress log on every single run and reads like a crash. Matched on the
 # specific message text (not a blanket ignore) so an unrelated future
@@ -240,7 +240,7 @@ def _write_vtt_block(vtt_file, index, entry):
     """Writes and flushes one WebVTT cue block. Deliberately kept as a
     near-mirror of _write_srt_block above (index / timecode / text) rather
     than a from-scratch format, since that's the whole point of WebVTT being
-    "almost identical to SRT" (feature-roadmap.md Phase A #2): a cue
+    "almost identical to SRT": a cue
     identifier before the timecode line isn't required by the WebVTT spec,
     but including one costs nothing and keeps this function trivially
     comparable to its SRT twin. The only real differences are the
@@ -270,14 +270,14 @@ def export_vtt(results, vtt_path):
 
 def build_result_segments(whisper_segments, diarization_segments, on_entry=None, languages=None):
     """Merges ASR segments with speaker labels into the in-memory shape the
-    rest of the pipeline is built on (feature-roadmap.md "Shag 0"): a list of
+    rest of the pipeline is built on: a list of
     ``{start, end, speaker, text, words}`` dicts, one per Whisper segment.
 
     This is the single source of truth that gets serialized verbatim to
     ``<name>_result.json``, and that every exporter (export_txt, export_srt,
     and any future VTT/DOCX exporter) reads from -- renaming a speaker or
     adding a new export format becomes an operation on this list / its JSON
-    dump, not a re-run of Whisper+pyannote. ``words`` (roadmap Phase A #3) is
+    dump, not a re-run of Whisper+pyannote. ``words`` (word-level timestamps) is
     a list of ``{start, end, word, probability}`` dicts sourced from each
     Whisper segment's ``.words`` (populated because the caller passes
     ``word_timestamps=True``) -- ``[]`` for a segment with no recognized
@@ -385,10 +385,9 @@ def build_result_segments(whisper_segments, diarization_segments, on_entry=None,
 
 
 def extract_speaker_embeddings(diarization_result, speaker_names):
-    """Maps pyannote's per-speaker embedding vectors (feature-roadmap.md
-    B2 -- "free" from speaker-diarization-community-1's own clustering
-    step, confirmed by the 2026-09-13 spike, see speaker-identity-plan.md
-    Section 5) to the same human-readable "Speaker N" labels
+    """Maps pyannote's per-speaker embedding vectors (voice profiles --
+    "free" from speaker-diarization-community-1's own clustering
+    step, confirmed by a 2026-09-13 spike) to the same human-readable "Speaker N" labels
     build_result_segments() already assigned, instead of pyannote's own
     raw internal labels.
 
@@ -431,7 +430,7 @@ def export_txt(results, txt_path):
     list -- no dependency on the raw whisper/diarization objects. This is
     the reusable exporter: the one to call again later, against a result
     list reloaded from ``<name>_result.json``, after e.g. a speaker rename
-    (roadmap Phase A #4) or any edit that doesn't need Whisper/pyannote to
+    or any edit that doesn't need Whisper/pyannote to
     re-run. The initial live run in main() does NOT go through this
     function -- see build_result_segments' on_entry docstring for why it
     needs to interleave writing with merging instead of writing the whole
@@ -486,8 +485,8 @@ def run_live_session(whisper_model, language, beam_size, commands):
 
     Each window is decoded inside _restricted_faster_whisper_av(), the same
     fail-closed demuxer/protocol allowlist + length cap the batch path's
-    decode_audio_or_explain() uses (SECURITY-TRUST-BOUNDARY.md sections 12
-    and 13): transcribe() gets a path here, so faster-whisper decodes it
+    decode_audio_or_explain() uses (every input file is untrusted, on the
+    live path too): transcribe() gets a path here, so faster-whisper decodes it
     itself. A refused or unrestrictable window becomes a [LIVE-ERROR] like
     any other bad chunk. Safe despite the wrapper not being reentrant: this
     loop runs on the --live-session process's only thread."""
@@ -538,8 +537,8 @@ def _read_stdin_commands():
 
 
 # ---------------------------------------------------------------------------
-# Second-language mode (--second-language, 2026-11-05; HANDOFF.md section
-# 2.43 has the spike numbers and the variants that were rejected).
+# Second-language mode (--second-language, 2026-11-05; the thresholds below
+# come from a measurement spike on a real ru/en mix).
 #
 # The user names the recording's main language (--language) and one more
 # language spoken in it. Whisper decodes in ONE language per call: a single
@@ -553,8 +552,8 @@ def _read_stdin_commands():
 @dataclasses.dataclass(frozen=True)
 class BilingualRouting:
     """Every threshold the second-language mode uses, in one place. The
-    values were measured on a real ru/en mix (HANDOFF.md 2.43); change them
-    only together with a WER re-run (model-output-quality skill)."""
+    values were measured on a real ru/en mix; change them only together
+    with a WER re-run on bilingual audio."""
 
     # VAD that cuts the recording into routing units. Finer than the
     # single-language path's VAD (faster-whisper's default, 2000 ms / 400 ms)
@@ -579,7 +578,7 @@ class BilingualRouting:
     # produced stock phrases nobody said ("Продолжение следует...").
     # 0.6 is Whisper's default no_speech_threshold. Measured 2026-11-06:
     # stock phrases 19 -> 4 / 5 -> 0 / 2 -> 0, WER equal or lower on every
-    # model/data cell, no short genuine answer lost (HANDOFF.md 2.43).
+    # model/data cell, no short genuine answer lost.
     short_clip_max_s: float = 1.5
     short_clip_no_speech_threshold: float = 0.6
 
@@ -588,7 +587,7 @@ BILINGUAL_ROUTING = BilingualRouting()
 
 # Share of the "transcribe" progress stage given to the per-unit language
 # detection pass; the rest follows the decoded duration. Measured share of
-# the bilingual wall time: 17-19 % on large-v3 and medium (HANDOFF.md 2.43).
+# the bilingual wall time: 17-19 % on large-v3 and medium.
 _BILINGUAL_DETECT_PROGRESS_SHARE = 20.0
 
 
@@ -652,7 +651,7 @@ def transcribe_bilingual(model, waveform, primary, secondary, *, beam_size, init
        correct source language. Units are deliberately NOT merged into
        longer clips: measured on large-v3, merging same-language neighbours
        dropped whole short utterances and raised WER by 2.6 (ru) / 5.1 (en)
-       points for a ~16 % shorter decode (HANDOFF.md 2.43).
+       points for a ~16 % shorter decode.
     4. A segment from a clip shorter than ``routing.short_clip_max_s`` is
        dropped when its window's ``no_speech_prob`` is above
        ``routing.short_clip_no_speech_threshold`` (stock hallucinations on
@@ -806,7 +805,7 @@ PROMPT_PRESETS = {    "android": (
 
 
 # ---------------------------------------------------------------------------
-# Input-file hardening (SECURITY-TRUST-BOUNDARY.md section 12, 2026-09-20).
+# Input-file hardening (2026-09-20): every audio/video file is untrusted.
 #
 # The bundled FFmpeg inside PyAV is a "full" build: ~414 demuxers/muxers and
 # hundreds of decoders. Left alone, libav *probes the file's content* and
@@ -824,7 +823,7 @@ PROMPT_PRESETS = {    "android": (
 # Plus a hard cap on how many seconds of audio may be DECODED into RAM (the
 # whole waveform is held in memory as float32, ~230 MB per hour of audio,
 # plus a ~3.4 GB/hour peak later in faster-whisper's feature extraction --
-# measured, see section 12), enforced on the frames actually decoded, not on
+# measured), enforced on the frames actually decoded, not on
 # a header field a hostile file could lie about.
 ALLOWED_INPUT_FORMATS = ",".join((
     # MP4 / MOV / M4A / M4V / 3GP -- one libav demuxer, one name string
@@ -1000,7 +999,7 @@ def decode_audio_or_explain(audio_path, sampling_rate):
     error -- it explains it to the user and re-raises the original
     exception unchanged.
 
-    Video files (feature-roadmap.md C5) need no extraction step: PyAV
+    Video files need no extraction step: PyAV
     demuxes the container and decode_audio decodes its audio stream
     directly. Two properties of that, both verified empirically:
     - A video with NO audio stream makes PyAV's stream selection raise a
@@ -1138,7 +1137,8 @@ WHISPER_MODEL_REVISIONS = {
 }
 
 # The Systran/faster-whisper-* repos are public: never send the user's HF
-# token there (E2, SECURITY-TRUST-BOUNDARY.md section 14 (e), 2026-11-10).
+# token there (2026-11-10): a token sent to a repo that doesn't need it is
+# pure exposure.
 # False, not None: with None huggingface_hub sends the implicit token anyway
 # and may call get_token() (an OAuth refresh request). WhisperModel's
 # use_auth_token reaches snapshot_download as token=False (faster-whisper
@@ -1336,7 +1336,7 @@ def verify_download_hash_or_explain(repo_id, label, hf_token, revision=None):
     """Best-effort SHA256 verification of a model's weight files against the
     hash Hugging Face itself reports for that repo -- extra corroboration on
     top of the ETag check huggingface_hub already performs during the
-    download itself (see backlog item in HANDOFF.md).
+    download itself.
 
     Called by main() after EVERY successful model load, freshly downloaded
     or already cached (2026-11-03 fix: it used to run only right after a
@@ -1629,8 +1629,8 @@ def main():
         # (confirmed empirically -- local-ai-app-performance-engineer,
         # 2026-08-27 CPU/weak-hardware audit). torch.cuda.is_available()
         # doesn't catch every failure mode (a GPU can be present but lack
-        # compiled kernels for its architecture -- see the
-        # whisper-cuda-troubleshooting skill, item 1), but it reliably
+        # compiled kernels for its architecture, e.g. a CUDA build of
+        # torch that predates the GPU), but it reliably
         # covers the "no GPU at all" case this default exists to guard
         # against; anyone who wants to force one device or the other can
         # still pass --device explicitly (the GUI always does).
@@ -1703,8 +1703,8 @@ def main():
     if args.live_session:
         # C6 Phase 1 -- does NOT go through hf_token/diarization/decode_audio
         # below at all: a live session only transcribes (small model),
-        # diarization happens as a separate batch pass AFTER Stop (see
-        # live-transcription-plan.md, section 2.2, Variant A), through the
+        # diarization happens as a separate batch pass AFTER Stop (the
+        # Live design's "Variant A"), through the
         # same, unmodified main() without --live-session.
         preflight_check_disk_space(args.model)
         print("Loading speech recognition model (GPU)...")
@@ -1829,7 +1829,7 @@ def main():
                 vad_filter=not args.no_vad,
                 initial_prompt=initial_prompt,
                 task=args.task,
-                # Roadmap Phase A #3 (word-level timestamps): unconditional, no
+                # Word-level timestamps: unconditional, no
                 # CLI flag/GUI toggle. A direct A/B timing spot-check (3 runs
                 # each, tiny model/CPU, ~4.5s clip) showed no meaningfully
                 # measurable difference (~0.22s vs ~0.24s) -- not a rigorous
@@ -1978,7 +1978,7 @@ def main():
             f"{', '.join(existing_outputs)}"
         )
 
-    # Build the in-memory result list (feature-roadmap.md "Shag 0") while
+    # Build the in-memory result list (the single source of truth) while
     # writing TXT/SRT incrementally, one entry at a time, via the on_entry
     # callback -- this is what preserves the original crash-safety property
     # (flush after every segment, so a hard kill only loses the segment
@@ -2025,8 +2025,7 @@ def main():
         # long-running merge left to interleave a per-entry VTT write with.
         export_vtt(results, vtt_path)
 
-        # Opt-in only (feature-roadmap.md B2, speaker-identity-plan.md
-        # Section 1/5) -- a *separate* sidecar file, not a field inside
+        # Opt-in only (voice profiles) -- a *separate* sidecar file, not a field inside
         # results/json_path, so the existing _result.json list schema (and
         # every consumer of it: transcript_export.py, TranscriptWindow,
         # export_txt/srt/vtt, tests/test_export_parity.py) stays exactly
@@ -2034,8 +2033,8 @@ def main():
         # --speaker-embeddings was explicitly passed (the GUI only passes
         # it when Settings' "Recognize speakers across recordings" toggle
         # is on) -- this is biometric data (voice embeddings identify a
-        # specific person across recordings), see
-        # .claude/skills/local-biometric-data. Written unconditionally
+        # specific person across recordings) and gets the strictest
+        # consent/retention handling. Written unconditionally
         # (even as `{}`) once the flag is on, same "always write once
         # flagged" contract as VTT/JSON above -- an empty dict cleanly
         # means "no speakers detected", not "feature never ran". That also

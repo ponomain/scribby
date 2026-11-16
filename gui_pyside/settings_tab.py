@@ -1,7 +1,7 @@
 # coding: utf-8
 """
-Settings screen content -- design_handoff_scribby_ui/README.md's "Окно
-настроек" section. This module builds the *content widget*; main.py wraps
+Settings screen content, per the UI redesign's "Окно настроек" (settings
+window) layout. This module builds the *content widget*; main.py wraps
 it in a modal QDialog (own titlebar "Settings", 560px wide, "Done" button)
 rather than hosting the dialog-level chrome itself. The widget itself
 doesn't know it's inside a dialog -- kept that way so a future agent could
@@ -194,9 +194,9 @@ HELP_TEXT = {
 
 
 class LabeledSlider(QWidget):
-    """"Model" / "Precision" / "Beam size" row -- README: label 82px,
+    """"Model" / "Precision" / "Beam size" row -- design spec: label 82px,
     slider, value 68px right-aligned bold. The label column is widened to
-    96px (from the README's original 82px) to make room for the help "?"
+    96px (from the design spec's original 82px) to make room for the help "?"
     icon added alongside the label; the slider/value columns keep their
     original sizing so the row still aligns with the other two."""
 
@@ -327,7 +327,7 @@ def _elide_combo_item_text(combo, text, reserve=_COMBO_ELIDE_RESERVE_PX):
 
 
 class GlossaryEditDialog(QDialog):
-    """Modal Name+Terms form for feature-roadmap.md Phase B1's terminology
+    """Modal Name+Terms form for the terminology
     preset manager -- used for both "New…" (existing_id is None) and
     "Edit…" (existing_id/existing_name/existing_text pre-filled from the
     selected glossaries.GlossaryInfo). Mirrors the RenameSpeakersDialog
@@ -422,7 +422,7 @@ class GlossaryEditDialog(QDialog):
 
 
 class PIIPatternEditDialog(QDialog):
-    """Modal Label+Pattern form for feature-roadmap.md C2's custom-PII-
+    """Modal Label+Pattern form for the custom-PII-
     pattern manager -- used for both "New…" (existing_id is None) and
     "Edit…" (existing_id/existing_label/existing_pattern pre-filled from
     the selected pii_patterns.PIIPatternInfo). Same shape as
@@ -515,7 +515,7 @@ class PIIPatternEditDialog(QDialog):
 class SettingsTab(QWidget):
     paramsChanged = Signal()
     themeToggled = Signal(bool)  # emits the new `dark` value
-    uiLanguageChanged = Signal(str)  # emits the new locale code (feature-roadmap.md C4a)
+    uiLanguageChanged = Signal(str)  # emits the new locale code (UI localization)
     securityRequested = Signal()  # "Security & Updates…" clicked -- MainWindow opens its dialog
 
     def __init__(self, get_output_dir, dark=True, parent=None):
@@ -573,7 +573,7 @@ class SettingsTab(QWidget):
         runtime, but lupdate never sees a source-code literal to extract,
         so every HELP_TEXT-sourced tooltip silently got ZERO translatable
         entries in scribby_ru.ts until this was found and fixed during the
-        C4a extraction pass (see ui-localization-plan.md and
+        UI-localization string-extraction pass (see
         task_tab.TaskTab._stage_title()'s docstring for the same bug
         pattern found and fixed there). Each self.tr("...") call below
         must stay byte-identical to its corresponding HELP_TEXT[key] value
@@ -683,8 +683,8 @@ class SettingsTab(QWidget):
             # Dynamic model-catalog portion (spec.label/spec.tooltip, from
             # summarize.py) deliberately stays OUTSIDE the tr() call and
             # untranslated -- same "engine/backend module, not gui_pyside UI
-            # chrome" boundary this task's scope draws everywhere else (see
-            # ui-localization-plan.md's scope section). Only the static
+            # chrome" boundary the UI localization draws everywhere else.
+            # Only the static
             # lead-in sentence is a real translatable UI string.
             "summary_model": self.tr(
                 "Which local LLM to use for the summary. Hover an item in the list "
@@ -776,7 +776,7 @@ class SettingsTab(QWidget):
         params_lay.setContentsMargins(0, 0, 0, 0)
         params_lay.setSpacing(0)
 
-        # feature-roadmap.md C4(b) -- params.LANGUAGES covers the full
+        # Spoken-language list -- params.LANGUAGES covers the full
         # faster-whisper language set (~100 entries, see that module for
         # how it's verified against the installed library), not just
         # ru/en/auto -- a plain non-searchable QComboBox is poor UX at that
@@ -827,7 +827,7 @@ class SettingsTab(QWidget):
         params_lay.addWidget(row_divider(tok))
 
         # Placed directly under Language -- it's the same knob's "and also
-        # translate it" extension (feature-roadmap.md Phase A #1), not an
+        # translate it" extension, not an
         # unrelated recognition parameter like Terms glossary/Device/VAD.
         self.translate_switch = ToggleSwitch(tok)
         self.translate_switch.toggled.connect(self._on_param_change)
@@ -865,7 +865,7 @@ class SettingsTab(QWidget):
         reset_row.addWidget(self.reset_link)
         rec_page_lay.addLayout(reset_row)
 
-        # ---- Terminology presets (feature-roadmap.md Phase B1) ---------
+        # ---- Terminology presets ----------------------------------------
         gloss_col = QVBoxLayout()
         gloss_col.setSpacing(8)
         self.hdr_glossaries = SectionHeader(self.tr("Terminology presets"), tok)
@@ -901,15 +901,14 @@ class SettingsTab(QWidget):
 
         self._reload_glossary_list()
 
-        # ---- Voice identification (feature-roadmap.md B2) --------------
-        # speaker-identity-plan.md: off-by-default opt-in toggle plus a
-        # visible/deletable profile list, per
-        # .claude/skills/local-biometric-data's consent/retention
-        # guidance -- see that plan's Section 0 for how the skill's
-        # guidance was applied. The profile list stays visible and usable
+        # ---- Voice identification ---------------------------------------
+        # Off-by-default opt-in toggle plus a visible/deletable profile
+        # list: voice embeddings are biometric data, so consent and the
+        # user's ability to see and erase them come first. The profile
+        # list stays visible and usable
         # (view + delete) regardless of the toggle's state, so a user can
         # always see and remove what's already been saved even after
-        # turning the feature off -- the skill treats this as
+        # turning the feature off -- this is
         # non-negotiable, not conditional on the feature being enabled.
         speaker_col = QVBoxLayout()
         speaker_col.setSpacing(8)
@@ -934,7 +933,7 @@ class SettingsTab(QWidget):
         profiles_inner = QVBoxLayout(profiles_widget)
         profiles_inner.setContentsMargins(18, 12, 18, 12)
         profiles_inner.setSpacing(10)
-        # 2026-11-05 (SECURITY-TRUST-BOUNDARY.md §5): the old text promised
+        # 2026-11-05 (voiceprint-retention fix): the old text promised
         # "delete a profile at any time to forget that voice", but the
         # recordings' _speakers.json sidecars keep every speaker's voice.
         # Same source string again in retranslate_ui() -- keep them equal.
@@ -971,7 +970,7 @@ class SettingsTab(QWidget):
 
         self._reload_profiles_list()
 
-        # ---- PII masking (feature-roadmap.md C2) ------------------------
+        # ---- PII masking ------------------------------------------------
         # Regex-only first pass, off by default -- same opt-in posture as
         # Voice identification above (see HELP_TEXT["pii_masking"] and
         # store.py's DEFAULT_SETTINGS comment for the reasoning). Unlike
@@ -1156,7 +1155,7 @@ class SettingsTab(QWidget):
         # Deliberately its own row/control, not merged into the "Language"
         # combo up in Recognition -- that one picks the *spoken/
         # transcription* language (params.LANGUAGES, faster-whisper's ~100
-        # codes, feature-roadmap.md C4b), a conceptually separate axis from
+        # codes), a conceptually separate axis from
         # which language the GUI's own chrome is displayed in. Grouped here
         # with the day/night toggle since both are GUI-presentation
         # settings, neither is a recognition parameter.
@@ -1799,8 +1798,7 @@ class SettingsTab(QWidget):
         # Also strips this voice from the _speakers.json sidecar(s) the
         # profile was saved from (2026-11-05). The returned list of sidecars
         # that could not be cleaned (locked/unreadable) is not shown yet --
-        # that needs a new translated message; open item in
-        # SECURITY-TRUST-BOUNDARY.md §5.
+        # that needs a new translated message (open item).
         speaker_profiles.delete_profile(profile_id)
         self._reload_profiles_list()
 

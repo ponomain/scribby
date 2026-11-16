@@ -141,7 +141,7 @@ class FixWorker(QThread):
 
     Deliberately NOT started through workers._spawn_child(), so closing the
     app (terminate_child_processes()) or the GUI dying (kill-on-close job)
-    never kills it (SYSTEM-BOUNDARY.md section 2a, 2026-11-05). pip moves
+    never kills it (2026-11-05). pip moves
     the old version of a package aside, installs the new one, and only then
     commits or rolls back -- in Python code (pip/_internal/req/__init__.py,
     StashedUninstallPathSet in req_uninstall.py). A process kill skips both
@@ -382,8 +382,8 @@ class SecurityTab(QWidget):
                 self._build_outdated_card(venv_gui_outdated, tok, label="venv_gui"))
 
         last_check = self.settings.get("security_last_check")
-        # %n-based plurals (feature-roadmap.md C4a -- see i18n.py/
-        # ui-localization-plan.md for how Qt resolves these per-locale:
+        # %n-based plurals (UI localization -- see i18n.py for how Qt
+        # resolves these per-locale:
         # English's one/other vs Russian's one/few/many) rather than a
         # naive count==1 ternary, which would be wrong for Russian.
         ago = self.tr(" (checked %n hour(s) ago)", "", int((time.time() - last_check) / 3600)) if last_check else ""
@@ -543,7 +543,7 @@ class SecurityTab(QWidget):
         "explanation") text itself comes from security_check.py (a
         venv312/root module producing plain English strings, not gui_pyside
         UI chrome) and is intentionally NOT covered by this mechanism in
-        this iteration -- see ui-localization-plan.md's scope section."""
+        this iteration (deliberate scope boundary)."""
         self.title_lbl.setText(self.tr("Security & Updates"))
         self.offline_label.setText(self.tr("Offline mode"))
         self.offline_sub.setText(self.tr("Don't contact any server during the security check"))

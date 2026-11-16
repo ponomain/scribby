@@ -1,5 +1,5 @@
 # coding: utf-8
-"""2026-11-07 fixes from the Live consent legal brief (live-consent-legal-brief.md):
+"""2026-11-07 fixes from a legal review of the Live consent flow:
 
 - D8: closing the Live window while recording, or the main window, asks
   "Stop recording?" first (default No) instead of silently keeping /

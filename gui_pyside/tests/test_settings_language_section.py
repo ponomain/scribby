@@ -1,5 +1,5 @@
 # coding: utf-8
-"""Qt tests (offscreen) for feature-roadmap.md Phase C4(b) -- the expanded
+"""Qt tests (offscreen) for the expanded
 "Language" picker in SettingsTab (gui_pyside/settings_tab.py), which grew
 from a hardcoded ["ru", "en", "auto"] QComboBox to the full
 params.LANGUAGES set (~100 faster-whisper language codes) with a filtering

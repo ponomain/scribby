@@ -1,7 +1,7 @@
 # coding: utf-8
 """
-Main window content -- design_handoff_scribby_ui/README.md's "Главное окно"
-section: page heading (+ warnings/security/settings buttons), dropzone,
+Main window content, per the UI redesign's "Главное окно" (main window)
+layout: page heading (+ warnings/security/settings buttons), dropzone,
 Save-to / Speakers list-card, profile chips, hardware-warning banner,
 run/stop, progress, and the Result panel (diagnostic log only -- the
 speaker-labelled transcript lives in its own searchable/filterable
@@ -73,7 +73,7 @@ from workers import (
 import hf_token  # project root, on sys.path via workers (BASE_DIR)
 
 AUDIO_EXTENSIONS = {".mp3", ".m4a", ".wav", ".ogg", ".flac", ".aac", ".wma"}
-# feature-roadmap.md C5: video files need no extraction step -- the engine's
+# Video input: video files need no extraction step -- the engine's
 # decoder (PyAV) demuxes these containers and reads their audio track
 # directly. Only containers verified to decode end-to-end are listed
 # (mp4/mov/mkv h264+aac, webm vp9+opus, avi mpeg4+mp3; .m4v is the same
@@ -94,9 +94,8 @@ SUPPORTED_FORMATS_TEXT = " · ".join(
 )
 # C6 Phase 1 -- a draft pending legal review (not a placeholder: this is
 # real, working text, but not the final legally-vetted wording --
-# live-transcription-plan.md, section 5, user decision from 2026-09-22, and
-# the same caveat already attached to speaker_id_enabled's sub-text in
-# speaker-identity-plan.md). The wording lives in
+# a user decision from 2026-09-22, and the same caveat already attached
+# to speaker_id_enabled's sub-text). The wording lives in
 # TaskTab._live_consent_title()/_live_consent_text() as literal self.tr()
 # calls (pyside6-lupdate cannot extract a tr(variable) -- the dialog used to
 # be English-only for that reason). Any English change after legal review
@@ -172,7 +171,7 @@ def _fmt_hms(seconds):
 
 
 def _probe_audio_sub(path):
-    """Best-effort "48 kHz · stereo · 00:09:30" subtitle (README section 2).
+    """Best-effort "48 kHz · stereo · 00:09:30" subtitle shown under the file name.
     Only .wav is probed via the stdlib `wave` module -- no new dependency
     for the common case; every other format (mp3/m4a/flac/ogg/aac/wma and
     the C5 video containers) falls
@@ -201,7 +200,7 @@ def parse_srt_transcript(path):
     3+ -> cycled extra palette per theme.speaker_badge_colors); "Unknown" or
     an unparseable line -> None (rendered as a neutral "?" badge).
 
-    qa-adversarial-findings-2026-09-14.md Finding 9: "text" passes through
+    Trojan-Source defense (QA, 2026-09-14): "text" passes through
     transcript_export.strip_bidi_controls() before being returned -- this is
     one of the two row-building functions TranscriptWindow displays through
     (see transcript_rows_from_json() below for the JSON-primary path), so
@@ -257,8 +256,8 @@ def transcript_rows_from_json(entries):
     "speaker_idx", "text"}) directly from a `_result.json` list already
     loaded via transcript_export.load_result_json() -- the JSON-primary
     counterpart to parse_srt_transcript() above, and the actual fix for the
-    "renamed speaker loses its badge" regression noted in
-    feature-roadmap.md's Phase A #4 entry.
+    "renamed speaker loses its badge" regression found after speaker
+    rename shipped.
 
     Every entry already carries `speaker` as its own field (never embedded
     in the text the way the SRT/TXT export writes it), so there's no regex
@@ -286,15 +285,15 @@ def transcript_rows_from_json(entries):
     a key shouldn't crash the transcript viewer.
 
     "words" is passed through verbatim (`entry["words"]`, or `[]` if
-    missing/falsy -- covers both a transcript predating feature-roadmap.md
-    Phase A #3, which never wrote the key, and a segment with no recognized
+    missing/falsy -- covers both a transcript predating word-level
+    timestamps, which never wrote the key, and a segment with no recognized
     words). TranscriptWindow._rebuild_rows() uses it for Phase C #1's
     low-confidence-word highlighting; parse_srt_transcript()'s rows never
     carry a "words" key at all (SRT has no per-word data), which is exactly
     what makes an old/JSON-less transcript degrade to the un-highlighted
     rendering instead of crashing.
 
-    qa-adversarial-findings-2026-09-14.md Finding 9: "text" passes through
+    Trojan-Source defense (QA, 2026-09-14): "text" passes through
     transcript_export.strip_bidi_controls() before being returned (see
     parse_srt_transcript() above for the SRT-fallback twin of this fix).
     "words" is intentionally NOT sanitized here -- individual word tokens
@@ -354,16 +353,16 @@ def load_transcript_rows(json_path, srt_path):
 
 # ------------------------------------------------------------------ Phase C #1: low-confidence word highlighting
 #
-# feature-roadmap.md Phase C #1: entry["words"][i]["probability"] (Phase A
-# #3) is real data on disk on every run since 2026-09-07, but nothing reads
+# entry["words"][i]["probability"] (word-level timestamps) is real data on
+# disk on every run since 2026-09-07, but nothing reads
 # it. This surfaces it in TranscriptWindow only -- exporters
-# (transcript_export.py) and the engine are explicitly out of scope, see the
-# roadmap entry.
+# (transcript_export.py) and the engine are explicitly out of scope for
+# this feature.
 
 LOW_CONFIDENCE_THRESHOLD = 0.5
 # Not yet empirically tuned against real professional call recordings --
-# same "documented default, needs future live tuning" status the roadmap
-# already accepts for B2's speaker-matching threshold before its own
+# same "documented default, needs future live tuning" status already
+# accepted for the voice-profile speaker-matching threshold before its own
 # live-verification pass. Reasoning behind 0.5 specifically:
 #
 # - This project's own live-verification run for Phase A #3 (clean
@@ -431,7 +430,7 @@ def build_confidence_highlighted_html(words, tok, threshold=LOW_CONFIDENCE_THRES
     "word" at either end (hand-edited JSON) must not leave a stray leading
     or trailing space on the next real token instead.
 
-    qa-adversarial-findings-2026-09-14.md Finding 9: each token passes
+    Trojan-Source defense (QA, 2026-09-14): each token passes
     through transcript_export.strip_bidi_controls() before html.escape() --
     this function reconstructs its own string from per-word tokens rather
     than reusing a row's already-sanitized "text" field (see
@@ -528,7 +527,7 @@ class ElidingLabel(QLabel):
 
 class Stepper(QWidget):
     """"−"/value/"+" stepper -- the Speakers row's count control. In Auto
-    mode the whole control is dimmed (opacity 0.4, README "степпер
+    mode the whole control is dimmed (opacity 0.4, design spec "степпер
     приглушён") and the buttons become no-ops without touching the
     underlying int, so switching back to Exact/Range picks up where it left
     off rather than resetting."""
@@ -681,7 +680,7 @@ class Stepper(QWidget):
 
 
 class SpeakersControl(QWidget):
-    """Auto/Exact/Range segmented control + one stepper -- README: Exact is
+    """Auto/Exact/Range segmented control + one stepper -- design spec: Exact is
     a single number (1-12), Range derives "N-(N+2)" from that same number
     (no separate min/max steppers in the new design)."""
 
@@ -1174,8 +1173,8 @@ class TranscriptWindow(QWidget):
         # summary or render unintended markup. Forcing PlainText makes this
         # label always show the model's output literally, regardless of
         # content -- same fail-safe spirit as errors="replace" on the SRT
-        # read-back in parse_srt_transcript() (see SECURITY-TRUST-BOUNDARY.md
-        # section 7).
+        # read-back in parse_srt_transcript(): model output is untrusted text
+        # and must never be interpreted as rich text/HTML.
         self.summary_label.setTextFormat(Qt.TextFormat.PlainText)
         summary_body = QWidget()
         summary_body_lay = QVBoxLayout(summary_body)
@@ -1465,7 +1464,8 @@ class LiveTranscriptionWindow(QWidget):
         # Set by TaskTab (_confirm_close_live_window): called on a close
         # request, returns False to keep the window open. This window owns
         # no recording state itself -- TaskTab decides whether closing it
-        # would leave a recording running unseen (legal brief D8).
+        # would leave a recording running unseen (a recording must never
+        # continue without a visible window).
         self.close_guard = None
         self.setWindowTitle(self.tr("Scribby — Live transcription"))
         self.resize(560, 640)
@@ -1705,7 +1705,7 @@ class LiveTranscriptionWindow(QWidget):
 
 
 class RenameSpeakersDialog(QDialog):
-    """Modal dialog for feature-roadmap.md Phase A #4: one text field per
+    """Modal dialog for renaming speakers: one text field per
     distinct `speaker` label found in a completed run's `<name>_result.json`
     (pre-filled with the current label, e.g. "Speaker 1"), a Save action
     that rewrites the JSON with the new names and regenerates
@@ -1727,7 +1727,7 @@ class RenameSpeakersDialog(QDialog):
     (opening this dialog before ever running a transcription, or the file
     having been moved/deleted since).
 
-    feature-roadmap.md B2 (speaker-identity-plan.md Section 4) extends
+    Voice profiles (persistent speaker identification) extend
     this same form, rather than adding a new dialog: when
     `speaker_id_enabled` is true AND a `<name>_speakers.json` sidecar
     exists for this run (only written when the engine was passed
@@ -1738,8 +1738,8 @@ class RenameSpeakersDialog(QDialog):
     (b) a "Save this voice as a profile" checkbox, unchecked by default --
     saving to the local profile database is always a separate, explicit
     confirmation, never a side effect of accepting a naming suggestion
-    (.claude/skills/local-biometric-data's "manually confirmed profiles"
-    guidance). A row without a matching embedding (e.g. this dialog
+    (biometric data is only stored from a manually confirmed profile). A row
+    without a matching embedding (e.g. this dialog
     reopened after an earlier rename already changed the JSON's speaker
     labels away from the sidecar's original "Speaker N" keys) silently
     gets neither -- graceful degradation, not an error."""
@@ -1814,7 +1814,7 @@ class RenameSpeakersDialog(QDialog):
         self.form_widget.setVisible(has_data)
         self.save_btn.setEnabled(has_data)
 
-        # feature-roadmap.md B2 -- loaded fresh on every _load() call, same
+        # Voice profiles -- loaded fresh on every _load() call, same
         # as self._results above, rather than once in __init__: a stale
         # snapshot from before the toggle/sidecar existed would otherwise
         # persist across a re-open. Both tolerate absence cleanly (empty
@@ -1901,7 +1901,7 @@ class RenameSpeakersDialog(QDialog):
                 )
                 return
 
-        # feature-roadmap.md B2 -- independent of the rename mapping above:
+        # Voice profiles -- independent of the rename mapping above:
         # a checked "Save this voice as a profile" box saves that speaker's
         # embedding under its final (possibly unchanged) name, whether or
         # not the name field was actually edited. Only reachable for rows
@@ -1920,7 +1920,7 @@ class RenameSpeakersDialog(QDialog):
             except speaker_profiles.SpeakerProfileError as e:
                 QMessageBox.warning(self, self.tr("Couldn't save voice profile"), str(e))
             except OSError as e:
-                # QA finding (2026-09-14, qa-adversarial-findings-2026-09-14.md):
+                # QA finding (2026-09-14):
                 # two "Save this voice as a profile" actions racing on the
                 # same profile file (e.g. two Scribby instances, or two
                 # dialogs saving the same speaker name close together) can
@@ -1981,7 +1981,8 @@ class RenameSpeakersDialog(QDialog):
 class QueuedFile:
     """One not-yet-started file sitting in TaskTab._batch_queue, together
     with the Settings snapshot captured at the moment it was queued
-    (qa-adversarial-findings-2026-09-14.md finding #5). `settings` is
+    (QA, 2026-09-14: a Settings change made mid-batch must not leak into
+    files that were already queued). `settings` is
     whatever self.settings_tab.collect() returned at that instant -- a
     fresh dict of plain str/bool/int values every call (see
     SettingsTab.collect()), so no deep copy is needed for it to be a safe,
@@ -2163,7 +2164,7 @@ class TaskTab(QWidget):
         self._transcript_window = None
         self._last_warn_counts = (0, 0)
 
-        # Batch queue (feature-roadmap.md Phase A #6). `self.audio_path`
+        # Batch queue. `self.audio_path`
         # above stays the single "current file" slot the rest of this class
         # already assumed everywhere (Rename speakers/Export DOCX/Open
         # transcript keep acting on whichever run is "current" -- see
@@ -2175,7 +2176,7 @@ class TaskTab(QWidget):
         # it isn't queue state itself.
         self._batch_queue = []
         self._batch_active = False
-        # qa-adversarial-findings-2026-09-14.md finding #5 -- the Settings
+        # Per-file Settings snapshot (QA, 2026-09-14) -- the Settings
         # snapshot _maybe_advance_queue() staged for the queued file it's
         # about to start (see QueuedFile above); consumed and cleared by
         # the very next _build_args() call. Stays None for a manual Run
@@ -2206,7 +2207,7 @@ class TaskTab(QWidget):
         # _on_finished/_start_summarization) so the two stages' GPU/VRAM use
         # never overlaps -- see summarize.py's module docstring.
         self._summarize_worker = None
-        # qa-adversarial-findings-2026-09-14.md finding #2 -- "Export
+        # A user-supplied PII regex can backtrack catastrophically, so "Export
         # redacted" now runs off the GUI thread (see RedactionWorker), so it
         # needs the same "one at a time, tracked so closeEvent() can reach
         # it" slot the other background workers already have.
@@ -2564,7 +2565,7 @@ class TaskTab(QWidget):
         self.export_pdf_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.export_pdf_btn.clicked.connect(self._export_pdf)
         self._result_actions.addWidget(self.export_pdf_btn)
-        # feature-roadmap.md C2: hidden entirely (not just disabled) unless
+        # PII masking: hidden entirely (not just disabled) unless
         # Settings -> "PII masking" is on -- see _update_export_redacted_visibility()
         # below, called from __init__ and _on_settings_changed. Same
         # "hidden when the opt-in toggle is off" contract the task asked
@@ -2709,8 +2710,8 @@ class TaskTab(QWidget):
         """Makes `path` the single "current file" -- the exact same
         single-slot state (`self.audio_path`, dropzone display, output dir
         default) TaskTab had before the Phase A #6 batch queue existed.
-        Scope decision (feature-roadmap.md Phase A #6, "no historical
-        per-file result browsing"): whichever call last reassigns
+        Batch-queue scope decision ("no historical per-file result
+        browsing"): whichever call last reassigns
         `self.audio_path` here becomes the only file "Rename speakers…",
         "Export as DOCX" and "Open transcript" can act on -- there is no
         queue history view to click back into an earlier finished file's
@@ -2902,7 +2903,7 @@ class TaskTab(QWidget):
         dropping more files onto an in-progress run doesn't get treated as
         replacing the run.
 
-        qa-adversarial-findings-2026-09-14.md finding #5: every path that
+        Per-file Settings snapshot (QA, 2026-09-14): every path that
         actually joins `self._batch_queue` here gets its own Settings
         snapshot (`self.settings_tab.collect()`) taken at THIS moment, not
         re-read later when the file auto-starts (see QueuedFile,
@@ -3270,8 +3271,8 @@ class TaskTab(QWidget):
         self._update_clear_selection_button()
 
     def _on_live_session_finished(self, session_wav_path):
-        # Finalization -- Option A (live-transcription-plan.md, section
-        # 2.2): a full batch pass through the existing, unmodified
+        # Finalization -- Option A of the Live design: a full batch pass
+        # through the existing, unmodified
         # TranscribeWorker on the saved recording, as if the user had picked
         # this WAV file manually via DropZone. (No mode switch to reset
         # here anymore -- _on_stop_live_clicked already set recording=False
@@ -3467,7 +3468,7 @@ class TaskTab(QWidget):
 
     def _clear_batch_queue(self):
         """Stop cancels the whole batch, not just the in-flight file
-        (feature-roadmap.md Phase A #6 scope decision): drops every
+        (batch-queue scope decision): drops every
         not-yet-started queued file. Called from both Stop branches in
         _on_run_clicked (stopping transcription or stopping summarization),
         since either one ends the current run early.
@@ -3515,7 +3516,7 @@ class TaskTab(QWidget):
         independent per-file runs -- only an explicit Stop should end the
         whole batch early.
 
-        qa-adversarial-findings-2026-09-14.md finding #5: the popped
+        Per-file Settings snapshot (QA, 2026-09-14): the popped
         QueuedFile carries the Settings snapshot taken back when this file
         joined the queue (see _on_files_chosen). Staging it on
         self._active_run_settings right before _on_run_clicked() -- rather
@@ -3625,7 +3626,7 @@ class TaskTab(QWidget):
         return os.path.join(folder, base + "_result.json")
 
     def _expected_speakers_json_path(self):
-        """`<name>_speakers.json`'s path (feature-roadmap.md B2) -- same
+        """`<name>_speakers.json`'s path (voice profiles) -- same
         base-name derivation as _expected_json_path() above, only the
         suffix differs. Only ever populated by the engine when
         --speaker-embeddings was passed (see _build_args()); callers must
@@ -3653,7 +3654,7 @@ class TaskTab(QWidget):
         handling (including the "_en" translate suffix, via
         _expected_output_paths()) as _expected_vtt_path() above, only the
         extension differs. Used by the "Export as DOCX…" button
-        (feature-roadmap.md Phase A #5, DOCX half) to decide where to write
+        (DOCX export) to decide where to write
         the export; unlike VTT, DOCX is never generated by the engine, so
         this path only ever gets used on-demand from this GUI, never
         checked against an engine-written file."""
@@ -3665,8 +3666,8 @@ class TaskTab(QWidget):
     def _expected_pdf_path(self):
         """`<name>_transcript_speakers.pdf`'s path -- same base name/suffix
         handling as _expected_docx_path() above, only the extension differs.
-        Used by the "Export as PDF" button (feature-roadmap.md Phase A #5,
-        PDF half); like DOCX, never generated by the engine, so this path is
+        Used by the "Export as PDF" button; like DOCX, never generated by the
+        engine, so this path is
         only ever used on-demand from this GUI."""
         _, _, srt_path = self._expected_output_paths()
         if not srt_path:
@@ -3677,7 +3678,7 @@ class TaskTab(QWidget):
         """`<name>_transcript_speakers.redacted.txt`'s path -- same base
         name/suffix handling as _expected_docx_path()/_expected_pdf_path()
         above, only the extension differs. Used by the "Export redacted"
-        button (feature-roadmap.md C2); like DOCX/PDF, never generated by
+        button (PII masking); like DOCX/PDF, never generated by
         the engine, only on-demand from this GUI, and deliberately a
         SEPARATE file from `<name>_transcript_speakers.txt` -- the plain
         TXT export from _expected_output_paths() is never touched or
@@ -3729,7 +3730,7 @@ class TaskTab(QWidget):
                     f"padding: 3px 10px; font-size: 11.5px;")
         for v in values:
             chip = QLabel(v)
-            # README's pill (radius 999) as half the chip's real height: Qt's
+            # The design spec's pill (radius 999) as half the chip's real height: Qt's
             # stylesheet engine doesn't clamp an oversized border-radius the
             # way CSS does -- it drops the rounding and draws square corners.
             chip.setStyleSheet(chip_qss)
@@ -3949,7 +3950,7 @@ class TaskTab(QWidget):
             "" if enabled else self.tr("No transcript available yet — finish a run first."))
 
     def _update_export_redacted_visibility(self):
-        """feature-roadmap.md C2: the button itself is hidden (not merely
+        """PII masking: the button itself is hidden (not merely
         disabled) unless Settings -> "PII masking" is on -- re-reads the
         setting fresh on every call (same "don't trust whatever was true
         when this tab was built" convention as _on_finished()'s sc =
@@ -3961,8 +3962,8 @@ class TaskTab(QWidget):
         self.export_redacted_btn.setVisible(bool(self.settings_tab.collect().get("pii_masking_enabled")))
 
     def _open_rename_dialog(self):
-        """Opens the modal "Rename speakers" dialog (feature-roadmap.md
-        Phase A #4) against the current run's expected JSON/TXT/SRT/VTT
+        """Opens the modal "Rename speakers" dialog against the current run's
+        expected JSON/TXT/SRT/VTT
         paths. On save, refreshes this tab's own transcript state (reads the
         just-rewritten `_result.json` back via load_transcript_rows() -- NOT
         a re-parse of the regenerated .srt, which is what originally caused
@@ -3974,7 +3975,7 @@ class TaskTab(QWidget):
         json_path = self._expected_json_path()
         _, txt_path, srt_path = self._expected_output_paths()
         vtt_path = self._expected_vtt_path()
-        # feature-roadmap.md B2 -- re-read fresh rather than trusting
+        # Voice profiles -- re-read fresh rather than trusting
         # whatever was true when the run started, same rationale as
         # _on_finished()'s sc = self.settings_tab.collect() re-read before
         # deciding whether to summarize: the user may have flipped the
@@ -3994,8 +3995,8 @@ class TaskTab(QWidget):
                 self._transcript_window.load_rows(self._transcript_rows, title_hint=title_hint)
 
     def _export_docx(self):
-        """Handler for "Export as DOCX" (feature-roadmap.md Phase A #5,
-        DOCX half only -- PDF is explicitly out of scope). Unlike the
+        """Handler for "Export as DOCX" (DOCX only -- PDF has its own
+        handler below). Unlike the
         rename dialog, there's no form here: this reads the current run's
         `_result.json` and writes a `.docx` straight away, next to the
         other outputs, overwriting a previous export from an earlier click
@@ -4035,8 +4036,8 @@ class TaskTab(QWidget):
         self._append_log_line(f"✓ Exported DOCX to {docx_path}")
 
     def _export_pdf(self):
-        """Handler for "Export as PDF" (feature-roadmap.md Phase A #5, PDF
-        half). Identical shape to _export_docx() above -- same gating, same
+        """Handler for "Export as PDF". Identical shape to _export_docx()
+        above -- same gating, same
         "no form, just read JSON and write the file" flow, same silent-
         overwrite-on-repeat-click contract -- the only difference is which
         transcript_export function and path it calls. See
@@ -4069,7 +4070,7 @@ class TaskTab(QWidget):
         self._append_log_line(f"✓ Exported PDF to {pdf_path}")
 
     def _export_redacted(self):
-        """Handler for "Export redacted" (feature-roadmap.md C2). Similar
+        """Handler for "Export redacted" (PII masking). Similar
         overall shape as _export_docx()/_export_pdf() above -- reads the
         current run's `_result.json`, writes a single new file next to the
         other outputs, overwrites a previous export from an earlier click
@@ -4079,8 +4080,7 @@ class TaskTab(QWidget):
         settings_tab.collect() rather than caching it.
 
         Unlike DOCX/PDF export, the actual redaction pass runs on a
-        background RedactionWorker (qa-adversarial-findings-2026-09-14.md
-        finding #2) instead of synchronously here: a user-added custom
+        background RedactionWorker instead of synchronously here: a user-added custom
         regex pattern can be catastrophically slow (classic
         backtracking blowup) on the wrong input, and running that in-process
         on this thread would freeze the whole GUI with no way to recover
@@ -4188,7 +4188,7 @@ class TaskTab(QWidget):
         return ["--min-speakers", str(v), "--max-speakers", str(v + 2)]
 
     def _build_args(self):
-        # qa-adversarial-findings-2026-09-14.md finding #5: a queue-advanced
+        # Per-file Settings snapshot (QA, 2026-09-14): a queue-advanced
         # file (_maybe_advance_queue) stages its own queued-at-enqueue-time
         # snapshot on self._active_run_settings right before calling
         # _on_run_clicked(), which calls this method -- consume (and clear)
@@ -4203,8 +4203,8 @@ class TaskTab(QWidget):
         else:
             sc = self.settings_tab.collect()
         # User-controlled text never stands alone where argparse could read
-        # it as an option (C1 follow-up, SECURITY-TRUST-BOUNDARY.md section
-        # 14 (c)): free-text values use `--opt=value`, the audio path goes
+        # it as an option (argv-injection hardening, 2026-11-10): free-text
+        # values use `--opt=value`, the audio path goes
         # last, after `--`. The output folder is made absolute (the engine
         # inherits this process's cwd, so it is the same folder): CPython
         # 3.12.0's argparse turns `--output-dir=--` into [], and an absolute
@@ -4242,12 +4242,11 @@ class TaskTab(QWidget):
         # was on (the finding #5 snapshot only freezes opt-IN, never keeps
         # writing biometric data after opt-out).
         if sc.get("speaker_id_enabled") and self.settings_tab.collect().get("speaker_id_enabled"):
-            # feature-roadmap.md B2 / speaker-identity-plan.md Section 1 --
-            # opt-in only. Without this flag the engine never writes the
+            # Voice profiles -- opt-in only. Without this flag the engine
+            # never writes the
             # <name>_speakers.json sidecar at all, regardless of what this
             # dict says -- a second, independent gate at the point closest
-            # to disk, not just a GUI-level toggle (see the plan's
-            # "defense in depth" note).
+            # to disk, not just a GUI-level toggle (defense in depth).
             args += ["--speaker-embeddings"]
         args += ["--", self.audio_path]
         return args
@@ -4256,7 +4255,7 @@ class TaskTab(QWidget):
         if self._worker is not None:
             self._worker.stop()
             # Stop cancels the whole batch, not just the in-flight file
-            # (feature-roadmap.md Phase A #6 scope decision) -- any
+            # (batch-queue scope decision) -- any
             # not-yet-started queued files are dropped right here, before
             # the terminated worker's finished_with_code even arrives.
             self._clear_batch_queue()
@@ -4450,7 +4449,7 @@ class TaskTab(QWidget):
         string *literals* passed directly to tr(), not the result of a
         dict lookup on a variable, so the dict-lookup form silently
         produced zero translatable entries for these three titles (found
-        during the C4a extraction pass, see ui-localization-plan.md)."""
+        during the UI-localization string-extraction pass)."""
         if base_stage == "transcribe":
             return self.tr("Speech recognition")
         if base_stage == "diarize":
@@ -4778,7 +4777,7 @@ class TaskTab(QWidget):
             status = status + " — " + self.tr("one-time download of ~{gb} GB").format(
                 gb=i18n.format_decimal(self._summary_download_gb))
         elif stage == "load" and _SUMMARY_FIRST_RUN_PENDING:
-            # CLAUDE.md "Known limitations": the llama.cpp wheel has no native
+            # Known limitation: the llama.cpp wheel has no native
             # sm_120 kernels, so the driver JIT-compiles them on the first
             # call in a process; with a cold driver cache the status sat on
             # "Loading model: 100%" for ~26 s (36 s total vs 3.4-4.6 s warm,
@@ -5029,8 +5028,8 @@ class TaskTab(QWidget):
     def retranslate_ui(self):
         """Re-runs this tab's static-chrome setText() calls -- see
         settings_tab.SettingsTab.retranslate_ui()'s docstring for why this
-        step exists at all. Bounded scope (feature-roadmap.md C4a, see
-        ui-localization-plan.md): covers the top-level page chrome, the
+        step exists at all. Bounded scope (UI localization): covers the
+        top-level page chrome, the
         Save-to/Speakers/profile rows, the action row and result-panel
         header buttons (and their state-dependent tooltips), DropZone/
         SpeakersControl and the Live window, if already built

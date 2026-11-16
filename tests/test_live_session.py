@@ -64,7 +64,7 @@ def test_read_stdin_commands_skips_malformed_lines(engine, monkeypatch, capsys):
 
 
 # ---------------------------------------------------------------------------
-# Decoder hardening on the live path (SECURITY-TRUST-BOUNDARY.md §13 / §12):
+# Decoder hardening on the live path (same rules as batch input hardening):
 # each window's decode must go through _restricted_faster_whisper_av(), the
 # same fail-closed demuxer/protocol allowlist + length cap the batch path's
 # decode_audio_or_explain() uses.
@@ -120,7 +120,7 @@ def test_run_live_session_decodes_each_window_through_the_restricted_av(engine, 
 
 
 def test_run_live_session_refuses_an_ffconcat_window_and_keeps_going(engine, tmp_path, capsys):
-    """The concrete §12 reproduction, on the live path: a text file whose
+    """The concrete input-hardening reproduction, on the live path: a text file whose
     content is an ffconcat script must NOT be demuxed (it would make libav
     read a sibling file nobody chose). It becomes a [LIVE-ERROR] for that
     window only; the next window is still processed and the av swap undone."""

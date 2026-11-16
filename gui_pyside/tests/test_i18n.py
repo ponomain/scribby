@@ -12,8 +12,8 @@ Four things this file is responsible for verifying:
    English fallback discovered only by a human clicking through the UI.
 2. Placeholder-token parity -- every {name} token in a <source> appears in
    its <translation> (and every numerusform), for every locale. Catches the
-   exact "en.json's {filename} silently dropped from ru.json" class of bug
-   this agent's own role description calls out, adapted to the .ts/.qm
+   exact "en.json's {filename} silently dropped from ru.json" class of bug,
+   adapted to the .ts/.qm
    shape instead of a JSON dict shape.
 3. Plural-form completeness -- every numerus="yes" message has exactly the
    number of forms its locale's CLDR rule requires (ru: 3, en: 2), each
@@ -44,8 +44,8 @@ SOURCE_FILES = ["main.py", "settings_tab.py", "security_tab.py", "task_tab.py", 
 # the extraction pass) -- PySide6's actual compiled tool,
 # under site-packages/PySide6/, not the Scripts/pyside6-lupdate.exe wrapper
 # (found, during this task's own investigation, to fail silently in this
-# environment -- see the plan doc for why the wrapper vs. the real binary
-# matters here).
+# environment, so calling the real binary directly is what makes this
+# check trustworthy).
 import PySide6  # noqa: E402
 
 _LUPDATE = os.path.join(os.path.dirname(os.path.abspath(PySide6.__file__)), "lupdate.exe")
@@ -102,8 +102,8 @@ def test_every_current_source_string_has_a_finished_ru_translation(freshly_extra
     source (new UI copy, or an edited existing string -- lupdate treats a
     changed source string as a new/unfinished entry, not silently keeping
     the old translation) without updating translations/scribby_ru.ts to
-    match -- exactly the "Incomplete" severity finding this agent's own
-    role description defines: a key exists in source but is missing from a
+    match -- exactly the "Incomplete" severity class: a key exists in source
+    but is missing from a
     translated locale, silently falling back instead of erroring. This
     test is the mechanical enforcement of that rule."""
     unfinished = []
@@ -151,8 +151,8 @@ def test_placeholder_tokens_match_between_source_and_translation(ts_filename):
     """A {name} token present in <source> but missing from a <translation>/
     <numerusform> is a runtime KeyError waiting to happen the moment
     .format(**kwargs) is called against that translated string with the
-    caller's original kwargs -- see this agent's own role description's
-    "Blocking" severity example. scribby_en.ts is included even though most
+    caller's original kwargs (a "Blocking"-severity bug). scribby_en.ts is
+    included even though most
     of its entries are deliberately left untranslated (falls back to
     source, see i18n.py's docstring) -- the ones that ARE translated (the
     six %n-plural messages) still need checking."""

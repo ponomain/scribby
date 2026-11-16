@@ -2,9 +2,9 @@
 """Adversarial coverage for the Settings/Security modal dialogs' resize fix
 (main.py's _ScrollableModalDialog: setFixedWidth(560) -> setMinimumWidth(560),
 2026-09-16) -- both dialogs are now horizontally resizable rather than
-locked to exactly 560px. See qa-adversarial-findings-2026-09-14.md for this
-suite's established style (FakeLlama-style structural pins, FINDING-tagged
-tests for known-but-not-fixed-here issues).
+locked to exactly 560px. Same style as the project's other adversarial
+suites (FakeLlama-style structural pins, FINDING-tagged tests for
+known-but-not-fixed-here issues).
 
 Every test in this file constructs a real, offscreen MainWindow (via the
 `main_window` fixture, gui_pyside/tests/conftest.py) and drives the real
@@ -170,7 +170,7 @@ def test_switching_to_arabic_then_resizing_keeps_rtl_layout(main_window, qapp):
 # contributor the above content fixes can't touch: the Recognition/Privacy/
 # Summarization/General page-switcher SegmentedControl (settings_seg) sizes
 # each segment to its own label text (measured ~608px minimumSizeHint()),
-# which design_handoff_scribby_ui/README.md's mockup predates entirely (it
+# which the original design mockup predates entirely (it
 # still describes Settings as one continuous scrolling page, no page
 # tabs) -- so SETTINGS_DIALOG_WIDTH was widened from 560 to 680 (measured
 # 652px real minimum plus a buffer for font-metric variance across Windows

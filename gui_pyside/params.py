@@ -24,7 +24,7 @@ COMPUTE_TYPES = ["int8", "int8_float16", "float16", "float32"]
 BEAM_SIZES = [1, 2, 3, 5, 8, 10]
 PROMPT_PRESETS = ["none", "android", "java"]
 
-# feature-roadmap.md Phase C4(b). Code set (everything except "auto") is
+# Spoken-language list. Code set (everything except "auto") is
 # the exact 100-entry faster_whisper.tokenizer._LANGUAGE_CODES tuple from
 # the installed faster-whisper 1.2.1 in venv312 -- confirmed by direct
 # inspection (`python -c "from faster_whisper.tokenizer import

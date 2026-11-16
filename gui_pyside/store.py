@@ -32,12 +32,12 @@ DEFAULT_SETTINGS = {
     "prompt_preset": "none",
     "device": "cuda",
     "vad": True,
-    # feature-roadmap.md Phase A #1: faster-whisper's task=translate,
+    # faster-whisper's task=translate,
     # surfaced as a "Translate to English" toggle next to Language in
     # Settings (see settings_tab.py's translate_switch).
     "translate": False,
-    # feature-roadmap.md B2 (speaker-identity-plan.md): off by default,
-    # opt-in only, per .claude/skills/local-biometric-data's guidance --
+    # Voice profiles: off by default, opt-in only (voice embeddings are
+    # biometric data) --
     # gates both whether task_tab.py's _build_args() adds
     # --speaker-embeddings to the engine subprocess (so voice embeddings
     # are never computed-to-disk without this) and whether
@@ -45,7 +45,7 @@ DEFAULT_SETTINGS = {
     # if a stale <name>_speakers.json sidecar from a previous run happens
     # to still be on disk.
     "speaker_id_enabled": False,
-    # feature-roadmap.md C2: off by default, explicit opt-in, same
+    # PII masking: off by default, explicit opt-in, same
     # conservative posture as speaker_id_enabled above -- a different risk
     # category (protecting OTHER people's PII findable in the transcript
     # text, not the user's own biometric data), but the same "don't turn
@@ -55,7 +55,7 @@ DEFAULT_SETTINGS = {
     # TaskTab._on_settings_changed()) -- never changes what the existing
     # TXT/SRT/VTT/DOCX/PDF exports contain.
     "pii_masking_enabled": False,
-    # New redesign (design_handoff_scribby_ui): a single "speaker_mode"
+    # UI redesign: a single "speaker_mode"
     # ('auto'|'exact'|'range') plus one "speakers" int (1-12) drive the
     # stepper -- Range derives its N-(N+2) window from that same int rather
     # than separate min/max steppers. min_speakers/max_speakers are kept
@@ -99,7 +99,7 @@ DEFAULT_SETTINGS = {
     # _coerce() replaces a non-bool value with False.
     "security_offline": False,
     "theme": "dark",
-    # feature-roadmap.md C4(a): UI display language, independent of
+    # UI localization: UI display language, independent of
     # "language" above (which is the transcription/spoken-audio language).
     # Default "en" matches i18n.DEFAULT_UI_LOCALE and every literal actually
     # written in gui_pyside's source -- a settings.json written before this
@@ -110,10 +110,10 @@ DEFAULT_SETTINGS = {
     # not importing summarize.py) -- the two "en" defaults are kept in sync
     # by convention, checked by tests/test_i18n.py.
     "ui_language": "en",
-    # C6 Phase 1 (live-transcription-implementation-plan.md) -- show the
+    # Live transcription -- show the
     # warning about recording other people's voices ONCE, on first use of
-    # Live mode (live-transcription-plan.md, section 5, user decision from
-    # 2026-09-22: implementation is not blocked on a separate legal
+    # Live mode (user decision from 2026-09-22: implementation is not blocked
+    # on a separate legal
     # consultation, an explicit in-UI warning stands in for it instead).
     # Wording -- TaskTab._live_consent_title()/_live_consent_text() in
     # task_tab.py, marked there as a draft pending legal review.

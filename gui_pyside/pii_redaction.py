@@ -1,6 +1,6 @@
 # coding: utf-8
-"""Regex-only PII detection/redaction (feature-roadmap.md Phase C2) -- the
-FIRST pass only, exactly as scoped there: a second, NER-based pass for
+"""Regex-only PII detection/redaction -- the
+FIRST pass only, by design: a second, NER-based pass for
 less-structured PII (names, addresses) is an explicitly separate, optional
 future item and is NOT built here.
 
@@ -10,9 +10,8 @@ internal-passport series+number). Every one of these is inherently
 imperfect -- see each PIIRule's own comment for its documented known
 false-positive/false-negative tendencies. This module does not claim
 reliable PII detection; it claims "catches the common, well-structured
-shapes, on a best-effort basis" -- see feature-roadmap.md's write-up for
-this item for how that was actually exercised against live output rather
-than just asserted here.
+shapes, on a best-effort basis" -- that claim was exercised against live
+transcription output, not just asserted here.
 
 User-added custom patterns (gui_pyside/pii_patterns.py, CRUD modeled on
 gui_pyside/glossaries.py) are applied after the built-ins, in the order
@@ -25,14 +24,14 @@ Nothing here mutates its input, and a custom pattern that fails to compile
 (hand-edited on disk after pii_patterns.py's own save-time validation) is
 skipped rather than raising -- see _compile_custom_rules()'s docstring.
 
-qa-adversarial-findings-2026-09-14.md finding #9 (fixed 2026-09-14): Unicode
+QA finding (fixed 2026-09-14): Unicode
 bidi-override/embedding/isolate control characters (the Trojan-Source-style
 display-spoofing class) are now stripped from `text` before any pattern is
 applied -- see redact_text()'s own docstring and
 transcript_export.strip_bidi_controls()'s module-level comment for the
 exact character set and the universal-vs-narrow scope decision.
 
-qa-adversarial-findings-2026-09-14.md finding #2: a catastrophic-
+QA finding (ReDoS): a catastrophic-
 backtracking custom pattern (e.g. `(a+)+$`) can make redact_text() hang for
 minutes on even a short input, with no way to interrupt Python's C-level
 `re` engine mid-match from the same process/thread once it has started. The
@@ -169,8 +168,8 @@ BUILT_IN_PATTERNS: tuple = (
     # ("2024-01-15"), a case/order number, or any other digit sequence
     # formatted with spaces/dashes/dots and landing in the 7-15-digit range
     # is indistinguishable from a phone number to a regex with no semantic
-    # context -- live-verified to actually happen, see feature-roadmap.md's
-    # write-up for this item. Known FN: a number using a separator outside
+    # context -- live-verified to actually happen. Known FN: a number using a
+    # separator outside
     # [\s.-] (e.g. a slash), or fewer than 7 / more than 15 total digits
     # once separators are stripped, is not matched -- an unformatted,
     # unbroken run of 7-15 digits IS still matched (the {1,5}-repeated
@@ -213,7 +212,7 @@ def redact_text(text: str, custom_patterns: Optional[Sequence] = None) -> str:
     is simply a no-op; nothing here raises on ordinary input, including an
     empty/None `text` (returns "" for either).
 
-    qa-adversarial-findings-2026-09-14.md Finding 9: `text` is first run
+    Trojan-Source defense (QA, 2026-09-14): `text` is first run
     through transcript_export.strip_bidi_controls() (imported from this
     module's sibling, see that function's module-level comment for the
     exact character set/rationale/RTL-safety guarantee) before any PII
@@ -251,7 +250,7 @@ def redact_results(results, custom_patterns: Optional[Sequence] = None) -> list:
 def export_redacted_txt(results, txt_path, custom_patterns: Optional[Sequence] = None) -> None:
     """Writes a single redacted plain-text file -- same "<speaker>: <text>"
     per-line shape as transcript_export.export_txt(), the only format this
-    iteration covers (feature-roadmap.md C2 scopes the redacted export to
+    iteration covers (the redacted export is deliberately scoped to
     one plain-text file, mirroring the single-button/single-file simplicity
     of the existing "Export as DOCX"/"Export as PDF" buttons rather than
     redacting every existing format). Malformed entries degrade the same

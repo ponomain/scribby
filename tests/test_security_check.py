@@ -195,8 +195,8 @@ def test_bucket_single_low_impact_is_medium_or_low():
 
 
 # --------------------------------------------------------------------------
-# venv_gui as a second pip-audit target (gui-migration-followups-plan.md,
-# item 2). security_check.py scans venv312 (--local, its own environment)
+# venv_gui as a second pip-audit target. security_check.py scans venv312
+# (--local, its own environment)
 # and venv_gui (--path <venv_gui site-packages>) — both runs go through
 # VENV_PYTHON, since pip-audit is only installed there (installing it into
 # venv_gui too would be a dependency change to that venv, which this
@@ -1082,7 +1082,7 @@ def test_unparseable_installed_version_does_not_crash_and_stays_manual(monkeypat
 # --------------------------------------------------------------------------
 # check_pinned_versions() / _load_pinned_baseline() / generate_pinned_baseline()
 #
-# Backlog item 1 (HANDOFF.md): catches an accidental version rollback (or
+# Pinned-version drift: catches an accidental version rollback (or
 # unplanned upgrade) of a FRAGILE_PACKAGES entry against a hand-generated
 # known-good snapshot (PINNED_BASELINE_PATH). All tests here monkeypatch
 # sc.PINNED_BASELINE_PATH to a tmp_path file so they never touch the real
@@ -1516,7 +1516,7 @@ def test_main_update_pinned_baseline_flag_failure_exits_nonzero(monkeypatch, cap
 
 
 # --------------------------------------------------------------------------
-# `av` pin (2026-09-20, SECURITY-TRUST-BOUNDARY.md §12, user decision (b)).
+# `av` pin (2026-09-20, user decision).
 #
 # av is pinned because its wheel bundles FFmpeg (not for GPU reasons), and it
 # reuses the existing FRAGILE_PACKAGES / pinned-packages.lock.json drift
@@ -2353,7 +2353,7 @@ def test_build_findings_offline_makes_no_urlopen_call(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------
 # Gated-model access check covers only repos the engine actually loads
 # (2026-11-05). pyannote/segmentation-3.0 is never loaded by the pinned
-# community-1 pipeline (SECURITY-TRUST-BOUNDARY.md §2), so probing it only
+# community-1 pipeline, so probing it only
 # sent HF_TOKEN to the Hub for nothing and could raise a false critical
 # "No access" card for a user who never accepted that repo's terms.
 # --------------------------------------------------------------------------

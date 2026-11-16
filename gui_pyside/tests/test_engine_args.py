@@ -87,7 +87,7 @@ def test_build_args_includes_expected_flags(main_window):
 
 
 def test_build_args_sends_selected_non_default_language_code(main_window):
-    """feature-roadmap.md C4(b) -- selecting one of the ~97 languages the
+    """Expanded spoken-language list -- selecting one of the ~97 languages the
     old 3-entry combo couldn't represent (here: French) must flow through
     to the real --language flag exactly as the engine expects, driven
     through the real widget (findData/setCurrentIndex), not a monkeypatch
@@ -143,7 +143,7 @@ def test_build_args_sends_prompt_flag_with_resolved_glossary_text(main_window):
 
 
 def test_build_args_sends_non_latin_glossary_text_unmodified(main_window):
-    """feature-roadmap.md C4(c) -- a Chinese-language terminology preset,
+    """Non-Latin scripts -- a Chinese-language terminology preset,
     created through the real glossaries.py CRUD API, must flow into
     --prompt exactly as stored, same as the existing android/java presets
     (no ASCII-only assumption anywhere in this path)."""
@@ -217,7 +217,7 @@ def test_build_args_omits_task_flag_when_translate_disabled(main_window):
 
 
 def test_build_args_adds_speaker_embeddings_flag_when_enabled(main_window):
-    """feature-roadmap.md B2 / speaker-identity-plan.md Section 1 -- opt-in
+    """Voice profiles -- opt-in
     only, mirrors the translate flag's on/off test pair above."""
     tt = main_window.task_tab
     tt.audio_path = r"C:\fake\interview.wav"

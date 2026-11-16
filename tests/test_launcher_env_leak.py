@@ -1,4 +1,4 @@
-"""Regression test for the P2 finding in SECURITY-TRUST-BOUNDARY.md section 4:
+"""Regression test for a P2 security finding:
 env-var disclosure via a %ENVVAR%-shaped dropped filename.
 
 The vulnerable mechanism lives in cmd.exe's own command-line parsing during
@@ -23,8 +23,8 @@ def test_cmd_exe_percent_expansion_mechanism_still_exists(tmp_path):
     """Control/documentation test: confirms the underlying cmd.exe behavior
     this whole finding depends on is still present in the OS (i.e. this
     test suite isn't accidentally validating against a Windows version that
-    no longer does this). If this test ever starts failing, section 4 of
-    SECURITY-TRUST-BOUNDARY.md needs re-auditing, not just this test file."""
+    no longer does this). If this test ever starts failing, the launcher's
+    env-var disclosure analysis needs re-auditing, not just this test file."""
     naive_bat = tmp_path / "naive.bat"
     naive_bat.write_text("@echo off\necho ARG_RECEIVED=%~1\n")
 

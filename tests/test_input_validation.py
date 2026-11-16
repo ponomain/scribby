@@ -224,7 +224,7 @@ def test_polyglot_png_prefixed_wav_fails_with_explained_error_not_a_raw_indexerr
     now caught before WhisperModel is even constructed, the same as any
     other unreadable file.
 
-    2026-09-20 (SECURITY-TRUST-BOUNDARY.md section 12): the exception type
+    2026-09-20 (input-file hardening): the exception type
     changed from IndexError to av.error.ArgumentError. Input opening now
     carries a format whitelist of real audio/video containers, so libav's
     probe result for this file (an image "format", png_pipe) is refused

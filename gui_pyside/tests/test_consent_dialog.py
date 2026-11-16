@@ -581,7 +581,7 @@ def test_apply_theme_switches_the_palette(qapp):
 
 
 def test_no_minimum_width_is_set_on_the_text_or_buttons(qapp):
-    """CLAUDE.md "Window size": never add an explicit minimum width. The
+    """Project rule: never add an explicit minimum width. The
     dialog's own width is fixed (it is a dialog, 500 px as the old message
     box), but no child gets a setMinimumWidth."""
     d = _simple()

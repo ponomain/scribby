@@ -1,5 +1,5 @@
 # coding: utf-8
-"""feature-roadmap.md Phase C4(b) -- live cross-check that
+"""Expanded spoken-language list -- live cross-check that
 gui_pyside/params.py's hardcoded LANGUAGE_NAMES dict (the source the
 Settings language picker is built from) actually matches the set of
 language codes the installed faster-whisper accepts, instead of trusting a

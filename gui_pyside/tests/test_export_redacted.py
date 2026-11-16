@@ -1,5 +1,5 @@
 # coding: utf-8
-"""Tests for feature-roadmap.md C2's "Export redacted" button in TaskTab's
+"""Tests for the PII-masking "Export redacted" button in TaskTab's
 Result panel -- covers:
 
 - TaskTab._expected_redacted_path() naming (mirrors _expected_docx_path()).
@@ -29,7 +29,7 @@ def _pump(seconds):
 
 def _run_export_redacted_and_wait(tt, timeout=15):
     """_export_redacted() now runs the actual redaction pass on a background
-    RedactionWorker (qa-adversarial-findings-2026-09-14.md finding #2)
+    RedactionWorker (ReDoS guard, QA 2026-09-14)
     instead of synchronously on this thread -- every test below that
     expects the output file/status label to be ready right after calling
     this needs to pump the Qt event loop until the worker reports back

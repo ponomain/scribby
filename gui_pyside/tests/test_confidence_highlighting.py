@@ -1,6 +1,6 @@
 # coding: utf-8
-"""feature-roadmap.md Phase C #1 -- word-level ASR confidence highlighting in
-TranscriptWindow. entry["words"][i]["probability"] (Phase A #3) has been on
+"""Word-level ASR confidence highlighting in
+TranscriptWindow. entry["words"][i]["probability"] (word timestamps) has been on
 disk since 2026-09-07; this is the first thing that reads it.
 
 Two layers, same split test_transcript_rows.py/test_transcript_window.py
@@ -115,7 +115,7 @@ def test_word_missing_word_key_is_skipped_without_raising():
 
 
 def test_bidi_override_control_characters_are_stripped_from_word_tokens():
-    """qa-adversarial-findings-2026-09-14.md Finding 9: this function
+    """QA finding 2026-09-14 (bidi-override stripping): this function
     reconstructs display text from per-word tokens independently of a row's
     already-sanitized "text" field, so it needs (and has) its own
     strip_bidi_controls() call -- see task_tab.py's docstring for why."""
@@ -127,7 +127,7 @@ def test_bidi_override_control_characters_are_stripped_from_word_tokens():
 
 def test_arabic_word_tokens_render_unaffected_by_bidi_stripping():
     """Critical constraint: strip_bidi_controls() must never touch real RTL
-    script characters -- same guarantee feature-roadmap.md Phase C4(c)
+    script characters -- the same guarantee the non-Latin-script work
     already verified elsewhere in this app."""
     ar_word = "مصطلحات"
     words = [{"word": f" {ar_word}", "probability": 0.1}]

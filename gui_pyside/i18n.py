@@ -1,10 +1,10 @@
 # coding: utf-8
 """
-Qt-native UI-language mechanism for gui_pyside (roadmap item C4a).
+Qt-native UI-language mechanism for gui_pyside (UI localization).
 
 Mechanism, chosen over a hand-rolled JSON string catalog: PySide6/Qt's own
 QTranslator + .ts/.qm toolchain (pyside6-lupdate/-lrelease -- verified
-installed and working in venv_gui, see the plan doc's section 1). Every
+installed and working in venv_gui). Every
 user-facing literal in gui_pyside's widget modules is wrapped in
 `self.tr("...")` (a QObject method every QWidget/QDialog already inherits)
 instead of a bare string; `self.tr()` returns the literal itself when no
@@ -43,8 +43,8 @@ Two translators get installed for every locale (including "en"), not one:
      app can wrap in tr()) and could not localize any other way. Confirmed
      empirically (not assumed) that qtbase_ru.qm ships in this project's
      installed PySide6 6.11.2 and that installing it actually flips
-     QMessageBox.question()'s Yes/No button text to "Да"/"Нет" -- see the
-     plan doc. qtbase_en.qm is installed too for "en", for the same
+     QMessageBox.question()'s Yes/No button text to "Да"/"Нет" (verified
+     by hand). qtbase_en.qm is installed too for "en", for the same
      plural-correctness reason as scribby_en.qm above.
 
 Runtime switching has no free lunch: unlike Qt Designer's .ui-file-generated

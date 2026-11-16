@@ -6,7 +6,7 @@ so these tests don't need the qapp fixture -- importing task_tab.py only
 *defines* QWidget subclasses, it doesn't instantiate any, and class
 definition doesn't require a QApplication to exist.
 
-As of the JSON-primary rename fix (feature-roadmap.md Phase A #4 follow-up),
+As of the JSON-primary rename fix (speaker-rename follow-up),
 parse_srt_transcript() is only ever used as a FALLBACK for output folders
 whose `_result.json` is missing/unreadable -- the primary path is
 transcript_rows_from_json()/load_transcript_rows(), covered separately in
@@ -96,7 +96,7 @@ def test_invalid_utf8_bytes_degrade_instead_of_raising(tmp_path):
     assert rows is not None  # must not raise; content details aren't the point here
 
 
-# ---------------------------------------------------------------- bidi-override stripping (qa-adversarial-findings-2026-09-14.md Finding 9)
+# ---------------------------------------------------------------- bidi-override stripping (QA finding 2026-09-14)
 
 
 def test_bidi_override_control_characters_are_stripped_from_srt_fallback_text(tmp_path):

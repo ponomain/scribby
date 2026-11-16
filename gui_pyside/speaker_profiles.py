@@ -1,9 +1,9 @@
 # coding: utf-8
 """Storage and CRUD for locally-saved voice-identity profiles
-(feature-roadmap.md B2 -- see speaker-identity-plan.md for the full
-design, in particular Section 0 for why this shape/consent model was
-chosen: it follows .claude/skills/local-biometric-data's guidance, not
-an invented privacy model).
+(persistent speaker identification). Voice embeddings are biometric
+data, so the shape and consent model follow established guidance for
+locally stored biometric identifiers -- explicit opt-in, manual
+confirmation, user-visible and erasable -- not an invented privacy model.
 
 One JSON file per profile under %APPDATA%\\Scribby\\speaker_profiles\\
 <id>.json, shape {"name": ..., "embedding": [float, ...], "created": ...,
@@ -20,16 +20,15 @@ with stale-lock takeover) for their whole "check existing profile by name,
 then write" sequence -- glossaries.py's/pii_patterns.py's atomic-write
 pattern only protects a single write from being observed half-finished, it
 does not stop two racing callers from both deciding "no existing profile"
-before either writes (qa-adversarial-findings-2026-09-14.md finding #1,
-fixed 2026-09-14 -- see that file for the full repro).
+before either writes (QA finding, fixed 2026-09-14 -- see _ProfilesLock).
 
 Unlike glossaries.py, there is no seeding of default profiles (there is
 no meaningful "default voice") and no `create_glossary`-style bare "New"
 path from Settings -- profiles are only ever created via
 create_or_update_profile(), called from task_tab.py's RenameSpeakersDialog
 when the user explicitly checks "Save this voice as a profile" next to a
-speaker they just renamed. This is deliberate, not an oversight: per the
-local-biometric-data skill's strongest-listed option, a voice enters this
+speaker they just renamed. This is deliberate, not an oversight: as the
+strictest consent option for biometric data, a voice enters this
 database only through a manual, per-speaker confirmation tied to an
 actual embedding -- never automatically, and never as an empty/nameless
 placeholder a user could create from this module's own management UI.
@@ -38,7 +37,7 @@ Since 2026-11-05 a profile also records a "sources" list (ProfileSource:
 sidecar path, speaker key, sha256 of the saved vector -- not the vector
 again), so delete_profile() can strip that voiceprint from the
 <name>_speakers.json sidecar(s) the profile was saved from. See
-delete_profile() for what it does NOT reach (SECURITY-TRUST-BOUNDARY.md §5).
+delete_profile() for what it does NOT reach.
 
 This module never talks to transcribe_with_speakers.py or torch/pyannote
 directly -- it only ever reads the small <name>_speakers.json sidecar
@@ -61,7 +60,7 @@ from typing import Dict, List, Optional, Tuple
 SPEAKER_PROFILES_DIR = os.path.join(
     os.environ.get("APPDATA", os.path.expanduser("~")), "Scribby", "speaker_profiles")
 
-# qa-adversarial-findings-2026-09-14.md finding #1 -- a lock file's own
+# Profile-write race fix (QA, 2026-09-14) -- a lock file's own
 # name, kept out of SPEAKER_PROFILES_DIR's "*.json" convention (a leading
 # dot AND a non-".json" suffix) so list_profiles()'s `fname.endswith(".json")`
 # scan never picks it up as a profile.
@@ -70,9 +69,8 @@ _LOCK_STALE_SECONDS = 30  # see _ProfilesLock's docstring
 _LOCK_POLL_SECONDS = 0.05
 _LOCK_TIMEOUT_SECONDS = 5.0
 
-# speaker-identity-plan.md Section 2: a deliberately conservative starting
-# point, not an empirically calibrated value -- see that section for the
-# full justification (the 2026-09-13 spike's 0.87-0.90 same-clip,
+# A deliberately conservative starting point, not an empirically
+# calibrated value (the 2026-09-13 spike's 0.87-0.90 same-clip,
 # same-speaker, cross-extraction-method similarity is an upper bound, not
 # a cross-session baseline; no real multi-session corpus exists yet to
 # calibrate against). Needs future empirical tuning once one does.
@@ -88,7 +86,7 @@ class SpeakerProfileError(Exception):
 @dataclass(frozen=True)
 class ProfileSource:
     """Where one embedding saved into a profile came from (2026-11-05,
-    SECURITY-TRUST-BOUNDARY.md §5): the absolute path of the run's
+    voiceprint-retention fix): the absolute path of the run's
     <name>_speakers.json sidecar, the speaker key in it, and a sha256 of
     that exact vector -- never a second copy of the vector itself. Lets
     delete_profile() remove the same voiceprint from the sidecar(s) it was
@@ -117,7 +115,7 @@ class MatchSuggestion:
 class _ProfilesLock:
     """Cross-process exclusive lock scoped to the "list existing profiles,
     decide new-vs-update, then write" sequence in create_or_update_profile()/
-    rename_profile() -- qa-adversarial-findings-2026-09-14.md finding #1:
+    rename_profile() -- QA finding (2026-09-14):
     without it, two callers (two Scribby windows/processes, or two rapid
     clicks) can each run list_profiles() and independently conclude "no
     profile named X yet" before either has written, so both create a
@@ -304,14 +302,13 @@ def create_or_update_profile(
 ) -> ProfileInfo:
     """Creates a new profile, or -- if a profile with this name (case-
     insensitive) already exists -- overwrites its embedding with this one
-    and bumps `updated`. Simplification documented in
-    speaker-identity-plan.md Section 2: a profile stores the single most
+    and bumps `updated`. Deliberate simplification: a profile stores the single most
     recently confirmed embedding, not a running average across multiple
     confirmed samples -- a possible future accuracy improvement, not
     implemented here.
 
     The existing-name check and the write it decides between happen under
-    _ProfilesLock (qa-adversarial-findings-2026-09-14.md finding #1) --
+    _ProfilesLock --
     without it this is a classic TOCTOU: two racing callers can each see
     "no profile named X yet" and both create one, leaving two files for
     what was meant to be a single identity. With the lock held for the
@@ -320,8 +317,8 @@ def create_or_update_profile(
     already become visible (release() happens after _write() returns), so
     it correctly takes the update branch instead of creating a duplicate.
 
-    `source_path`/`source_speaker` (2026-11-05, SECURITY-TRUST-BOUNDARY.md
-    §5): the run's <name>_speakers.json sidecar and the speaker key the
+    `source_path`/`source_speaker` (2026-11-05, voiceprint-retention
+    fix): the run's <name>_speakers.json sidecar and the speaker key the
     embedding was read from. Recorded as a ProfileSource and accumulated
     across updates (an update replaces the profile's embedding, but the
     earlier vector still sits in its own sidecar), so delete_profile() can
@@ -449,12 +446,12 @@ def _read_sources(profile_id: str) -> Tuple[ProfileSource, ...]:
 
 
 def delete_profile(profile_id: str) -> List[str]:
-    """Real, irreversible deletion (os.remove) -- per
-    local-biometric-data's retention guidance, biometric profile deletion
-    should default to irreversible, not a soft "deleted=true" flag. Same
+    """Real, irreversible deletion (os.remove) -- for biometric data,
+    deletion must actually erase: it should default to irreversible, not a
+    soft "deleted=true" flag. Same
     best-effort-on-missing-file convention as glossaries.delete_glossary().
 
-    2026-11-05 (SECURITY-TRUST-BOUNDARY.md §5): before removing the
+    2026-11-05 (voiceprint-retention fix): before removing the
     profile file, also strips this profile's voiceprint from every
     <name>_speakers.json sidecar it was saved from (its recorded
     ProfileSource list). Sidecars first, profile file last: if anything
@@ -482,7 +479,7 @@ def delete_profile(profile_id: str) -> List[str]:
 
 def cosine_similarity(a: List[float], b: List[float]) -> float:
     """Plain-stdlib cosine similarity -- no numpy dependency in venv_gui
-    for this one function (speaker-identity-plan.md Section 2). Returns
+    for this one function. Returns
     0.0 for a zero-length vector on either side (rather than raising
     ZeroDivisionError) since that can only happen for a malformed/corrupt
     stored profile, and "no similarity" is the correct degrade, not a

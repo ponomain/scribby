@@ -6,9 +6,9 @@ gui_pyside/glossaries.py's GLOSSARIES_DIR -- every test here monkeypatches
 it to a tmp_path location so nothing ever touches the real
 %APPDATA%/Scribby/speaker_profiles/.
 
-See speaker-identity-plan.md for the design this implements (Section 0
-for the local-biometric-data skill's guidance, Section 2 for the storage
-shape/threshold justification).
+Voice embeddings are biometric data: opt-in, manually confirmed,
+user-visible and erasable. See speaker_profiles.py for the storage
+shape/threshold justification.
 """
 import json
 import os
@@ -221,7 +221,7 @@ def test_load_embeddings_non_dict_top_level_returns_empty_dict(tmp_path):
 
 # ---------------------------------------------------------------- delete forgets the voice (2026-11-05)
 #
-# Security/privacy fix (SECURITY-TRUST-BOUNDARY.md §5, batch 4 VOICEPRINTS):
+# Security/privacy fix (voiceprint retention, 2026-11-05):
 # deleting a profile used to remove only %APPDATA%\Scribby\speaker_profiles\
 # <id>.json, while the exact voiceprint it was saved from stayed in the
 # run's <name>_speakers.json sidecar next to the transcript. A profile now

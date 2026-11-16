@@ -8,16 +8,15 @@ QThread around it.
 
 Why llama.cpp / GGUF instead of another torch-based LLM stack: this
 project's engine venv (venv312) already carries a large, deliberately
-version-pinned torch/ctranslate2/pyannote stack (see CLAUDE.md's "Текущая
-рабочая конфигурация" and the whisper-cuda-troubleshooting skill) built for
+version-pinned torch/ctranslate2/pyannote stack (see
+pinned-packages.lock.json) built for
 faster-whisper + pyannote's specific CUDA requirements. Adding a second,
 independent torch-based LLM runtime would either fight that pin (a second
 torch build in the same venv) or duplicate the whole CUDA/cuDNN dance in a
 new venv. llama.cpp is a separate, self-contained CUDA backend (its own
 GGML/CUDA build, no torch dependency at all) -- it install alongside
 PySide6 in venv_gui (see pinned-packages.lock.json) without touching
-venv312's pin, and it's this org's standard local-LLM path regardless of
-project (see the local-ai-runtime skill).
+venv312's pin, and it's a standard, well-supported local-LLM path.
 
 Why in-process in venv_gui, not a subprocess like transcribe_with_speakers.py:
 deliberate choice, not an oversight -- summarization is only ever triggered
@@ -129,8 +128,8 @@ class SummaryModelSpec:
     filenames: tuple
     # SHA256 of each part in `filenames` (same order) at `revision`: Hugging
     # Face's LFS sha256 for that commit, so it never changes while the pin
-    # doesn't. download_model() checks every part against it (E1,
-    # SECURITY-TRUST-BOUNDARY.md section 14 (e)); huggingface_hub itself only
+    # doesn't. download_model() checks every part against it (download
+    # integrity, 2026-11-10); huggingface_hub itself only
     # checks the size on its HTTP path. Taken 2026-11-10 from
     # HfApi().model_info(repo, revision=<pin>, files_metadata=True,
     # token=False) and matched against this machine's cached copies. Bump
@@ -153,7 +152,7 @@ class SummaryModelSpec:
     # Rough total VRAM this model needs once fully offloaded to GPU at
     # N_CTX, weights + KV cache + compute buffers -- calibrated from a real
     # measurement of the smallest entry (Vikhr 1.5B: ~1.7GB total at
-    # n_ctx=8192, see HANDOFF.md) and scaled by relative parameter count for
+    # n_ctx=8192) and scaled by relative parameter count for
     # the 7B entry (same Qwen2.5 architecture family, so the scaling is a
     # reasonable approximation, not a measurement for that one specifically).
     # Used only for the pre-flight fits_in_vram_gb check below -- a rough
@@ -740,11 +739,11 @@ def _detect_dominant_language(text: str) -> str:
     letters in `text`, Cyrillic or Latin -- "ru" or "en". Not a general
     language detector (doesn't need to be: this catalog's own model cards
     and this feature's stated scope are specifically mixed Russian/English
-    technical speech, see summarize.py's module docstring and CLAUDE.md).
+    technical speech, see summarize.py's module docstring).
 
     Replaces an earlier approach that just *asked* the model to "respond in
     whichever language dominates the transcript" -- manual end-to-end
-    testing (see HANDOFF.md) found this catalog's smaller models (observed
+    testing found this catalog's smaller models (observed
     with Qwen2.5-3B) sometimes ignore that instruction and answer in Russian
     regardless of the transcript's actual language, even when the
     instruction is repeated right next to the content. Naming the exact
@@ -1034,7 +1033,8 @@ def download_model(spec: SummaryModelSpec, progress_callback: ProgressCallback =
     first part's path is needed).
 
     token=False: the GGUF repos are public, so the user's Hugging Face token
-    is never sent there (E2, SECURITY-TRUST-BOUNDARY.md section 14 (e)).
+    is never sent there (sending it to a repo that doesn't need it is
+    pure exposure).
     With the default token=None huggingface_hub sends the implicit token and
     may run get_token(), i.e. an OAuth refresh request."""
     already_cached = _is_fully_cached(spec)

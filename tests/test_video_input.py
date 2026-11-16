@@ -1,4 +1,4 @@
-"""feature-roadmap.md C5: transcription from video files.
+"""Transcription from video files.
 
 No extraction step exists (or is needed): faster_whisper's decode_audio
 (PyAV with bundled FFmpeg libraries) opens video containers directly and
@@ -185,7 +185,7 @@ def test_multi_audio_track_video_decodes_the_first_audio_stream(engine, tmp_path
     container's stream order -- not the loudest, not the one flagged
     "default", not a user choice. Both orders are tested so the assertion
     can't pass by accident (e.g. by always picking the lower frequency).
-    There is deliberately no track-selection option (roadmap C5)."""
+    There is deliberately no track-selection option."""
     path = _write_case(tmp_path, ext, ("libx264", "mpeg4"), "aac", audio_freqs=freqs)
 
     waveform = engine.decode_audio_or_explain(str(path), SR)

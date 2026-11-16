@@ -1,6 +1,6 @@
 # coding: utf-8
 """Qt tests (offscreen) for the "PII masking" section added to SettingsTab
-(feature-roadmap.md C2) -- the pii_masking_enabled toggle (default off,
+-- the pii_masking_enabled toggle (default off,
 opt-in) and the custom-pattern New/Edit/Delete list. Uses the same
 main_window/no_live_workers fixtures as test_settings_glossary_section.py --
 no_live_workers isolates pii_patterns.PII_PATTERNS_DIR (see conftest.py) so

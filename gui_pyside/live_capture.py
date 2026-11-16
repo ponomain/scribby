@@ -47,7 +47,7 @@ LIVE_LEFTOVER_MIN_AGE_SECONDS = 15 * 60
 # quote this value, so change it only together with them.
 LIVE_FAILED_RETENTION_HOURS = 24
 LIVE_FAILED_RETENTION_SECONDS = LIVE_FAILED_RETENTION_HOURS * 3600
-# live-transcription-plan.md section 4.2 / feature-roadmap.md's C6 mini-spike
+# Window/stride values validated in a live mini-spike
 # -- live-validated values, do not invent different ones without cause.
 LIVE_WINDOW_SECONDS = 3.0
 LIVE_WINDOW_STRIDE_SECONDS = 2.5
@@ -107,8 +107,8 @@ class SessionRecorder:
     """Incrementally records the FULL session to disk -- a deliberate choice
     to keep only the last window in RAM (WindowSlicer above), not the whole
     session: a live recording can run arbitrarily long, and RAM-buffering
-    the whole session would repeat the same risk class already documented in
-    CLAUDE.md for decode_audio ("whisper feature extraction ~3.35 GB/hour"),
+    the whole session would repeat the same risk class already known for
+    decode_audio ("whisper feature extraction ~3.35 GB/hour"),
     just without an upper bound on duration. Each write() call goes straight
     to disk."""
 
@@ -182,7 +182,7 @@ def remove_live_recording(path):
     program still has it open) is logged and skipped -- the retention
     enforcers get another go at it.
 
-    Deletes by kind (B1, SECURITY-TRUST-BOUNDARY.md section 14 (b)): the
+    Deletes by kind (2026-11-10 hardening): the
     path is re-checked right before the delete and must be a plain regular
     file -- not a directory, symlink or junction -- and the delete is
     os.remove(), which never recurses. A recording name swapped for a

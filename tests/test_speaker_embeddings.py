@@ -1,6 +1,6 @@
 # coding: utf-8
-"""Tests for feature-roadmap.md B2 (persistent speaker identification),
-engine half -- speaker-identity-plan.md Section 5.
+"""Tests for persistent speaker identification (voice profiles),
+engine half.
 
 Scope: `extract_speaker_embeddings()` (pure function, unit-tested
 directly) and the `--speaker-embeddings` CLI flag's effect on main()

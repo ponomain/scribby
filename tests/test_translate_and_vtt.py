@@ -1,6 +1,6 @@
 # coding: utf-8
-"""Tests for feature-roadmap.md Phase A #1 (--task translate / "_en" output
-suffix) and #2 (VTT export). Same hermetic-by-default shape as the rest of
+"""Tests for --task translate ("_en" output suffix) and VTT export. Same
+hermetic-by-default shape as the rest of
 the suite -- no real Whisper/pyannote model, see conftest.py's patch_engine.
 """
 import json

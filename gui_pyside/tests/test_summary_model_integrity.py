@@ -1,6 +1,6 @@
 # coding: utf-8
-"""Summary-model GGUF downloads (SECURITY-TRUST-BOUNDARY.md section 14 (e),
-2026-11-10). No network, no real model: hf_hub_download is mocked and the
+"""Summary-model GGUF downloads (download integrity, 2026-11-10). No network,
+no real model: hf_hub_download is mocked and the
 "parts" are small files in tmp_path.
 
 - E2: the GGUF repos are public, so hf_hub_download gets token=False -- the

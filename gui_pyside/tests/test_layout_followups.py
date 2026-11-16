@@ -14,7 +14,7 @@
    QWidget's default 640x480 -- and painted a wide strip behind the real
    chips. The chips also used border-radius 999px, which Qt's stylesheet
    engine doesn't clamp (it falls back to square corners), so the
-   README's pill shape never rendered.
+   design spec's pill shape never rendered.
 3. Save to / Speakers and Log cards: their row containers inherited the
    page's background-color from TaskTab's selector-less stylesheet and
    painted it as opaque rectangles over the card -- the card's own colour

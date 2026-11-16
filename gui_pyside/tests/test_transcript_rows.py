@@ -1,7 +1,7 @@
 # coding: utf-8
 """transcript_rows_from_json() / load_transcript_rows() -- the JSON-primary
 row-building path added to fix the "renamed speaker loses its colored badge"
-regression (feature-roadmap.md Phase A #4 follow-up; see task_tab.py's
+regression (speaker-rename follow-up; see task_tab.py's
 docstrings on both functions for the full mechanism).
 
 Pure Python, no Qt dependency (same reasoning as test_srt_parser.py's own
@@ -95,7 +95,7 @@ def test_entry_with_no_speaker_key_is_treated_as_unattributed():
     assert rows[0]["speaker_idx"] is None
 
 
-# ---------------------------------------------------------------- bidi-override stripping (qa-adversarial-findings-2026-09-14.md Finding 9)
+# ---------------------------------------------------------------- bidi-override stripping (QA finding 2026-09-14)
 
 
 def test_bidi_override_control_characters_are_stripped_from_row_text():
@@ -111,7 +111,7 @@ def test_bidi_override_control_characters_are_stripped_from_row_text():
 
 def test_arabic_and_hebrew_row_text_is_unaffected_by_bidi_stripping():
     """Critical constraint: strip_bidi_controls() must never touch real RTL
-    script characters -- same guarantee feature-roadmap.md Phase C4(c)
+    script characters -- the same guarantee the non-Latin-script work
     already verified elsewhere in this app (glossaries.py)."""
     ar_text = "مصطلحات تقنية بالعربية: الذكاء الاصطناعي"
     he_text = "מונחים טכניים בעברית: בינה מלאכותית"

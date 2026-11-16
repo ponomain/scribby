@@ -106,7 +106,7 @@ def test_an_oversized_file_is_not_read_as_a_token(tmp_path):
     assert hf_token.get_hf_token({}, path) is None
 
 
-# ---------------------------------------------------------------- A1/A2 (SECURITY-TRUST-BOUNDARY.md section 14 (a))
+# ---------------------------------------------------------------- token cleaning / plausibility (2026-11-10 hardening)
 
 class _SpyFile:
     """Wraps a real binary file object and records every read() size."""

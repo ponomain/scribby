@@ -1,4 +1,4 @@
-"""Backlog item #1 (HANDOFF.md §4): pre-flight disk-space check before a
+"""Pre-flight disk-space check before a
 model download starts.
 
 Covers, in order:

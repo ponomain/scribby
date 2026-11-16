@@ -20,8 +20,8 @@ so it must stay local, cheap and never raise. Whitespace/newlines are stripped
 the same way huggingface_hub's _clean_token() does (a pasted token with a
 trailing newline made every API request fail with "Invalid header value").
 
-Only a PLAUSIBLE token is ever returned (A2, SECURITY-TRUST-BOUNDARY.md
-section 14 (a), 2026-11-10): after that cleaning, the value must be printable
+Only a PLAUSIBLE token is ever returned (2026-11-10 hardening): after that
+cleaning, the value must be printable
 ASCII with no whitespace and at most _MAX_TOKEN_CHARS long; anything else
 counts as "no token". Without this, pointing HF_TOKEN_PATH at a wrong file
 sent up to 64 KB of it to huggingface.co as the Bearer header. No `hf_`

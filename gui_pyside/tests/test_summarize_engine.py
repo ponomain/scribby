@@ -6,7 +6,7 @@ the shell" split this codebase already uses for transcribe_with_speakers.py
 (see the top-level tests/ suite).
 
 huggingface_hub and llama_cpp are both *installed* in this venv (venv_gui --
-see CLAUDE.md), so `import summarize` itself is safe; every test below still
+see requirements-gui.txt), so `import summarize` itself is safe; every test below still
 mocks the actual network/GPU calls (huggingface_hub.hf_hub_download/
 scan_cache_dir, llama_cpp.Llama) rather than hitting them for real -- a
 `@pytest.mark.slow`-real-model test is deliberately NOT added here: this

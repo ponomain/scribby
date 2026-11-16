@@ -1,5 +1,5 @@
 # coding: utf-8
-"""Tests for feature-roadmap.md Phase A #4 (rename speakers in the GUI).
+"""Tests for renaming speakers in the GUI.
 
 Covers:
 - transcript_export.py's pure-Python helpers (distinct speakers, applying a
@@ -251,7 +251,7 @@ def test_dialog_shows_no_suggestion_ui_when_speaker_id_disabled(qapp, tmp_path):
     dialog must show nothing extra when speaker_id_enabled=False (e.g. the
     user turned the feature off after a stale sidecar was left behind) --
     "off" must mean off in the UI too, not just in the engine subprocess
-    (speaker-identity-plan.md Section 4)."""
+    (opt-out must be honored everywhere)."""
     speaker_profiles.create_or_update_profile("Nikolai", [1.0, 0.0, 0.0])
     json_path = _write_json(tmp_path, RESULTS_TWO_SPEAKERS)
     speakers_json_path = _write_speakers_json(tmp_path, {"Speaker 1": [1.0, 0.0, 0.0]})
@@ -477,7 +477,7 @@ def test_open_rename_dialog_refreshes_transcript_rows_on_save(main_window, tmp_p
 
 
 def test_dialog_save_shows_warning_instead_of_crashing_on_profile_write_race(qapp, tmp_path, monkeypatch):
-    """Regression test for qa-adversarial-findings-2026-09-14.md finding #1:
+    """Regression test for QA finding #1 (2026-09-14):
     two "Save this voice as a profile" actions racing on the same profile
     file (e.g. two Scribby windows/processes saving the same speaker name
     within the same moment) can make speaker_profiles._write()'s
@@ -513,8 +513,8 @@ def test_dialog_save_shows_warning_instead_of_crashing_on_profile_write_race(qap
 
 
 def test_concurrent_create_or_update_profile_never_duplicates_a_profile_name(tmp_path, monkeypatch):
-    """Regression test for the FIX of qa-adversarial-findings-2026-09-14.md
-    finding #1: speaker_profiles.create_or_update_profile() now holds a
+    """Regression test for the FIX of QA finding #1 (2026-09-14)
+    (profile-write race): speaker_profiles.create_or_update_profile() now holds a
     cross-process file lock (_ProfilesLock) around its whole "look up
     existing profile by name, then write" sequence, so two callers racing
     to save the SAME speaker name can no longer both decide "no existing
@@ -570,14 +570,14 @@ def test_concurrent_create_or_update_profile_never_duplicates_a_profile_name(tmp
     assert names.count("Nikolai") == 1, (
         f"expected exactly one 'Nikolai' profile after two racing saves of "
         f"the same name, found {names.count('Nikolai')} -- see "
-        f"qa-adversarial-findings-2026-09-14.md finding #1"
+        f"QA finding #1 (profile-write race)"
     )
 
 
 def test_profile_with_nan_and_infinity_embedding_loads_without_crashing_and_never_matches(
     tmp_path, monkeypatch,
 ):
-    """Regression test for qa-adversarial-findings-2026-09-14.md finding #2:
+    """Regression test for QA finding #2 (2026-09-14):
     Python's json module accepts the non-standard NaN/Infinity/-Infinity
     literals by default, so a hand-edited or corrupted profile file with a
     malformed embedding containing them loads successfully instead of
@@ -604,7 +604,7 @@ def test_profile_with_nan_and_infinity_embedding_loads_without_crashing_and_neve
 
 
 def test_suggest_matches_with_a_large_number_of_profiles_completes_quickly(tmp_path, monkeypatch):
-    """Adversarial scale check for qa-adversarial-findings-2026-09-14.md:
+    """Adversarial scale check (QA, 2026-09-14):
     suggest_matches() is O(profiles x speakers x dimension) with plain
     stdlib math, no early exit or indexing -- confirms it degrades to
     "slow" rather than "hangs" at a profile count well beyond anything a
@@ -634,7 +634,7 @@ def test_suggest_matches_with_a_large_number_of_profiles_completes_quickly(tmp_p
 def test_create_or_update_profile_with_path_traversal_or_illegal_characters_in_name(
     raw_name, tmp_path, monkeypatch,
 ):
-    """Adversarial names for qa-adversarial-findings-2026-09-14.md: a
+    """Adversarial names (QA, 2026-09-14): a
     speaker name that is (or slugifies to) a path-traversal shape, a
     Windows-reserved device name, every Windows-illegal filename
     character, or pure control characters must never escape
@@ -654,7 +654,7 @@ def test_create_or_update_profile_with_path_traversal_or_illegal_characters_in_n
 
 
 def test_saving_a_voice_profile_records_its_sidecar_so_delete_can_forget_it(qapp, tmp_path):
-    """2026-11-05 (SECURITY-TRUST-BOUNDARY.md §5): the dialog must hand the
+    """2026-11-05 (voiceprint-retention fix): the dialog must hand the
     sidecar path + speaker key to create_or_update_profile(), otherwise
     deleting the profile later can't remove the same voiceprint from the
     <name>_speakers.json it was saved from."""

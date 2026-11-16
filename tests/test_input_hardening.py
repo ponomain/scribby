@@ -1,5 +1,5 @@
 """Regression tests for the input-file hardening added on 2026-09-20
-(SECURITY-TRUST-BOUNDARY.md section 12, security audit of roadmap item C5).
+(security audit of video-file input: every input file is untrusted).
 
 What is pinned here:
   1. Only real audio/video *container* demuxers may be selected by libav's

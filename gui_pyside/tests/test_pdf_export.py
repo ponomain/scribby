@@ -1,5 +1,5 @@
 # coding: utf-8
-"""Tests for feature-roadmap.md Phase A #5, PDF half (mirrors
+"""Tests for the PDF export (mirrors
 test_docx_export.py's structure and coverage -- see that file's own
 docstring for the shared rationale).
 
@@ -7,7 +7,7 @@ Covers:
 - transcript_export.export_pdf()'s output structure, read back with pypdf's
   own text extraction (real page/paragraph text content -- not just "file
   exists"), including the Cyrillic round-trip that's the actual hard part of
-  this item (see feature-roadmap.md's note about the PDF/Cyrillic trap).
+  this item (reportlab's built-in fonts have no Cyrillic glyphs).
 - TaskTab._expected_pdf_path() naming (mirrors _expected_docx_path(),
   including the "_en" translate-suffix case).
 - The "Export as PDF" button's enable/disable gating, same contract as
@@ -33,7 +33,7 @@ RESULTS_CYRILLIC = [
     {"start": 1.0, "end": 2.0, "speaker": "Спикер 2", "text": "Всё хорошо, спасибо!", "words": []},
 ]
 
-# qa-adversarial-findings-2026-09-14.md Finding 9 -- U+202E RIGHT-TO-LEFT
+# QA finding 2026-09-14 (bidi-override stripping) -- U+202E RIGHT-TO-LEFT
 # OVERRIDE / U+202C POP DIRECTIONAL FORMATTING wrapped around ordinary text.
 _RLO, _PDF_C = "‮", "‬"
 RESULTS_BIDI_OVERRIDE = [
@@ -137,7 +137,7 @@ def test_export_pdf_preserves_cyrillic_text_round_trip(tmp_path):
 
 
 def test_export_pdf_strips_bidi_override_control_characters(tmp_path):
-    """qa-adversarial-findings-2026-09-14.md Finding 9. Uses Cyrillic
+    """QA finding 2026-09-14 (bidi-override stripping). Uses Cyrillic
     speaker/text alongside the override characters (not Arabic/Hebrew) --
     see this module's own note below on why Arabic/Hebrew round-tripping
     through export_pdf() specifically is a separate, pre-existing gap this
@@ -154,9 +154,7 @@ def test_export_pdf_strips_bidi_override_control_characters(tmp_path):
 # ---------------------------------------------------------------------------
 # Arabic/Hebrew shaping + bidi reordering (2026-09-14 follow-up fix to the
 # gap noted above -- see transcript_export.py's module-section comment
-# above _reshape_and_reorder_rtl() and feature-roadmap.md's addendum to
-# item 5 for the full writeup, and SECURITY-TRUST-BOUNDARY.md section 10 for
-# the original gap report this follow-up resolves).
+# above _reshape_and_reorder_rtl() for the full writeup).
 #
 # IMPORTANT -- why these tests do NOT assert pypdf.extract_text() equals the
 # original logical-order string, unlike the Cyrillic round-trip test above:
@@ -183,8 +181,7 @@ def test_export_pdf_strips_bidi_override_control_characters(tmp_path):
 # see the module-section comment on why timecode is a separate,
 # never-reshaped/reordered field). Visual correctness (real letterforms,
 # real joined Arabic script, correct RTL reading order) was live-verified
-# separately by rendering the PDF to an image -- see feature-roadmap.md's
-# addendum for what that rendering actually showed, not asserted here since
+# separately by rendering the PDF to an image -- not asserted here since
 # pixel-level rendering checks don't belong in a unit test suite.
 # ---------------------------------------------------------------------------
 

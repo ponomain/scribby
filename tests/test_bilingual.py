@@ -1,12 +1,12 @@
 # coding: utf-8
-"""Second-language mode (``--second-language``, 2026-11-05; HANDOFF.md 2.43).
+"""Second-language mode (``--second-language``, 2026-11-05).
 
 Fakes only -- no model, GPU, network or real VAD. The fake waveform is
 ``arange(n) / 16000``, so every sample's VALUE is its own time in seconds:
 the fake model can tell which unit/clip it was handed from the audio
 itself, which is what lets these tests check routing end to end without
 real speech. Accuracy of the routing on real speech is measured outside the
-repo (no bilingual WER fixture by user decision); see HANDOFF.md 2.43.
+repo (no bilingual WER fixture by user decision).
 """
 import json
 import os
@@ -175,7 +175,7 @@ def test_short_units_skip_detection_and_stay_primary(engine, fake_vad):
 
 def test_one_decode_per_language_with_fixed_language_and_one_clip_per_unit(engine, fake_vad):
     """Neighbouring same-language units stay separate clips: merging them
-    was measured to drop whole utterances on large-v3 (HANDOFF.md 2.43)."""
+    was measured to drop whole utterances on large-v3."""
     fake_vad["spans"] = [(0.0, 3.0), (3.5, 6.0), (7.0, 10.0), (10.5, 12.0), (20.0, 25.0)]
     model = FakeBilingualModel(probs={
         0.0: _probs(ru=0.9, en=0.1),
@@ -204,7 +204,7 @@ def test_glossary_is_initial_prompt_only_never_hotwords(engine, fake_vad):
     """The glossary reaches each language's decode as ``initial_prompt``
     (so it conditions only that call's first window) and NOT as
     ``hotwords``/a per-clip prompt. Re-sending it every window was measured
-    (2026-11-06, HANDOFF.md 2.43): a few more terms in Latin script, but
+    (2026-11-06): a few more terms in Latin script, but
     +0-8.4 WER points (about +4 on average), up to 9 % fewer words, more
     "Продолжение следует" hallucinations, on large-v3 and medium. Change
     only with a WER re-run."""
@@ -266,7 +266,7 @@ def test_short_clip_judged_silent_by_whisper_is_dropped(engine, fake_vad):
     """A clip shorter than ``short_clip_max_s`` is one zero-padded 30 s
     window; when Whisper's own no_speech_prob for it is above
     ``short_clip_no_speech_threshold``, its text is dropped even though
-    avg_logprob is high. Measured 2026-11-06 (HANDOFF.md 2.43): that is
+    avg_logprob is high. Measured 2026-11-06: that is
     where large-v3 put "Продолжение следует..." into Russian recordings
     (19 -> 4, 5 -> 0, 2 -> 0 per excerpt), with WER equal or lower on every
     cell and no short genuine answer lost. Longer clips are left to

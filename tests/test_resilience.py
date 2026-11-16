@@ -242,8 +242,8 @@ def test_killed_mid_write_loses_all_already_processed_segments(tmp_path):
     # than total.
     #
     # The exact bound below is derived from main()'s per-segment write-loop
-    # ordering, not guessed/widened arbitrarily (see backlog item, HANDOFF.md
-    # §4.1 -- this replaced a tighter `0 < disk <= console` bound that flaked
+    # ordering, not guessed/widened arbitrarily (this replaced a tighter `0 <
+    # disk <= console` bound that flaked
     # under system load with observed failures like "21 <= 20"):
     #   1. print(segment line)                    -- buffered, NOT flushed
     #   2. txt_file.write(...); srt_file.write(...)

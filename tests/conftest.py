@@ -1,7 +1,6 @@
 """Shared fixtures for the Scribby test suite.
 
-Design notes (see HANDOFF.md / whisper-cuda-troubleshooting SKILL.md for why
-this project is shaped the way it is):
+Design notes (why this suite is shaped the way it is):
 
 - `transcribe_with_speakers.py` imports torch/faster_whisper/pyannote.audio
   at MODULE level, so simply importing it costs several seconds (torch +
@@ -135,7 +134,7 @@ class _FakeAnnotation(list):
     working exactly as before -- PLUS a `.labels()` method returning the
     sorted, deduplicated speaker labels, matching real
     pyannote.core.Annotation.labels(). Needed for
-    extract_speaker_embeddings() (feature-roadmap.md B2), which relies on
+    extract_speaker_embeddings() (voice profiles), which relies on
     row i of `speaker_embeddings` corresponding to `labels()[i]`."""
 
     def labels(self):

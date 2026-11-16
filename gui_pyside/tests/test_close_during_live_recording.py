@@ -1,6 +1,6 @@
 # coding: utf-8
 """Closing the main window during an active Live recording
-(SYSTEM-BOUNDARY.md section 2a, "unverified candidate gap", batch 4).
+(a suspected, then verified, gap in child-process cleanup, 2026-11-05).
 
 closeEvent() stops LiveCaptureWorker and waits for it. The capture thread
 then closes the WAV and emits session_finished, which reaches the GUI

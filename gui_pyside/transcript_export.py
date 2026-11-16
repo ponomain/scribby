@@ -1,7 +1,7 @@
 # coding: utf-8
 """Pure-Python (stdlib only) TXT/SRT/VTT exporters plus the speaker-rename
-operations for feature-roadmap.md Phase A #4, plus DOCX and PDF exporters
-(Phase A #5 -- see export_docx()'s and export_pdf()'s own docstrings for why
+operations for renaming speakers, plus DOCX and PDF exporters
+(see export_docx()'s and export_pdf()'s own docstrings for why
 those two functions are the only exceptions to "stdlib only": they need
 `python-docx` and `reportlab` respectively, both installed in `venv_gui`
 only, each imported lazily inside its own function so every other function
@@ -52,8 +52,8 @@ import re
 
 # ---------------------------------------------------------------------------
 # Bidi-override/embedding/isolate control character stripping
-# (qa-adversarial-findings-2026-09-14.md, Finding 9 -- "Trojan Source"-style
-# display spoofing). This is the single shared sanitization chokepoint: every
+# (QA finding 2026-09-14 -- "Trojan Source"-style display spoofing). This is
+# the single shared sanitization chokepoint: every
 # function below that writes transcript text to an on-disk export (TXT/SRT/
 # VTT/DOCX/PDF), plus gui_pyside/pii_redaction.py's redacted-export path and
 # gui_pyside/task_tab.py's TranscriptWindow display, call strip_bidi_controls()
@@ -91,7 +91,7 @@ import re
 # Hebrew, etc.) -- those characters carry their own intrinsic bidi class and
 # need no explicit control character to render correctly; Qt's/the
 # platform's implicit bidi algorithm handles them on its own (see
-# feature-roadmap.md Phase C4(c) and gui_pyside/tests/test_glossaries.py's
+# gui_pyside/tests/test_glossaries.py's
 # Arabic round-trip tests, which this function must never break). The regex
 # below matches only the nine specific control code points, never any
 # character in the Arabic/Hebrew Unicode blocks -- verified live, see this
@@ -100,7 +100,7 @@ import re
 #
 # SCOPE DECISION -- applied universally, not narrowed to the redacted-export
 # path QA originally flagged: this app's realistic threat model (offline,
-# single-user, per SECURITY-TRUST-BOUNDARY.md) has no live network attacker,
+# single-user) has no live network attacker,
 # but its own stated professional use case is a transcript later being
 # shared/forwarded to someone else who opens it in an external viewer --
 # exactly the scenario bidi-override spoofing targets. A bidi control
@@ -118,7 +118,7 @@ import re
 # yet round-tripped through a hand-editable JSON file), and is fully
 # superseded the moment regenerate_exports() (below) rewrites those same
 # TXT/SRT/VTT files after any speaker rename, which now go through this
-# sanitizer. See SECURITY-TRUST-BOUNDARY.md for the residual-risk note.
+# sanitizer. That first write is the accepted residual risk.
 _BIDI_CONTROL_RE = re.compile("[‪-‮⁦-⁩]")
 
 
@@ -178,7 +178,7 @@ def _write_txt_line(txt_file, entry):
     ``text`` for an unlabelled entry). Mirrors
     transcribe_with_speakers.py's function of the same name, with one
     deliberate divergence: speaker/text pass through strip_bidi_controls()
-    first (qa-adversarial-findings-2026-09-14.md Finding 9 -- see that
+    first (Trojan-Source defense -- see that
     function's module-level comment for why only this side of the
     duplication carries the fix, and why that's an accepted, documented gap
     rather than an oversight). Byte-identical to the engine's own writer for
@@ -241,7 +241,7 @@ def export_vtt(results, vtt_path):
 
 
 # ---------------------------------------------------------------------------
-# DOCX export (feature-roadmap.md Phase A #5, DOCX half). UNLIKE
+# DOCX export. UNLIKE
 # export_txt/export_srt/export_vtt above, this function has NO twin in
 # transcribe_with_speakers.py to stay byte-identical with -- the engine
 # never generates DOCX in this design (GUI-only, on-demand via a button,
@@ -277,10 +277,11 @@ def export_docx(results, docx_path):
     """Writes a Word (.docx) transcript from a complete in-memory result
     list -- one paragraph per entry (same "one line per segment" granularity
     as export_txt/export_srt/export_vtt above; no word-level formatting,
-    that's out of scope per feature-roadmap.md Phase A #5). Each paragraph
+    that's deliberately out of scope). Each paragraph
     is three runs: "[HH:MM:SS] " in gray, "<speaker>: " in bold, then the
-    plain-text body -- feature-roadmap.md's own template spec ("спикер
-    жирным, таймкод серым, абзац на реплику").
+    plain-text body -- the agreed template ("спикер жирным, таймкод
+    серым, абзац на реплику": speaker bold, timecode gray, one paragraph
+    per utterance).
 
     `python-docx` is imported lazily, inside this function, rather than at
     module level: every other function in this file is deliberately
@@ -300,7 +301,7 @@ def export_docx(results, docx_path):
     export_txt/export_srt/export_vtt when regenerating after a rename).
 
     Speaker/text pass through strip_bidi_controls() before being placed in a
-    run (qa-adversarial-findings-2026-09-14.md Finding 9 -- see that
+    run (Trojan-Source defense -- see that
     function's module-level comment)."""
     from docx import Document
     from docx.shared import RGBColor
@@ -320,7 +321,7 @@ def export_docx(results, docx_path):
 
 
 # ---------------------------------------------------------------------------
-# PDF export (feature-roadmap.md Phase A #5, PDF half). Same design as
+# PDF export. Same design as
 # export_docx() immediately above (GUI-only, on-demand, no twin in
 # transcribe_with_speakers.py, not covered by tests/test_export_parity.py)
 # -- see that function's docstring for the shared rationale, not repeated
@@ -339,9 +340,8 @@ PDF_TIMECODE_HEX = "#808080"  # same mid-gray as DOCX_TIMECODE_RGB, hex string f
 
 # ---------------------------------------------------------------------------
 # Arabic/Hebrew shaping + bidi reordering for export_pdf() (follow-up to
-# qa-adversarial-findings-2026-09-14.md Finding 9, surfaced while live-
-# verifying that fix -- see SECURITY-TRUST-BOUNDARY.md section 10 and
-# feature-roadmap.md's item 5 write-up for the original gap report).
+# the bidi-control stripping fix, surfaced while live-verifying that fix:
+# Arabic/Hebrew text came out of the PDF as disconnected, reversed glyphs).
 #
 # TWO DISTINCT PROBLEMS, both real, neither solved by reportlab itself:
 #   1. Arabic SHAPING -- Arabic letters take different glyph forms depending
@@ -359,7 +359,7 @@ PDF_TIMECODE_HEX = "#808080"  # same mid-gray as DOCX_TIMECODE_RGB, hex string f
 # it, how Whisper/the JSON stores it) into VISUAL order (how it must be
 # handed to reportlab so an LTR-only renderer draws it correctly) --
 # verified versions: arabic-reshaper 3.0.1, python-bidi 0.6.11 (see
-# CLAUDE.md's dependency listing; both venv_gui only, lazy-imported here for
+# requirements-gui.txt; both venv_gui only, lazy-imported here for
 # the same reason reportlab/python-docx are).
 #
 # MIXED-DIRECTION LINES (RTL text + the template's own LTR "[HH:MM:SS] "
@@ -375,7 +375,7 @@ PDF_TIMECODE_HEX = "#808080"  # same mid-gray as DOCX_TIMECODE_RGB, hex string f
 # for fully-RTL content -- only the glyphs and reading order WITHIN the
 # speaker/text fields are corrected. reportlab has no paragraph-level bidi
 # direction to flip that outer field order, and implementing one is out of
-# scope for this fix (see feature-roadmap.md's addendum for this item).
+# scope for this fix (a known, accepted limitation).
 _HEBREW_SCRIPT_CHARS = (
     "֐-׿"  # Hebrew
     "יִ-ﭏ"  # Hebrew presentation forms
@@ -435,9 +435,8 @@ def _cyrillic_font_paths():
     Resolved from `%SystemRoot%` rather than a hardcoded `"C:\\Windows"` so a
     non-C-drive Windows install (rare but real) still resolves correctly --
     the same reasoning already applied elsewhere in this project for
-    machine-specific paths (see CLAUDE.md's "known limitations" on
-    hardcoded `venv312`/`venv_gui` paths, which this at least avoids
-    repeating for the one thing that's cheap to make portable)."""
+    machine-specific paths (never hardcode a location that differs
+    between machines when deriving it is cheap)."""
     system_root = os.environ.get("SystemRoot", r"C:\Windows")
     fonts_dir = os.path.join(system_root, "Fonts")
     return os.path.join(fonts_dir, "arial.ttf"), os.path.join(fonts_dir, "arialbd.ttf")
@@ -455,16 +454,14 @@ def export_pdf(results, pdf_path):
     other function in this file stays importable/testable without either
     non-stdlib dependency installed.
 
-    Cyrillic handling (the actual hard part of this item -- see
-    feature-roadmap.md's own note about the trap): reportlab's built-in
+    Cyrillic handling (the actual hard part of PDF export): reportlab's built-in
     fonts have no Cyrillic glyphs, so this function embeds a real TrueType
     font (`_cyrillic_font_paths()` above) via `pdfmetrics.registerFont()`
     before building any paragraph. This was verified empirically, not
     assumed -- a real Cyrillic string through this exact function, written
     to a real PDF, read back with `pypdf`'s text extraction, and compared
     character-for-character against the input (see
-    tests/test_pdf_export.py's `test_export_pdf_preserves_cyrillic_text_round_trip`
-    and feature-roadmap.md's write-up for this item).
+    tests/test_pdf_export.py's `test_export_pdf_preserves_cyrillic_text_round_trip`).
 
     Speaker/text/timecode strings are escaped via `xml.sax.saxutils.escape()`
     before being embedded in reportlab's paragraph markup: unlike
@@ -498,8 +495,8 @@ def export_pdf(results, pdf_path):
     export_docx() and the TXT/SRT/VTT regeneration path).
 
     Speaker/text pass through strip_bidi_controls() before escape() (same
-    fix and same rationale as export_docx() -- qa-adversarial-findings-2026-09-14.md
-    Finding 9). Applied before escaping since the control characters aren't
+    fix and same rationale as export_docx() -- Trojan-Source defense).
+    Applied before escaping since the control characters aren't
     XML-markup-relevant either way; ordering doesn't affect correctness.
 
     Speaker/text ALSO pass through _reshape_and_reorder_rtl() (Arabic/Hebrew
@@ -559,7 +556,7 @@ def export_pdf(results, pdf_path):
 
 
 # ---------------------------------------------------------------------------
-# Speaker rename support (feature-roadmap.md Phase A #4) -- everything below
+# Speaker rename support -- everything below
 # this line has no equivalent in transcribe_with_speakers.py; it's specific
 # to the GUI's rename-and-regenerate workflow, not duplicated from anywhere.
 # ---------------------------------------------------------------------------
@@ -619,8 +616,7 @@ def save_result_json(results, json_path):
     transcribe_with_speakers.py's main() writes it in
     (`ensure_ascii=False, indent=2`) -- so the JSON keeps being both
     human-readable and round-trippable through load_result_json() above
-    after a rename, per feature-roadmap.md Step 0's point of the JSON being
-    the single source of truth."""
+    after a rename, since the JSON is the single source of truth."""
     with open(json_path, "w", encoding="utf-8") as json_file:
         json.dump(results, json_file, ensure_ascii=False, indent=2)
 

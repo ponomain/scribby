@@ -1,5 +1,5 @@
 # coding: utf-8
-"""C1 follow-up (SECURITY-TRUST-BOUNDARY.md section 14 (c), 2026-11-10): the
+"""Argv-injection hardening follow-up (2026-11-10): the
 engine half of the GUI -> engine argv contract.
 
 gui_pyside/task_tab.py's TaskTab._build_args() emits user-controlled text only

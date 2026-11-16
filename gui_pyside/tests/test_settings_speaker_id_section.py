@@ -1,6 +1,6 @@
 # coding: utf-8
 """Qt tests (offscreen) for the "Voice identification" section added to
-SettingsTab (feature-roadmap.md B2, speaker-identity-plan.md) -- the
+SettingsTab -- the
 speaker_id_enabled toggle (default off, opt-in) and the "Voice profiles"
 list/Rename/Delete management UI. Uses the same main_window/
 no_live_workers fixtures as test_settings_glossary_section.py --
@@ -127,7 +127,7 @@ def test_delete_profile_declined_confirmation_keeps_it(main_window, monkeypatch)
 # ---------------------------------------------------------------- honest retention text (2026-11-05)
 
 def test_profiles_hint_does_not_promise_delete_forgets_every_copy(main_window):
-    """SECURITY-TRUST-BOUNDARY.md §5: the old hint ("delete a profile at any
+    """Voiceprint-retention fix (2026-11-05): the old hint ("delete a profile at any
     time to forget that voice") overpromised -- other recordings'
     _speakers.json files keep every speaker's voice, and turning the
     feature off deletes nothing. The hint must say so."""

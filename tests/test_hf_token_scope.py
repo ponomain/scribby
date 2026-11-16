@@ -1,5 +1,5 @@
 # coding: utf-8
-"""E2 + A3 (SECURITY-TRUST-BOUNDARY.md section 14 (a)/(e), 2026-11-10): the
+"""Token scope (2026-11-10 hardening): the
 user's Hugging Face token goes ONLY to the gated pyannote repo.
 
 - Public Whisper repos (Systran/faster-whisper-*): WhisperModel gets

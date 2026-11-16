@@ -1,6 +1,6 @@
 # coding: utf-8
 """Qt tests (offscreen) for the "Terminology presets" management section
-added to SettingsTab (feature-roadmap.md Phase B1) -- the dynamic
+added to SettingsTab -- the dynamic
 "Terms glossary" combo, the New/Edit/Delete list, and GlossaryEditDialog's
 own validation. Uses the same main_window/no_live_workers fixtures as the
 rest of gui_pyside/tests/ -- no_live_workers isolates both settings.json

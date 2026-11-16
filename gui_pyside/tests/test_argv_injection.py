@@ -1,5 +1,5 @@
 # coding: utf-8
-"""C1 (SECURITY-TRUST-BOUNDARY.md section 14 (c), 2026-11-10): user-controlled
+"""Argv-injection hardening (2026-11-10): user-controlled
 text must never be read as an OPTION by a child process's argparse.
 
 - security_check.py: the free-text "Save to" folder used to be a bare

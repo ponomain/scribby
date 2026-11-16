@@ -224,16 +224,15 @@ def test_delete_glossary_is_idempotent_for_unknown_id(isolated_glossaries_dir):
     glossaries.delete_glossary("does-not-exist")  # must not raise
 
 
-# ---------------------------------------------------------------- non-Latin script (feature-roadmap.md C4(c))
+# ---------------------------------------------------------------- non-Latin script
 
-# feature-roadmap.md C4(c)'s hypothesis was that this module already fully
+# The hypothesis was that this module already fully
 # supports non-Latin/non-Cyrillic terminology with zero code changes, since
 # it stores arbitrary free-form JSON text with no language restriction --
-# confirmed true by live verification (see feature-roadmap.md's C4 write-up
-# for the throwaway-script version of this against the real GUI/engine
-# plumbing, not just this module in isolation). These are the permanent
+# confirmed true by live verification (a throwaway script against the real
+# GUI/engine plumbing, not just this module in isolation). These are the permanent
 # regression tests for that finding: nothing below required a code change
-# to pass, they document that the gap the roadmap suspected doesn't exist.
+# to pass, they document that the suspected gap doesn't exist.
 
 _ZH_TEXT = (
     "普通话技术术语：区块链、人工智能、云计算、微服务、容器化、卷积神经网络、"

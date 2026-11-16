@@ -4,7 +4,7 @@ already covered by test_docx_export.py/test_pdf_export.py (DOCX/PDF-specific)
 or tests/test_export_parity.py (byte-parity against transcribe_with_speakers.py,
 root venv312 suite).
 
-qa-adversarial-findings-2026-09-14.md Finding 9 (bidi-override/embedding/
+QA finding 2026-09-14 (bidi-override/embedding/
 isolate control characters surviving into exported transcript text -- a
 Trojan-Source-style display-spoofing risk): strip_bidi_controls() is the
 single shared sanitization function every export path in this project now
@@ -16,8 +16,8 @@ test_pii_redaction.py covers the redacted-export path, and
 test_transcript_rows.py/test_srt_parser.py/test_transcript_window.py cover
 the GUI-display (TranscriptWindow) paths in task_tab.py.
 
-Critical constraint (see the task brief this finding was fixed under):
-feature-roadmap.md Phase C4(c) already verified genuine RTL script support
+Critical constraint: the non-Latin-script work already verified genuine
+RTL script support
 (Arabic terminology glossary round-tripped through glossaries.py/the
 engine's --prompt pipeline) -- this fix must not regress that. Every test
 below that exercises Arabic/Hebrew content asserts the script text survives

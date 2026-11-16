@@ -1,6 +1,6 @@
 # coding: utf-8
-"""Storage and CRUD for user-managed terminology presets
-(feature-roadmap.md Phase B1) -- one JSON file per preset under
+"""Storage and CRUD for user-managed terminology presets -- one JSON
+file per preset under
 %APPDATA%\\Scribby\\glossaries\\<id>.json, shape {"name": ..., "text": ...}.
 
 This module owns the *only* copy of terminology-preset text in the

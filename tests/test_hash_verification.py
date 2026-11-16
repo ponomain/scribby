@@ -1,5 +1,5 @@
 """Backlog item: SHA256 verification of freshly-downloaded model weights
-(HANDOFF.md §2.24-adjacent, implemented following the same pattern as the
+(implemented following the same pattern as the
 disk-space preflight check in test_disk_space_check.py).
 
 Covers, in order:

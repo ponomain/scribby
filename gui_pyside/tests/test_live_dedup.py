@@ -3,15 +3,10 @@ from live_dedup import PROMPT_TAIL_CHARS, merge_window, next_prompt
 
 
 def test_merge_window_trims_a_genuine_small_boundary_overlap():
-    # NOTE: deviates from the plan's literal Step 1 example, which used a
-    # 1-word overlap ("issue"). That is below MIN_OVERLAP_WORDS = 2 (Step 3's
-    # own implementation, matching the validated design in
-    # live-transcription-plan.md sec. 4.3: "trim (exact match >=2 words)"),
-    # so the plan's original example would never pass against the plan's own
-    # Step 3 code -- it is a bug in the plan document, not a coding error
-    # here. Fixed by widening the overlap to a genuine 2-word match, keeping
-    # the same intent (a small realistic boundary overlap gets trimmed).
-    # See the dispatching agent's final report for the flag.
+    # NOTE: a 1-word overlap ("issue") would be below MIN_OVERLAP_WORDS = 2
+    # (the validated design: "trim (exact match >=2 words)") and never be
+    # trimmed, so this uses a genuine 2-word match -- same intent: a small
+    # realistic boundary overlap gets trimmed.
     accepted = "The inspection found no significant issue with"
     window = "issue with beyond normal wear and tear on the east side"
     merged, appended = merge_window(accepted, window)
@@ -45,8 +40,7 @@ def test_merge_window_caps_a_match_within_the_physical_overlap_bound():
 
 def test_merge_window_does_not_over_trim_a_match_longer_than_the_physical_overlap_allows():
     """Регресс-тест на дефект пере-обрезания, найденный живым C6
-    мини-спайком (feature-roadmap.md, "Мини-спайк по C6, третья часть",
-    условие D): наивный алгоритм "взять самое длинное точное совпадение,
+    мини-спайком (условие D): наивный алгоритм "взять самое длинное точное совпадение,
     сколь угодно далеко назад" иногда обрезает реальный, неповторяющийся
     текст. Здесь точное совпадение между хвостом accepted и началом window
     -- 9 слов ("four" ... "twelve"), длиннее MAX_OVERLAP_WORDS=8 -- то есть

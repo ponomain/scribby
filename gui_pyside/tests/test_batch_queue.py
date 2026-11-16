@@ -1,6 +1,5 @@
 # coding: utf-8
-"""Tests for feature-roadmap.md Phase A #6 (batch queue) -- the last item in
-Phase A.
+"""Tests for the batch queue.
 
 Covers:
 - DropZone's multi-file filtering + `filesDropped(list)` signal
@@ -19,7 +18,7 @@ Covers:
 - Stop clears the remaining queue and does not auto-advance.
 - The queue-visibility card is hidden for the 0/1-file case and shown once
   2+ files are involved.
-- qa-adversarial-findings-2026-09-14.md finding #5, fixed: each queued file
+- QA finding #5 (2026-09-14), fixed: each queued file
   freezes a Settings snapshot at the moment it joins the queue
   (_on_files_chosen -> QueuedFile), and _maybe_advance_queue() feeds that
   snapshot into _build_args() instead of letting it re-read
@@ -154,7 +153,7 @@ def _prep_finished_run(tt, monkeypatch, rows=FAKE_ROWS):
 
 def _queue_paths(tt):
     """Plain list of paths from tt._batch_queue -- since finding #5's fix
-    (qa-adversarial-findings-2026-09-14.md), each entry is a QueuedFile
+    (per-file Settings snapshot), each entry is a QueuedFile
     (path + the Settings snapshot captured when it was queued), not a bare
     path string; most assertions in this file only care about ordering/
     membership, not the attached snapshot."""
@@ -378,7 +377,7 @@ def test_stop_during_summarization_also_clears_the_queue(main_window, tmp_path):
 
 def _queue_two_more(tt, tmp_path):
     """Mirrors what _on_files_chosen() itself now does when files join the
-    queue (qa-adversarial-findings-2026-09-14.md finding #5): each entry is
+    queue (QA finding #5): each entry is
     a QueuedFile carrying a real Settings snapshot taken at "queue time",
     not a bare path string -- tests that need to control what that
     snapshot says (e.g. the toggle-mid-batch regression test below) grab
@@ -515,15 +514,15 @@ def test_queue_card_shown_once_two_or_more_files_are_involved(main_window, tmp_p
 def test_settings_toggle_changed_mid_batch_does_not_affect_an_already_queued_file(
     main_window, monkeypatch, tmp_path,
 ):
-    """qa-adversarial-findings-2026-09-14.md finding #5, fixed: each file
+    """QA finding #5 (2026-09-14), fixed: each file
     joining self._batch_queue (_on_files_chosen) now captures its own
     Settings snapshot at that moment (QueuedFile.settings), and
     _maybe_advance_queue() feeds that snapshot into _build_args() via
     self._active_run_settings instead of letting it re-read
     self.settings_tab.collect() live when the file actually starts. Design
     chosen: snapshot per file at enqueue time (not once for the whole
-    batch at launch) -- see feature-roadmap.md's Phase A #6 write-up and
-    this test module's docstring. Confirmed here: toggling "Recognize
+    batch at launch) -- see this test module's docstring. Confirmed here:
+    toggling "Recognize
     speakers across recordings" between file 1 finishing and file 2
     auto-starting no longer changes file 2's actual engine args, since
     file 2 was already queued (with the toggle off) before the flip."""
@@ -550,7 +549,7 @@ def test_settings_toggle_changed_mid_batch_does_not_affect_an_already_queued_fil
     args_file2 = FakeTranscribeWorker.instances[0].args
     assert "--speaker-embeddings" not in args_file2, (
         "file 2 must keep the setting that was in effect when IT was queued, "
-        "not one flipped afterwards -- see qa-adversarial-findings-2026-09-14.md finding #5"
+        "not one flipped afterwards (per-file Settings snapshot, QA finding #5)"
     )
 
 
@@ -558,8 +557,8 @@ def test_a_file_queued_after_the_toggle_flip_picks_up_the_new_setting(
     main_window, monkeypatch, tmp_path,
 ):
     """The flip side of the fix above: a file that joins the queue AFTER a
-    toggle change (e.g. dropped in mid-batch, feature-roadmap.md Phase A
-    #6's "add more files to the batch" behavior) captures the setting as
+    toggle change (e.g. dropped in mid-batch, the batch queue's
+    "add more files to the batch" behavior) captures the setting as
     it was AT THAT MOMENT, not whatever was true when the batch first
     started -- per-file-at-enqueue, not per-batch-at-launch. No special-
     casing needed for "was this queued before or after other files"."""
@@ -597,7 +596,7 @@ def test_queue_card_label_pluralizes_for_multiple_queued_files(main_window, tmp_
 def test_turning_speaker_id_off_applies_to_already_queued_files(
     main_window, monkeypatch, tmp_path,
 ):
-    """2026-11-05 (SECURITY-TRUST-BOUNDARY.md §5, batch 4 VOICEPRINTS):
+    """2026-11-05 (voiceprint-retention fix):
     the per-file-at-enqueue snapshot (finding #5) must not keep writing
     voiceprints after the user turned "Recognize speakers across
     recordings" OFF. Withdrawing opt-in for biometric data applies at once,

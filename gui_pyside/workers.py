@@ -45,10 +45,10 @@ SECURITY_SCRIPT = os.path.join(BASE_DIR, "security_check.py")
 SCRIPT_PATH = os.path.join(BASE_DIR, "transcribe_with_speakers.py")
 PII_REDACTION_SCRIPT = os.path.join(GUI_DIR, "pii_redaction.py")
 
-# C6 Phase 1 (live-transcription-implementation-plan.md) -- model for the
+# Live transcription -- model for the
 # live ASR loop: not large-v3 (the batch model used for post-Stop
 # finalization), chosen for predictable cold-start and tail latency, not
-# raw speed (see feature-roadmap.md, "Mini-spike on C6, part two").
+# raw speed (measured in a Live mini-spike).
 LIVE_MODEL = "small"
 
 # Backlog policy for live windows (LiveTranscribeWorker): at most this many
@@ -62,11 +62,11 @@ LIVE_MODEL = "small"
 LIVE_MAX_IN_FLIGHT_WINDOWS = 2
 LIVE_MAX_PENDING_WINDOWS = 2
 
-# qa-adversarial-findings-2026-09-14.md finding #2 -- how long a redaction
+# ReDoS guard (QA, 2026-09-14) -- how long a redaction
 # pass (built-in patterns + any user-added custom ones) is allowed to run
 # before RedactionWorker gives up on it and reports a timeout instead of
-# letting it run forever. Generous relative to a normal pass (feature-
-# roadmap.md's own live verification measured 0.5s for an 8 MB transcript
+# letting it run forever. Generous relative to a normal pass (live
+# verification measured 0.5s for an 8 MB transcript
 # with only well-behaved patterns) -- this only ever gets hit by a
 # genuinely pathological custom regex, not real usage.
 REDACTION_TIMEOUT_SECONDS = 15
@@ -81,7 +81,7 @@ if BASE_DIR not in sys.path:
 
 # ------------------------------------------------------------------ child-process lifetime
 #
-# SYSTEM-BOUNDARY.md section 2a (batch 4, 2026-11-05). Every child process
+# Child processes must not outlive the app (2026-11-05). Every child process
 # this module starts goes through _spawn_child(), which does two things:
 #
 # 1. Registers it, so MainWindow can end all of them when the app closes
@@ -356,8 +356,7 @@ def build_live_session_args(language, device, compute_type):
     audio path (unlike build_security_check_args/TaskTab._build_args()),
     no --output-dir/--speakers/--prompt -- the final, speaker-labeled
     transcript of a live session is built by a COMPLETELY SEPARATE,
-    ordinary TranscribeWorker after Stop (see live-transcription-plan.md,
-    section 2.2, Variant A)."""
+    ordinary TranscribeWorker after Stop (the Live design's "Variant A")."""
     return [
         PYTHON_EXE, SCRIPT_PATH, "--live-session",
         "--model", LIVE_MODEL,
@@ -385,7 +384,7 @@ def build_security_check_args(output_dir, offline=False):
     settings.json), so it goes after `--`: argparse then never reads it as an
     option. Without the separator, Save-to = `--update-pinned-baseline`
     rewrote pinned-packages.lock.json and `--offline`/`-h`/`-x` changed or
-    broke the run (C1, SECURITY-TRUST-BOUNDARY.md section 14 (c)). Pinned by
+    broke the run (argv-injection hardening, 2026-11-10). Pinned by
     tests/test_argv_injection.py."""
     return [PYTHON_EXE, SECURITY_SCRIPT, *(["--offline"] if offline else []), "--", output_dir]
 
@@ -556,8 +555,8 @@ class LiveTranscribeWorker(QThread):
                 self.partial_result.emit(self._accepted_text)
             # [LIVE-ERROR] lines and plain log lines (model loading, the
             # "Live session ready." marker) are intentionally not surfaced
-            # here -- live text is disposable UI feedback (see
-            # live-transcription-plan.md section 2.2); a single bad window
+            # here -- live text is disposable UI feedback (it is replaced
+            # by the batch pass after Stop); a single bad window
             # just silently contributes nothing, same as run_live_session()
             # already tolerates on the engine side.
         self.process.wait()
@@ -621,7 +620,7 @@ class LiveTranscribeWorker(QThread):
         """Same pattern as TranscribeWorker.stop() -- process.terminate().
         Unlike batch transcription, losing a window that was in flight at
         Stop time is harmless here: all live text is discarded after Stop
-        (Variant A, live-transcription-plan.md section 2.2) -- only the
+        (Variant A of the Live design) -- only the
         already-saved raw recording (LiveCaptureWorker's SessionRecorder)
         matters, and finalization uses that separately. The flag covers a
         stop() that arrives before the process exists (see run())."""
@@ -794,7 +793,7 @@ class RedactionWorker(QThread):
     timeout, instead of calling it in-process on the Qt main thread the way
     task_tab.py's _export_redacted() used to.
 
-    qa-adversarial-findings-2026-09-14.md finding #2: a catastrophic-
+    ReDoS guard (QA, 2026-09-14): a catastrophic-
     backtracking custom pattern (e.g. `(a+)+$`) hangs Python's `re` engine
     for minutes on even a short, non-matching input, and there is no way to
     interrupt a single re.sub() call from within the same process once it

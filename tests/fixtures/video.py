@@ -1,4 +1,4 @@
-"""Synthetic video-container generators for tests (feature-roadmap.md C5).
+"""Synthetic video-container generators for tests (video input).
 
 Same rule as audio.py: everything is generated in-process, no binary
 fixtures are committed. There is no system ffmpeg on the dev machine, so

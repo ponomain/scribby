@@ -2,16 +2,16 @@
 """
 Design tokens for the PySide6 Scribby GUI.
 
-Values come from design_handoff_scribby_ui/README.md's "Design Tokens"
-section (the redesign that supersedes design_handoff_transcription_gui/) --
+Values come from the UI redesign's "Design Tokens" spec (which
+supersedes the earlier transcription-GUI design) --
 dark palette is the default, light is secondary. A handful of colors are
-fixed regardless of theme (README's "Фиксированные цвета"): the primary
+fixed regardless of theme (the spec's "Фиксированные цвета", fixed colors): the primary
 button (#0067c0), Stop / close-hover (#c42b1c), the dropzone file-icon
 gradient, and the two speaker-badge palettes.
 
 Keep this module's `tokens(dark)` function shape -- callers (main.py,
 settings_tab.py, task_tab.py) index the returned dict by the token names
-below, matching the README's `--token` names with the leading `--` dropped.
+below, matching the design spec's `--token` names with the leading `--` dropped.
 """
 
 # ---- fixed (theme-independent) -------------------------------------------

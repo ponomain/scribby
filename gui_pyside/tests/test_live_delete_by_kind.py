@@ -1,5 +1,5 @@
 # coding: utf-8
-"""B1 (SECURITY-TRUST-BOUNDARY.md section 14 (b), 2026-11-10): Live leftovers
+"""Hardening (2026-11-10): Live leftovers
 are deleted by KIND, re-validated right before the delete.
 
 The old remove_live_leftover(path) decided file vs. directory at delete time

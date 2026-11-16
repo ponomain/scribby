@@ -74,10 +74,10 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 VENV_PYTHON = os.path.join(PROJECT_ROOT, "venv312", "Scripts", "python.exe")
 
-# GUI venv (PySide6 + PySide6-Fluent-Widgets, see gui-migration-followups-plan.md
-# item 2). pip-audit itself is NOT installed in venv_gui — installing it there
+# GUI venv (PySide6 + PySide6-Fluent-Widgets). pip-audit itself is NOT
+# installed in venv_gui — installing it there
 # just to scan it would be a dependency change to that venv, and this project's
-# convention (see the plan doc, item 1) is that dependency changes get a
+# convention is that dependency changes get a
 # separate, explicit confirmation rather than being added silently as a side
 # effect. Instead, venv312's own pip-audit is pointed at venv_gui's
 # site-packages via `--path` (see run_pip_audit()/_build_pip_audit_findings()
@@ -120,7 +120,7 @@ CRITICAL_VULN_IDS = {
     # 2.6.6 has since shipped the fix -- verified in the installed source --
     # yet pip-audit still flags 2.6.6, most likely because OSV's alias record
     # GHSA-qqmf-gpg7-g8gw lists "fixed 2022.6.15"; kept visible on purpose,
-    # see SECURITY-TRUST-BOUNDARY.md §2's 2026-09-20 update). CVSS4 vector
+    # re-checked 2026-09-20). CVSS4 vector
     # confirms high impact (VC:H/VI:H/VA:H, PR:N) per osv.dev, checked
     # 2026-08-27 — and the general classifier below now buckets that vector
     # as "critical" on its own too, so this entry is a safety net rather
@@ -155,7 +155,7 @@ KNOWN_UNTRACKED_SIBLING_VULNS = {
 # "llama_cpp_python" (venv_gui, added for LLM-based summarization,
 # summarize.py) is pinned for the same reason as the venv312 CUDA packages
 # above: the plain PyPI wheel is CPU-only, and the CUDA wheel actually
-# installed (see pinned-packages.lock.json / CLAUDE.md) comes from a
+# installed (see pinned-packages.lock.json) comes from a
 # specific GitHub Releases build (github.com/abetlen/llama-cpp-python, tag
 # v0.3.35-cu132) verified by hand to run real GPU inference on this
 # machine's Blackwell (sm_120) GPU via CUDA's PTX forward-compatibility
@@ -172,7 +172,7 @@ KNOWN_UNTRACKED_SIBLING_VULNS = {
 # "av" is pinned for a DIFFERENT reason than the rest (see PIN_REASONS below):
 # not GPU/CUDA, but because the PyAV wheel bundles its own FFmpeg build, so a
 # plain `pip install -U av` silently swaps the C-level decoder library that
-# opens every untrusted audio/video file (SECURITY-TRUST-BOUNDARY.md §12; the
+# opens every untrusted audio/video file (the
 # installed 18.1.0 bundles FFmpeg 8.1.2, which has open NVD CVEs and no
 # patched PyAV wheel exists yet). Upgrade it deliberately, once a wheel with a
 # patched FFmpeg exists, then regenerate the baseline -- never by accident.
@@ -213,8 +213,8 @@ PIN_REASONS = {
 }
 
 # torch/torchaudio's CUDA build ("+cu130") is not published on the default
-# PyPI index — it lives on download.pytorch.org's own index (see CLAUDE.md /
-# the whisper-cuda-troubleshooting skill, item 1). A plain `pip install
+# PyPI index — it lives on download.pytorch.org's own index (the GPU needs a
+# CUDA build new enough to ship its kernels). A plain `pip install
 # torch==X.Y.Z+cu130` here would either fail outright or, worse, silently
 # resolve to a CPU-only build — the exact same reasoning the existing
 # torch_cpu_only finding below is built on. These two therefore never get an
@@ -224,17 +224,16 @@ TORCH_MANUAL_REINSTALL_ONLY = {"torch", "torchaudio"}
 
 # Snapshot of FRAGILE_PACKAGES' installed versions at the last time someone
 # confirmed the environment actually worked — see generate_pinned_baseline()/
-# check_pinned_versions() below and HANDOFF.md backlog item 1. Lives in the
-# project directory (this project is not a git repo — see CLAUDE.md/HANDOFF.md
-# — so "committed baseline" isn't applicable; this is just a plain file next
-# to security_check.py that the developer maintains and regenerates by hand).
+# check_pinned_versions() below. Lives in the project directory as a plain
+# file next to security_check.py that the developer maintains and
+# regenerates by hand after confirming a working environment.
 PINNED_BASELINE_PATH = os.path.join(PROJECT_ROOT, "pinned-packages.lock.json")
 
 CLOUD_SYNC_MARKERS = ["onedrive", "dropbox", "google drive", "googledrive", "icloud", "yandex.disk"]
 
 # ctranslate2 (the faster-whisper engine) doesn't support CUDA 13 natively —
-# separate CUDA12 packages are needed alongside torch on CUDA 13 (see the
-# whisper-cuda-troubleshooting skill, items 2-3). nvidia-cudnn-cu12 must be < 10 —
+# separate CUDA12 packages are needed alongside torch on CUDA 13.
+# nvidia-cudnn-cu12 must be < 10 —
 # version 10+ conflicts with the cuDNN that torch itself pulls in under CUDA 13.
 REQUIRED_CUDA_RUNTIME_PACKAGES = ["nvidia-cublas-cu12", "nvidia-cuda-runtime-cu12"]
 CUDNN_PACKAGE = "nvidia-cudnn-cu12"
@@ -245,11 +244,11 @@ MIN_DRIVER_FOR_CUDA13 = "580.65.06"
 
 # Gated models that the current diarization pipeline depends on —
 # without accepted terms of use, the download fails with GatedRepoError
-# in the middle of transcription (see the skill, item 5), not ahead of time.
+# in the middle of transcription, not ahead of time.
 # Only repos the engine actually loads: pyannote/segmentation-3.0 was
 # removed 2026-11-05 -- the pinned community-1 pipeline loads its own
 # segmentation/ subfolder and never touches segmentation-3.0
-# (SECURITY-TRUST-BOUNDARY.md §2), so probing it sent HF_TOKEN for nothing
+# so probing it sent HF_TOKEN for nothing
 # and could show a false "No access" card.
 GATED_MODELS = [
     "pyannote/speaker-diarization-community-1",
@@ -508,8 +507,8 @@ def classify_pip_audit_severity(vuln_ids, osv_cache):
 
     `osv_cache` is a plain dict the caller owns for the duration of one
     build_findings() run — not persisted to disk (the GUI already does
-    24h disk-level caching of the whole security-check result, see
-    CLAUDE.md "Known limitations"; duplicating that here would be redundant).
+    24h disk-level caching of the whole security-check result;
+    duplicating that here would be redundant).
     It exists only to avoid re-querying OSV for the same ID twice inside a
     single run, e.g. when the same advisory shows up via both its native ID
     and a CVE alias for the same package.
@@ -692,7 +691,7 @@ def check_hf_token_scope(offline=False):
 def check_runtime_engines():
     """torch and ctranslate2 load CUDA independently of each other — torch can
     see the GPU while ctranslate2 fails (or vice versa). The longest debugging
-    saga in this project was exactly about this (see the skill, items 1-2)."""
+    saga in this project was exactly about this."""
     result = {}
     try:
         import torch
@@ -700,7 +699,7 @@ def check_runtime_engines():
         result["torch_cuda_build"] = "+cu" in torch.__version__
         # A "+cuXXX" build tag alone is not proof CUDA works — for new GPU
         # architectures torch.cuda.is_available() itself can report True
-        # while actual kernels fail (see whisper-cuda-troubleshooting skill).
+        # while actual kernels fail (no compiled kernels for the architecture).
         # Run a tiny real matmul on the GPU, not just a flag check.
         try:
             if torch.cuda.is_available():
@@ -743,10 +742,10 @@ def check_runtime_engines():
 #
 # OSV/pip-audit are blind to the FFmpeg inside the `av` wheel (its OSV record
 # is empty), yet FFmpeg's C-level demuxers/decoders run on every untrusted
-# audio/video file (SECURITY-TRUST-BOUNDARY.md §1, §12). NVD is the public
+# audio/video file. NVD is the public
 # source that does list them, queryable by CPE without an API key.
 #
-# Network footprint (see SYSTEM-BOUNDARY.md §8): exactly one HTTPS GET per
+# Network footprint: exactly one HTTPS GET per
 # security-check run, to services.nvd.nist.gov, carrying ONLY the FFmpeg
 # version string as a CPE name -- no file names, paths, transcripts, tokens,
 # or package inventory. Same on-demand/24h-cached, failure-tolerant contract as
@@ -845,7 +844,7 @@ def build_ffmpeg_cve_findings(engines, offline=False):
     candidate matches (see fetch_ffmpeg_cves_from_nvd), there is no fix this
     project can apply (only a PyAV wheel with a patched FFmpeg does), and the
     user accepted this risk for untrusted video on 2026-09-20
-    (SECURITY-TRUST-BOUNDARY.md §12) -- a permanent amber card would only
+    -- a permanent amber card would only
     train people to ignore the panel. It still shows in the findings list,
     with the worst CVEs named, so it can't be missed.
     """
@@ -1046,8 +1045,7 @@ def generate_pinned_baseline(offline=False):
     check_pinned_versions() will compare future runs against.
 
     Deliberately NOT run automatically on first use (a first-seen/self-
-    learning baseline was considered and rejected -- see HANDOFF.md backlog
-    item 1's design discussion: capturing a snapshot right after an
+    learning baseline was considered and rejected: capturing a snapshot right after an
     already-happened accidental regression would silently bake the broken
     state in as "expected", and there'd be no natural moment to prompt a
     re-baseline after a real deliberate upgrade). This is invoked by hand
@@ -1100,10 +1098,10 @@ def check_pinned_versions(installed, installed_error, venv_label):
     against the snapshot in PINNED_BASELINE_PATH -- catches an accidental
     version rollback (or unplanned upgrade) of e.g. torch/ctranslate2/
     nvidia-cudnn-cu12 that silently breaks GPU acceleration or reintroduces
-    an already-solved bug (see CLAUDE.md and the whisper-cuda-troubleshooting
-    skill for why each of these is pinned in the first place).
+    an already-solved bug (each of these is pinned to a combination
+    verified to work on the target GPU).
 
-    Fails open at every stage, per HANDOFF.md backlog item 1's own framing:
+    Fails open at every stage, by design:
     a missing baseline, a corrupt baseline, or a failed `pip list` each
     produce at most one "info"-severity finding explaining why the check
     didn't run -- "nothing to compare against" is never itself reported as
@@ -1492,8 +1490,7 @@ def build_findings(output_dir, outdated=None, offline=False):
             })
 
     # 1b. Pinned package version drift (rollback/unplanned-upgrade detection
-    # against the known-good snapshot) — see check_pinned_versions() and
-    # HANDOFF.md backlog item 1.
+    # against the known-good snapshot) — see check_pinned_versions().
     findings.extend(check_pinned_versions(installed, installed_error, "venv312"))
 
     # 2. Indicators of compromise on disk — manual action only
@@ -1803,7 +1800,7 @@ def build_findings(output_dir, outdated=None, offline=False):
         })
 
     # 9. Access to gated diarization models — catches GatedRepoError ahead of
-    # time, not in the middle of transcription (see the skill, item 5)
+    # time, not in the middle of transcription
     if hf.get("status") == "ok":
         for repo in GATED_MODELS:
             if check_gated_model_access(repo) is False:
@@ -1888,8 +1885,8 @@ def build_findings(output_dir, outdated=None, offline=False):
         })
 
     # 12. Facts that go stale quickly — a reminder to refresh manually,
-    # not an automatic check (see CLAUDE.md: "this area changes faster than
-    # a model's training cycle")
+    # not an automatic check (this area changes faster than any list
+    # hardcoded here)
     findings.append({
         "id": "currency_reminder",
         "severity": "info",
@@ -2060,7 +2057,7 @@ def main():
     # scan applies to it — the other build_findings() checks (malicious-version
     # list, IOC paths, HF token, CUDA runtime/driver, gated models, etc.) are
     # all venv312/CUDA-specific by design and deliberately NOT run a second
-    # time here (see gui-migration-followups-plan.md item 2).
+    # time here.
     findings.extend(_build_pip_audit_findings(
         ["--path", VENV_GUI_SITE_PACKAGES], VENV_GUI_PYTHON, "venv_gui", outdated_gui, offline=offline))
     if offline:

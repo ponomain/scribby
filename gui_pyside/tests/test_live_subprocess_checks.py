@@ -2,8 +2,8 @@
 """Ported from gui_pyside/logic_check.py -- the one part of the old ad-hoc
 scripts that does real, live subprocess calls (system_scan.py and
 security_check.py, both run under venv312's python via
-gui_pyside/workers.py) with timeouts up to 240s. Per the migration
-follow-ups plan (gui-migration-followups-plan.md, item 1), this stays out of
+gui_pyside/workers.py) with timeouts up to 240s. Because it is
+slow, this stays out of
 the fast default run: marked @pytest.mark.slow, excluded by pytest.ini's
 `addopts = -m "not slow"`.
 

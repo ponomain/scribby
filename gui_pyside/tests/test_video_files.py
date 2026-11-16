@@ -1,5 +1,5 @@
 # coding: utf-8
-"""feature-roadmap.md C5 (transcription from video files), GUI side.
+"""Transcription from video files, GUI side.
 
 The engine needs no extraction step (see tests/test_video_input.py), so the
 GUI's only job is to ACCEPT video paths: DropZone's extension filter, the

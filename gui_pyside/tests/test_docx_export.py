@@ -1,7 +1,6 @@
 # coding: utf-8
-"""Tests for feature-roadmap.md Phase A #5, DOCX half only (PDF explicitly
-out of scope -- see feature-roadmap.md's own caveat about PDF libraries and
-Cyrillic font embedding, a separate problem this session did not attempt).
+"""Tests for the DOCX export only (PDF is covered by test_pdf_export.py:
+PDF libraries and Cyrillic font embedding are a separate problem).
 
 Covers:
 - transcript_export.export_docx()'s output structure, read back with
@@ -33,14 +32,14 @@ RESULTS_CYRILLIC = [
     {"start": 1.0, "end": 2.0, "speaker": "Спикер 2", "text": "Всё хорошо, спасибо!", "words": []},
 ]
 
-# qa-adversarial-findings-2026-09-14.md Finding 9 -- U+202E RIGHT-TO-LEFT
+# QA finding 2026-09-14 (bidi-override stripping) -- U+202E RIGHT-TO-LEFT
 # OVERRIDE / U+202C POP DIRECTIONAL FORMATTING wrapped around ordinary text.
 _RLO, _PDF_C = "‮", "‬"
 RESULTS_BIDI_OVERRIDE = [
     {"start": 0.0, "end": 1.0, "speaker": "Speaker 1", "text": f"SSN {_RLO}123-45-6789{_PDF_C} on file", "words": []},
 ]
 
-# feature-roadmap.md Phase C4(c) already verified genuine RTL script support
+# The non-Latin-script work already verified genuine RTL script support
 # elsewhere (glossaries.py); this fixture is the DOCX-export-side check that
 # strip_bidi_controls() (added for Finding 9 above) never touches real
 # Arabic script text.
@@ -135,7 +134,7 @@ def test_export_docx_preserves_cyrillic_text_round_trip(tmp_path):
 
 
 def test_export_docx_strips_bidi_override_control_characters(tmp_path):
-    """qa-adversarial-findings-2026-09-14.md Finding 9."""
+    """QA finding 2026-09-14 (bidi-override stripping)."""
     docx_path = tmp_path / "out_bidi.docx"
     transcript_export.export_docx(RESULTS_BIDI_OVERRIDE, str(docx_path))
 
@@ -147,7 +146,7 @@ def test_export_docx_strips_bidi_override_control_characters(tmp_path):
 
 def test_export_docx_preserves_arabic_rtl_text_round_trip(tmp_path):
     """Critical constraint: this fix (strip_bidi_controls()) must not touch
-    genuine RTL script text -- same guarantee feature-roadmap.md Phase C4(c)
+    genuine RTL script text -- the same guarantee the non-Latin-script work
     already verified for glossaries.py, checked here for the DOCX export
     path this task modified."""
     docx_path = tmp_path / "out_ar.docx"

@@ -15,7 +15,7 @@ concept there), so it reliably breaks the blocked stdout read and lets run()
 finish -- covered below.
 
 What's *not* covered, and is intentionally left as a backlog note rather than
-a fix here (see HANDOFF.md): there's no automatic timeout if the user never
+a fix here: there's no automatic timeout if the user never
 clicks Stop on a genuinely stuck job -- that would need a real design
 decision (how long is "too long" for a multi-hour transcription job?) rather
 than a small, obviously-correct fix, so it's out of scope for this pass.

@@ -118,12 +118,12 @@ def no_live_workers(monkeypatch, tmp_path):
     import store
 
     monkeypatch.setattr(glossaries, "GLOSSARIES_DIR", str(tmp_path / "glossaries"))
-    # feature-roadmap.md B2 -- same reasoning as GLOSSARIES_DIR above: a
+    # Voice profiles -- same reasoning as GLOSSARIES_DIR above: a
     # test that confirms a voice-profile save must never write a real
     # biometric-shaped JSON file into the developer's actual
     # %APPDATA%/Scribby/speaker_profiles/.
     monkeypatch.setattr(speaker_profiles, "SPEAKER_PROFILES_DIR", str(tmp_path / "speaker_profiles"))
-    # feature-roadmap.md C2 -- same reasoning again: a test that adds a
+    # PII masking -- same reasoning again: a test that adds a
     # custom PII pattern must never write into the developer's actual
     # %APPDATA%/Scribby/pii_patterns/.
     monkeypatch.setattr(pii_patterns, "PII_PATTERNS_DIR", str(tmp_path / "pii_patterns"))

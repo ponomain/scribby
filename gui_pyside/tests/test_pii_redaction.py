@@ -1,6 +1,6 @@
 # coding: utf-8
 """Tests for gui_pyside/pii_redaction.py -- the regex-only first pass for
-feature-roadmap.md C2. Mostly pure-Python, no Qt involved -- covers each
+PII masking. Mostly pure-Python, no Qt involved -- covers each
 built-in pattern's true-positive shape and at least one of its documented
 known false-positive/false-negative tendencies (see pii_redaction.py's own
 BUILT_IN_PATTERNS comments), custom-pattern application, and the
@@ -219,7 +219,7 @@ def test_export_redacted_txt_malformed_entry_degrades_instead_of_raising(tmp_pat
 
 
 def test_export_redacted_txt_on_disk_output_contains_no_bidi_override_characters(tmp_path):
-    """qa-adversarial-findings-2026-09-14.md Finding 9, on-disk check (the
+    """QA finding 2026-09-14 (bidi-override stripping), on-disk check (the
     exact surface QA originally flagged): the real file export_redacted_txt()
     writes must not contain any of the nine bidi-override/embedding/isolate
     control characters, even when the source transcript wraps a redacted SSN
@@ -250,7 +250,7 @@ def test_export_redacted_txt_applies_custom_patterns(tmp_path):
 
 
 def test_already_present_placeholder_tokens_are_not_double_wrapped():
-    """qa-adversarial-findings-2026-09-14.md: transcript text that already
+    """QA (2026-09-14): transcript text that already
     contains a literal placeholder token (e.g. the user pasted an earlier
     redacted export back in, or a speaker literally said "redacted") must
     not be re-wrapped -- none of the built-in patterns match bracketed
@@ -261,7 +261,7 @@ def test_already_present_placeholder_tokens_are_not_double_wrapped():
 
 
 def test_fullwidth_unicode_digits_in_a_phone_shaped_run_are_redacted():
-    """qa-adversarial-findings-2026-09-14.md: Python's `\\d` in a str
+    """QA (2026-09-14): Python's `\\d` in a str
     pattern (no re.ASCII flag) matches any Unicode decimal-digit character,
     including CJK fullwidth digits (U+FF10-FF19) -- confirms this actually
     works rather than silently leaving fullwidth-digit PII unredacted."""
@@ -272,7 +272,7 @@ def test_fullwidth_unicode_digits_in_a_phone_shaped_run_are_redacted():
 
 
 def test_rtl_override_control_characters_are_stripped_around_a_redacted_value():
-    """qa-adversarial-findings-2026-09-14.md Finding 9 (fixed 2026-09-14): a
+    """QA finding 2026-09-14 (bidi-override stripping, fixed): a
     Unicode bidi-override control character (U+202E RIGHT-TO-LEFT OVERRIDE /
     U+202C POP DIRECTIONAL FORMATTING) wrapped around PII-shaped digits does
     not prevent detection -- the SSN-shaped digits inside it are still found
@@ -290,7 +290,7 @@ def test_rtl_override_control_characters_are_stripped_around_a_redacted_value():
 
 def test_redact_text_preserves_arabic_and_hebrew_text_unaffected_by_bidi_stripping():
     """Critical constraint on Finding 9's fix: strip_bidi_controls() must
-    never touch genuine RTL script text (feature-roadmap.md Phase C4(c)
+    never touch genuine RTL script text (the non-Latin-script work
     already verified real Arabic round-trips through this app elsewhere --
     glossaries.py/the engine's --prompt pipeline). Neither language matches
     any built-in PII pattern, so redact_text() must return each unchanged."""
@@ -301,8 +301,8 @@ def test_redact_text_preserves_arabic_and_hebrew_text_unaffected_by_bidi_strippi
 
 
 def test_redact_text_itself_still_hangs_on_a_catastrophic_pattern_by_design():
-    """Documents WHY the fix for qa-adversarial-findings-2026-09-14.md
-    finding #2 lives one layer up (gui_pyside/workers.py's RedactionWorker),
+    """Documents WHY the fix for the ReDoS QA finding (2026-09-14)
+    lives one layer up (gui_pyside/workers.py's RedactionWorker),
     not inside redact_text() itself: Python's `re` engine has no built-in
     step budget, so a classic catastrophic-backtracking pattern like
     `(a+)+$` against a short non-matching input still hangs a direct,
@@ -366,8 +366,8 @@ def _pump(seconds):
 
 
 def test_redaction_worker_times_out_instead_of_hanging_the_gui(qapp):
-    """THE regression test for qa-adversarial-findings-2026-09-14.md finding
-    #2, now that a fix exists: the GUI-facing entry point for redaction
+    """THE regression test for the ReDoS QA finding (2026-09-14),
+    now that a fix exists: the GUI-facing entry point for redaction
     (workers.RedactionWorker, wired into task_tab.py's _export_redacted())
     must never actually freeze, even when handed the exact catastrophic-
     backtracking custom pattern the previous (documentation) test above
@@ -403,7 +403,7 @@ def test_redaction_worker_times_out_instead_of_hanging_the_gui(qapp):
 
         assert outcomes, (
             "RedactionWorker never reported back within 15s even with timeout=1 -- "
-            "see qa-adversarial-findings-2026-09-14.md finding #2, the GUI-facing "
+            "the ReDoS guard (QA finding 2026-09-14), the GUI-facing "
             "fix has regressed (this IS the hang the finding describes)"
         )
         assert elapsed < 10, f"RedactionWorker took {elapsed:.1f}s to report a 1s timeout"

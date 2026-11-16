@@ -31,7 +31,7 @@ def test_repeated_runs_leave_exactly_the_four_expected_files(engine, monkeypatch
     "clip (1).txt"-style collision copies, no leftover lock files) --
     each run should leave exactly transcript.txt + transcript.srt +
     transcript.vtt + result.json behind (JSON added by the Step-0 refactor,
-    VTT added by feature-roadmap.md Phase A #2 -- generated unconditionally
+    VTT added later -- generated unconditionally
     on every run, same as JSON)."""
     from conftest import run_main
 
@@ -169,7 +169,7 @@ def test_vram_returns_to_baseline_after_repeated_in_process_model_loads():
 
         model = WhisperModel("tiny", device="cuda", compute_type="int8_float16")
         # Constructing isn't enough to prove GPU memory is actually touched
-        # (see whisper-cuda-troubleshooting SKILL.md #7c) -- force a real
+        # (allocation can be lazy) -- force a real
         # computation before checking anything.
         import numpy as np
         silence = np.zeros(16000, dtype=np.float32)

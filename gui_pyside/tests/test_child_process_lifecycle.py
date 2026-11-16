@@ -1,6 +1,5 @@
 # coding: utf-8
-"""Child processes must not outlive the app (SYSTEM-BOUNDARY.md section 2a,
-batch 4, 2026-11-05).
+"""Child processes must not outlive the app (2026-11-05).
 
 1. Closing the app ends every child the workers own: system scan and
    security check used to run through subprocess.run() with no handle, so

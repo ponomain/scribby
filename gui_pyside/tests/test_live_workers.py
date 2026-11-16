@@ -4,10 +4,9 @@ import os
 import sys
 import time
 
-# NOTE (deviation from the plan's literal Step 1 code block, discovered
-# while running Step 14): the plan only imports numpy locally inside
-# test_live_capture_worker_emits_window_ready_and_session_finished (see
-# Step 11's code block below), but _FakeRecorder.record()'s fallback
+# NOTE: numpy is also imported locally inside
+# test_live_capture_worker_emits_window_ready_and_session_finished, but
+# _FakeRecorder.record()'s fallback
 # branch -- a module-level class, reached once the pre-supplied `blocks`
 # list is exhausted -- also references `np`. A local import inside one
 # test function does not become a module-level name, so that fallback
@@ -16,12 +15,11 @@ import time
 # only supplies 4 one-second blocks regardless of the numframes it's
 # asked for, so the fallback is reached before stop() takes effect). This
 # NameError propagated out of QThread.run(), which aborted before
-# session_finished could fire -- a real bug in the plan's own test code
-# (distinct from the dtype/scale note further down), not an ambiguity.
+# session_finished could fire (distinct from the dtype/scale note further
+# down).
 # Smallest fix: import numpy at module scope here too; the local import
 # inside the test function is left as-is (harmless redundancy) rather
-# than deleting plan-literal code. See the dispatching agent's final
-# report for the full trace.
+# than removed.
 import numpy as np
 from PySide6.QtCore import QEventLoop, QTimer
 

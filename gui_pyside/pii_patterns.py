@@ -1,6 +1,6 @@
 # coding: utf-8
-"""Storage and CRUD for user-managed custom PII redaction patterns
-(feature-roadmap.md Phase C2) -- one JSON file per pattern under
+"""Storage and CRUD for user-managed custom PII redaction patterns --
+one JSON file per pattern under
 %APPDATA%\\Scribby\\pii_patterns\\<id>.json, shape {"label": ..., "pattern": ...}.
 
 Modeled directly on gui_pyside/glossaries.py's shape (same directory-under-
@@ -25,8 +25,8 @@ different:
    pii_redaction.py's own tolerance for that) if it were allowed to save.
    They also reject a pattern that _looks_like_catastrophic_backtracking()
    (see that function's own docstring) as a defense-in-depth courtesy --
-   NOT the primary fix for qa-adversarial-findings-2026-09-14.md finding
-   #2, which is gui_pyside/workers.py's RedactionWorker running redaction
+   NOT the primary ReDoS fix, which is gui_pyside/workers.py's RedactionWorker
+   running redaction
    in a subprocess with a hard timeout. This save-time check is a narrow,
    bypassable heuristic on top of that, not a replacement for it.
 
@@ -46,7 +46,7 @@ from typing import List
 
 PII_PATTERNS_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Scribby", "pii_patterns")
 
-# qa-adversarial-findings-2026-09-14.md finding #2, defense-in-depth layer
+# ReDoS guard (QA, 2026-09-14), defense-in-depth layer
 # (NOT the primary fix -- that's RedactionWorker's subprocess timeout, see
 # gui_pyside/workers.py). General ReDoS detection is famously unsolved (it's
 # equivalent to reasoning about arbitrary regex-engine backtracking

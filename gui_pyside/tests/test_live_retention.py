@@ -330,7 +330,7 @@ def test_consent_text_matches_the_real_retention(main_window, monkeypatch):
 
     text = shown[0].text_view.toPlainText()
     assert "deleting the output files removes it" not in text
-    # 2026-11-07 rewrite (legal brief D1/D3/D5-D7): what the code really does.
+    # 2026-11-07 rewrite (legal review): what the code really does.
     assert "deleted once it is transcribed" in text
     assert "24 hour" in text  # "24 hours" once scribby_en.ts has the numerus forms
     assert "only while Scribby is open" in text

@@ -182,7 +182,7 @@ def test_delete_pattern_is_idempotent_for_unknown_id(isolated_pii_patterns_dir):
     r"([a-z]+)+",    # nested char-class quantifier shape too
 ])
 def test_create_pattern_rejects_a_nested_quantifier_shape(isolated_pii_patterns_dir, pattern):
-    """Regression test for qa-adversarial-findings-2026-09-14.md finding #2's
+    """Regression test for the ReDoS QA finding's (2026-09-14)
     defense-in-depth layer (NOT the primary fix -- see
     gui_pyside/workers.py's RedactionWorker for that): a pattern shaped like
     the classic catastrophic-backtracking examples must be rejected at

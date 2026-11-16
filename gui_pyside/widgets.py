@@ -1,7 +1,7 @@
 # coding: utf-8
 """
 Small reusable custom-painted controls shared between settings_tab.py and
-task_tab.py, matching design_handoff_scribby_ui/README.md's segmented
+task_tab.py, matching the UI design spec's segmented
 control / switch / day-night toggle pixel spec (colors keyed by exact
 `--token` names) more closely than reaching for qfluentwidgets' own themed
 equivalents, which don't expose these particular numbers per-token.
@@ -254,7 +254,7 @@ class LinkButton(QPushButton):
 
 class SectionHeader(QWidget):
     """11px/600 uppercase section title, optional trailing extra text and a
-    link button -- README: "Recognition" / "System … Rescan" /
+    link button -- design spec: "Recognition" / "System … Rescan" /
     "Security & updates … checked N h ago … Check now"."""
 
     def __init__(self, text, tok, link_text=None, on_link=None, parent=None):
@@ -307,7 +307,7 @@ class SectionHeader(QWidget):
 class SegmentedControl(QWidget):
     """Flex row of buttons on a `--seg` track, selected item filled with the
     fixed primary color -- reused for Speakers Auto/Exact/Range, Device
-    GPU/CPU, and the Result panel's Transcript/Log toggle (README's
+    GPU/CPU, and the Result panel's Transcript/Log toggle (the design spec's
     segmented-control markup is identical in all three places)."""
 
     currentChanged = Signal(str)
@@ -400,7 +400,7 @@ def _knob_x_on_side(on, is_rtl, low_x, high_x):
 
 class ToggleSwitch(QWidget):
     """40x22 pill switch -- VAD filter. Uses the theme-dependent `--acc`
-    (not the fixed primary color) per README's vadBg/vadRing/vadKnob."""
+    (not the fixed primary color) per the design spec's vadBg/vadRing/vadKnob."""
 
     toggled = Signal(bool)
 
@@ -460,9 +460,9 @@ class ToggleSwitch(QWidget):
 
 
 class ThemeDayNightToggle(QWidget):
-    """44x24 day/night switch -- compact variant of README's original
-    118x32/"Light"/"Dark"-labelled Appearance slider (design_handoff_
-    scribby_ui/README.md:46,139), shrunk after that size read as too long
+    """44x24 day/night switch -- compact variant of the design spec's
+    original 118x32/"Light"/"Dark"-labelled Appearance slider, shrunk after
+    that size read as too long
     next to the settings dialog's other rows: same white 20px knob with a
     sun/moon glyph, same gradient/`--seg` track and 280ms slide (per
     theme_toggle.py's reference Tkinter widget, reproduced here with

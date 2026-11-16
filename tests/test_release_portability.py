@@ -6,6 +6,8 @@
 2. User-visible text (string literals that are not docstrings, the pinned
    baseline's note, the launcher scripts) must not point users at internal
    documents that are not published with the source.
+3. Python source as a whole (comments and docstrings too) must not name
+   those unpublished documents either.
 """
 import ast
 import json
@@ -217,6 +219,67 @@ def test_no_token_on_the_command_line_advice(name):
 def test_token_regex_catches_the_old_advice():
     for bad in ['setx HF_TOKEN "hf_abc"', "$env:HF_TOKEN = 'x'", "hf auth login --token hf_abc"]:
         assert _TOKEN_ON_COMMAND_LINE_RE.search(bad), bad
+
+
+# --------------------------------------------------------------------------
+# Python source, comments and docstrings included: a public reader must not
+# meet pointers to documents that are never published. Walks the file tree
+# (no git needed); the untracked developer harnesses are skipped, and the
+# test files below hold private names on purpose, as pattern fixtures.
+# --------------------------------------------------------------------------
+_SOURCE_PRIVATE_NAME_RE = re.compile(
+    _PRIVATE_DOC_RE.pattern + r"|[\w.]-plan\b|local-biometric-data"
+)
+_UNTRACKED_DEV_FILES = {"harness.py", "logic_check.py", "logic_check_task.py"}
+_PRIVATE_NAME_FIXTURE_FILES = (
+    "test_release_portability*.py",
+    "test_gitignore_hygiene.py",
+    "test_public_docs_accuracy.py",
+)
+
+
+def _python_sources():
+    paths = set(REPO_ROOT.glob("*.py"))
+    for folder in ("gui_pyside", "tests"):
+        paths.update(p for p in (REPO_ROOT / folder).rglob("*.py")
+                     if "__pycache__" not in p.parts)
+    return sorted(
+        p for p in paths
+        if p.name not in _UNTRACKED_DEV_FILES
+        and not any(p.match(g) for g in _PRIVATE_NAME_FIXTURE_FILES)
+    )
+
+
+def test_python_source_scan_covers_every_tree():
+    # Guards the guard: an empty or partial walk must not pass vacuously.
+    folders = {p.relative_to(REPO_ROOT).parts[0] if len(p.relative_to(REPO_ROOT).parts) > 1
+               else "." for p in _python_sources()}
+    assert {".", "gui_pyside", "tests"} <= folders
+    assert REPO_ROOT / "tests" / "test_release_portability.py" not in _python_sources()
+
+
+def test_python_sources_do_not_name_private_documents():
+    offenders = [
+        f"{path.relative_to(REPO_ROOT)}:{i}: {_SOURCE_PRIVATE_NAME_RE.findall(line)}"
+        for path in _python_sources()
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if _SOURCE_PRIVATE_NAME_RE.search(line)
+    ]
+    assert offenders == []
+
+
+@pytest.mark.parametrize("text, hit", [
+    ("# see speaker-identity-plan Section 2", True),
+    ("(feature-roadmap.md Phase A #4)", True),
+    ("per .claude/skills/local-biometric-data", True),
+    ("qa-adversarial-findings-2026-09-14.md finding #5", True),
+    ("SYSTEM-BOUNDARY.md section 2a", True),
+    ("# the plan for this release", False),
+    ("see SECURITY.md and README.md", False),
+    ("a work plan, not a -plan suffix", False),
+])
+def test_source_private_name_pattern(text, hit):
+    assert bool(_SOURCE_PRIVATE_NAME_RE.search(text)) is hit
 
 
 @pytest.mark.parametrize("text, private, dev_path", [

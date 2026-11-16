@@ -1,6 +1,6 @@
 # coding: utf-8
-"""Regression guard for feature-roadmap.md Phase A #4 (rename speakers in
-the GUI) against the (a)/(b) architecture decision documented in
+"""Regression guard for renaming speakers in the GUI against the (a)/(b)
+architecture decision documented in
 gui_pyside/transcript_export.py's module docstring: that module
 duplicates transcribe_with_speakers.py's format_timestamp/
 format_timestamp_vtt/export_txt/export_srt/export_vtt line-for-line rather

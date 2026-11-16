@@ -1,6 +1,6 @@
 # coding: utf-8
 """
-Window shell -- design_handoff_scribby_ui/README.md's window structure: a
+Window shell -- the UI redesign's window structure: a
 single main window (Transcription, formerly the "Задача" tab, now the
 *only* content of MainWindow) plus two separate modal dialogs -- Settings
 and Security & Updates -- opened from their own titlebar-row buttons,
@@ -70,7 +70,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ICON_ICO_PATH = os.path.join(BASE_DIR, "assets", "icon", "scribby.ico")
 
 # 560 was the mockup's originally-documented width
-# (design_handoff_scribby_ui/README.md's "Окно настроек (560 px)" heading),
+# (the redesign's "Окно настроек (560 px)" settings-window spec),
 # from before SettingsTab grew its own Recognition/Privacy/Summarization/
 # General page-switcher tab bar (that doc still describes Settings as one
 # continuous scrolling page with no page tabs at all -- the tab bar is a
@@ -378,8 +378,8 @@ class MainWindow(QMainWindow):
     # -------------------------------------------------------------- shutdown
 
     def closeEvent(self, event):
-        # A Live recording in progress is never stopped silently (legal brief
-        # D8). Asked FIRST, before the prompts below call stop() on anything,
+        # A Live recording in progress is never stopped silently (the user
+        # must decide). Asked FIRST, before the prompts below call stop() on anything,
         # so answering No here leaves every running job untouched. Yes only
         # records the decision: the live threads are stopped further down, as
         # before (session_finished disconnected first, WAV kept, no batch
@@ -431,7 +431,7 @@ class MainWindow(QMainWindow):
         # TaskTab._on_live_session_finished).
         self.task_tab.app_closing = True
 
-        # qa-adversarial-findings-2026-09-14.md finding #2 -- unlike
+        # ReDoS guard (QA, 2026-09-14) -- unlike
         # transcription/summarization above, redaction is a short, bounded
         # (RedactionWorker's own hard timeout) one-click export, not a
         # multi-minute job the user would expect a "still running, stop it?"
@@ -480,7 +480,7 @@ class MainWindow(QMainWindow):
         if live_summarize_worker is not None and live_summarize_worker.isRunning():
             live_summarize_worker.stop()
 
-        # 2026-11-05 (batch 4, SYSTEM-BOUNDARY.md section 2a): end every child
+        # 2026-11-05 (child processes must not outlive the app): end every child
         # process the workers still own -- with their whole process trees --
         # including system scan / security check, which used to be left
         # running. Their threads then return within moments without

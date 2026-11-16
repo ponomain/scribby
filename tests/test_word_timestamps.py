@@ -1,7 +1,7 @@
 # coding: utf-8
-"""Tests for feature-roadmap.md Phase A #3 (word-level timestamps).
+"""Tests for word-level timestamps.
 
-Scope, per the roadmap: populate ``entry["words"]`` in the JSON result --
+Scope: populate ``entry["words"]`` in the JSON result --
 no karaoke-style UI/exporter consumes it yet. So this file checks:
 - ``word_timestamps=True`` is passed to WhisperModel.transcribe() unconditionally.
 - ``build_result_segments()`` turns each segment's `.words` into the
