@@ -270,16 +270,17 @@ LARGE_HF_CACHE_THRESHOLD_GB = 15
 
 
 # ---- Hugging Face token (hf_token.py: env var first, then the token file) --
-# User-visible fix hints; both ways work. An env var set with setx is only
+# User-visible fix hints; both ways work. A user env var is only
 # seen by processes started afterwards, so that way needs a Scribby restart;
 # the token file is re-read on every run.
 HF_TOKEN_SETUP_HINT = (
     "Create a token with the Read role at huggingface.co/settings/tokens, then either run "
     "`hf auth login` and paste it (it saves the token to the Hugging Face token file; the hf "
-    "tool is in Scribby's venv312\\Scripts folder), or set it as a user environment variable "
-    "with setx HF_TOKEN \"hf_...\" and restart Scribby."
+    "tool is in Scribby's venv312\\Scripts folder), or add it as an HF_TOKEN user environment "
+    "variable in Windows Settings (Edit environment variables for your account) and restart "
+    "Scribby. Do not paste the token into a command line."
 )
-HF_TOKEN_REPLACE_HINT = "`hf auth login`, or setx HF_TOKEN \"hf_...\" if you use the environment variable"
+HF_TOKEN_REPLACE_HINT = "`hf auth login`, or edit the HF_TOKEN user environment variable in Windows Settings if you use it"
 
 # ---- Offline mode ---------------------------------------------------------
 OFFLINE_FLAG = "--offline"

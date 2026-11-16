@@ -9,11 +9,10 @@ Before the first run:
        - sign in once with `hf auth login` (huggingface_hub's CLI, in venv312\\Scripts);
          it saves the token to the standard Hugging Face token file
          (%HF_TOKEN_PATH%, else %HF_HOME%\\token, else ~\\.cache\\huggingface\\token);
-       - or set an environment variable (replace YOUR_TOKEN with your own):
-         PowerShell:  $env:HF_TOKEN = "YOUR_TOKEN"
-         (needs to be set before every run in this terminal session,
-          or set permanently via setx HF_TOKEN "YOUR_TOKEN" —
-          picked up by new PowerShell windows)
+       - or add an HF_TOKEN user environment variable in Windows Settings
+         ("Edit environment variables for your account"); new terminals and
+         a restarted Scribby pick it up.
+         Do not paste the token into a command line (it stays in shell history).
     Steps 1-3 are not needed for a single-speaker recording run with
     --speakers 1: speaker identification is skipped entirely (no pyannote
     download, no token) and the transcript has no speaker labels.
@@ -1747,8 +1746,9 @@ def main():
     if diarize and not hf_token:
         print("ERROR: Hugging Face token is not set.")
         print("Scribby reads the HF_TOKEN environment variable, or the token file that")
-        print("`hf auth login` saves. Either works, for example (replace with your own token):")
-        print('  $env:HF_TOKEN = "hf_..."')
+        print("`hf auth login` saves. Either works. Run `hf auth login` (the hf tool is in")
+        print("venv312\\Scripts) and paste the token at its prompt, or add an HF_TOKEN user")
+        print("environment variable in Windows Settings. Do not type the token into a command line.")
         print("(Not needed for a single-speaker recording: run with --speakers 1.)")
         sys.exit(1)
 

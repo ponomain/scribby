@@ -6,7 +6,7 @@ warning banner (gui_pyside/task_tab.py), which run in two different venvs.
 Two sources, in this order (the same precedence huggingface_hub's own
 get_token() uses for them):
 
-1. the HF_TOKEN environment variable (e.g. `setx HF_TOKEN "hf_..."`);
+1. the HF_TOKEN environment variable (a user variable added in Windows Settings);
 2. the standard token file written by `hf auth login`
    (huggingface_hub.constants.HF_TOKEN_PATH: %HF_TOKEN_PATH% if set, else
    %HF_HOME%\\token, else ~\\.cache\\huggingface\\token).

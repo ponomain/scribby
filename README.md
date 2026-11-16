@@ -140,14 +140,20 @@ downloaded. Scribby never ships a token; every user supplies their own.
    `~\.cache\huggingface\token`):
 
 ```powershell
-# Option A: environment variable, permanent for new PowerShell windows
-setx HF_TOKEN "hf_your_token_here"
-
-# Option B: sign in once; stores the token in the standard Hugging Face token file
+# Option A (recommended): sign in once from the project folder. It asks for
+# the token at a prompt; paste it there. It is saved to the standard Hugging
+# Face token file and picked up on the next run, no restart needed.
 venv312\Scripts\hf.exe auth login
 ```
 
-Restart the GUI (and any open terminals) after `setx`. A value that does not
+Option B: set the `HF_TOKEN` environment variable in Windows instead of in a
+command. Press Start, type "Edit environment variables for your account",
+open it, click New under "User variables", enter `HF_TOKEN` as the name and
+paste your token as the value, then restart the GUI (and any open terminals).
+
+Do not paste the token into a command line (for example `setx` or
+`hf auth login --token ...`): it would stay in your shell history. Never post
+it in an issue or anywhere else. A value that does not
 look like a token (for example a file with spaces or binary content) is
 treated as "no token". You do not need a token
 for recordings with **exactly one speaker** (Speakers set to "Exact = 1" in the

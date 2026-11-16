@@ -810,9 +810,13 @@ function Show-NextSteps {
     Say '  1. Create a free account at https://huggingface.co/join'
     Say '  2. Open https://huggingface.co/pyannote/speaker-diarization-community-1 and accept the terms.'
     Say '  3. Create an access token with the "Read" role at https://huggingface.co/settings/tokens'
-    Say '  4. Give it to Scribby, either way:'
-    Say '       setx HF_TOKEN "hf_xxxxxxxxxxxx"      (then open a NEW terminal / sign out and in)'
-    Say ('       .\' + $EngineVenvName + '\Scripts\hf.exe auth login') 'White'
+    Say '  4. Give it to Scribby, either way (paste the token at a prompt or in a settings window,'
+    Say '     never into a command line, where it would stay in your shell history):'
+    Say '       a) run this and paste the token when it asks for it:'
+    Say ('          .\' + $EngineVenvName + '\Scripts\hf.exe auth login') 'White'
+    Say '       b) or in Windows: Start, "Edit environment variables for your account", New under'
+    Say '          User variables, name HF_TOKEN, value = your token; then restart Scribby.'
+    Say '     Never post the token in an issue.'
     if (Test-TokenConfigured) {
         Say-Info 'A Hugging Face token already seems to be configured on this machine (not checked for validity).'
     }

@@ -303,5 +303,6 @@ def test_security_check_reads_the_token_file(monkeypatch, tmp_path):
 def test_security_check_missing_token_finding_names_both_ways(monkeypatch):
     import security_check as sc
 
-    assert "hf auth login" in sc.HF_TOKEN_SETUP_HINT and "setx HF_TOKEN" in sc.HF_TOKEN_SETUP_HINT
+    assert "hf auth login" in sc.HF_TOKEN_SETUP_HINT and "HF_TOKEN user environment" in sc.HF_TOKEN_SETUP_HINT
+    assert "setx" not in sc.HF_TOKEN_SETUP_HINT and "setx" not in sc.HF_TOKEN_REPLACE_HINT
     assert "hf auth login" in sc.HF_TOKEN_REPLACE_HINT and "HF_TOKEN" in sc.HF_TOKEN_REPLACE_HINT

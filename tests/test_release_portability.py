@@ -197,6 +197,28 @@ def test_powershell_scripts_are_pure_ascii():
     assert offenders == []
 
 
+# Security gate D4: a token typed on a command line lands in shell history.
+_TOKEN_ON_COMMAND_LINE_RE = re.compile(
+    r"(?i:setx\s+(/M\s+)?\"?HF_TOKEN)"        # setx HF_TOKEN "hf_..."
+    r"|(?i:\$env:HF_TOKEN\s*=)"               # $env:HF_TOKEN = "hf_..."
+    r"|--token[\s=]+\"?hf_"                   # hf auth login --token hf_...
+    r"|\bHF_TOKEN\s*=\s*\"?hf_[A-Za-z0-9]{4,}"  # HF_TOKEN=hf_xxxx
+)
+
+
+@pytest.mark.parametrize("name", ["README.md", "setup.ps1", "security_check.py",
+                                  "transcribe_with_speakers.py", "hf_token.py"])
+def test_no_token_on_the_command_line_advice(name):
+    text = (REPO_ROOT / name).read_text(encoding="utf-8")
+    assert _TOKEN_ON_COMMAND_LINE_RE.findall(text) == []
+    assert "setx HF_TOKEN" not in text
+
+
+def test_token_regex_catches_the_old_advice():
+    for bad in ['setx HF_TOKEN "hf_abc"', "$env:HF_TOKEN = 'x'", "hf auth login --token hf_abc"]:
+        assert _TOKEN_ON_COMMAND_LINE_RE.search(bad), bad
+
+
 @pytest.mark.parametrize("text, private, dev_path", [
     ("see HANDOFF.md section 3", True, False),
     ("details in release-readiness-plan.md", True, False),
