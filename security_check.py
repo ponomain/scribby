@@ -1676,7 +1676,7 @@ def build_findings(output_dir, outdated=None, offline=False):
             "title": f"nvidia-cudnn-cu12 {cudnn_version} — this version breaks ctranslate2",
             "explanation": (
                 "ctranslate2 in this project runs through the CUDA12 runtime, which requires "
-                "nvidia-cudnn-cu12 version < 10 (see the skill, item 3). Version 10+ conflicts with "
+                "nvidia-cudnn-cu12 version < 10. Version 10+ conflicts with "
                 "the cuDNN that torch pulls in under CUDA 13 — CUDNN_STATUS_SUBLIBRARY_VERSION_MISMATCH."
             ),
             "fix_type": "auto",
@@ -1768,7 +1768,7 @@ def build_findings(output_dir, outdated=None, offline=False):
             "title": "The av library fails to import",
             "explanation": (
                 "av is used as a workaround for torchcodec to decode audio before "
-                "diarization (see the skill, item 4). Without it, compressed formats (.m4a/AAC) and video files (.mp4/.mkv/...) won't open."
+                "diarization. Without it, compressed formats (.m4a/AAC) and video files (.mp4/.mkv/...) won't open."
             ),
             "fix_type": "auto",
             "fix_command": [VENV_PYTHON, "-m", "pip", "install", "av"],
