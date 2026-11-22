@@ -58,7 +58,7 @@ class GatedTranscribeWorker(_Gated):
     finished_with_code = Signal(int)
     instances = []
 
-    def __init__(self, args, parent=None):
+    def __init__(self, args, parent=None, offline=False):
         super().__init__(parent)
         GatedTranscribeWorker.instances.append(self)
 

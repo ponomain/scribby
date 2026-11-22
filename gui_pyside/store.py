@@ -114,6 +114,15 @@ DEFAULT_SETTINGS = {
     # from before 2026-11-07 has only the boolean above, so its user sees the
     # rewritten text once. A non-int value is coerced back to 0 by _coerce().
     "live_consent_version": 0,
+    # Settings -> General -> Offline mode (2026-11-22). True = no Hugging Face
+    # request from any part of the app: every engine child gets
+    # HF_HUB_OFFLINE=1 (workers.OFFLINE_ENV) and summaries run with
+    # offline=True (cache only). A model that isn't cached then fails with
+    # an explicit message. Off by default: a first run must be able to
+    # download its models. A non-bool value (hand-edited "true", 1, null)
+    # falls back to False via _coerce(); a settings.json without the key
+    # (every file from before this setting) merges in False.
+    "offline_mode": False,
 }
 
 

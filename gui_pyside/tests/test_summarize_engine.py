@@ -470,7 +470,7 @@ def test_cancel_before_download_is_honored_before_load_model(monkeypatch, tmp_pa
     before/during it is honored before the (potentially large) GPU load
     starts."""
     spec_key = summarize.DEFAULT_MODEL_KEY
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None: tmp_path / "fake.gguf")
+    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "fake.gguf")
     load_called = []
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: load_called.append(1))
 
@@ -508,7 +508,7 @@ def test_unknown_model_key_raises_before_touching_rows(tmp_path):
 
 def test_summarize_transcript_writes_output_and_returns_text(monkeypatch, tmp_path):
     llm = FakeLlama()
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None: tmp_path / "model.gguf")
+    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
 
     out_path = tmp_path / "nested" / "out.summary.txt"
@@ -537,7 +537,7 @@ def test_generation_failure_during_the_overhead_probe_closes_model_and_is_wrappe
             raise RuntimeError("simulated native failure")
 
     llm = RaisingLlama()
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None: tmp_path / "model.gguf")
+    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
 
     with pytest.raises(summarize.SummarizationError, match="Summary generation failed: simulated native failure"):
@@ -580,7 +580,7 @@ def test_summary_prompt_too_large_reaches_the_worker_as_a_clear_message(monkeypa
     anything else as "Unexpected error during summarization: ...", so the
     type is what decides what the user reads."""
     llm = ContextCheckingLlama(n_ctx=4096)
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None: tmp_path / "model.gguf")
+    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
     monkeypatch.setattr(summarize, "_final_template_body", lambda key, rows: "## Overview\n" + " w" * 5000)
 
@@ -603,7 +603,7 @@ def test_generation_failure_during_the_real_completion_call_is_wrapped_correctly
             return super().create_chat_completion(messages, max_tokens, temperature)
 
     llm = RaisingOnRealCallLlama()
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None: tmp_path / "model.gguf")
+    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
 
     with pytest.raises(summarize.SummarizationError, match="Summary generation failed"):
@@ -614,7 +614,7 @@ def test_generation_failure_during_the_real_completion_call_is_wrapped_correctly
 
 def test_output_write_failure_wraps_as_summarization_error_not_raw_oserror(monkeypatch, tmp_path):
     llm = FakeLlama()
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None: tmp_path / "model.gguf")
+    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
 
     def broken_mkdir(self, *a, **k):
@@ -638,7 +638,7 @@ def test_repeated_runs_close_each_model_and_do_not_accumulate_state(monkeypatch,
         loaded.append(llm)
         return llm
 
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None: tmp_path / "model.gguf")
+    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
     monkeypatch.setattr(summarize, "load_model", fake_load)
 
     for i in range(5):
@@ -899,7 +899,7 @@ def test_render_system_prompts_end_to_end_with_a_hostile_user_template(monkeypat
     info = summarize.add_user_template(template_src)
 
     llm = FakeLlama()
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None: tmp_path / "model.gguf")
+    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
 
     # glossary_text=_ANDROID_GLOSSARY_TEXT gives a real, non-empty
@@ -1158,7 +1158,7 @@ def test_custom_template_with_a_leftover_action_items_heading_still_summarizes_w
     info = summarize.add_user_template(template_src)
 
     llm = FakeLlama()
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None: tmp_path / "model.gguf")
+    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
 
     result = summarize.summarize_transcript(

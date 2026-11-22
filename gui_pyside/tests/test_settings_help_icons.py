@@ -28,6 +28,7 @@ def _row_help_icons(tab):
         "summary_template": tab.summary_template_combo.parent()._help_icon,
         "speaker_id": tab.speaker_id_switch.parent()._help_icon,
         "pii_masking": tab.pii_masking_switch.parent()._help_icon,
+        "offline_mode": tab.offline_switch.parent()._help_icon,
     }
 
 

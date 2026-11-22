@@ -49,6 +49,19 @@ audio and transcripts are not sent anywhere.
 | Hugging Face token, access and model-hash checks | `huggingface.co` | Diarizing runs and model loads (a hash that was already verified is not re-checked online) |
 | Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (PyTorch), `github.com` (the llama-cpp-python wheel) | Installation (`setup.ps1`) only |
 
+- **Offline mode** (Settings, General; off by default) stops all network use
+  while Scribby runs: the two `huggingface.co` rows above no longer happen at
+  all, for transcription, Live mode and summaries. Only models that are
+  already downloaded can be used. A model that is not downloaded yet stops
+  the run (or the summary) with a message that names it; turn Offline mode
+  off once to download it. No Hugging Face token is needed in Offline mode,
+  because a downloaded diarization pipeline loads without one. Model hashes
+  are still checked against the values recorded on this computer when the
+  model was first verified; a model that was never verified here (for
+  example a cache copied from another machine) is used unchecked, with a
+  note in the log, until the next run with Offline mode off. On the command
+  line the same switch is the `HF_HUB_OFFLINE=1` environment variable.
+
 - Your Hugging Face token is sent only to Hugging Face for the gated
   pyannote pipeline. The Whisper and summary models are public and are
   downloaded without a token.
@@ -70,7 +83,7 @@ audio and transcripts are not sent anywhere.
 | CPU-only | The engine has `--device cpu` and is documented as slow; CPU-only operation has **not** been tested, and neither has the GUI without a GPU **[unverified]**. |
 | Python | **3.12 (64-bit) only.** `setup.ps1` stops on any other version, because the pinned packages were verified on 3.12 only. Developed and verified on CPython 3.12.0; a later 3.12.x patch release is expected to work but was not verified. |
 | Disk | About 7.5 GB for the two Python environments (measured on the development machine: about 5.6 GB engine + 1.8 GB GUI, the GUI figure including about 586 MB of NVIDIA cuBLAS libraries for summaries), plus models. `setup.ps1` checks for about 13 GB of free space (10 GB engine + 3 GB GUI, includes download scratch space). Measured model sizes in the Hugging Face cache: Whisper `large-v3` about 2.9 GB, `medium` about 1.5 GB, `small` about 0.5 GB; the diarization pipeline is small (tens of MB); summary models are listed below. |
-| Network | Needed for installation and for the first download of each model (see [Privacy model](#privacy-model)). Starting the GUI does not go online. |
+| Network | Needed for installation and for the first download of each model (see [Privacy model](#privacy-model)). Starting the GUI does not go online. With Offline mode on, Scribby makes no network requests at all. |
 
 Why two environments: the engine runs in its own process using `venv312`, and
 the GUI runs in `venv_gui`. The code looks for exactly these folder names next

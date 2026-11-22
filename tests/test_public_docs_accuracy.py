@@ -5,8 +5,12 @@ model pinning the way the code actually behaves (pre-publication security gate,
 Claims guarded here:
 
 * the in-app dependency/vulnerability check ("Security & Updates", pip-audit
-  via osv.dev, PyPI and NVD lookups, Offline mode) no longer exists, so
-  neither doc may describe it, advise running it, or list its hosts;
+  via osv.dev, PyPI and NVD lookups, its SCRIBBY_OFFLINE switch) no longer
+  exists, so neither doc may describe it, advise running it, or list its
+  hosts;
+* the Offline mode setting added on 2026-11-22 (a different feature from
+  the removed check's old "Offline" switch: it stops ALL runtime network
+  use) exists in the code exactly as the README describes it;
 * the network table names exactly the hosts the shipped code and setup.ps1
   can reach -- the Python sources only ever talk to huggingface.co (through
   huggingface_hub), and nothing goes online when the GUI starts;
@@ -37,7 +41,8 @@ REMOVED_FEATURE_PHRASES = [
     "pip-audit",
     "osv.dev",
     "services.nvd.nist.gov",
-    "Offline mode",
+    # "Offline mode" is NOT here any more: since 2026-11-22 it is a real
+    # setting again (Settings -> General), see the Offline mode tests below.
     "SCRIBBY_OFFLINE",
     "security_check.py",
 ]
@@ -153,6 +158,29 @@ def test_readme_network_table_claims_nothing_at_gui_start():
     start (the system scan is local); the table must not claim otherwise."""
     flat_rows = _flat(" ".join(_network_table_rows())).lower()
     assert "gui starts" not in flat_rows and "automatically" not in flat_rows, flat_rows
+
+
+# ---------------------------------------------------------------- Offline mode
+
+def test_offline_mode_setting_exists_and_forces_hf_hub_offline_in_engine_children():
+    """Premise of the README's Offline mode claims: the persisted setting,
+    the env the GUI gives every engine child, and the engine honouring it."""
+    store_src = (REPO_ROOT / "gui_pyside" / "store.py").read_text(encoding="utf-8")
+    workers_src = (REPO_ROOT / "gui_pyside" / "workers.py").read_text(encoding="utf-8")
+    engine_src = (REPO_ROOT / "transcribe_with_speakers.py").read_text(encoding="utf-8")
+    summarize_src = (REPO_ROOT / "summarize.py").read_text(encoding="utf-8")
+    assert re.search(r'"offline_mode":\s*False', store_src), "offline_mode must default to off"
+    assert re.search(r'OFFLINE_ENV\s*=\s*\{"HF_HUB_OFFLINE":\s*"1"', workers_src)
+    assert "def hub_offline_mode" in engine_src
+    assert "offline: bool = False" in summarize_src
+
+
+def test_readme_says_offline_mode_stops_all_runtime_network_use():
+    flat = _flat((REPO_ROOT / "README.md").read_text(encoding="utf-8"))
+    assert "**Offline mode** (Settings, General; off by default) stops all network use while Scribby runs" in flat
+    assert "`HF_HUB_OFFLINE=1`" in flat
+    # The honest limit of the offline integrity check must stay stated.
+    assert "is used unchecked" in flat
 
 
 # ---------------------------------------------------------------- model pinning

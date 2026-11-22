@@ -19,9 +19,12 @@ Before the first run:
 
     Privacy: the audio itself is never sent anywhere. The network is only used
     to download model weights from Hugging Face on first run (after that they
-    are cached in ~/.cache/huggingface). If you want to guarantee no network
-    requests on subsequent runs, uncomment the HF_HUB_OFFLINE line below (but
-    only after the models have already been downloaded at least once).
+    are cached in ~/.cache/huggingface) and to look up their hashes once. To
+    guarantee no network requests, set the HF_HUB_OFFLINE=1 environment
+    variable (the GUI's Settings -> General -> Offline mode does that for
+    every engine run), after the models have been downloaded at least once.
+    A model that is not in the cache then stops the run with an explicit
+    message instead of being downloaded.
 
 Usage:
     python transcribe_with_speakers.py "path_to_file.mp3"
@@ -51,6 +54,7 @@ os.environ["PYANNOTE_METRICS_ENABLED"] = "0"
 
 import huggingface_hub
 import huggingface_hub.constants
+import huggingface_hub.errors
 
 # The user's HF token: HF_TOKEN env var first, then the token file
 # `hf auth login` writes (local module, imports huggingface_hub lazily --
@@ -76,9 +80,11 @@ import hf_token as hf_token_source
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-# Uncomment after the first successful run to completely rule out
-# network calls to Hugging Face on subsequent runs:
-# os.environ["HF_HUB_OFFLINE"] = "1"
+# Offline mode is the HF_HUB_OFFLINE=1 environment variable (the GUI sets it,
+# plus TRANSFORMERS_OFFLINE=1, in the child's env when Settings -> General ->
+# Offline mode is on). huggingface_hub reads it ONCE, at import time (above),
+# so it must be in the environment before this process starts; setting
+# os.environ here would be too late. See hub_offline_mode().
 
 # Fix for ctranslate2 (the faster-whisper engine) on Windows: the cuBLAS/cuDNN
 # DLLs from the nvidia-*-cu12 packages live in a bin/ subfolder and ctranslate2
@@ -1258,7 +1264,11 @@ def preflight_check_disk_space(model_choice, diarize=True):
     real Hugging Face cache index and the real filesystem, which the rest of
     this test suite deliberately avoids (see conftest.py's patch_engine).
     ``diarize=False`` (a single-speaker run, which never loads pyannote)
-    skips the diarization repo's check."""
+    skips the diarization repo's check. Offline mode skips it entirely:
+    nothing can be downloaded, so free space is irrelevant (a missing model
+    is reported by offline_preflight_or_explain instead)."""
+    if hub_offline_mode():
+        return
     check_disk_space_or_explain(
         f"Systran/faster-whisper-{model_choice}",
         MODEL_DOWNLOAD_SIZE_GB.get(model_choice, 3.1),
@@ -1271,6 +1281,99 @@ def preflight_check_disk_space(model_choice, diarize=True):
         DIARIZATION_DOWNLOAD_SIZE_GB,
         "the speaker-identification model",
     )
+
+
+# --- Offline mode (HF_HUB_OFFLINE=1) ---------------------------------------
+# huggingface_hub refuses every HTTP request in offline mode and serves only
+# what is already in the local cache. These helpers turn "not in the cache"
+# into one explicit message and exit code 1 instead of a LocalEntryNotFoundError
+# traceback from deep inside snapshot_download/hf_hub_download.
+
+DIARIZATION_REPO_ID = "pyannote/speaker-diarization-community-1"
+
+
+def hub_offline_mode():
+    """True when huggingface_hub runs in offline mode (HF_HUB_OFFLINE or
+    TRANSFORMERS_OFFLINE truthy when it was imported). Read from
+    huggingface_hub's own constant, so this agrees exactly with what its HTTP
+    layer refuses (constants.is_offline_mode() returns the same value)."""
+    return bool(getattr(huggingface_hub.constants, "HF_HUB_OFFLINE", False))
+
+
+def offline_missing_model_message(label, repo_id):
+    return (
+        f"ERROR: Offline mode is on, and {label} ({repo_id}) is not downloaded yet, "
+        "so it can't be loaded.\n"
+        "Turn off Offline mode (in Scribby: Settings -> General -> Offline mode; on the "
+        "command line: remove the HF_HUB_OFFLINE environment variable) and run once to "
+        "download it. You can turn Offline mode back on afterwards."
+    )
+
+
+def _is_offline_cache_miss(exc):
+    """True if `exc` (or anything in its cause/context chain) is
+    huggingface_hub's "not in the cache and network disabled" error."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        if isinstance(exc, (huggingface_hub.errors.LocalEntryNotFoundError,
+                            huggingface_hub.errors.OfflineModeIsEnabled)):
+            return True
+        seen.add(id(exc))
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
+def _file_in_cache(repo_id, filename, revision):
+    """Local cache lookup only. An unexpected lookup error counts as cached
+    (fails open): the real load below then decides, and its own offline
+    cache miss is still reported with the same message."""
+    try:
+        path = huggingface_hub.try_to_load_from_cache(repo_id, filename, revision=revision)
+    except Exception:
+        return True
+    return isinstance(path, str) and os.path.isfile(path)
+
+
+def offline_preflight_or_explain(model_choice, diarize=True):
+    """In offline mode, checks that the models this run needs are in the
+    local cache BEFORE any audio decoding or model loading, and exits 1 with
+    offline_missing_model_message() if one is not. One probe file per repo
+    (the Whisper weights; the pipeline's config.yaml at the pinned commit).
+    A partially cached repo that passes this is still caught at load time
+    (see the offline except branches in main()). No-op when online."""
+    if not hub_offline_mode():
+        return
+    needed = [(
+        f"Systran/faster-whisper-{model_choice}", "model.bin",
+        WHISPER_MODEL_REVISIONS.get(model_choice), f"the '{model_choice}' speech-recognition model",
+    )]
+    if diarize:
+        needed.append((
+            DIARIZATION_REPO_ID, "config.yaml", DIARIZATION_PIPELINE_REVISION,
+            "the speaker-identification model",
+        ))
+    for repo_id, probe, revision, label in needed:
+        if not _file_in_cache(repo_id, probe, revision):
+            print(offline_missing_model_message(label, repo_id))
+            sys.exit(1)
+
+
+def load_whisper_model_or_explain(model_choice, device, compute_type, revision):
+    """WhisperModel(...) for a public Systran repo (no token, see
+    WHISPER_HF_TOKEN). In offline mode a cache miss exits 1 with the
+    explicit message instead of a traceback; every other error propagates
+    unchanged."""
+    try:
+        return WhisperModel(
+            model_choice, device=device, compute_type=compute_type,
+            revision=revision, use_auth_token=WHISPER_HF_TOKEN,
+        )
+    except Exception as e:
+        if hub_offline_mode() and _is_offline_cache_miss(e):
+            print(offline_missing_model_message(
+                f"the '{model_choice}' speech-recognition model", f"Systran/faster-whisper-{model_choice}"))
+            sys.exit(1)
+        raise
 
 
 # Record of model weight files that already verified clean, so an
@@ -1404,6 +1507,24 @@ def verify_download_hash_or_explain(repo_id, label, hf_token, revision=None):
             for filename, entry in recorded.items()
             if isinstance(entry, dict) and isinstance(entry.get("sha256"), str)
         ]
+    elif hub_offline_mode():
+        # Offline mode and no stamp for this repo@revision (never verified on
+        # this computer, or the stamp file was deleted): there is nothing to
+        # compare against without asking Hugging Face, so the run proceeds
+        # unverified, with a note, instead of failing. This is the SAME
+        # outcome as online when the Hub can't be reached (the except below
+        # returns silently); it is deterministic and visible instead of
+        # depending on a request timing out. A stamp that does exist is used
+        # exactly as online (unchanged file: accepted; changed file: full
+        # re-hash against the recorded hash, which needs no network), so
+        # offline mode weakens nothing for a model that was verified before.
+        # Nothing is stamped here, so the next online run still verifies it.
+        print(
+            f"NOTE: Offline mode: {label} has not been hash-checked against Hugging Face on "
+            "this computer yet, so this run uses it unchecked. The check runs on the next "
+            "run with Offline mode off."
+        )
+        return
     else:
         recorded = {}
         try:
@@ -1707,16 +1828,15 @@ def main():
         # Live design's "Variant A"), through the
         # same, unmodified main() without --live-session.
         preflight_check_disk_space(args.model)
+        offline_preflight_or_explain(args.model, diarize=False)
         print("Loading speech recognition model (GPU)...")
         _enable_ctranslate2_dll_fix()
         try:
             print(f"Model: {args.model}, precision: {args.compute_type}, device: {args.device}")
             live_revision = WHISPER_MODEL_REVISIONS.get(args.model)
             # Public repo: no token at all (see WHISPER_HF_TOKEN).
-            live_whisper_model = WhisperModel(
-                args.model, device=args.device, compute_type=args.compute_type, revision=live_revision,
-                use_auth_token=WHISPER_HF_TOKEN,
-            )
+            live_whisper_model = load_whisper_model_or_explain(
+                args.model, args.device, args.compute_type, live_revision)
             verify_download_hash_or_explain(
                 f"Systran/faster-whisper-{args.model}", f"the '{args.model}' speech-recognition model",
                 WHISPER_HF_TOKEN, revision=live_revision,
@@ -1742,8 +1862,18 @@ def main():
     # get_hf_token_for_request() goes through huggingface_hub.get_token(),
     # which may refresh an OAuth token over the network.
     diarize = not single_speaker_requested(args)
+    # Offline mode: get_hf_token_for_request() skips its OAuth refresh (see
+    # hf_token.py), and a missing token is NOT an error -- the token is only
+    # needed to DOWNLOAD the gated pipeline; a cached pipeline at the pinned
+    # commit loads from disk without one (verified 2026-11-22 on this stack:
+    # HF_HUB_OFFLINE=1, no HF_TOKEN, no token file, token=False ->
+    # Pipeline.from_pretrained returned the pipeline). An uncached pipeline is
+    # reported by offline_preflight_or_explain below, not as a token problem.
+    offline = hub_offline_mode()
     hf_token = hf_token_source.get_hf_token_for_request() if diarize else None
-    if diarize and not hf_token:
+    if offline:
+        print("Offline mode: models are loaded from the local cache only, no network requests.")
+    if diarize and not hf_token and not offline:
         print("ERROR: Hugging Face token is not set.")
         print("Scribby reads the HF_TOKEN environment variable, or the token file that")
         print("`hf auth login` saves. Either works. Run `hf auth login` (the hf tool is in")
@@ -1758,10 +1888,11 @@ def main():
     # preflight_check_disk_space's own docstring for why this is a no-op
     # whenever the relevant model is already cached locally.
     preflight_check_disk_space(args.model, diarize=diarize)
+    offline_preflight_or_explain(args.model, diarize=diarize)
 
     whisper_repo_id = f"Systran/faster-whisper-{args.model}"
     whisper_revision = WHISPER_MODEL_REVISIONS.get(args.model)
-    diarization_repo_id = "pyannote/speaker-diarization-community-1"
+    diarization_repo_id = DIARIZATION_REPO_ID
 
     # --- Step 0: decode the audio once, up front ---
     # Both steps below need the audio decoded to a 16kHz waveform. Step 2
@@ -1790,10 +1921,8 @@ def main():
     _enable_ctranslate2_dll_fix()
     try:
         print(f"Model: {args.model}, precision: {args.compute_type}, device: {args.device}")
-        whisper_model = WhisperModel(
-            args.model, device=args.device, compute_type=args.compute_type,
-            revision=whisper_revision, use_auth_token=WHISPER_HF_TOKEN,
-        )
+        whisper_model = load_whisper_model_or_explain(
+            args.model, args.device, args.compute_type, whisper_revision)
         # Every run, cached or freshly downloaded -- cheap when nothing
         # changed, see verify_download_hash_or_explain's docstring.
         verify_download_hash_or_explain(
@@ -1869,10 +1998,16 @@ def main():
     else:
         print("Loading speaker identification model (may take a while on first run)...")
         try:
+            # False, not None, when offline without a token: None would make
+            # huggingface_hub look up the implicit token (get_token(), which
+            # may try an OAuth refresh); online a missing token exited above.
             diarization_pipeline = load_diarization_pipeline(
-                "pyannote/speaker-diarization-community-1", hf_token
+                DIARIZATION_REPO_ID, hf_token or False
             )
         except Exception as e:
+            if offline and _is_offline_cache_miss(e):
+                print(offline_missing_model_message("the speaker-identification model", diarization_repo_id))
+                sys.exit(1)
             print(f"\nERROR: couldn't load the speaker-identification model: {e}")
             print(
                 "This usually means either no internet connection (needed once, to reach "

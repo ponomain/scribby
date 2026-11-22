@@ -232,6 +232,58 @@ def test_python_sources_do_not_name_private_documents():
     assert offenders == []
 
 
+def _comment_text(line):
+    """The text of a full-line `#` comment, without the marker, or None."""
+    stripped = line.strip()
+    return stripped[1:].strip() if stripped.startswith("#") else None
+
+
+def _split_comment_hits(text):
+    """Private names split across two ADJACENT full-line comments, which the
+    per-line scan above can't see (commit 7d207da removed one: a comment
+    line ending in "(SECURITY-TRUST-" followed by "# BOUNDARY.md's ..."). The
+    two comment texts are joined with nothing when the first ends with a
+    hyphen (a word broken at its own hyphen), else with one space; a hit is
+    reported only when neither line matches on its own, so a name already
+    caught per line is not counted twice. Returns [(line_number, joined)]."""
+    lines = text.splitlines()
+    hits = []
+    for i in range(len(lines) - 1):
+        first, second = _comment_text(lines[i]), _comment_text(lines[i + 1])
+        if first is None or second is None:
+            continue
+        joined = first + ("" if first.endswith("-") else " ") + second
+        if (_SOURCE_PRIVATE_NAME_RE.search(joined)
+                and not _SOURCE_PRIVATE_NAME_RE.search(first)
+                and not _SOURCE_PRIVATE_NAME_RE.search(second)):
+            hits.append((i + 1, joined))
+    return hits
+
+
+def test_python_sources_do_not_name_private_documents_across_comment_lines():
+    offenders = [
+        f"{path.relative_to(REPO_ROOT)}:{i}: {joined}"
+        for path in _python_sources()
+        for i, joined in _split_comment_hits(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == []
+
+
+@pytest.mark.parametrize("text, hit", [
+    # The exact shape commit 7d207da removed from settings_tab.py.
+    ("    # codebase's existing discipline elsewhere (SECURITY-TRUST-\n"
+     "    # BOUNDARY.md's strip_bidi_controls() scope decision documented\n", True),
+    ("# details are in the release-readiness-\n# plan.md file\n", True),
+    ("# see SYSTEM-\n# BOUNDARY.md section 2a\n", True),
+    ("# see HANDOFF.md\n# and more\n", False),        # caught per line, not twice
+    ("# the trust-\n# boundary of the engine\n", False),
+    ("x = 1  # SECURITY-TRUST-\n# BOUNDARY.md\n", False),  # trailing comment: not a full-line comment
+    ("# SECURITY-TRUST-\n\n# BOUNDARY.md\n", False),      # not adjacent
+])
+def test_split_comment_guard(text, hit):
+    assert bool(_split_comment_hits(text)) is hit
+
+
 @pytest.mark.parametrize("text, hit", [
     ("# see speaker-identity-plan Section 2", True),
     ("(feature-roadmap.md Phase A #4)", True),

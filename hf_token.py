@@ -130,6 +130,17 @@ def hf_token_available(environ: Optional[Mapping[str, str]] = None,
     return get_hf_token(environ, token_path) is not None
 
 
+def _hub_offline_mode() -> bool:
+    """huggingface_hub's own offline flag (HF_HUB_OFFLINE/TRANSFORMERS_OFFLINE,
+    read when it was imported), so this agrees with what its HTTP layer
+    refuses. False if huggingface_hub isn't importable."""
+    try:
+        import huggingface_hub.constants as hf_constants
+    except Exception:  # noqa: BLE001
+        return False
+    return bool(getattr(hf_constants, "HF_HUB_OFFLINE", False))
+
+
 def get_hf_token_for_request() -> Optional[str]:
     """The token to SEND with a Hugging Face request (engine downloads and
     integrity checks). Same precedence as get_hf_token(),
@@ -138,9 +149,13 @@ def get_hf_token_for_request() -> Optional[str]:
     that expires, and get_token() refreshes it (a network call -- fine here,
     the caller is about to make one anyway). If that fails for any reason
     the plain file content is used. Never for presence checks (GUI banner):
-    use hf_token_available() there, it stays local."""
+    use hf_token_available() there, it stays local.
+
+    Offline mode (HF_HUB_OFFLINE, see _hub_offline_mode): no refresh is
+    attempted at all, the local value is returned as is -- the caller makes
+    no request, and the refresh itself would be one."""
     token, source = resolve_hf_token()
-    if source != SOURCE_FILE:
+    if source != SOURCE_FILE or _hub_offline_mode():
         return token
     try:
         from huggingface_hub import get_token

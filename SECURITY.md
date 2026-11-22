@@ -80,7 +80,8 @@ own machine. It has no server component and no accounts.
   (pyannote.audio's usage metrics are forced off).
 - **Network use:** limited to model downloads and Hugging Face checks, plus
   the package installs that you start yourself (`setup.ps1`). Starting the GUI
-  does not go online.
+  does not go online. Offline mode (Settings, General) stops all network use
+  while Scribby runs; a model that is not downloaded yet then cannot be used.
 - **Untrusted inputs:**
   - *Media files.* Decoded by FFmpeg through PyAV. Only real audio/video
     container formats and local files are allowed, and there is a decoded-length

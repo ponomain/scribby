@@ -48,7 +48,7 @@ class _Sig:
 class FakeLiveTranscribeWorker:
     instances = []
 
-    def __init__(self, args, parent=None):
+    def __init__(self, args, parent=None, offline=False):
         self.args = args
         self.partial_result = _Sig()
         self.finished_with_code = _Sig()

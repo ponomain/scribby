@@ -40,7 +40,7 @@ class _NullSignal:
 class FakeTranscribeWorker:
     instances = []
 
-    def __init__(self, args, parent=None):
+    def __init__(self, args, parent=None, offline=False):
         self.args = args
         self.started = False
         self.line_received = _NullSignal()

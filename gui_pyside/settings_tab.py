@@ -185,6 +185,12 @@ HELP_TEXT = {
         "structure from a .md file; 'Export' saves the selected template's "
         "markdown so you can inspect or edit it."
     ),
+    "offline_mode": (
+        "Use only models that are already downloaded. Scribby will not "
+        "contact Hugging Face: no downloads and no online integrity "
+        "checks. A model that isn't downloaded yet stops the run with an "
+        "error until you turn this off."
+    ),
 }
 
 
@@ -692,6 +698,14 @@ class SettingsTab(QWidget):
                 "structure from a .md file; 'Export' saves the selected template's "
                 "markdown so you can inspect or edit it."
             ),
+            #: Tooltip of Settings -> General -> "Offline mode". Hugging Face is
+            #: the model hosting site, keep the name as is.
+            "offline_mode": self.tr(
+                "Use only models that are already downloaded. Scribby will not "
+                "contact Hugging Face: no downloads and no online integrity "
+                "checks. A model that isn't downloaded yet stops the run with an "
+                "error until you turn this off."
+            ),
         }
 
     def _build_ui(self):
@@ -1181,6 +1195,32 @@ class SettingsTab(QWidget):
         appearance_col.addWidget(self.appearance_card)
         gen_page_lay.addLayout(appearance_col)
 
+        # ---- Network (Offline mode) -------------------------------------
+        # One switch: on = no Hugging Face request from any part of the app
+        # (engine children get HF_HUB_OFFLINE=1, summaries pass offline=True,
+        # see workers.OFFLINE_ENV). The setting's own state is the only
+        # in-dialog indicator; the Task tab shows an "Offline" chip.
+        network_col = QVBoxLayout()
+        network_col.setSpacing(8)
+        #: Settings -> General section header (the Offline mode switch).
+        self.hdr_network = SectionHeader(self.tr("Network"), tok)
+        network_col.addWidget(self.hdr_network)
+
+        self.network_card = Card(tok)
+        network_lay = QVBoxLayout(self.network_card)
+        network_lay.setContentsMargins(0, 0, 0, 0)
+        network_lay.setSpacing(0)
+        self.offline_switch = ToggleSwitch(tok)
+        self.offline_switch.toggled.connect(self._on_param_change)
+        self.offline_row = self._param_row(
+            self.tr("Offline mode"), self.offline_switch,
+            #: Caption under the "Offline mode" switch.
+            sub=self.tr("Use only downloaded models, never go online"),
+            help_text=self._help_texts["offline_mode"])
+        network_lay.addWidget(self.offline_row)
+        network_col.addWidget(self.network_card)
+        gen_page_lay.addLayout(network_col)
+
         # ---- System -------------------------------------------------
         sys_col = QVBoxLayout()
         sys_col.setSpacing(8)
@@ -1375,6 +1415,9 @@ class SettingsTab(QWidget):
         self._set_device(s.get("device", "cuda"), persist=False)
         self.speaker_id_switch.setChecked(bool(s.get("speaker_id_enabled", False)))
         self.pii_masking_switch.setChecked(bool(s.get("pii_masking_enabled", False)))
+        # store._coerce() already turned a non-bool into False; `is True`
+        # keeps a hand-made dict passed in by a test just as strict.
+        self.offline_switch.setChecked(s.get("offline_mode", False) is True)
 
         self.summary_switch.setChecked(bool(s.get("generate_summary", False)))
         # A catalog key is the user's explicit pick and is kept. Anything else
@@ -1416,7 +1459,15 @@ class SettingsTab(QWidget):
             "generate_summary": self.summary_switch.isChecked(),
             "summary_model": self.summary_model_combo.currentData() or summarize.DEFAULT_MODEL_KEY,
             "summary_template": self.summary_template_combo.currentData() or summarize.DEFAULT_TEMPLATE_KEY,
+            "offline_mode": self.offline_switch.isChecked(),
         }
+
+    def offline_mode(self):
+        """Settings -> General -> Offline mode, as it is RIGHT NOW. TaskTab
+        reads this (not a queued run's settings snapshot) when it starts an
+        engine child or a summary, so switching it on applies at once, also
+        to files already waiting in the queue."""
+        return self.offline_switch.isChecked()
 
     def _effective_second_language(self):
         """Second-language code, or "" when none / Language is Auto / same
@@ -2048,14 +2099,15 @@ class SettingsTab(QWidget):
 
         self.settings_seg.apply_theme(tok)
         for header in (self.hdr_recognition, self.hdr_appearance, self.hdr_system, self.hdr_summary,
-                       self.hdr_glossaries, self.hdr_speaker_id, self.hdr_pii):
+                       self.hdr_glossaries, self.hdr_speaker_id, self.hdr_pii, self.hdr_network):
             header.apply_theme(tok)
         for slider in (self.model_slider, self.compute_slider, self.beam_slider):
             slider.apply_theme(tok)
         for d in self._rec_dividers + self._sys_dividers:
             d.setStyleSheet(f"background-color: {tok['sep']}; border: none;")
         for card in (self.recognition_card, self.params_card, self.appearance_card, self.system_card,
-                     self.summary_card, self.glossaries_card, self.speaker_id_card, self.pii_card):
+                     self.summary_card, self.glossaries_card, self.speaker_id_card, self.pii_card,
+                     self.network_card):
             card.apply_theme(tok)
 
         for row in (self.lang_combo.parent(), self.second_lang_combo.parent(), self.translate_switch.parent(), self.preset_combo.parent(),
@@ -2063,7 +2115,7 @@ class SettingsTab(QWidget):
                     self.ui_lang_combo.parent(),
                     self.summary_switch.parent(), self.summary_model_combo.parent(),
                     self.summary_template_combo.parent(), self.speaker_id_switch.parent(),
-                    self.pii_masking_switch.parent()):
+                    self.pii_masking_switch.parent(), self.offline_switch.parent()):
             row._label.setStyleSheet(f"color: {tok['fg']}; font-size: 13px; border: none; background: transparent;")
             if hasattr(row, "_sub_label"):
                 row._sub_label.setStyleSheet(f"color: {tok['fg2']}; font-size: 11.5px; border: none; background: transparent;")
@@ -2080,6 +2132,7 @@ class SettingsTab(QWidget):
         self.summary_switch.apply_theme(tok)
         self.speaker_id_switch.apply_theme(tok)
         self.pii_masking_switch.apply_theme(tok)
+        self.offline_switch.apply_theme(tok)
 
         for lst in (self.glossary_list, self.profiles_list, self.pii_patterns_list):
             lst.setStyleSheet(f"""
@@ -2206,6 +2259,11 @@ class SettingsTab(QWidget):
         self.hdr_appearance.title.setText(self.tr("Appearance").upper())
         self.appearance_row._label.setText(self.tr("Appearance"))
         self.ui_language_row._label.setText(self.tr("Interface language"))
+
+        self.hdr_network.title.setText(self.tr("Network").upper())
+        self.offline_row._label.setText(self.tr("Offline mode"))
+        self.offline_row._sub_label.setText(self.tr("Use only downloaded models, never go online"))
+        self.offline_row._help_icon.setToolTip(self._help_texts["offline_mode"])
 
         self.hdr_system.title.setText(self.tr("System").upper())
         self.hdr_system.link.setText(self.tr("Rescan"))

@@ -48,6 +48,14 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   `.redacted.txt` file. Off by default. Not a guarantee that all personal data
   is found.
 - Translate-to-English task (`--task translate`).
+- Offline mode (Settings, General; off by default): no network use at all
+  while Scribby runs, for transcription, Live mode and summaries. Only models
+  that are already downloaded can be used; a missing one stops the run or the
+  summary with a message that names it. No Hugging Face token is needed while
+  it is on. Model hashes are checked against the values recorded on this
+  computer; a model that was never verified here is used unchecked, with a
+  note. On the command line, the `HF_HUB_OFFLINE=1` environment variable does
+  the same.
 - Nine UI languages: English, Russian, Simplified Chinese, Hindi, Spanish,
   French, Arabic (right-to-left), Brazilian Portuguese and German. The
   translations are machine-written and not reviewed by native speakers.

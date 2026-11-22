@@ -308,20 +308,44 @@ def terminate_child_processes(timeout=2.0):
     return len(processes)
 
 
+# Settings -> General -> Offline mode: what an engine child gets in its env.
+# huggingface_hub reads HF_HUB_OFFLINE (TRANSFORMERS_OFFLINE is its legacy
+# alias) ONCE, at import, so it must be in the child's environment from the
+# start. The GUI process itself never sets it on os.environ: summarize.py
+# runs in THIS process, long after huggingface_hub was imported, and gets
+# offline=True passed explicitly instead (see SummarizeWorker).
+OFFLINE_ENV = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+
+
+def venv312_child_env(*, unbuffered=False, offline=False):
+    """Environment for a venv312 child (engine, system scan): this
+    process's env plus the variables every such child needs. With
+    offline=True the child also gets OFFLINE_ENV. With offline=False nothing
+    is removed: an HF_HUB_OFFLINE the user set in their own environment
+    still applies (the pre-setting way to go offline keeps working)."""
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
+    if unbuffered:
+        env["PYTHONUNBUFFERED"] = "1"
+    # Defense in depth for pyannote.audio's default-on usage telemetry --
+    # the engine forces this off itself (see the comment above its
+    # pyannote import); every venv312 child spawned from this module
+    # gets it too, so nothing depends on that one line staying first.
+    env["PYANNOTE_METRICS_ENABLED"] = "0"
+    if offline:
+        env.update(OFFLINE_ENV)
+    return env
+
+
 def _run_json_script(args, timeout):
     """Runs a venv312 script and returns its last stdout line parsed as
     JSON, or {"error": ...}. Returns None when the child was ended by
     terminate_child_processes() (the app is closing): that run has no
     result, and reporting it as an error would get it saved."""
     try:
-        env = os.environ.copy()
-        env["PYTHONIOENCODING"] = "utf-8"
-        env["PYTHONUTF8"] = "1"
-        # Defense in depth for pyannote.audio's default-on usage telemetry --
-        # the engine forces this off itself (see the comment above its
-        # pyannote import); every venv312 child spawned from this module
-        # gets it too, so nothing depends on that one line staying first.
-        env["PYANNOTE_METRICS_ENABLED"] = "0"
+        # The system scan makes no network call: offline mode is moot here.
+        env = venv312_child_env()
         # Popen + communicate() rather than subprocess.run(): same result and
         # timeout behaviour, but the process is registered (see
         # _spawn_child) so closing the app can end it.
@@ -391,18 +415,16 @@ class TranscribeWorker(QThread):
     line_received = Signal(str)
     finished_with_code = Signal(int)
 
-    def __init__(self, args, parent=None):
+    def __init__(self, args, parent=None, offline=False):
         super().__init__(parent)
         self.args = args
+        # Settings -> General -> Offline mode, read when the run starts.
+        self.offline = bool(offline)
         self.process = None
         self._stop_requested = threading.Event()
 
     def run(self):
-        env = os.environ.copy()
-        env["PYTHONIOENCODING"] = "utf-8"
-        env["PYTHONUTF8"] = "1"
-        env["PYTHONUNBUFFERED"] = "1"
-        env["PYANNOTE_METRICS_ENABLED"] = "0"  # see _run_json_script()
+        env = venv312_child_env(unbuffered=True, offline=self.offline)
         try:
             self.process = _spawn_child(
                 self.args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -463,9 +485,10 @@ class LiveTranscribeWorker(QThread):
     partial_result = Signal(str)   # cumulative merged live text
     finished_with_code = Signal(int)
 
-    def __init__(self, args, parent=None):
+    def __init__(self, args, parent=None, offline=False):
         super().__init__(parent)
         self.args = args
+        self.offline = bool(offline)  # see TranscribeWorker
         self.process = None
         self._accepted_text = ""
         self._stop_requested = threading.Event()
@@ -476,11 +499,7 @@ class LiveTranscribeWorker(QThread):
         self.dropped_windows = 0
 
     def run(self):
-        env = os.environ.copy()
-        env["PYTHONIOENCODING"] = "utf-8"
-        env["PYTHONUTF8"] = "1"
-        env["PYTHONUNBUFFERED"] = "1"
-        env["PYANNOTE_METRICS_ENABLED"] = "0"  # see _run_json_script()
+        env = venv312_child_env(unbuffered=True, offline=self.offline)
         try:
             self.process = _spawn_child(
                 self.args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -710,8 +729,12 @@ class SummarizeWorker(QThread):
     finished_error = Signal(str)   # user-facing message, already explained (see SummarizationError)
     cancelled = Signal()
 
-    def __init__(self, rows, model_key, output_path, system, template_key=None, glossary_text=None, parent=None):
+    def __init__(self, rows, model_key, output_path, system, template_key=None, glossary_text=None, parent=None,
+                 offline=False):
         super().__init__(parent)
+        # Offline mode: passed to summarize_transcript() as an argument, not
+        # through HF_HUB_OFFLINE (see OFFLINE_ENV for why).
+        self.offline = bool(offline)
         self.rows = rows
         self.model_key = model_key
         self.output_path = output_path
@@ -727,6 +750,7 @@ class SummarizeWorker(QThread):
                 self.rows, self.model_key, self.output_path,
                 system=self.system, template_key=self.template_key, glossary_text=self.glossary_text,
                 progress_callback=self._on_progress, cancel_check=self._cancel_event.is_set,
+                offline=self.offline,
             )
         except summarize.SummarizationCancelled:
             self.cancelled.emit()

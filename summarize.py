@@ -1025,7 +1025,17 @@ def _verify_parts(spec: SummaryModelSpec, paths) -> None:
         _save_hash_stamps(stamps)
 
 
-def download_model(spec: SummaryModelSpec, progress_callback: ProgressCallback = None) -> Path:
+def offline_missing_model_message(spec: SummaryModelSpec) -> str:
+    return (
+        f"Offline mode is on, and the summary model '{spec.label}' ({spec.repo_id}) is not "
+        f"downloaded yet, so no summary was made. Turn off Offline mode in Settings -> General "
+        f"to download it (~{spec.approx_download_gb:.1f} GB) with the next summary. You can "
+        "turn Offline mode back on afterwards."
+    )
+
+
+def download_model(spec: SummaryModelSpec, progress_callback: ProgressCallback = None,
+                   offline: bool = False) -> Path:
     """Downloads (or reuses the cached copy of) every GGUF part for `spec`,
     verifies each against its pinned SHA256 (_verify_parts) and returns the
     local path to the first part -- the path llama_cpp.Llama should be
@@ -1036,7 +1046,37 @@ def download_model(spec: SummaryModelSpec, progress_callback: ProgressCallback =
     is never sent there (sending it to a repo that doesn't need it is
     pure exposure).
     With the default token=None huggingface_hub sends the implicit token and
-    may run get_token(), i.e. an OAuth refresh request."""
+    may run get_token(), i.e. an OAuth refresh request.
+
+    offline=True (Settings -> General -> Offline mode): cache only, and
+    hf_hub_download is NOT called at all. Two reasons. (1) huggingface_hub
+    reads HF_HUB_OFFLINE once, at import, and this module runs in the GUI
+    process, imported long before the setting can change, so that variable
+    can't be used here. (2) hf_hub_download(local_files_only=True) is not
+    enough on its own: in huggingface_hub 1.30.0 it builds its request
+    headers first, and the User-Agent's agent detection fetches
+    https://huggingface.co/api/agent-harnesses (at most once per 24 h,
+    cached on disk) unless HF_HUB_OFFLINE/HF_HUB_DISABLE_TELEMETRY was set
+    at import (found 2026-11-22 by test_offline_mode.py's no-network
+    guard). So each part is resolved with try_to_load_from_cache(), a pure
+    file lookup (the same one is_model_cached() uses). A part that is not
+    cached raises SummarizationError with offline_missing_model_message().
+    Verification is unchanged and needs no network either: spec.sha256s are
+    pinned in code, and the verified_summary_models.json stamp only skips
+    re-hashing an unchanged part."""
+    if offline:
+        paths = []
+        for filename in spec.filenames:
+            try:
+                path = huggingface_hub.try_to_load_from_cache(
+                    repo_id=spec.repo_id, filename=filename, revision=spec.revision)
+            except Exception:  # noqa: BLE001 -- an unreadable cache counts as "not cached"
+                path = None
+            if not isinstance(path, str) or not os.path.isfile(path):
+                raise SummarizationError(offline_missing_model_message(spec))
+            paths.append(path)
+        _verify_parts(spec, paths)
+        return Path(paths[0])
     already_cached = _is_fully_cached(spec)
     if not already_cached:
         _emit(progress_callback, "download", 0.0)
@@ -1563,6 +1603,7 @@ def summarize_transcript(
     glossary_text: Optional[str] = None,
     progress_callback: ProgressCallback = None,
     cancel_check: Optional[Callable[[], bool]] = None,
+    offline: bool = False,
 ) -> str:
     """Main entry point. `rows` is the same list[dict] shape
     gui_pyside/task_tab.py's parse_srt_transcript() already produces
@@ -1583,6 +1624,10 @@ def summarize_transcript(
     gui_pyside/glossaries.py) -- injected into the system prompt so the LLM
     is told about the same domain terms the transcription stage was. Pass
     None/"" for no terminology hint.
+
+    `offline` (Settings -> General -> Offline mode): the model must already
+    be cached; nothing is downloaded and no network request is made (see
+    download_model).
 
     Writes the summary to `output_path` (mirrors transcribe_with_speakers.py
     writing its own .txt/.srt outputs) and returns the summary text.
@@ -1611,7 +1656,7 @@ def summarize_transcript(
     chunk_notes = _structure_reminder(template_body, transcript_text, final=False)
 
     ensure_llama_runtime()  # before the download: no point fetching a model we can't load
-    model_path = download_model(spec, progress_callback)
+    model_path = download_model(spec, progress_callback, offline=offline)
     _check_cancelled(cancel_check)
 
     _emit(progress_callback, "load", 0.0)

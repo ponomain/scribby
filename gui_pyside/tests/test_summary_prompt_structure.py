@@ -185,7 +185,7 @@ def test_text_without_headings_is_untouched():
 
 def test_end_to_end_the_saved_summary_has_the_code_written_participants(monkeypatch, tmp_path):
     llm = FakeLlama(response_for={"concise summaries": "## Overview\nA talk.\n\n## Decisions\n\n## Participants\n- Bogus"})
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None: tmp_path / "m.gguf")
+    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "m.gguf")
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
     rows = _rows((0, "hello pg_trgm"), (1, "hi"), names={0: "Ivan", 1: "Speaker 2"})
 

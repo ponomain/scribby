@@ -3113,7 +3113,7 @@ class TaskTab(QWidget):
         # process aborts). stop() only *asks* the thread to wind down.
         self._live_stopping = False
         self._live_capture_error_reported = False
-        self._live_transcribe_worker = LiveTranscribeWorker(live_args)
+        self._live_transcribe_worker = LiveTranscribeWorker(live_args, offline=self.settings_tab.offline_mode())
         self._live_transcribe_worker.partial_result.connect(self._live_window.set_live_text)
         self._live_transcribe_worker.finished.connect(self._on_live_transcribe_thread_finished)
         self._live_transcribe_worker.start()
@@ -3314,6 +3314,7 @@ class TaskTab(QWidget):
         self._live_summarize_worker = SummarizeWorker(
             rows, model_key, output_path, self.settings_tab.system,
             template_key=template_key, glossary_text=glossary_text,
+            offline=self.settings_tab.offline_mode(),
         )
         self._live_summarize_worker.progress.connect(self._on_live_summary_progress)
         self._live_summarize_worker.finished_ok.connect(self._on_live_summary_finished_ok)
@@ -3691,6 +3692,10 @@ class TaskTab(QWidget):
                   lang_text, device_text, vad_text]
         if sc.get("translate"):
             values.append("Translate → EN")
+        if self.settings_tab.offline_mode():
+            #: Task tab chip shown while Settings -> General -> Offline mode
+            #: is on (no downloads, no network). Keep it one short word.
+            values.append(self.tr("Offline"))
         chip_qss = (f"color: {tok['fg3']}; background: {tok['card2']}; border: 1px solid {tok['line2']}; "
                     f"padding: 3px 10px; font-size: 11.5px;")
         for v in values:
@@ -3751,11 +3756,18 @@ class TaskTab(QWidget):
         if beam >= 8:
             warnings.append(self.tr("⚠ Beam size {beam} will noticeably slow things down.").format(beam=beam))
 
+        offline = self.settings_tab.offline_mode()
         if not params.model_cached(model):
             mb = params.MODEL_DOWNLOAD_MB.get(model, 0)
-            warnings.append(self.tr(
-                "ℹ Model {model} isn't downloaded yet — needs ~{mb} MB and an internet connection."
-            ).format(model=model, mb=mb))
+            if offline:
+                warnings.append(self.tr(
+                    "⛔ Model {model} isn't downloaded yet, and Offline mode is on — the run will fail. "
+                    "Turn off Offline mode in Settings → General to download it (~{mb} MB)."
+                ).format(model=model, mb=mb))
+            else:
+                warnings.append(self.tr(
+                    "ℹ Model {model} isn't downloaded yet — needs ~{mb} MB and an internet connection."
+                ).format(model=model, mb=mb))
 
         # Saved settings named a summary model that has been removed from the
         # catalog (SettingsTab already switched to the automatic choice for
@@ -3774,7 +3786,13 @@ class TaskTab(QWidget):
         # VRAM-based default (qwen7b on a big GPU) the first summary can mean
         # a ~4.7 GB download -- say so before the run, not during it.
         pending = self.settings_tab.summary_model_pending_download() if sc.get("generate_summary") else None
-        if pending:
+        if pending and offline:
+            label, gb = pending
+            warnings.append(self.tr(
+                "⚠ Summary model {model} isn't downloaded yet, and Offline mode is on — no summary "
+                "will be made. Turn off Offline mode in Settings → General to download it (~{gb} GB)."
+            ).format(model=label, gb=i18n.format_decimal(gb)))
+        elif pending:
             label, gb = pending
             warnings.append(self.tr(
                 "ℹ Summary model {model} isn't downloaded yet — the first summary downloads "
@@ -3787,7 +3805,12 @@ class TaskTab(QWidget):
         # hf_token: the HF_TOKEN env var or the token file `hf auth login`
         # saves -- a local check, no network (the engine reads the same).
         # This text is also what the "Run anyway?" dialog quotes.
-        if not hf_token.hf_token_available() and not self.speakers_control.single_speaker():
+        # Not in Offline mode: the token is only needed to DOWNLOAD the gated
+        # pyannote pipeline; a cached one loads without it (the engine skips
+        # its own token requirement offline too). An uncached pipeline is
+        # reported by the engine as a missing model, not a token problem.
+        if (not offline and not hf_token.hf_token_available()
+                and not self.speakers_control.single_speaker()):
             warnings.append(self.tr(
                 "⛔ No Hugging Face token found — diarization won't be able to download its "
                 "model. Set the HF_TOKEN environment variable or sign in with “hf auth login”."))
@@ -4348,7 +4371,10 @@ class TaskTab(QWidget):
         # RunSnapshot.
         self._run_snapshot = self._current_inputs_snapshot()
         self._hold_queue_after_stop = False
-        self._worker = TranscribeWorker(self._build_args())
+        # Offline mode is read live here, not from a queued file's settings
+        # snapshot: switching it on must apply at once (see
+        # SettingsTab.offline_mode).
+        self._worker = TranscribeWorker(self._build_args(), offline=self.settings_tab.offline_mode())
         self._worker.line_received.connect(self._handle_line)
         self._worker.finished_with_code.connect(self._on_finished)
         self._worker.finished.connect(self._reap_finished_threads)
@@ -4691,6 +4717,7 @@ class TaskTab(QWidget):
         self._summarize_worker = SummarizeWorker(
             self._transcript_rows, model_key, output_path, self.settings_tab.system,
             template_key=template_key, glossary_text=glossary_text,
+            offline=self.settings_tab.offline_mode(),
         )
         self._summarize_worker.progress.connect(self._on_summary_progress)
         self._summarize_worker.finished_ok.connect(self._on_summary_finished_ok)
@@ -4990,6 +5017,7 @@ class TaskTab(QWidget):
         self.page_subtitle.setText(self.tr("Fully offline, with speaker diarization"))
         self.settings_text.setText(self.tr("Settings"))
         self.live_btn_label.setText(self.tr("Live"))
+        self._update_chips()  # the "Offline" chip is translated
         self._revalidate()
 
         self.dropzone.retranslate_ui()
