@@ -88,7 +88,10 @@ the source's "or"; `ar` adds "ملفات" ("files") because a bare "الصوت �
 الفيديو" reads as "sound or video". `[VERIFY]` — native-speaker check (same
 status as the other C5 strings).
 
-### Offline mode (Security tab, added 2026-09-20)
+### Offline mode (Security tab, added 2026-09-20; removed 2026-11-22)
+
+*History only: the Security tab and all of its strings were removed on
+2026-11-22 (see "Security & Updates removal" at the end of this file).*
 
 Four new strings in `security_tab.py`: the toggle title `Offline mode`, its
 subtitle `Don't contact any server during the security check`, the help/tooltip
@@ -256,6 +259,10 @@ None of these languages separates a one-shot action from an ongoing setting by
 verb aspect the way `ru` does, so the same wording fits both places.
 
 ### Live mode, other locales + microphone error + Security & Updates entry point (added 2026-11-03)
+
+*The two Security & Updates strings and the breadcrumb rule below were
+removed on 2026-11-22 (see "Security & Updates removal" at the end of this
+file); the Live and microphone strings are still current.*
 
 Translated in this pass: the 14 Live strings above for `de`/`es`/`fr`/`pt_BR`/
 `zh_CN`/`hi`/`ar` (they were missing from those catalogs), plus 6 new strings
@@ -924,3 +931,30 @@ in every locale), `SettingsDialog` at its 680 px minimum, both catalog labels: `
   `Picked automatically for this PC` (100–196 px wide in a 620 px row) and 2–3 lines for
   `Recommended for this PC: {model}` (181–239 px; 3 lines only for `ru` with the Vikhr label).
   Row height 54–86 px. Layout is `local-ai-app-ux-designer`'s call; no widget was changed.
+
+### Security & Updates removal (2026-11-22)
+
+The in-app security check was removed (it is planned as a separate program).
+`security_tab.py` left the lupdate file list, which is now
+`main.py settings_tab.py task_tab.py params.py`. `lupdate -no-obsolete`
+dropped 41 messages from every catalog (387 -> 348): the whole `SecurityTab`
+(31), `FindingCard` (2) and `SecurityDialog` (1) contexts,
+`[SettingsTab] Security & Updates…`, and five `TaskTab` messages
+(`No warnings`, `%n warning(s)`, `Unknown issue`, the breadcrumb
+`Settings → General → Security & Updates…`, and the old forms of the two
+messages below). The sections above that describe those strings
+(Offline mode, the breadcrumb rule, `Unknown issue`, the
+`{security_updates}` quote style) are history.
+
+Two English source strings changed and are `unfinished` in all 9 catalogs
+until they are translated (`en` needs its two numerus forms for the first):
+
+- `[TaskTab]` consent retention paragraph (numerus): the network sentence is
+  now "Scribby goes online only for model downloads and their integrity checks
+  (huggingface.co)." (was "... for model downloads (huggingface.co) and its
+  security check."). The rest of the paragraph is unchanged; reuse the
+  existing renderings. Draft legal wording, consent version 3.
+- `[TaskTab]` HF-token warning: the trailing `See “{security_updates}”.`
+  sentence is gone; the warning now ends after `“hf auth login”.` and has no
+  placeholder.
+
