@@ -1659,7 +1659,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
     <message>
         <location filename="../task_tab.py" line="3792"/>
         <source>⛔ No Hugging Face token found — diarization won&apos;t be able to download its model. Set the HF_TOKEN environment variable or sign in with “hf auth login”.</source>
-        <translation type="unfinished"></translation>
+        <translation>⛔ Токен Hugging Face не найден — разделение по говорящим не сможет скачать свою модель. Задайте переменную окружения HF_TOKEN или войдите командой «hf auth login».</translation>
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="4657"/>
@@ -1679,10 +1679,10 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         <location filename="../task_tab.py" line="3044"/>
         <source>The raw recording is deleted once it is transcribed; otherwise it is kept for a retry until you discard it or %n hour(s) after recording ended (checked only while Scribby is open, at start and every {minutes} minutes, so it can stay longer). Audio and transcripts never leave this device; Scribby goes online only for model downloads and their integrity checks (huggingface.co). Shown once (again if it changes).</source>
         <extracomment>DRAFT LEGAL WORDING awaiting legal review (retention and network promise, must match what the app really does). %n is live_capture.LIVE_FAILED_RETENTION_HOURS, {minutes} is how often the running app re-checks it (keep both). Any English change after legal review requires re-translating this message in every locale.</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Исходная запись удаляется, как только будет транскрибирована; в противном случае она хранится для повторной попытки, пока вы её не удалите или пока не пройдёт %n час после окончания записи (проверка выполняется, только пока Scribby открыт: при запуске и каждые {minutes} мин., поэтому запись может храниться дольше). Аудио и транскрипты никогда не покидают это устройство; Scribby выходит в интернет только для загрузки моделей и проверки их целостности (huggingface.co). Показывается один раз (повторно — если текст изменится).</numerusform>
+            <numerusform>Исходная запись удаляется, как только будет транскрибирована; в противном случае она хранится для повторной попытки, пока вы её не удалите или пока не пройдёт %n часа после окончания записи (проверка выполняется, только пока Scribby открыт: при запуске и каждые {minutes} мин., поэтому запись может храниться дольше). Аудио и транскрипты никогда не покидают это устройство; Scribby выходит в интернет только для загрузки моделей и проверки их целостности (huggingface.co). Показывается один раз (повторно — если текст изменится).</numerusform>
+            <numerusform>Исходная запись удаляется, как только будет транскрибирована; в противном случае она хранится для повторной попытки, пока вы её не удалите или пока не пройдёт %n часов после окончания записи (проверка выполняется, только пока Scribby открыт: при запуске и каждые {minutes} мин., поэтому запись может храниться дольше). Аудио и транскрипты никогда не покидают это устройство; Scribby выходит в интернет только для загрузки моделей и проверки их целостности (huggingface.co). Показывается один раз (повторно — если текст изменится).</numerusform>
         </translation>
     </message>
     <message>

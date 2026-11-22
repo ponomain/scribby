@@ -958,3 +958,12 @@ until they are translated (`en` needs its two numerus forms for the first):
   sentence is gone; the warning now ends after `“hf auth login”.` and has no
   placeholder.
 
+
+**Translated 2026-11-22.** Both strings are now finished in all 8 non-en catalogs; `en`
+got its two numerus forms (hour/hours) for the consent paragraph. The HF-token warning is the
+previous translation minus the `See “{security_updates}”.` sentence. The consent paragraph is
+the previous translation word for word except the network sentence. "integrity checks" is
+rendered as: `ru` проверки их целостности, `de` deren Integritätsprüfungen, `es` comprobar su
+integridad, `fr` vérifier leur intégrité, `pt_BR` verificar a integridade deles, `zh_CN`
+校验其完整性, `hi` उनकी अखंडता जांच, `ar` عمليات التحقق من سلامتها. `[VERIFY]` — native check
+of the new network sentence, mainly `hi` (अखंडता) and `ar` (سلامة), and the legal wording as a whole.

@@ -1689,7 +1689,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
     <message>
         <location filename="../task_tab.py" line="3792"/>
         <source>⛔ No Hugging Face token found — diarization won&apos;t be able to download its model. Set the HF_TOKEN environment variable or sign in with “hf auth login”.</source>
-        <translation type="unfinished"></translation>
+        <translation>⛔ لم يُعثر على رمز Hugging Face — فصل المتحدثين لن يتمكن من تنزيل نموذجه. اضبط متغيّر البيئة HF_TOKEN أو سجّل الدخول باستخدام &quot;hf auth login&quot;.</translation>
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="4657"/>
@@ -1712,13 +1712,13 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         <location filename="../task_tab.py" line="3044"/>
         <source>The raw recording is deleted once it is transcribed; otherwise it is kept for a retry until you discard it or %n hour(s) after recording ended (checked only while Scribby is open, at start and every {minutes} minutes, so it can stay longer). Audio and transcripts never leave this device; Scribby goes online only for model downloads and their integrity checks (huggingface.co). Shown once (again if it changes).</source>
         <extracomment>DRAFT LEGAL WORDING awaiting legal review (retention and network promise, must match what the app really does). %n is live_capture.LIVE_FAILED_RETENTION_HOURS, {minutes} is how often the running app re-checks it (keep both). Any English change after legal review requires re-translating this message in every locale.</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>يُحذف التسجيل الخام فور تفريغه نصيًا؛ وإلا يُحتفَظ به لإعادة المحاولة إلى أن تحذفه أنت أو إلى حين مرور %n ساعة على انتهاء التسجيل (يُفحص ذلك فقط أثناء فتح Scribby، عند بدء التشغيل وكل {minutes} دقائق، لذا قد يبقى مدة أطول). لا يغادر الصوت والتفريغات النصية هذا الجهاز أبدًا؛ ولا يتصل Scribby بالإنترنت إلا لتنزيل النماذج ولإجراء عمليات التحقق من سلامتها (huggingface.co). يظهر هذا مرة واحدة (ويظهر مجددًا إذا تغيّر).</numerusform>
+            <numerusform>يُحذف التسجيل الخام فور تفريغه نصيًا؛ وإلا يُحتفَظ به لإعادة المحاولة إلى أن تحذفه أنت أو إلى حين مرور ساعة واحدة على انتهاء التسجيل (يُفحص ذلك فقط أثناء فتح Scribby، عند بدء التشغيل وكل {minutes} دقائق، لذا قد يبقى مدة أطول). لا يغادر الصوت والتفريغات النصية هذا الجهاز أبدًا؛ ولا يتصل Scribby بالإنترنت إلا لتنزيل النماذج ولإجراء عمليات التحقق من سلامتها (huggingface.co). يظهر هذا مرة واحدة (ويظهر مجددًا إذا تغيّر).</numerusform>
+            <numerusform>يُحذف التسجيل الخام فور تفريغه نصيًا؛ وإلا يُحتفَظ به لإعادة المحاولة إلى أن تحذفه أنت أو إلى حين مرور ساعتين على انتهاء التسجيل (يُفحص ذلك فقط أثناء فتح Scribby، عند بدء التشغيل وكل {minutes} دقائق، لذا قد يبقى مدة أطول). لا يغادر الصوت والتفريغات النصية هذا الجهاز أبدًا؛ ولا يتصل Scribby بالإنترنت إلا لتنزيل النماذج ولإجراء عمليات التحقق من سلامتها (huggingface.co). يظهر هذا مرة واحدة (ويظهر مجددًا إذا تغيّر).</numerusform>
+            <numerusform>يُحذف التسجيل الخام فور تفريغه نصيًا؛ وإلا يُحتفَظ به لإعادة المحاولة إلى أن تحذفه أنت أو إلى حين مرور %n ساعات على انتهاء التسجيل (يُفحص ذلك فقط أثناء فتح Scribby، عند بدء التشغيل وكل {minutes} دقائق، لذا قد يبقى مدة أطول). لا يغادر الصوت والتفريغات النصية هذا الجهاز أبدًا؛ ولا يتصل Scribby بالإنترنت إلا لتنزيل النماذج ولإجراء عمليات التحقق من سلامتها (huggingface.co). يظهر هذا مرة واحدة (ويظهر مجددًا إذا تغيّر).</numerusform>
+            <numerusform>يُحذف التسجيل الخام فور تفريغه نصيًا؛ وإلا يُحتفَظ به لإعادة المحاولة إلى أن تحذفه أنت أو إلى حين مرور %n ساعة على انتهاء التسجيل (يُفحص ذلك فقط أثناء فتح Scribby، عند بدء التشغيل وكل {minutes} دقائق، لذا قد يبقى مدة أطول). لا يغادر الصوت والتفريغات النصية هذا الجهاز أبدًا؛ ولا يتصل Scribby بالإنترنت إلا لتنزيل النماذج ولإجراء عمليات التحقق من سلامتها (huggingface.co). يظهر هذا مرة واحدة (ويظهر مجددًا إذا تغيّر).</numerusform>
+            <numerusform>يُحذف التسجيل الخام فور تفريغه نصيًا؛ وإلا يُحتفَظ به لإعادة المحاولة إلى أن تحذفه أنت أو إلى حين مرور %n ساعة على انتهاء التسجيل (يُفحص ذلك فقط أثناء فتح Scribby، عند بدء التشغيل وكل {minutes} دقائق، لذا قد يبقى مدة أطول). لا يغادر الصوت والتفريغات النصية هذا الجهاز أبدًا؛ ولا يتصل Scribby بالإنترنت إلا لتنزيل النماذج ولإجراء عمليات التحقق من سلامتها (huggingface.co). يظهر هذا مرة واحدة (ويظهر مجددًا إذا تغيّر).</numerusform>
         </translation>
     </message>
     <message>

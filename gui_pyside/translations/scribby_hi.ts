@@ -1649,7 +1649,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
     <message>
         <location filename="../task_tab.py" line="3792"/>
         <source>⛔ No Hugging Face token found — diarization won&apos;t be able to download its model. Set the HF_TOKEN environment variable or sign in with “hf auth login”.</source>
-        <translation type="unfinished"></translation>
+        <translation>⛔ Hugging Face टोकन नहीं मिला — स्पीकर डायराइज़ेशन अपना मॉडल डाउनलोड नहीं कर पाएगा। HF_TOKEN एनवायरनमेंट वेरिएबल सेट करें या “hf auth login” से साइन इन करें।</translation>
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="4657"/>
@@ -1668,9 +1668,9 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         <location filename="../task_tab.py" line="3044"/>
         <source>The raw recording is deleted once it is transcribed; otherwise it is kept for a retry until you discard it or %n hour(s) after recording ended (checked only while Scribby is open, at start and every {minutes} minutes, so it can stay longer). Audio and transcripts never leave this device; Scribby goes online only for model downloads and their integrity checks (huggingface.co). Shown once (again if it changes).</source>
         <extracomment>DRAFT LEGAL WORDING awaiting legal review (retention and network promise, must match what the app really does). %n is live_capture.LIVE_FAILED_RETENTION_HOURS, {minutes} is how often the running app re-checks it (keep both). Any English change after legal review requires re-translating this message in every locale.</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>मूल रिकॉर्डिंग ट्रांसक्राइब होते ही हटा दी जाती है; अन्यथा उसे दोबारा कोशिश के लिए तब तक रखा जाता है जब तक आप उसे हटा न दें या रिकॉर्डिंग खत्म होने के %n घंटे बाद तक (जांच केवल तब होती है जब Scribby खुला हो — शुरू होने पर और हर {minutes} मिनट पर — इसलिए वह इससे ज़्यादा समय तक रह सकती है)। ऑडियो और ट्रांसक्रिप्ट इस डिवाइस से बाहर कभी नहीं जाते; Scribby केवल मॉडल डाउनलोड और उनकी अखंडता जांच (huggingface.co) के लिए ही ऑनलाइन जाता है। यह केवल एक बार दिखाया जाता है (बदलाव होने पर फिर से)।</numerusform>
+            <numerusform>मूल रिकॉर्डिंग ट्रांसक्राइब होते ही हटा दी जाती है; अन्यथा उसे दोबारा कोशिश के लिए तब तक रखा जाता है जब तक आप उसे हटा न दें या रिकॉर्डिंग खत्म होने के %n घंटे बाद तक (जांच केवल तब होती है जब Scribby खुला हो — शुरू होने पर और हर {minutes} मिनट पर — इसलिए वह इससे ज़्यादा समय तक रह सकती है)। ऑडियो और ट्रांसक्रिप्ट इस डिवाइस से बाहर कभी नहीं जाते; Scribby केवल मॉडल डाउनलोड और उनकी अखंडता जांच (huggingface.co) के लिए ही ऑनलाइन जाता है। यह केवल एक बार दिखाया जाता है (बदलाव होने पर फिर से)।</numerusform>
         </translation>
     </message>
     <message>

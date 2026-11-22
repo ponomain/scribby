@@ -1649,7 +1649,7 @@ La grabación se detuvo. No se grabó audio, así que no hay nada que transcribi
     <message>
         <location filename="../task_tab.py" line="3792"/>
         <source>⛔ No Hugging Face token found — diarization won&apos;t be able to download its model. Set the HF_TOKEN environment variable or sign in with “hf auth login”.</source>
-        <translation type="unfinished"></translation>
+        <translation>⛔ No se encontró ningún token de Hugging Face — la separación de hablantes no podrá descargar su modelo. Define la variable de entorno HF_TOKEN o inicia sesión con &quot;hf auth login&quot;.</translation>
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="4657"/>
@@ -1668,9 +1668,9 @@ La grabación se detuvo. No se grabó audio, así que no hay nada que transcribi
         <location filename="../task_tab.py" line="3044"/>
         <source>The raw recording is deleted once it is transcribed; otherwise it is kept for a retry until you discard it or %n hour(s) after recording ended (checked only while Scribby is open, at start and every {minutes} minutes, so it can stay longer). Audio and transcripts never leave this device; Scribby goes online only for model downloads and their integrity checks (huggingface.co). Shown once (again if it changes).</source>
         <extracomment>DRAFT LEGAL WORDING awaiting legal review (retention and network promise, must match what the app really does). %n is live_capture.LIVE_FAILED_RETENTION_HOURS, {minutes} is how often the running app re-checks it (keep both). Any English change after legal review requires re-translating this message in every locale.</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>La grabación sin procesar se elimina en cuanto se transcribe; de lo contrario, se conserva para reintentarlo hasta que la descartes o hasta que transcurra %n hora desde que terminó la grabación (se comprueba solo mientras Scribby está abierto, al iniciarse y cada {minutes} minutos, por lo que puede conservarse más tiempo). El audio y las transcripciones nunca salen de este dispositivo; Scribby solo se conecta a internet para descargar modelos y comprobar su integridad (huggingface.co). Se muestra una sola vez (de nuevo si cambia).</numerusform>
+            <numerusform>La grabación sin procesar se elimina en cuanto se transcribe; de lo contrario, se conserva para reintentarlo hasta que la descartes o hasta que transcurran %n horas desde que terminó la grabación (se comprueba solo mientras Scribby está abierto, al iniciarse y cada {minutes} minutos, por lo que puede conservarse más tiempo). El audio y las transcripciones nunca salen de este dispositivo; Scribby solo se conecta a internet para descargar modelos y comprobar su integridad (huggingface.co). Se muestra una sola vez (de nuevo si cambia).</numerusform>
         </translation>
     </message>
     <message>
