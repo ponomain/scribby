@@ -8,11 +8,11 @@ MainWindow._on_theme_toggled() in a tight Python loop (no Qt event loop
 running between calls) showed each call getting progressively slower --
 26ms, then 50ms, then 100ms+, climbing roughly linearly with call count, and
 findChildren() on the widget hosting security rendering showing the widget
-count growing by exactly one per call. Root cause traced to
-_render_security()'s clear-then-rebuild pattern (`w.deleteLater()` on the
-old "no issues" QLabel, then a new one -- this method has since moved from
-settings_tab.py to security_tab.py, but the deleteLater() mechanics below
-are unchanged): QObject.deleteLater() only actually frees the object once a
+count growing by exactly one per call. Root cause traced to the (since
+removed) security check's _render_security() clear-then-rebuild pattern
+(`w.deleteLater()` on the old "no issues" QLabel, then a new one -- the
+deleteLater() mechanics below apply to any such rebuild):
+QObject.deleteLater() only actually frees the object once a
 real Qt event loop processes its posted DeferredDelete event -- a bare
 QApplication.processEvents() call *outside* of app.exec() (or a nested
 QEventLoop().exec(), see the pump() helper below, same pattern already used
@@ -47,13 +47,12 @@ def test_rapid_theme_toggle_does_not_leak_widgets_or_slow_down(main_window):
     n_toggles = 80
 
     # baseline widget count once the tabs have settled after construction.
-    # Checks security_tab (home of _render_security's clear-then-rebuild,
-    # the pattern this test was originally written against) and task_tab
-    # (home of the other rebuild-on-toggle paths, _update_chips/
-    # _render_transcript) -- settings_tab no longer rebuilds anything on
-    # apply_theme() since Security moved out of it.
+    # Checks settings_tab (the Settings dialog's content) and task_tab (home
+    # of the rebuild-on-toggle paths, _update_chips/_render_transcript). The
+    # security tab this test was originally written against (its
+    # _render_security() clear-then-rebuild) was removed on 2026-11-22.
     pump(0.01)
-    baseline_security = len(win.security_tab.findChildren(object))
+    baseline_settings = len(win.settings_tab.findChildren(object))
     baseline_task = len(win.task_tab.findChildren(object))
 
     timings = []
@@ -63,12 +62,12 @@ def test_rapid_theme_toggle_does_not_leak_widgets_or_slow_down(main_window):
         pump(0.005)  # a real event-loop tick between toggles, like actual clicks
         timings.append(time.time() - t0)
 
-    after_security = len(win.security_tab.findChildren(object))
+    after_settings = len(win.settings_tab.findChildren(object))
     after_task = len(win.task_tab.findChildren(object))
-    assert after_security == baseline_security, (
-        f"security_tab widget count grew from {baseline_security} to {after_security} "
+    assert after_settings == baseline_settings, (
+        f"settings_tab widget count grew from {baseline_settings} to {after_settings} "
         f"across {n_toggles} theme toggles -- possible widget leak in "
-        f"SecurityTab.apply_theme()'s _render_security() rebuild"
+        f"SettingsTab.apply_theme()"
     )
     assert after_task == baseline_task, (
         f"task_tab widget count grew from {baseline_task} to {after_task} across "

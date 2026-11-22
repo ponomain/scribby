@@ -198,10 +198,12 @@ def _real_load():
     ({}, False),
     ({"live_consent_acknowledged": True}, False),  # pre-2026-11-07 boolean only: ask once more
     ({"live_consent_acknowledged": True, "live_consent_version": 1}, False),
-    ({"live_consent_acknowledged": True, "live_consent_version": "2"}, False),
+    ({"live_consent_acknowledged": True, "live_consent_version": "3"}, False),
     ({"live_consent_acknowledged": True, "live_consent_version": True}, False),
-    ({"live_consent_acknowledged": False, "live_consent_version": 2}, False),
-    ({"live_consent_acknowledged": True, "live_consent_version": 2}, True),
+    ({"live_consent_acknowledged": False, "live_consent_version": 3}, False),
+    # 2 = the wording before the security check's removal (2026-11-22): ask once more
+    ({"live_consent_acknowledged": True, "live_consent_version": 2}, False),
+    ({"live_consent_acknowledged": True, "live_consent_version": 3}, True),
     ({"live_consent_acknowledged": True, "live_consent_version": 99}, True),
 ])
 def test_only_the_current_wording_counts_as_acknowledged(main_window, saved, acknowledged):
@@ -217,7 +219,7 @@ def test_ok_persists_the_version_and_the_dialog_is_not_shown_again(main_window, 
     settings_dir = tmp_path / "appdata"
     settings_dir.mkdir()
     path = settings_dir / "settings.json"
-    path.write_text(json.dumps({"live_consent_acknowledged": True, "security_offline": True}), encoding="utf-8")
+    path.write_text(json.dumps({"live_consent_acknowledged": True, "theme": "light"}), encoding="utf-8")
     monkeypatch.setattr(store, "SETTINGS_DIR", str(settings_dir))
     monkeypatch.setattr(store, "SETTINGS_PATH", str(path))
     monkeypatch.setattr(store, "load_settings", lambda: _REAL_LOAD())
@@ -234,7 +236,7 @@ def test_ok_persists_the_version_and_the_dialog_is_not_shown_again(main_window, 
     on_disk = json.loads(path.read_text(encoding="utf-8"))
     assert on_disk["live_consent_version"] == task_tab.LIVE_CONSENT_VERSION
     assert on_disk["live_consent_acknowledged"] is True
-    assert on_disk["security_offline"] is True
+    assert on_disk["theme"] == "light"  # another component's key survives
     assert tt._live_consent_already_acknowledged() is True
 
 

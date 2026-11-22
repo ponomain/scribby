@@ -1,7 +1,7 @@
 # coding: utf-8
 """
 Main window content, per the UI redesign's "Главное окно" (main window)
-layout: page heading (+ warnings/security/settings buttons), dropzone,
+layout: page heading (+ Live/settings buttons), dropzone,
 Save-to / Speakers list-card, profile chips, hardware-warning banner,
 run/stop, progress, and the Result panel (diagnostic log only -- the
 speaker-labelled transcript lives in its own searchable/filterable
@@ -10,10 +10,8 @@ header; see that class's docstring for why it's non-modal).
 
 Reads recognition params/device/system data live from the SettingsTab
 instance passed in at construction (via `.collect()`, `.system`, and its
-`paramsChanged` signal) and security-check data from the separate
-SecurityTab instance (via `.settings["security_result"]` and its
-`securityChanged` signal) rather than duplicating either bit of state here
--- this tab only owns what's specific to it: the picked audio file, output
+`paramsChanged` signal) rather than duplicating that state here -- this tab
+only owns what's specific to it: the picked audio file, output
 directory, and speakers mode.
 """
 import html
@@ -106,8 +104,10 @@ SUPPORTED_FORMATS_TEXT = " · ".join(
 # dialog again, once. Bump it with EVERY change to the English consent
 # strings -- tests/test_live_consent_version.py pins a hash of them per
 # version and fails until you do. 1 = the text acknowledged as a bare
-# boolean before 2026-11-07; 2 = the 2026-11-07 accuracy rewrite (D1-D7).
-LIVE_CONSENT_VERSION = 2
+# boolean before 2026-11-07; 2 = the 2026-11-07 accuracy rewrite (D1-D7);
+# 3 = the in-app security check was removed, so the network sentence no
+# longer names it (2026-11-22).
+LIVE_CONSENT_VERSION = 3
 
 # True until the first summary generation in THIS process has got past model
 # loading (TaskTab._on_summary_progress): only then is the first-run GPU
@@ -1033,7 +1033,7 @@ class TranscriptWindow(QWidget):
     task_tab.py's TaskTab._build_ui) once a job finishes.
 
     Non-modal (`.show()`, not `.exec()` via `_ScrollableModalDialog`,
-    main.py:71): unlike Settings/Security, a user plausibly wants to keep
+    main.py): unlike Settings, a user plausibly wants to keep
     this window open -- scrolling and searching a long transcript -- while
     still watching the main tab (progress of a later run, Open result,
     etc.); a modal `exec()` would block exactly that.
@@ -2125,7 +2125,6 @@ class LivePanel(QFrame):
 
 class TaskTab(QWidget):
     outputDirChanged = Signal(str)
-    warningsChanged = Signal()
 
     # MainWindow's smallest width (TaskTab is its whole content). A floor,
     # not a pin: see minimumSizeHint().
@@ -2142,12 +2141,10 @@ class TaskTab(QWidget):
         hint = super().minimumSizeHint()
         return QSize(max(hint.width(), self.MIN_WIDTH), hint.height())
 
-    def __init__(self, settings_tab, security_tab, on_open_settings, on_open_security, dark=True, parent=None):
+    def __init__(self, settings_tab, on_open_settings, dark=True, parent=None):
         super().__init__(parent)
         self.settings_tab = settings_tab
-        self.security_tab = security_tab
         self._on_open_settings = on_open_settings
-        self._on_open_security = on_open_security
         self.dark = dark
 
         self.audio_path = None
@@ -2162,7 +2159,6 @@ class TaskTab(QWidget):
         self._stage_completed_seconds = {}  # base_stage -> measured wall-clock seconds, once superseded by the next stage
         self._transcript_rows = []
         self._transcript_window = None
-        self._last_warn_counts = (0, 0)
 
         # Batch queue. `self.audio_path`
         # above stays the single "current file" slot the rest of this class
@@ -2259,7 +2255,6 @@ class TaskTab(QWidget):
         self._load_from_settings()
 
         self.settings_tab.paramsChanged.connect(self._on_settings_changed)
-        self.security_tab.securityChanged.connect(self._revalidate)
 
         self._update_chips()
         self._revalidate()
@@ -2294,36 +2289,6 @@ class TaskTab(QWidget):
         title_col.addWidget(self.page_title)
         title_col.addWidget(self.page_subtitle)
         head.addLayout(title_col, 1)
-
-        # Single entry point into the Security dialog -- used to be two
-        # separate buttons (a warning-count pill and a plain "Security"
-        # shield button) that both opened the same dialog, which read as a
-        # duplicate control rather than two distinct actions. Merged: the
-        # shield icon gives it a stable identity even at zero warnings, the
-        # dot+text still carries the aggregated hardware+security count
-        # (hardware warnings are also shown inline in this tab's own banner
-        # below; the actionable detail -- FindingCard, Fix/How-to-fix
-        # buttons -- lives only in the Security dialog, hence this button
-        # opens Security rather than Settings).
-        self.security_btn = ClickableFrame()
-        secb_lay = QHBoxLayout(self.security_btn)
-        secb_lay.setContentsMargins(13, 6, 13, 6)
-        secb_lay.setSpacing(7)
-        self.security_shield = QLabel("🛡")  # shield glyph fallback for Segoe Fluent Icons' security icon
-        self.warn_dot = QLabel()
-        self.warn_dot.setFixedSize(6, 6)
-        self.warn_text = QLabel(self.tr("No warnings"))
-        secb_lay.addWidget(self.security_shield)
-        secb_lay.addWidget(self.warn_dot)
-        secb_lay.addWidget(self.warn_text)
-        self.security_btn.clicked.connect(lambda: self._on_open_security())
-        head.addWidget(self.security_btn)
-        # Product feedback (2026-09-23): Security now has no dedicated
-        # header entry point -- still built normally above (the warn_dot/
-        # warn_text badge-count logic in set_warning_summary() keeps running
-        # unchanged, it's just not shown) so nothing that updates it needs
-        # to special-case a missing widget.
-        self.security_btn.setVisible(False)
 
         # Live mode's own entry point (product feedback 2026-09-23: live
         # recording used to be an inline File/Live mode switch -- see
@@ -3081,7 +3046,7 @@ class TaskTab(QWidget):
             "after recording ended (checked only while Scribby is open, at start "
             "and every {minutes} minutes, so it can stay longer). "
             "Audio and transcripts never leave this device; Scribby goes online "
-            "only for model downloads (huggingface.co) and its security check. "
+            "only for model downloads and their integrity checks (huggingface.co). "
             "Shown once (again if it changes).",
             "", live_capture.LIVE_FAILED_RETENTION_HOURS).format(
                 minutes=self.LIVE_RETENTION_CHECK_INTERVAL_MS // 60000)
@@ -3111,7 +3076,7 @@ class TaskTab(QWidget):
         # Read-modify-write of just these keys, same as every _persist()
         # here -- writing settings_tab.settings back wholesale (a copy
         # cached at construction) clobbered keys other components saved
-        # since, e.g. the Security tab's Offline mode.
+        # since, e.g. TaskTab's own output folder.
         s = store.load_settings()
         s.update(acknowledged)
         store.save_settings(s)
@@ -3403,7 +3368,7 @@ class TaskTab(QWidget):
 
         tok = th.tokens(self.dark)
         # %n-based plural, not the previous count!=1 ternary -- see
-        # security_tab.py's _render_security()/i18n.py for why a naive
+        # i18n.py for why a naive
         # singular/plural ternary is wrong once Russian (one/few/many) is a
         # real target locale, not just English's one/other.
         self.queue_label.setText(self.tr("%n more file(s) queued", "", n))
@@ -3821,20 +3786,14 @@ class TaskTab(QWidget):
         # accepted the pyannote terms) can still transcribe a solo recording.
         # hf_token: the HF_TOKEN env var or the token file `hf auth login`
         # saves -- a local check, no network (the engine reads the same).
+        # This text is also what the "Run anyway?" dialog quotes.
         if not hf_token.hf_token_available() and not self.speakers_control.single_speaker():
             warnings.append(self.tr(
                 "⛔ No Hugging Face token found — diarization won't be able to download its "
-                "model. Set the HF_TOKEN environment variable or sign in with “hf auth login”. "
-                "See “{security_updates}”."
-            # Names where the dialog actually is now -- the header's
-            # Security button is hidden, Settings -> General holds the
-            # entry point (SettingsTab.security_updates_btn). This text is
-            # also what the "Run anyway?" dialog quotes.
-            ).format(security_updates=self.tr("Settings → General → Security & Updates…")))
+                "model. Set the HF_TOKEN environment variable or sign in with “hf auth login”."))
 
         self._hw_warnings = warnings
         self._render_warning_banner()
-        self.warningsChanged.emit()
 
     @property
     def hw_warnings(self):
@@ -4277,14 +4236,6 @@ class TaskTab(QWidget):
             return
 
         blocking = [w for w in self._hw_warnings if w.startswith("⛔")]
-        sec = self.security_tab.settings.get("security_result") or {}
-        # security_check.py's "gated:<repo>" findings (no access to the gated
-        # pyannote models) only matter when diarization runs -- Exact = 1
-        # never loads pyannote, so they don't block that run.
-        single_speaker = self.speakers_control.single_speaker()
-        blocking += [f.get("title", self.tr("Unknown issue")) for f in sec.get("findings", [])
-                     if f.get("severity") == "critical"
-                     and not (single_speaker and str(f.get("id", "")).startswith("gated:"))]
         if blocking:
             reply = QMessageBox.question(
                 self, self.tr("Possible problems"),
@@ -4896,21 +4847,6 @@ class TaskTab(QWidget):
         else:
             self.status_label.setText(self.tr("No file selected"))
 
-    # -------------------------------------------------------------- warnings button (aggregated)
-
-    def set_warning_summary(self, n_critical, n_warning):
-        self._last_warn_counts = (n_critical, n_warning)
-        tok = th.tokens(self.dark)
-        total = n_critical + n_warning
-        if n_critical:
-            dot_color = tok["stop"]
-        elif n_warning:
-            dot_color = tok["warnIcon"]
-        else:
-            dot_color = tok["success"]
-        self.warn_dot.setStyleSheet(f"background: {dot_color}; border-radius: 3px;")
-        self.warn_text.setText(self.tr("No warnings") if total == 0 else self.tr("%n warning(s)", "", total))
-
     # -------------------------------------------------------------- theme
 
     def apply_theme(self, dark):
@@ -4938,7 +4874,6 @@ class TaskTab(QWidget):
         self.page_subtitle.setStyleSheet(f"color: {tok['fg2']}; font-size: 12.5px; margin-top: 3px;")
 
         for frame, label_widgets in (
-            (self.security_btn, (self.security_shield, self.warn_text)),
             (self.live_btn, (self.live_glyph, self.live_btn_label)),
             (self.settings_btn, (self.settings_gear, self.settings_text)),
         ):
@@ -4948,7 +4883,6 @@ class TaskTab(QWidget):
             """)
             for w in label_widgets:
                 w.setStyleSheet(f"color: {tok['fg']}; font-size: 12.5px; border: none; background: transparent;")
-        self.set_warning_summary(*self._last_warn_counts)
 
         self.dropzone.apply_theme(tok)
         self.queue_card.apply_theme(tok)
@@ -5057,7 +4991,6 @@ class TaskTab(QWidget):
         self.settings_text.setText(self.tr("Settings"))
         self.live_btn_label.setText(self.tr("Live"))
         self._revalidate()
-        self.set_warning_summary(*self._last_warn_counts)
 
         self.dropzone.retranslate_ui()
         self._update_queue_ui()

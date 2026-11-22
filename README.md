@@ -29,8 +29,6 @@ audio and transcripts are not sent anywhere.
   recordings (stores voice-embedding data locally; this is biometric data, so it
   is opt-in) and regex-based redaction of phone numbers, e-mails and similar
   patterns into a separate `.redacted.txt` file (a first pass, not a guarantee).
-- **Security check** (Settings, General, "Security and Updates"): audits the
-  installed Python packages and the local setup. It has an Offline mode toggle.
 - **9 interface languages:** English, Russian (Русский), Simplified Chinese
   (简体中文), Hindi (हिन्दी), Spanish (Español), French (Français), Arabic
   (العربية, right-to-left), Brazilian Portuguese (Português (Brasil)) and
@@ -48,9 +46,8 @@ audio and transcripts are not sent anywhere.
 | What | Where | When |
 |---|---|---|
 | Model downloads (Whisper, pyannote pipeline, summary models) | `huggingface.co` | First use of each model; later runs use the local cache |
-| Hugging Face token, access and model-hash checks | `huggingface.co` | Diarizing runs, model loads (a hash that was already verified is not re-checked online), and the security check |
-| Security check: dependency audit (`pip-audit` via `osv.dev`), outdated-package check (PyPI), FFmpeg CVE candidates (NVD, sends only the FFmpeg version) | `osv.dev`, `pypi.org`, `services.nvd.nist.gov` | When you run the check, and automatically when the GUI starts if the last check is more than 24 hours old. **Offline mode** (Security and Updates dialog, or `security_check.py --offline`, or `SCRIBBY_OFFLINE=1`) turns all of these off |
-| Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (PyTorch), `github.com` (the llama-cpp-python wheel) | Installation (`setup.ps1`) and the "update/fix" buttons in the security check, after confirmation |
+| Hugging Face token, access and model-hash checks | `huggingface.co` | Diarizing runs and model loads (a hash that was already verified is not re-checked online) |
+| Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (PyTorch), `github.com` (the llama-cpp-python wheel) | Installation (`setup.ps1`) only |
 
 - Your Hugging Face token is sent only to Hugging Face for the gated
   pyannote pipeline. The Whisper and summary models are public and are
@@ -73,7 +70,7 @@ audio and transcripts are not sent anywhere.
 | CPU-only | The engine has `--device cpu` and is documented as slow; CPU-only operation has **not** been tested, and neither has the GUI without a GPU **[unverified]**. |
 | Python | **3.12 (64-bit) only.** `setup.ps1` stops on any other version, because the pinned packages were verified on 3.12 only. Developed and verified on CPython 3.12.0; a later 3.12.x patch release is expected to work but was not verified. |
 | Disk | About 7.5 GB for the two Python environments (measured on the development machine: about 5.6 GB engine + 1.8 GB GUI, the GUI figure including about 586 MB of NVIDIA cuBLAS libraries for summaries), plus models. `setup.ps1` checks for about 13 GB of free space (10 GB engine + 3 GB GUI, includes download scratch space). Measured model sizes in the Hugging Face cache: Whisper `large-v3` about 2.9 GB, `medium` about 1.5 GB, `small` about 0.5 GB; the diarization pipeline is small (tens of MB); summary models are listed below. |
-| Network | Needed for installation and for the first download of each model. The GUI's security check also goes online, automatically at most once every 24 hours, unless Offline mode is on (see [Privacy model](#privacy-model)). |
+| Network | Needed for installation and for the first download of each model (see [Privacy model](#privacy-model)). Starting the GUI does not go online. |
 
 Why two environments: the engine runs in its own process using `venv312`, and
 the GUI runs in `venv_gui`. The code looks for exactly these folder names next

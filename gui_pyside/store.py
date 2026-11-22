@@ -89,15 +89,6 @@ DEFAULT_SETTINGS = {
     "summary_template": "default",
     "system": None,
     "first_run_done": False,
-    "security_last_check": None,
-    "security_result": None,
-    # Security tab's "Offline mode" switch (owned by SecurityTab): when True,
-    # every security_check.py run -- manual, "Check now", or the 24 h
-    # auto-check -- gets --offline and makes no outbound request at all.
-    # Default False keeps the historical behavior; a settings.json written
-    # before this key existed merges in False via DEFAULT_SETTINGS, and
-    # _coerce() replaces a non-bool value with False.
-    "security_offline": False,
     "theme": "dark",
     # UI localization: UI display language, independent of
     # "language" above (which is the transcription/spoken-audio language).
@@ -127,45 +118,20 @@ DEFAULT_SETTINGS = {
 
 
 # DEFAULT_SETTINGS' own value tells us the expected JSON type for most
-# keys, but the three keys that default to None don't -- spelled out here so
-# a corrupted or hand-edited settings.json carrying the wrong JSON type for
-# one of them (e.g. a list for "security_result", a string for
-# "security_last_check") gets coerced back to None at load time instead of
-# reaching a `.get()` call or `time.time() - security_last_check` arithmetic
-# downstream (SettingsTab.__init__ -> _render_system/_render_security, the
-# security-check-interval check) and crashing the GUI at startup with an
+# keys, but a key that defaults to None doesn't -- spelled out here so a
+# corrupted or hand-edited settings.json carrying the wrong JSON type for
+# it (e.g. a list for "system") gets coerced back to None at load time
+# instead of reaching a `.get()` call downstream (SettingsTab.__init__ ->
+# _render_system) and crashing the GUI at startup with an
 # AttributeError/TypeError before any of its own error handling can run.
+#
+# Keys that are no longer in DEFAULT_SETTINGS (e.g. the removed security
+# check's "security_last_check"/"security_result"/"security_offline") are
+# dropped by load_settings() and so disappear on the next save; no
+# migration step is needed.
 _NULLABLE_KEY_TYPES = {
     "system": dict,
-    "security_result": dict,
-    "security_last_check": (int, float),
 }
-
-
-def _sanitize_security_result(value):
-    """security_result's *internal* shape (a dict carrying a "findings" list
-    of dicts, each normally with "severity"/"title"/...) isn't described by
-    DEFAULT_SETTINGS the way other keys are -- it's produced by
-    security_check.py and store.py only passes it through. A hand-edited or
-    stale-schema settings.json can still be a well-formed dict at the top
-    level (passing the isinstance(dict) check above) while "findings" itself
-    is the wrong JSON type (a string, a number) or a list mixing in non-dict
-    entries -- either crashes settings_tab.py's rendering
-    (_render_security/FindingCard, both iterate "findings" and call
-    finding.get(...)) with a TypeError/AttributeError before any of *its*
-    error handling can run, the same class of startup crash the type-coerce
-    above fixes for the top-level keys. Individual missing fields *within* an
-    otherwise well-formed finding dict (no "severity", no "title", ...) are
-    each call site's own concern via `.get(key, default)`; this only
-    guarantees "findings ends up a list of dicts" so iterating it is safe."""
-    findings = value.get("findings")
-    if findings is not None and not isinstance(findings, list):
-        value = dict(value)
-        value["findings"] = []
-    elif isinstance(findings, list) and any(not isinstance(f, dict) for f in findings):
-        value = dict(value)
-        value["findings"] = [f for f in findings if isinstance(f, dict)]
-    return value
 
 
 def _coerce(key, value):
@@ -177,8 +143,6 @@ def _coerce(key, value):
     if key in _NULLABLE_KEY_TYPES:
         expected = _NULLABLE_KEY_TYPES[key]
         if value is None or (isinstance(value, expected) and not isinstance(value, bool)):
-            if key == "security_result" and isinstance(value, dict):
-                return _sanitize_security_result(value)
             return value
         return None
 

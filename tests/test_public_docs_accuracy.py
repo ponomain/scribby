@@ -1,21 +1,24 @@
 """The public README.md and SECURITY.md must describe the app's network use and
 model pinning the way the code actually behaves (pre-publication security gate,
-2026-11-16).
+2026-11-16; updated 2026-11-22 when the in-app security check was removed).
 
-Two claims had drifted from the code:
+Claims guarded here:
 
-* the security check was described as running "only when you run the check",
-  but SecurityTab.__init__ (gui_pyside/security_tab.py) starts it on every GUI
-  start once the last result is older than SECURITY_CHECK_INTERVAL_SEC, and
-  Offline mode is off by default -- so a fresh install contacts osv.dev,
-  pypi.org, services.nvd.nist.gov and huggingface.co without a click;
-* "downloaded model files are pinned to specific revisions" without the
-  exception that some Whisper sizes have no entry in WHISPER_MODEL_REVISIONS.
+* the in-app dependency/vulnerability check ("Security & Updates", pip-audit
+  via osv.dev, PyPI and NVD lookups, Offline mode) no longer exists, so
+  neither doc may describe it, advise running it, or list its hosts;
+* the network table names exactly the hosts the shipped code and setup.ps1
+  can reach -- the Python sources only ever talk to huggingface.co (through
+  huggingface_hub), and nothing goes online when the GUI starts;
+* "downloaded model files are pinned to specific revisions" comes with the
+  exception that some Whisper sizes have no entry in WHISPER_MODEL_REVISIONS;
+* SECURITY.md names every use of the Hugging Face token the code makes.
 
-The code is read with `ast` only (no GUI or torch import), so this runs in the
-engine suite.
+The code is read as text / with `ast` only (no GUI or torch import), so this
+runs in the engine suite.
 """
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -23,22 +26,39 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_DOCS = ["README.md", "SECURITY.md"]
 
+# Untracked developer harnesses, never shipped.
+_UNTRACKED_DEV_FILES = {"harness.py", "logic_check.py", "logic_check_task.py"}
+
+# Words that only made sense while the in-app security check existed.
+REMOVED_FEATURE_PHRASES = [
+    "security check",
+    "Security and Updates",
+    "Security & Updates",
+    "pip-audit",
+    "osv.dev",
+    "services.nvd.nist.gov",
+    "Offline mode",
+    "SCRIBBY_OFFLINE",
+    "security_check.py",
+]
+
+# Every host the README's network table may name, and why it is reachable.
+EXPECTED_NETWORK_HOSTS = {
+    "huggingface.co",          # model downloads, token/access and hash checks (huggingface_hub)
+    "pypi.org",                # setup.ps1: pip installs
+    "files.pythonhosted.org",  # setup.ps1: pip downloads
+    "download.pytorch.org",    # setup.ps1: the CUDA torch build
+    "github.com",              # setup.ps1: the llama-cpp-python CUDA wheel
+}
+
 
 def _flat(text):
     return " ".join(text.split())
 
 
-def _security_tab_autostarts_check():
-    tree = ast.parse((REPO_ROOT / "gui_pyside" / "security_tab.py").read_text(encoding="utf-8"))
-    for cls in ast.walk(tree):
-        if isinstance(cls, ast.ClassDef) and cls.name == "SecurityTab":
-            for fn in cls.body:
-                if isinstance(fn, ast.FunctionDef) and fn.name == "__init__":
-                    for node in ast.walk(fn):
-                        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                                and node.func.attr == "start_security_check"):
-                            return True
-    return False
+def _shipped_python_sources():
+    paths = list(REPO_ROOT.glob("*.py")) + list((REPO_ROOT / "gui_pyside").glob("*.py"))
+    return sorted(p for p in paths if p.name not in _UNTRACKED_DEV_FILES)
 
 
 def _whisper_sizes_and_pins():
@@ -60,22 +80,82 @@ def _whisper_sizes_and_pins():
     return choices, pinned
 
 
-def test_security_tab_still_autostarts_the_check():
-    """Guards the premise of the next test: if the auto-start is ever removed,
-    the docs may say "only when you run the check" again."""
-    assert _security_tab_autostarts_check()
+def _network_table_rows():
+    """Rows of the README's "network is used only for these things" table."""
+    lines = (REPO_ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("| What | Where | When |"))
+    rows = []
+    for line in lines[start + 2:]:
+        if not line.startswith("|"):
+            break
+        rows.append(line)
+    assert rows, "README network table has no rows"
+    return rows
+
+
+def _network_table_hosts():
+    hosts = set()
+    for row in _network_table_rows():
+        where = row.split("|")[2]
+        hosts.update(re.findall(r"`([a-z0-9.-]+\.[a-z]{2,})`", where))
+    return hosts
+
+
+# ---------------------------------------------------------------- the removed security check
+
+def test_the_security_check_code_is_gone():
+    """Premise of the doc checks below: if a security check ever comes back,
+    these tests must be revisited together with the docs."""
+    assert not (REPO_ROOT / "security_check.py").exists()
+    assert not (REPO_ROOT / "gui_pyside" / "security_tab.py").exists()
+    assert not (REPO_ROOT / "pinned-packages.lock.json").exists()
 
 
 @pytest.mark.parametrize("name", PUBLIC_DOCS)
-def test_docs_disclose_the_automatic_security_check(name):
+def test_docs_do_not_describe_the_removed_security_check(name):
     flat = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
-    if _security_tab_autostarts_check():
-        assert "Only when you run the check" not in flat, name
-        assert "24 hours" in flat and "automatically" in flat, (
-            f"{name} must say the GUI runs the (online) security check automatically "
-            f"at start-up when the last check is older than 24 hours"
-        )
+    lowered = flat.lower()
+    found = [p for p in REMOVED_FEATURE_PHRASES if p.lower() in lowered]
+    assert found == [], f"{name} still describes the removed security check: {found}"
 
+
+def test_security_md_says_the_in_app_check_is_gone():
+    flat = _flat((REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8"))
+    assert "no longer ships an in-app" in flat, (
+        "SECURITY.md must say plainly that the in-app dependency check is gone")
+
+
+# ---------------------------------------------------------------- network table vs code
+
+def test_shipped_python_only_reaches_hugging_face():
+    """No shipped module imports a raw HTTP client, and the only host a
+    shipped module names in a URL (besides a spec link in a comment) is
+    huggingface.co -- every request goes through huggingface_hub."""
+    raw_clients = re.compile(
+        r"^\s*(?:import|from)\s+(?:urllib|requests|http\.client|httpx|aiohttp|socket)\b", re.MULTILINE)
+    offenders = []
+    hosts = set()
+    for path in _shipped_python_sources():
+        text = path.read_text(encoding="utf-8")
+        if raw_clients.search(text):
+            offenders.append(path.name)
+        hosts.update(re.findall(r"https?://([a-z0-9.-]+)", text))
+    assert offenders == []
+    assert hosts - {"www.w3.org"} <= {"huggingface.co"}, hosts
+
+
+def test_readme_network_table_names_exactly_the_reachable_hosts():
+    assert _network_table_hosts() == EXPECTED_NETWORK_HOSTS
+
+
+def test_readme_network_table_claims_nothing_at_gui_start():
+    """With the security check gone nothing contacts the network at GUI
+    start (the system scan is local); the table must not claim otherwise."""
+    flat_rows = _flat(" ".join(_network_table_rows())).lower()
+    assert "gui starts" not in flat_rows and "automatically" not in flat_rows, flat_rows
+
+
+# ---------------------------------------------------------------- model pinning
 
 @pytest.mark.parametrize("name", PUBLIC_DOCS)
 def test_docs_name_every_unpinned_whisper_size(name):
@@ -88,14 +168,17 @@ def test_docs_name_every_unpinned_whisper_size(name):
         assert "not pinned" in flat, name
 
 
+# ---------------------------------------------------------------- token use
+
 def test_security_md_names_every_use_of_the_token():
-    """security_check.py sends the token to Hugging Face's whoami-v2 endpoint
-    (role check) and to the gated repos' model API (access check); SECURITY.md
-    must not say the token is used only for the diarization download."""
-    source = (REPO_ROOT / "security_check.py").read_text(encoding="utf-8")
+    """The engine sends the token to Hugging Face for the gated diarization
+    pipeline: the download and the hash/integrity check (model_info). Nothing
+    shipped calls whoami any more (that was the removed security check's role
+    check), so SECURITY.md must not claim a role check either."""
+    sources = "\n".join(p.read_text(encoding="utf-8") for p in _shipped_python_sources())
     flat = _flat((REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8"))
     assert "used only to download the gated diarization pipeline" not in flat
-    if "api/whoami-v2" in source:
-        assert "token's role" in flat
-    if "def check_gated_model_access" in source:
-        assert "your access to that pipeline" in flat
+    if "model_info(" in sources:
+        assert "integrity check" in flat
+    if "whoami" not in sources:
+        assert "token's role" not in flat

@@ -1,9 +1,10 @@
 # coding: utf-8
 """Child processes must not outlive the app (2026-11-05).
 
-1. Closing the app ends every child the workers own: system scan and
-   security check used to run through subprocess.run() with no handle, so
-   os._exit() at the deferred-close cap left them running as orphans.
+1. Closing the app ends every child the workers own: the system scan (and
+   the since-removed security check) used to run through subprocess.run()
+   with no handle, so os._exit() at the deferred-close cap left them running
+   as orphans.
 2. On Windows each child sits in its own kill-on-close Job Object, so it
    dies with the GUI process even when the GUI crashes or is killed.
 3. Stopping a child ends its whole tree. Popen.terminate() on the venv
@@ -24,7 +25,6 @@ import pytest
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMessageBox
 
-import security_tab
 import workers
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="Job Objects are Windows-only")
@@ -129,7 +129,7 @@ def _read_pids(path, timeout=20):
     raise AssertionError(f"{path} never appeared -- the child did not start")
 
 
-# ---------------------------------------------------------------- 1. app close ends scan / security check
+# ---------------------------------------------------------------- 1. app close ends a scan
 
 @windows_only
 def test_app_close_ends_a_running_scan_or_check_child_tree_and_reports_no_result(qapp, tree_script, tmp_path, watched):
@@ -154,12 +154,12 @@ def test_app_close_ends_a_running_scan_or_check_child_tree_and_reports_no_result
     assert workers.live_child_processes() == []
 
 
-def test_scan_and_check_workers_report_nothing_for_a_run_ended_at_close(qapp, monkeypatch):
+def test_scan_worker_reports_nothing_for_a_run_ended_at_close(qapp, monkeypatch):
     monkeypatch.setattr(workers, "_run_json_script", lambda args, timeout: None)
     results = []
-    for worker in (workers.SystemScanWorker(), workers.SecurityCheckWorker("C:\\out")):
-        worker.done.connect(results.append)
-        worker.run()  # synchronously
+    worker = workers.SystemScanWorker()
+    worker.done.connect(results.append)
+    worker.run()  # synchronously
     assert results == []
 
 
@@ -252,27 +252,6 @@ def test_no_job_for_a_fake_process_or_off_windows(monkeypatch, caplog):
         assert workers._kernel32() is None
         assert workers._create_kill_on_close_job(os.getpid()) is None
     assert caplog.text == ""
-
-
-# ---------------------------------------------------------------- the pip fix is deliberately left alone
-
-def test_app_close_does_not_end_a_pip_fix(qapp):
-    """security_tab.FixWorker: killing pip mid-install can break venv312
-    (see its docstring), so app close must leave it running."""
-    worker = security_tab.FixWorker(
-        [sys.executable, "-c", "import time; time.sleep(1.5); print('fix done')"])
-    results = []
-    worker.done.connect(lambda code, output: results.append((code, output)))
-    worker.start()
-    try:
-        time.sleep(0.5)
-        workers.terminate_child_processes()
-        assert worker.wait(15000)
-    finally:
-        worker.wait(15000)
-    from PySide6.QtCore import QCoreApplication
-    QCoreApplication.processEvents()
-    assert results and results[0][0] == 0 and "fix done" in results[0][1]
 
 
 # ---------------------------------------------------------------- MainWindow close paths

@@ -1,7 +1,7 @@
 # coding: utf-8
 """Where Scribby finds the user's Hugging Face token -- one source of truth for
-the engine (transcribe_with_speakers.py), security_check.py and the GUI's
-warning banner (gui_pyside/task_tab.py), which run in two different venvs.
+the engine (transcribe_with_speakers.py) and the GUI's warning banner
+(gui_pyside/task_tab.py), which run in two different venvs.
 
 Two sources, in this order (the same precedence huggingface_hub's own
 get_token() uses for them):
@@ -131,8 +131,8 @@ def hf_token_available(environ: Optional[Mapping[str, str]] = None,
 
 
 def get_hf_token_for_request() -> Optional[str]:
-    """The token to SEND with a Hugging Face request (engine downloads,
-    security_check.py's online checks). Same precedence as get_hf_token(),
+    """The token to SEND with a Hugging Face request (engine downloads and
+    integrity checks). Same precedence as get_hf_token(),
     but a token that comes from the file goes through huggingface_hub's own
     get_token() first: a browser-based `hf auth login` stores an OAuth token
     that expires, and get_token() refreshes it (a network call -- fine here,

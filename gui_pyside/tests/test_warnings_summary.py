@@ -1,63 +1,47 @@
 # coding: utf-8
-"""Ported from gui_pyside/logic_check_task.py's "warnings-button
-aggregation" section -- MainWindow._update_warning_summary() combines
-TaskTab's hardware warnings with SecurityTab's security-check findings into
-a single critical/warning count shown on the titlebar warnings button."""
+"""Hardware/setup warnings are shown in TaskTab's inline banner.
+
+Ported from gui_pyside/logic_check_task.py's "warnings-button aggregation"
+section. The aggregated warning-count badge it originally covered (hardware
+warnings plus the security check's findings, on a header button that had
+already been hidden since 2026-09-23) was removed together with the
+security check on 2026-11-22; what remains user-visible is the banner."""
 
 
-def test_no_warnings_shows_default_text(main_window):
-    win = main_window
-    tt = win.task_tab
+def test_no_warnings_hides_the_banner(main_window):
+    tt = main_window.task_tab
     tt._hw_warnings = []
-    win._update_warning_summary()
-    assert sum(tt._last_warn_counts) == 0
-    assert tt.warn_text.text() == "No warnings"
+    tt._render_warning_banner()
+    assert tt.warning_frame.isVisibleTo(tt) is False
 
 
-def test_hardware_warnings_are_counted_by_severity_icon(main_window):
-    win = main_window
-    tt = win.task_tab
-    tt._hw_warnings = []
-    win._update_warning_summary()
-    baseline = sum(tt._last_warn_counts)
-
+def test_hardware_warnings_are_listed_in_the_banner(main_window):
+    tt = main_window.task_tab
     tt._hw_warnings = ["\u26d4 test critical", "\u26a0 test warning"]
-    win._update_warning_summary()
-    with_fake = sum(tt._last_warn_counts)
-
-    assert with_fake == baseline + 2
-    assert tt.warn_text.text() == f"{with_fake} warnings"
+    tt._render_warning_banner()
+    assert tt.warning_frame.isVisibleTo(tt) is True
+    assert tt.warning_label.text() == "\u26d4 test critical\n\u26a0 test warning"
 
     tt._hw_warnings = []
-    win._update_warning_summary()
-    assert sum(tt._last_warn_counts) == baseline
-
-
-def test_security_findings_are_included_in_the_total(main_window):
-    win = main_window
-    win.security_tab.settings["security_result"] = {
-        "findings": [
-            {"severity": "critical", "title": "outdated package X"},
-            {"severity": "warning", "title": "outdated package Y"},
-            {"severity": "warning", "title": "outdated package Z"},
-        ],
-    }
-    win.task_tab._hw_warnings = []
-    win._update_warning_summary()
-    n_critical, n_warning = win.task_tab._last_warn_counts
-    assert n_critical == 1
-    assert n_warning == 2
-
-
-def test_singular_warning_text_for_exactly_one(main_window):
-    win = main_window
-    win.security_tab.settings["security_result"] = {"findings": []}
-    win.task_tab._hw_warnings = ["\u26a0 only one"]
-    win._update_warning_summary()
-    assert win.task_tab.warn_text.text() == "1 warning"
+    tt._render_warning_banner()
+    assert tt.warning_frame.isVisibleTo(tt) is False
 
 
 def test_output_dir_changes_propagate_from_task_tab_to_main_window(main_window):
     win = main_window
     win.task_tab.output_dir_edit.setText(r"C:\somewhere\else")
     assert win._get_output_dir() == r"C:\somewhere\else"
+
+
+def test_missing_hf_token_banner_names_both_ways_to_provide_one(main_window, monkeypatch):
+    """The banner used to send the user to "Settings → General → Security &
+    Updates…"; that dialog is gone, so it names the two ways the README
+    documents instead (and nothing that no longer exists)."""
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    tt = main_window.task_tab
+    tt.speakers_control.set_state("auto", 2)
+    tt._revalidate()
+    (warning,) = [w for w in tt.hw_warnings if "Hugging Face token" in w]
+    assert warning.startswith("⛔")
+    assert "HF_TOKEN" in warning and "hf auth login" in warning
+    assert "Security" not in warning

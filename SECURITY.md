@@ -78,11 +78,9 @@ own machine. It has no server component and no accounts.
 - **What it protects:** the content of your recordings and transcripts. They
   are processed locally and are not sent anywhere. There is no telemetry
   (pyannote.audio's usage metrics are forced off).
-- **Network use:** limited to model downloads and Hugging Face checks, plus the
-  security check and package installs that you start yourself. The GUI also
-  runs the security check automatically when it starts, if the last check is
-  more than 24 hours old; its Offline mode turns all of the check's network
-  requests off.
+- **Network use:** limited to model downloads and Hugging Face checks, plus
+  the package installs that you start yourself (`setup.ps1`). Starting the GUI
+  does not go online.
 - **Untrusted inputs:**
   - *Media files.* Decoded by FFmpeg through PyAV. Only real audio/video
     container formats and local files are allowed, and there is a decoded-length
@@ -92,15 +90,17 @@ own machine. It has no server component and no accounts.
     the Whisper `base` and `large-v2` sizes, which are not pinned yet) and
     checked against the SHA256 that Hugging Face reports. Scribby never loads a
     model from an arbitrary user-supplied repository or path.
-  - *Python dependencies.* Pinned versions. The security check can audit them
-    against public vulnerability databases when online.
+  - *Python dependencies.* Pinned to exact versions in `requirements-engine.txt`
+    and `requirements-gui.txt` (the comments there say why the hardware-sensitive
+    ones are pinned). Scribby no longer ships an in-app dependency or
+    vulnerability check; checking the pinned versions against public
+    vulnerability databases is up to you (or a separate tool).
   - *Text that ends up on a command line* (folder names, file names, glossary
     text) is passed to the engine in a form that cannot be read as an option.
 - **Hugging Face token.** Read from the `HF_TOKEN` environment variable or the
   standard Hugging Face token file. It should have the Read role. It is sent
-  only to Hugging Face: for the gated diarization pipeline (download and
-  integrity check) and, in the security check, to check the token's role and
-  your access to that pipeline. It is not logged, and it is not
+  only to Hugging Face, for the gated diarization pipeline (download and
+  integrity check). It is not logged, and it is not
   sent to the public Whisper and summary-model repositories. It is not stored by
   Scribby itself. Whoever can read your environment or your Hugging Face token
   file can read it, as with any such token.
@@ -120,4 +120,4 @@ own machine. It has no server component and no accounts.
   warning and what is kept on disk.
 - Keep the Python environments created by `setup.ps1` as they are; do not
   upgrade the pinned packages (especially `av`, `torch` and `ctranslate2`)
-  unless you know why. Run the security check from time to time.
+  unless you know why.

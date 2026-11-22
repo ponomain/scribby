@@ -38,7 +38,7 @@ import pytest
 
 GUI_PYSIDE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TRANSLATIONS_DIR = os.path.join(GUI_PYSIDE_DIR, "translations")
-SOURCE_FILES = ["main.py", "settings_tab.py", "security_tab.py", "task_tab.py", "params.py"]
+SOURCE_FILES = ["main.py", "settings_tab.py", "task_tab.py", "params.py"]
 
 # The real lupdate binary this task's own extraction pass used (see
 # the extraction pass) -- PySide6's actual compiled tool,
@@ -273,10 +273,29 @@ def test_ui_language_switch_changes_real_widget_text(main_window):
         _reset_to_english(win)
 
 
+def _set_queue_length(tt, n):
+    """The visible %n-plural label used for these checks: the batch queue's
+    "%n more file(s) queued" (the earlier probe, a hidden warning-count
+    badge, was removed together with the security check on 2026-11-22)."""
+    from task_tab import QueuedFile
+    tt._batch_queue = [QueuedFile(rf"C:\fake\q{i}.wav", {}) for i in range(n)]
+    tt._update_queue_ui()
+
+
+def _assert_ru_queue_plural_forms(tt):
+    """ru one/few/many: 1 / 2 / 5."""
+    _set_queue_length(tt, 1)
+    assert tt.queue_label.text() == "1 файл в очереди"
+    _set_queue_length(tt, 2)
+    assert tt.queue_label.text() == "2 файла в очереди"
+    _set_queue_length(tt, 5)
+    assert tt.queue_label.text() == "5 файлов в очереди"
+
+
 def test_ui_language_switch_translates_plural_text(main_window):
     """The %n-plural mechanism specifically -- switching to Russian must
     select a genuinely different grammatical form depending on count, not
-    just swap "warning(s)" for a Russian word with the English "(s)"
+    just swap "file(s)" for a Russian word with the English "(s)"
     hedge still baked in (the bug this test would have caught, see
     i18n.py's module docstring for why English itself needed a real
     scribby_en.qm for its OWN plural forms to resolve correctly, not only
@@ -285,29 +304,19 @@ def test_ui_language_switch_translates_plural_text(main_window):
     tt = win.task_tab
     st = win.settings_tab
     try:
-        tt._hw_warnings = ["⚠ one"]
-        win._update_warning_summary()
-        assert tt.warn_text.text() == "1 warning"
+        _set_queue_length(tt, 1)
+        assert tt.queue_label.text() == "1 more file queued"
 
-        tt._hw_warnings = ["⚠ a", "⚠ b"]
-        win._update_warning_summary()
-        assert tt.warn_text.text() == "2 warnings"
+        _set_queue_length(tt, 2)
+        assert tt.queue_label.text() == "2 more files queued"
 
         ru_index = st.ui_lang_combo.findData("ru")
         st.ui_lang_combo.setCurrentIndex(ru_index)
 
-        tt._hw_warnings = ["⚠ one"]
-        win._update_warning_summary()
-        assert tt.warn_text.text() == "1 предупреждение"
-
-        tt._hw_warnings = ["⚠ a", "⚠ b"]
-        win._update_warning_summary()
-        assert tt.warn_text.text() == "2 предупреждения"
-
-        tt._hw_warnings = ["⚠ a", "⚠ b", "⚠ c", "⚠ d", "⚠ e"]
-        win._update_warning_summary()
-        assert tt.warn_text.text() == "5 предупреждений"
+        _assert_ru_queue_plural_forms(tt)
     finally:
+        tt._batch_queue = []
+        tt._update_queue_ui()
         _reset_to_english(win)
 
 
@@ -660,7 +669,7 @@ def test_rapid_switching_through_all_nine_locales_does_not_leak_or_crash(qapp):
 def test_switching_through_every_locale_and_back_to_ru_still_resolves_the_correct_plural_form(main_window):
     """State-leak probe: cycle the real Settings-tab combo through every one
     of the 9 supported locales (not just a ru<->en toggle) and land back on
-    "ru" -- the %n-plural warning count must still resolve to ru's genuine
+    "ru" -- the %n-plural queue count must still resolve to ru's genuine
     one/few/many forms, not a stale form left behind by whichever locale
     (e.g. "ar", which has its own distinct plural-category system) was
     installed immediately before it."""
@@ -678,18 +687,10 @@ def test_switching_through_every_locale_and_back_to_ru_still_resolves_the_correc
         ru_index = st.ui_lang_combo.findData("ru")
         st.ui_lang_combo.setCurrentIndex(ru_index)
 
-        tt._hw_warnings = ["⚠ one"]
-        win._update_warning_summary()
-        assert tt.warn_text.text() == "1 предупреждение"
-
-        tt._hw_warnings = ["⚠ a", "⚠ b"]
-        win._update_warning_summary()
-        assert tt.warn_text.text() == "2 предупреждения"
-
-        tt._hw_warnings = ["⚠ a", "⚠ b", "⚠ c", "⚠ d", "⚠ e"]
-        win._update_warning_summary()
-        assert tt.warn_text.text() == "5 предупреждений"
+        _assert_ru_queue_plural_forms(tt)
     finally:
+        tt._batch_queue = []
+        tt._update_queue_ui()
         _reset_to_english(win)
 
 
@@ -848,7 +849,11 @@ def test_every_numerus_message_resolves_for_the_probe_counts(qapp, locale):
     from PySide6.QtCore import QCoreApplication
     ru_path = os.path.join(TRANSLATIONS_DIR, "scribby_ru.ts")
     messages = [(n, s) for n, s, numerus, _tr in _parse_ts(ru_path) if numerus]
-    assert len(messages) >= 15
+    # Exactly the 10 %n messages the catalog has now (15 before 2026-11-22:
+    # the security check's four and the warning badge's "%n warning(s)" left
+    # with it). A floor, so a new plural message never needs this edited --
+    # it only guards against the extraction silently finding fewer.
+    assert len(messages) >= 10
     installed = i18n.install_locale(qapp, locale)
     try:
         for ctx, src in messages:

@@ -1,6 +1,6 @@
 # Scribby .gitignore
 # Public repo = source, tests, translations, icon, summary templates, licence,
-# pinned-package snapshot. Everything below is machine-local, generated,
+# requirements files. Everything below is machine-local, generated,
 # user data, or internal working material that is NOT published.
 
 # --- Python environments and caches --------------------------------------

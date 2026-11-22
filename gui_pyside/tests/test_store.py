@@ -83,12 +83,10 @@ def test_load_settings_nan_and_infinity_literals_do_not_crash(isolated_settings_
     partially-corrupted settings.json carrying one of these for a numeric
     field must not crash, and must not let a NaN/Infinity silently become
     the "real" value of a typed field (e.g. beam_size, a plain int)."""
-    write_raw(isolated_settings_path, '{"beam_size": NaN, "security_last_check": Infinity}')
+    write_raw(isolated_settings_path, '{"beam_size": NaN, "summary_template": -Infinity}')
     merged = store.load_settings()
     assert merged["beam_size"] == store.DEFAULT_SETTINGS["beam_size"]
-    # security_last_check accepts (int, float) -- float("inf") IS a float,
-    # so it passes the type check as-is; not a crash, just worth pinning.
-    assert merged["security_last_check"] == float("inf")
+    assert merged["summary_template"] == store.DEFAULT_SETTINGS["summary_template"]
 
 
 def test_load_settings_huge_string_value_round_trips(isolated_settings_path):
@@ -149,10 +147,35 @@ def test_load_settings_old_schema_missing_new_speaker_mode_fields(isolated_setti
 
 
 def test_load_settings_null_values_for_nullable_fields_pass_through(isolated_settings_path):
-    write_raw(isolated_settings_path, json.dumps({"system": None, "security_result": None}))
+    write_raw(isolated_settings_path, json.dumps({"system": None}))
     merged = store.load_settings()
     assert merged["system"] is None
-    assert merged["security_result"] is None
+
+
+def test_settings_from_before_the_security_check_removal_load_and_resave_without_its_keys(
+        isolated_settings_path):
+    """The in-app security check (removed 2026-11-22) stored three keys.
+    A settings.json written by an older Scribby must still load -- every
+    other value intact -- and the next save must not carry the old keys
+    forward. No migration step: load_settings() drops keys that are not in
+    DEFAULT_SETTINGS, and every writer persists a load_settings() result."""
+    write_raw(isolated_settings_path, json.dumps({
+        "model": "large-v3",
+        "theme": "light",
+        "output_dir": r"C:\kept",
+        "security_last_check": 1234567.0,
+        "security_result": {"findings": [{"severity": "critical", "title": "x"}], "outdated_count": 3},
+        "security_offline": True,
+    }))
+    merged = store.load_settings()
+    assert not any(k.startswith("security_") for k in merged)
+    assert (merged["model"], merged["theme"], merged["output_dir"]) == ("large-v3", "light", r"C:\kept")
+
+    store.save_settings(merged)
+    on_disk = json.loads(open(isolated_settings_path, encoding="utf-8").read())
+    assert not any(k.startswith("security_") for k in on_disk)
+    assert on_disk["model"] == "large-v3"
+    assert store.load_settings() == merged
 
 
 # ---------------------------------------------------------------- load_settings: wrong JSON types
@@ -164,37 +187,22 @@ def test_load_settings_null_values_for_nullable_fields_pass_through(isolated_set
 # type-mismatched value passed straight through the `k in DEFAULT_SETTINGS`
 # filter unchanged and could crash a *consumer* the first time the GUI
 # started up with it: SettingsTab.__init__ calls `self.system.get(...)` via
-# _render_system()/_render_security() assuming "system"/"security_result"
-# are dict-or-None, and does `time.time() - security_last_check` assuming
-# that's number-or-None -- see test_malformed_settings_startup.py for the
-# actual SettingsTab-construction-time crash this caused.
+# _render_system() assuming "system" is dict-or-None -- see
+# test_malformed_settings_startup.py for the construction-time crash class
+# this guards against.
 
 def test_load_settings_non_dict_system_is_reset_to_none(isolated_settings_path):
     write_raw(isolated_settings_path, json.dumps({"system": "not-a-dict"}))
     assert store.load_settings()["system"] is None
 
 
-def test_load_settings_non_dict_security_result_is_reset_to_none(isolated_settings_path):
-    write_raw(isolated_settings_path, json.dumps({"security_result": [1, 2, 3]}))
-    assert store.load_settings()["security_result"] is None
-
-
-def test_load_settings_non_numeric_security_last_check_is_reset_to_none(isolated_settings_path):
-    write_raw(isolated_settings_path, json.dumps({"security_last_check": "yesterday"}))
-    assert store.load_settings()["security_last_check"] is None
-
-
-def test_load_settings_valid_dict_system_and_result_pass_through(isolated_settings_path):
+def test_load_settings_valid_dict_system_passes_through(isolated_settings_path):
     """The coercion must not reject well-typed values -- only mismatches."""
     write_raw(isolated_settings_path, json.dumps({
         "system": {"cuda_available": True, "vram_gb": 8},
-        "security_result": {"findings": []},
-        "security_last_check": 1234567.0,
     }))
     merged = store.load_settings()
     assert merged["system"] == {"cuda_available": True, "vram_gb": 8}
-    assert merged["security_result"] == {"findings": []}
-    assert merged["security_last_check"] == 1234567.0
 
 
 def test_load_settings_wrong_type_string_field_falls_back_to_default(isolated_settings_path):
@@ -217,55 +225,10 @@ def test_load_settings_wrong_type_int_field_falls_back_to_default(isolated_setti
     assert store.load_settings()["beam_size"] == store.DEFAULT_SETTINGS["beam_size"]
 
 
-def test_load_settings_bool_is_not_accepted_as_the_numeric_last_check(isolated_settings_path):
-    """bool is a subclass of int in Python -- must not slip through the
-    (int, float) check for security_last_check."""
-    write_raw(isolated_settings_path, json.dumps({"security_last_check": True}))
-    assert store.load_settings()["security_last_check"] is None
-
-
-# ---------------------------------------------------------------- load_settings: security_result["findings"] shape
-#
-# security_result passes the top-level isinstance(dict) check above, but the
-# "findings" list inside it is *not* described by DEFAULT_SETTINGS at all --
-# it's produced by security_check.py and store.py only sanitizes it enough
-# that iterating "findings" is safe for every consumer (settings_tab.py's
-# _render_security()/FindingCard, task_tab.py's _on_run_clicked()). See
-# test_malformed_settings_startup.py for the actual SettingsTab-construction
-# crash this caused before the fix (KeyError/AttributeError deep inside
-# rendering, not inside store.py itself).
-
-def test_load_settings_findings_wrong_type_becomes_empty_list(isolated_settings_path):
-    write_raw(isolated_settings_path, json.dumps({"security_result": {"findings": "not-a-list"}}))
-    assert store.load_settings()["security_result"] == {"findings": []}
-
-
-def test_load_settings_findings_dict_instead_of_list_becomes_empty_list(isolated_settings_path):
-    write_raw(isolated_settings_path, json.dumps({"security_result": {"findings": {"a": 1}}}))
-    assert store.load_settings()["security_result"] == {"findings": []}
-
-
-def test_load_settings_findings_drops_non_dict_entries(isolated_settings_path):
-    write_raw(isolated_settings_path, json.dumps({
-        "security_result": {"findings": [
-            {"severity": "critical", "title": "real one"}, "garbage", 42, None, [1, 2],
-        ]},
-    }))
-    assert store.load_settings()["security_result"]["findings"] == [
-        {"severity": "critical", "title": "real one"}]
-
-
-def test_load_settings_findings_well_formed_list_passes_through_unchanged(isolated_settings_path):
-    findings = [{"severity": "warning", "title": "ok"}, {"severity": "critical", "title": "also ok"}]
-    write_raw(isolated_settings_path, json.dumps({"security_result": {"findings": findings}}))
-    assert store.load_settings()["security_result"]["findings"] == findings
-
-
-def test_load_settings_security_result_without_findings_key_untouched(isolated_settings_path):
-    """No "findings" key at all (e.g. an error result: {"error": "..."}) --
-    the sanitizer must leave it alone rather than inventing one."""
-    write_raw(isolated_settings_path, json.dumps({"security_result": {"error": "scan failed"}}))
-    assert store.load_settings()["security_result"] == {"error": "scan failed"}
+def test_load_settings_bool_is_not_accepted_for_a_nullable_field(isolated_settings_path):
+    """A bare true/false for "system" (dict-or-None) is reset to None."""
+    write_raw(isolated_settings_path, json.dumps({"system": True}))
+    assert store.load_settings()["system"] is None
 
 
 # ---------------------------------------------------------------- save_settings

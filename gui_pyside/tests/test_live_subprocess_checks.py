@@ -1,15 +1,14 @@
 # coding: utf-8
 """Ported from gui_pyside/logic_check.py -- the one part of the old ad-hoc
-scripts that does real, live subprocess calls (system_scan.py and
-security_check.py, both run under venv312's python via
-gui_pyside/workers.py) with timeouts up to 240s. Because it is
+scripts that does real, live subprocess calls (system_scan.py, run under
+venv312's python via gui_pyside/workers.py) with timeouts up to 180s. Because it is
 slow, this stays out of
 the fast default run: marked @pytest.mark.slow, excluded by pytest.ini's
 `addopts = -m "not slow"`.
 
 This is closer to a documented manual/integration case than a unit test --
 it depends on venv312 existing and being importable (CUDA/torch stack), and
-on system_scan.py/security_check.py actually working on the machine running
+on system_scan.py actually working on the machine running
 it. Run explicitly with:
 
     cd gui_pyside
@@ -55,30 +54,5 @@ def test_system_scan_real_round_trip(qapp, isolated_real_store):
         pump(qapp, 0.5)
     assert not tab._workers, "system scan worker did not finish within 60s"
     assert tab.system is not None
-
-    tab.deleteLater()
-
-
-@pytest.mark.slow
-def test_security_check_real_round_trip(qapp, isolated_real_store):
-    """"Security & updates" was split out of SettingsTab into its own
-    SecurityTab (see security_tab.py's docstring) -- this is the same
-    real-subprocess round trip test_system_scan_real_round_trip above
-    exercises for SettingsTab's system scan, ported to SecurityTab's
-    security check."""
-    from security_tab import SecurityTab
-
-    tab = SecurityTab(lambda: None, dark=True)
-
-    # Fresh tmp settings.json -> no security_last_check yet -> constructor
-    # already kicked off a real SecurityCheckWorker. Wait for it.
-    deadline = time.time() + 120
-    while tab._workers and time.time() < deadline:
-        pump(qapp, 0.5)
-    assert not tab._workers, "security check worker did not finish within 120s"
-
-    result = tab.settings.get("security_result")
-    assert result is not None
-    assert "findings" in result
 
     tab.deleteLater()

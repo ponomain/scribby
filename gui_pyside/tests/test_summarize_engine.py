@@ -11,7 +11,7 @@ mocks the actual network/GPU calls (huggingface_hub.hf_hub_download/
 scan_cache_dir, llama_cpp.Llama) rather than hitting them for real -- a
 `@pytest.mark.slow`-real-model test is deliberately NOT added here: this
 project's `slow` marker (see gui_pyside/pytest.ini) is reserved for the
-existing system_scan.py/security_check.py subprocess round trip, and a real
+existing system_scan.py subprocess round trip, and a real
 multi-GB GGUF download/load has no fast, deterministic place to run in this
 suite. If one is wanted later it belongs behind its own marker, not this
 one.

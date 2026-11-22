@@ -6,8 +6,8 @@ The engine marks a transcript without speaker labels with
 ``"speaker": ""`` on every `_result.json` entry (diarization skipped via
 Exact = 1, or fewer than two speakers found). Everything that renders or
 consumes that JSON must then show no label at all -- not "Unknown", not a
-"?" badge -- and the speaker-only actions (Rename speakers, the HF_TOKEN /
-gated-model run gate) must step aside. See tests/test_single_speaker.py in
+"?" badge -- and the speaker-only actions (Rename speakers, the HF_TOKEN
+run gate) must step aside. See tests/test_single_speaker.py in
 the root suite for the engine half.
 """
 import json
@@ -37,13 +37,6 @@ TWO_SPEAKERS = [
     {"start": 0.0, "end": 1.0, "speaker": "Speaker 1", "text": "Hello there.", "words": []},
     {"start": 1.0, "end": 2.5, "speaker": "Speaker 2", "text": "Second line.", "words": []},
 ]
-GATED_FINDING = {
-    "id": "gated:pyannote/speaker-diarization-community-1",
-    "severity": "critical",
-    "title": "No access to the model pyannote/speaker-diarization-community-1",
-}
-
-
 # ---------------------------------------------------------------- transcript_export
 
 def test_txt_srt_vtt_have_no_prefix_for_unlabelled_entries(tmp_path):
@@ -196,11 +189,11 @@ def test_missing_hf_token_warning_is_dropped_for_exact_one(main_window, monkeypa
 
 
 def _prepare_run(tt, tmp_path, monkeypatch):
+    monkeypatch.delenv("HF_TOKEN", raising=False)  # no token anywhere (conftest hides the file)
     audio = tmp_path / "solo.wav"
     audio.write_bytes(b"")
     tt.audio_path = str(audio)
     tt.output_dir_edit.setText(str(tmp_path / "out"))
-    tt.security_tab.settings["security_result"] = {"findings": [dict(GATED_FINDING)]}
     started = []
     monkeypatch.setattr(TaskTab, "_start_transcription_worker", lambda self: started.append(True))
     asked = []
@@ -213,23 +206,27 @@ def _prepare_run(tt, tmp_path, monkeypatch):
     return started, asked
 
 
-def test_gated_model_finding_does_not_block_an_exact_one_run(main_window, tmp_path, monkeypatch):
+def test_missing_token_does_not_block_an_exact_one_run(main_window, tmp_path, monkeypatch):
     tt = main_window.task_tab
     started, asked = _prepare_run(tt, tmp_path, monkeypatch)
     tt.speakers_control.set_state("exact", 1)
-    tt._hw_warnings = []
+    tt._revalidate()
+    assert _hf_warnings(tt) == []
     tt._on_run_clicked()
     assert asked == []
     assert started == [True]
 
 
-def test_gated_model_finding_still_blocks_a_diarized_run(main_window, tmp_path, monkeypatch):
+def test_missing_token_still_asks_before_a_diarized_run(main_window, tmp_path, monkeypatch):
+    """The "Run anyway?" gate quotes every critical (⛔) banner warning;
+    declining it starts nothing."""
     tt = main_window.task_tab
     started, asked = _prepare_run(tt, tmp_path, monkeypatch)
     tt.speakers_control.set_state("exact", 2)
-    tt._hw_warnings = []
+    tt._revalidate()
+    (warning,) = _hf_warnings(tt)
     tt._on_run_clicked()
-    assert len(asked) == 1 and GATED_FINDING["title"] in asked[0]
+    assert len(asked) == 1 and warning in asked[0]
     assert started == []
 
 

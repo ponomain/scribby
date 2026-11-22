@@ -54,7 +54,6 @@ def long_language(qapp):
         qapp.installTranslator(translator)
         installed.append(translator)
         win.settings_tab.retranslate_ui()
-        win.security_tab.retranslate_ui()
         win.task_tab.retranslate_ui()
         qapp.processEvents()
         qapp.processEvents()

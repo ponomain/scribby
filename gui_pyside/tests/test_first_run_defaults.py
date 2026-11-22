@@ -58,16 +58,13 @@ def _write(path, data):
 
 
 def _new_install(path, **extra):
-    """What a brand-new settings.json holds once the first system scan and
-    security check have run: none of the recognition keys yet. (No file at
+    """What a brand-new settings.json holds once the first system scan has
+    run: none of the recognition keys yet. (No file at
     all would start a real system-scan subprocess; the language/preset
     defaults come from DEFAULT_SETTINGS either way.)"""
     from conftest import FAKE_SYSTEM
-    import time
 
-    _write(path, {"first_run_done": True, "system": dict(FAKE_SYSTEM),
-                  "security_last_check": time.time(),
-                  "security_result": {"findings": [], "outdated_count": 0}, **extra})
+    _write(path, {"first_run_done": True, "system": dict(FAKE_SYSTEM), **extra})
 
 
 def _on_disk(path):

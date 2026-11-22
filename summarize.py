@@ -9,13 +9,13 @@ QThread around it.
 Why llama.cpp / GGUF instead of another torch-based LLM stack: this
 project's engine venv (venv312) already carries a large, deliberately
 version-pinned torch/ctranslate2/pyannote stack (see
-pinned-packages.lock.json) built for
+requirements-engine.txt) built for
 faster-whisper + pyannote's specific CUDA requirements. Adding a second,
 independent torch-based LLM runtime would either fight that pin (a second
 torch build in the same venv) or duplicate the whole CUDA/cuDNN dance in a
 new venv. llama.cpp is a separate, self-contained CUDA backend (its own
 GGML/CUDA build, no torch dependency at all) -- it install alongside
-PySide6 in venv_gui (see pinned-packages.lock.json) without touching
+PySide6 in venv_gui (see requirements-gui.txt) without touching
 venv312's pin, and it's a standard, well-supported local-LLM path.
 
 Why in-process in venv_gui, not a subprocess like transcribe_with_speakers.py:

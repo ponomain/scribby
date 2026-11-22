@@ -254,8 +254,7 @@ class LinkButton(QPushButton):
 
 class SectionHeader(QWidget):
     """11px/600 uppercase section title, optional trailing extra text and a
-    link button -- design spec: "Recognition" / "System … Rescan" /
-    "Security & updates … checked N h ago … Check now"."""
+    link button -- design spec: "Recognition" / "System … Rescan"."""
 
     def __init__(self, text, tok, link_text=None, on_link=None, parent=None):
         super().__init__(parent)
@@ -272,15 +271,13 @@ class SectionHeader(QWidget):
         layout.addStretch(1)
 
         self.extra = QLabel("")
-        # Word-wrap -- an unwrapped extra label (e.g. SecurityTab's "checked
-        # N hour(s) ago"/"Checking dependencies and environment… (may take a
-        # minute)" status text) sized to its full single-line width, which
-        # was this header row's dominant contributor to SecurityTab's
-        # minimumSizeHint(), forcing it wider than SECURITY_DIALOG_WIDTH's
-        # 560px floor (test_dialog_resize.py's former xfail finding, fixed
-        # 2026-09-16). At the dialog's normal width this text still renders
-        # on one line; wrapping only kicks in once the row is squeezed
-        # narrower than the text needs.
+        # Word-wrap -- an unwrapped extra label sizes to its full single-line
+        # width and can then pin the dialog's minimumSizeHint() wider than
+        # its floor (test_dialog_resize.py's former xfail finding, fixed
+        # 2026-09-16). Wrapping only kicks in once the row is squeezed
+        # narrower than the text needs. No current header sets extra text
+        # (its only user, the removed security check's status line, is
+        # gone); the label is kept so the row layout stays unchanged.
         self.extra.setWordWrap(True)
         layout.addWidget(self.extra)
 
@@ -292,10 +289,6 @@ class SectionHeader(QWidget):
             layout.addWidget(self.link)
 
         self.apply_theme(tok)
-
-    def set_extra(self, text, tok):
-        self.extra.setText(text)
-        self.extra.setStyleSheet(f"font-size: 11.5px; color: {tok['fg5']}; border: none; background: transparent;")
 
     def apply_theme(self, tok):
         self.title.setStyleSheet(f"color: {tok['fg4']}; letter-spacing: 1px; border: none; background: transparent;")

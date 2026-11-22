@@ -30,10 +30,18 @@
 #
 # No hashes are recorded; versions are exact pins (hash-pinning is a possible
 # later hardening).
+#
+# 2026-11-22: the pip-audit chain (pip_audit and the 13 packages only it
+# needed: CacheControl, msgpack, cyclonedx-python-lib, license-expression,
+# boolean.py, packageurl-python, py-serializable, defusedxml, pip-api,
+# pip-requirements-parser, platformdirs, tomli, tomli_w) was removed together
+# with the in-app security check that ran it. Each one was confirmed with
+# `pip show` to have no other dependent in the verified environment. The
+# remaining pins are unchanged.
 
 # --------------------------------------------------------------------------
 # 1. PyTorch (CUDA 13.0 build) -- installed in step 2 above, NOT from PyPI
-# Hardware-pinned (FRAGILE_PACKAGES in security_check.py): a CUDA 13 build is
+# Hardware-pinned -- do not bump casually: a CUDA 13 build is
 # needed for the Blackwell/RTX 50-series (sm_120) GPU kernels; the +cu130 local
 # version exists only on the PyTorch index, so these two lines cannot be
 # satisfied from PyPI -- running step 3 without step 2 fails loudly instead of
@@ -45,18 +53,20 @@ torch==2.13.0+cu130
 torchaudio==2.11.0+cu130
 
 # --------------------------------------------------------------------------
-# 2. Other hardware/ABI-pinned packages (FRAGILE_PACKAGES) -- do not bump casually
+# 2. Other hardware/ABI-pinned packages -- do not bump casually
 # ctranslate2 (faster-whisper's engine) has no CUDA 13 support, so the CUDA 12
 # runtime libraries below are installed beside torch's CUDA 13 ones; the
 # split (and the temporary DLL/PATH handling around faster-whisper's calls)
 # is implemented in transcribe_with_speakers.py; do not 'simplify' it.
 # nvidia-cuda-nvrtc-cu12 is a dependency of nvidia-cublas-cu12.
-# av: pinned for a different reason -- the wheel bundles FFmpeg (8.1.2 here),
-# which opens every untrusted audio/video file; the FFmpeg build changes with
-# the wheel. Upgrade deliberately, once PyAV ships a wheel with a patched
-# FFmpeg (PIN_REASONS in security_check.py).
+# av: pinned for a different reason, not GPU/CUDA -- its wheel bundles a
+# specific FFmpeg build (8.1.2 here), which changes with the wheel (FFmpeg
+# decodes every audio/video file you transcribe, including untrusted ones), so
+# a plain `pip install -U av` silently swaps that decoder library. 18.1.0's
+# FFmpeg has open NVD CVEs and no patched PyAV wheel exists yet: upgrade it
+# deliberately once a wheel with a patched FFmpeg exists, never by accident.
 # lightning: 2.6.2 and 2.6.3 were compromised on PyPI (April 2026); 2.6.6 is
-# the user's deliberate upgrade (pinned-packages.lock.json).
+# the user's deliberate upgrade from those.
 # pyannote-audio: 4.x API (community-1 pipeline, token= instead of use_auth_token=).
 # --------------------------------------------------------------------------
 av==18.1.0
@@ -73,7 +83,7 @@ pyannote-audio==4.0.7
 # 3. Direct dependencies of the project's own code
 # faster-whisper: speech recognition. huggingface_hub: model downloads and
 # token handling (hf_token.py). psutil: process/RAM checks. packaging, numpy:
-# used directly. pip_audit: run by security_check.py (osv.dev scan).
+# used directly.
 # torchcodec is required by pyannote-audio but unusable on Windows; the engine
 # bypasses it by decoding with PyAV. It is the plain PyPI
 # build (0.16.0), not the +cu130 one from the PyTorch index -- keep it that
@@ -84,13 +94,11 @@ huggingface_hub==1.30.0
 psutil==7.2.2
 packaging==26.3
 numpy==2.5.3
-pip_audit==2.10.1
 torchcodec==0.16.0
 
 # --------------------------------------------------------------------------
 # 4. Transitive dependencies (exact versions from the verified environment)
-# Alphabetical. Includes the pip-audit chain (CacheControl, cyclonedx-python-lib,
-# pip-api, ...) and the pyannote chain (lightning, optuna, scikit-learn, ...).
+# Alphabetical. Mostly the pyannote chain (lightning, optuna, scikit-learn, ...).
 # --------------------------------------------------------------------------
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.3
@@ -99,8 +107,6 @@ alembic==1.19.2
 anyio==4.15.1
 asteroid-filterbanks==0.4.0
 attrs==26.1.0
-boolean.py==5.0
-CacheControl==0.14.4
 certifi==2026.10.18
 cffi==2.1.1
 charset-normalizer==3.5.1
@@ -110,8 +116,6 @@ colorama==0.4.6
 colorlog==6.12.0
 contourpy==1.3.3
 cycler==0.12.1
-cyclonedx-python-lib==11.12.0
-defusedxml==0.7.1
 einops==0.8.2
 filelock==3.32.5
 flatbuffers==25.12.19
@@ -130,7 +134,6 @@ Jinja2==3.1.6
 joblib==1.6.0
 julius==0.2.8
 kiwisolver==1.5.1
-license-expression==30.4.4
 lightning-utilities==0.15.3
 Mako==1.4.2
 markdown-it-py==4.2.0
@@ -138,7 +141,6 @@ MarkupSafe==3.0.3
 matplotlib==3.11.1
 mdurl==0.1.2
 mpmath==1.3.0
-msgpack==1.2.3
 multidict==6.9.1
 narwhals==2.25.0
 networkx==3.6.1
@@ -152,16 +154,11 @@ opentelemetry-proto==1.44.0
 opentelemetry-sdk==1.44.0
 opentelemetry-semantic-conventions==0.65b0
 optuna==5.0.0
-packageurl-python==0.17.6
 pandas==3.0.5
 pillow==12.3.0
-pip-api==0.0.34
-pip-requirements-parser==32.0.1
-platformdirs==4.11.7
 primePy==1.3
 propcache==0.5.2
 protobuf==7.36.1
-py-serializable==2.1.0
 pyannote-core==6.0.1
 pyannote-database==6.1.1
 pyannote-metrics==4.1
@@ -186,8 +183,6 @@ SQLAlchemy==2.0.52
 sympy==1.14.0
 threadpoolctl==3.6.0
 tokenizers==0.23.2
-tomli==2.4.1
-tomli_w==1.2.0
 torch-audiomentations==0.12.0
 torch_pitch_shift==1.2.5
 torchmetrics==1.9.0

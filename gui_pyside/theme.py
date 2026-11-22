@@ -43,7 +43,6 @@ DARK = dict(
     fg="#f3f3f3", fg2="#a4a4ac", fg3="#c8c8d0", fg4="#9a9aa4", fg5="#7c7c85", dis="#6c6c75",
     acc="#4cc2ff", accHi="#85d5ff",
     warnIcon="#ffb900", warnBg="#2a2213", warnLine="#4d3d16", warnFg="#b9b2a0",
-    warnBtn="#3a3020", warnBtnLine="#574524",
     s1=S1_FG_DARK, s2=S2_FG_DARK, sn=SN_FG_DARK,
 )
 
@@ -54,7 +53,6 @@ LIGHT = dict(
     fg="#1b1b1b", fg2="#5f6368", fg3="#3a3a3e", fg4="#6b6b70", fg5="#8a8a8f", dis="#96969c",
     acc="#0067c0", accHi="#0058c8",
     warnIcon="#8a5f00", warnBg="#fff8e6", warnLine="#f0d896", warnFg="#7a6a3f",
-    warnBtn="#f7eed6", warnBtnLine="#e4d1a4",
     s1=S1_FG_LIGHT, s2=S2_FG_LIGHT, sn=SN_FG_LIGHT,
 )
 

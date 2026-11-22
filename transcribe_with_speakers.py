@@ -1098,7 +1098,7 @@ def warn_if_wav_duration_mismatch(audio_path, actual_seconds):
 
 # Pins the diarization pipeline to a specific, previously-verified Hugging
 # Face commit revision instead of implicitly resolving "main" on every run.
-# Rationale (security_check.py / local-ai-app-security-auditor, 2026-08-27
+# Rationale (local-ai-app-security-auditor, 2026-08-27
 # audit): without a pinned revision, a future compromise of the upstream
 # pyannote/speaker-diarization-community-1 repo (a real supply-chain vector --
 # HF model repos are writable by their maintainers and have been compromised

@@ -134,8 +134,8 @@ def _pump(seconds):
 
 class BlockingThread(QThread):
     """A real QThread whose run() can't be interrupted by stop() -- stands in
-    for an in-flight llama.cpp call (SummarizeWorker), a system scan or a
-    security check (subprocess.run, no handle to kill)."""
+    for an in-flight llama.cpp call (SummarizeWorker) or a system scan
+    (subprocess.run, no handle to kill)."""
 
     def __init__(self):
         super().__init__()
@@ -191,14 +191,14 @@ def test_close_during_an_uninterruptible_summary_hides_and_quits_once_it_finishe
         win.task_tab._summarize_worker = None
 
 
-def test_close_during_a_system_scan_or_security_check_also_waits(main_window):
+def test_close_during_system_scans_also_waits_for_every_one(main_window):
     win = main_window
     quits = []
     win._quit_application = lambda: quits.append(1)
     scan = _start_blocking()
-    check = _start_blocking()
+    check = _start_blocking()  # a second scan thread (e.g. a Rescan still returning)
     win.settings_tab._workers.append(scan)
-    win.security_tab._workers.append(check)
+    win.settings_tab._workers.append(check)
     try:
         event = QCloseEvent()
         win.closeEvent(event)
@@ -217,7 +217,6 @@ def test_close_during_a_system_scan_or_security_check_also_waits(main_window):
             t.release.set()
             t.wait(5000)
         win.settings_tab._workers.clear()
-        win.security_tab._workers.clear()
 
 
 def test_a_thread_that_never_finishes_gets_a_bounded_exit(main_window):

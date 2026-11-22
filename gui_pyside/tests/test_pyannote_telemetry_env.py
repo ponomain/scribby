@@ -41,6 +41,6 @@ def test_live_transcribe_worker_spawn_env_disables_pyannote_telemetry(qapp, capt
 
 
 def test_json_script_spawn_env_disables_pyannote_telemetry(captured_env):
-    result = workers._run_json_script(["security_check"], timeout=1)
+    result = workers._run_json_script(["system_scan"], timeout=1)
     assert "error" in result
     assert captured_env["PYANNOTE_METRICS_ENABLED"] == "0"

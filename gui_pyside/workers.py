@@ -1,9 +1,9 @@
 # coding: utf-8
 """
-Subprocess workers for system_scan.py / security_check.py.
+Subprocess workers for system_scan.py and the transcription engine.
 
 Same invocation contract as the retired CustomTkinter GUI's
-_run_scan / _run_security_check: run the script under venv312's python (the
+_run_scan: run the script under venv312's python (the
 CUDA/torch environment — kept separate from whatever venv runs the GUI
 itself), parse the last stdout line as JSON. Ported from a threading.Thread +
 queue + root.after() poll loop to a QThread that emits a Qt signal on
@@ -41,7 +41,6 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GUI_DIR = os.path.dirname(os.path.abspath(__file__))
 PYTHON_EXE = os.path.join(BASE_DIR, "venv312", "Scripts", "python.exe")
 SCAN_SCRIPT = os.path.join(BASE_DIR, "system_scan.py")
-SECURITY_SCRIPT = os.path.join(BASE_DIR, "security_check.py")
 SCRIPT_PATH = os.path.join(BASE_DIR, "transcribe_with_speakers.py")
 PII_REDACTION_SCRIPT = os.path.join(GUI_DIR, "pii_redaction.py")
 
@@ -86,7 +85,7 @@ if BASE_DIR not in sys.path:
 #
 # 1. Registers it, so MainWindow can end all of them when the app closes
 #    (terminate_child_processes(), from closeEvent() and _force_exit()).
-#    Before this, scan/security-check children ran through subprocess.run()
+#    Before this, system-scan children ran through subprocess.run()
 #    with no handle kept, and os._exit() at the deferred-close cap left them
 #    running as orphans.
 # 2. On Windows, puts it in its own Job Object with
@@ -113,9 +112,6 @@ if BASE_DIR not in sys.path:
 #    ends the interpreter with the stub). Fail-open throughout: if any job
 #    call fails, the failure is logged and the child runs untied, exactly
 #    as before this change.
-#
-# security_tab.FixWorker (a user-confirmed `pip install`) deliberately does
-# NOT use this: see its docstring.
 
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9  # JOBOBJECTINFOCLASS value
@@ -292,7 +288,7 @@ def terminate_child_processes(timeout=2.0):
 
     The owning workers notice their child is gone and wind down by
     themselves; _run_json_script() returns None for a child ended here, so
-    an interrupted scan/security check is never reported or saved."""
+    an interrupted system scan is never reported or saved."""
     processes = live_child_processes()
     for process in processes:
         _stop_child(process)
@@ -353,7 +349,7 @@ def _run_json_script(args, timeout):
 
 def build_live_session_args(language, device, compute_type):
     """Engine launch command for --live-session mode -- no positional
-    audio path (unlike build_security_check_args/TaskTab._build_args()),
+    audio path (unlike TaskTab._build_args()),
     no --output-dir/--speakers/--prompt -- the final, speaker-labeled
     transcript of a live session is built by a COMPLETELY SEPARATE,
     ordinary TranscribeWorker after Stop (the Live design's "Variant A")."""
@@ -375,40 +371,10 @@ class SystemScanWorker(QThread):
             self.done.emit(result)
 
 
-def build_security_check_args(output_dir, offline=False):
-    """Command line for security_check.py. `--offline` (security_check.py's own
-    flag: no outbound request of any kind, every network check reported as
-    skipped) is added only when the Security tab's offline switch is on.
-
-    `output_dir` is the raw "Save to" text (free text, also editable in
-    settings.json), so it goes after `--`: argparse then never reads it as an
-    option. Without the separator, Save-to = `--update-pinned-baseline`
-    rewrote pinned-packages.lock.json and `--offline`/`-h`/`-x` changed or
-    broke the run (argv-injection hardening, 2026-11-10). Pinned by
-    tests/test_argv_injection.py."""
-    return [PYTHON_EXE, SECURITY_SCRIPT, *(["--offline"] if offline else []), "--", output_dir]
-
-
-class SecurityCheckWorker(QThread):
-    done = Signal(dict)
-
-    def __init__(self, output_dir, offline=False, parent=None):
-        super().__init__(parent)
-        self.output_dir = output_dir
-        # The mode this run was started in -- SecurityTab compares it with the
-        # switch's current state to drop a result the user has since made stale.
-        self.offline = bool(offline)
-
-    def run(self):
-        result = _run_json_script(build_security_check_args(self.output_dir, self.offline), timeout=240)
-        if result is not None:  # None: ended because the app is closing
-            self.done.emit(result)
-
-
 class TranscribeWorker(QThread):
     """Runs the transcription engine (transcribe_with_speakers.py) and streams
-    its stdout line-by-line as it arrives, unlike SystemScanWorker /
-    SecurityCheckWorker above, which wait for the whole output (communicate())
+    its stdout line-by-line as it arrives, unlike SystemScanWorker
+    above, which waits for the whole output (communicate())
     and only surface a single result once the process has already finished.
     The engine prints `[PROGRESS] stage|percent` lines plus plain log lines
     *while running*, and the Task tab needs to react to each one live

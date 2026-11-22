@@ -51,15 +51,9 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
 - Nine UI languages: English, Russian, Simplified Chinese, Hindi, Spanish,
   French, Arabic (right-to-left), Brazilian Portuguese and German. The
   translations are machine-written and not reviewed by native speakers.
-- Security check (Settings, "Security and Updates"): dependency audit via
-  `pip-audit` and osv.dev, outdated and known-compromised package checks,
-  Hugging Face token and gated-access checks, engine self-tests, disk space
-  and FFmpeg CVE candidates. The GUI runs it automatically at start when the
-  last check is more than 24 hours old. An Offline mode turns off every
-  network request of the check.
 - Hugging Face token from the `HF_TOKEN` environment variable or the token
   file written by `hf auth login`. The setup advice (README, engine error
-  message, security-check hints) does not ask you to type the token into a
+  message, GUI warning) does not ask you to type the token into a
   command line (`setx`, `$env:HF_TOKEN = ...`): use `hf auth login` at its
   prompt, or the Windows environment-variable dialog.
 - Automated tests that keep the public docs accurate (network-use, pinning and
@@ -81,8 +75,8 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
 - pyannote.audio usage telemetry, which is on by default upstream, is forced
   off in the engine and in every process the GUI starts.
 - The Hugging Face token is validated, never logged, and sent only to Hugging
-  Face: for the gated pipeline and, in the security check, to the `whoami` and
-  gated-access endpoints. Public model repositories are fetched without it.
+  Face, for the gated pipeline. Public model repositories are fetched without
+  it.
 - Text that comes from the user (folders, file names, glossary text) is passed
   to child processes in a form that cannot be taken for an option.
 - Deletion of Live recordings and temporary files is limited to exact,
@@ -90,14 +84,30 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   symbolic links and junctions are never followed or removed.
 - `certifi` is pinned to 2026.10.18 (fixes PYSEC-2026-4320, the emSign root
   certificates).
-- `urllib3` 2.8.0, `Mako` 1.4.2, `msgpack` 1.2.3, `multidict` 6.9.1,
+- `urllib3` 2.8.0, `Mako` 1.4.2, `multidict` 6.9.1,
   `setuptools` 84.1.0 (engine environment) and `pypdf` 6.21.4 (GUI
   environment) are pinned to releases that fix published advisories. Larger or
   riskier updates (`pillow` 13, `filelock` 4, `aiohttp`, `opentelemetry-*`) were
   not made; the advisories for them concern code Scribby does not use.
 - Packages that are sensitive to the GPU/CUDA setup, and `av` (because its
-  bundled FFmpeg changes with the wheel), are pinned; drift is reported by the
-  security check.
+  bundled FFmpeg changes with the wheel), are pinned to exact versions in the
+  requirements files, which say why.
+
+### Removed
+
+- The in-app security check ("Security & Updates" in Settings, General) was
+  removed before this release; it is planned as a separate program. Gone with
+  it: the dependency audit (`pip-audit` via osv.dev), the outdated-package,
+  pinned-version-drift and FFmpeg CVE checks, the Hugging Face token-role and
+  gated-access checks, its Offline mode and `SCRIBBY_OFFLINE`, the "fix"
+  buttons that ran `pip`, the automatic check at GUI start, and the
+  pre-run environment checks it fed into the "Run anyway?" prompt.
+  `security_check.py`, `pinned-packages.lock.json` and the `pip-audit`
+  dependency chain in `requirements-engine.txt` are deleted. Starting the GUI
+  no longer goes online. Settings saved by a development build keep loading;
+  the old `security_*` keys are dropped on the next save. The Live-mode
+  consent text changed accordingly (the network sentence), so it is shown
+  once more.
 
 ### Known issues
 

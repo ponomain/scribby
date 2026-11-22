@@ -2,7 +2,7 @@
 
 G1: `.gitignore` once contained `hf_token*` to keep the secret token FILE out
 of the repo. The glob also matched the SOURCE module `hf_token.py`, which the
-engine, `security_check.py`, the GUI and the tests import, so a published
+engine, the GUI and the tests import, so a published
 checkout would have failed at import time. Nothing guarded against its return.
 
 What this file pins (all against the REAL `.gitignore`, without needing a git
@@ -300,10 +300,10 @@ def test_discovery_finds_the_known_core_modules():
     nothing, the checks below would pass vacuously."""
     imports = first_party_imports()
     assert "hf_token.py" in imports
-    assert {"transcribe_with_speakers.py", "security_check.py"} <= set(imports["hf_token.py"])
+    assert "transcribe_with_speakers.py" in imports["hf_token.py"]
     assert any(i.startswith("gui_pyside/") for i in imports["hf_token.py"])
     assert any(i.startswith("tests/") for i in imports["hf_token.py"])
-    for expected in ("security_check.py", "transcribe_with_speakers.py",
+    for expected in ("summarize.py", "transcribe_with_speakers.py",
                      "gui_pyside/store.py", "gui_pyside/workers.py",
                      "tests/fixtures/audio.py"):
         assert expected in imports, f"{expected} not discovered as imported"
@@ -334,7 +334,7 @@ MUST_BE_PUBLIC = [
     "README.md", "LICENSE", "NOTICE.md", "SECURITY.md", "CHANGELOG.md",
     "I18N-GLOSSARY.md",
     "setup.ps1", "requirements-engine.txt", "requirements-gui.txt",
-    "scribby_version.py", "pinned-packages.lock.json",
+    "scribby_version.py",
     "pytest.ini", "gui_pyside/pytest.ini",
     "run_transcribe.ps1",
     "hf_token.py",  # the G1 victim, named explicitly
@@ -508,7 +508,7 @@ def test_mutation_g1_rule_is_also_caught_by_public_list(check_ignore, workdir):
 @pytest.mark.parametrize("bad_rule, victim", [
     ("hf_token*", "hf_token.py"),
     ("*token*", "hf_token.py"),
-    ("*.py", "security_check.py"),
+    ("*.py", "transcribe_with_speakers.py"),
     ("gui_pyside/", "gui_pyside/store.py"),
     ("tests/", "tests/conftest.py"),
     ("*_version.py", "scribby_version.py"),
@@ -516,7 +516,6 @@ def test_mutation_g1_rule_is_also_caught_by_public_list(check_ignore, workdir):
     ("*.ts", "gui_pyside/translations/scribby_ru.ts"),
     ("*.qm", "gui_pyside/translations/scribby_ru.qm"),
     ("*.ini", "pytest.ini"),
-    ("*.json", "pinned-packages.lock.json"),
     ("assets/", "assets/icon/scribby.ico"),
     (".gitignore", ".gitignore"),
     ("requirements*.txt", "requirements-gui.txt"),

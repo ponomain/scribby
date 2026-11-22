@@ -19,11 +19,6 @@ already matches this app's own design tokens in both themes, where a
 native QTabWidget tab bar would look like a foreign OS-chrome element
 dropped into an otherwise fully custom-painted UI.
 
-"Security & updates" used to live in this module too, but doesn't
-conceptually belong under Settings -- it's now its own module
-(security_tab.py) with its own modal dialog, parallel to this one (see
-main.py's module docstring for the current three-surface structure).
-
 Recognition/System subprocess wiring (system_scan.py via workers.py,
 settings.json via store.py) is unchanged from the previous tab-based build
 -- only the layout, colors, English strings, and the new Appearance
@@ -516,7 +511,6 @@ class SettingsTab(QWidget):
     paramsChanged = Signal()
     themeToggled = Signal(bool)  # emits the new `dark` value
     uiLanguageChanged = Signal(str)  # emits the new locale code (UI localization)
-    securityRequested = Signal()  # "Security & Updates…" clicked -- MainWindow opens its dialog
 
     def __init__(self, get_output_dir, dark=True, parent=None):
         super().__init__(parent)
@@ -1223,20 +1217,6 @@ class SettingsTab(QWidget):
         sys_col.addWidget(self.system_card)
         gen_page_lay.addLayout(sys_col)
 
-        # ---- Security & Updates entry point ---------------------------
-        # The only UI path into MainWindow's SecurityDialog since the
-        # header's Security button was hidden (product feedback
-        # 2026-09-23) -- the HF_TOKEN banner / "Run anyway?" dialog point
-        # here by name. Only emits securityRequested; MainWindow owns and
-        # opens the one dialog instance (_show_security).
-        security_row = QHBoxLayout()
-        security_row.setContentsMargins(0, 0, 0, 0)
-        self.security_updates_btn = QPushButton(self.tr("Security & Updates…"))
-        self.security_updates_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.security_updates_btn.clicked.connect(self.securityRequested)
-        security_row.addWidget(self.security_updates_btn)
-        security_row.addStretch(1)
-        gen_page_lay.addLayout(security_row)
         gen_page_lay.addStretch(1)
 
         self.settings_stack.setCurrentWidget(self.recognition_page)
@@ -1485,12 +1465,11 @@ class SettingsTab(QWidget):
 
     def _persist(self):
         # Read-modify-write against the file rather than the long-lived
-        # self.settings cache -- mirrors TaskTab._persist(). TaskTab,
-        # SettingsTab and SecurityTab are independent components each free
-        # to save at any time, and each only ever *sets* the keys it owns
-        # here (everything except output_dir/speaker_mode/speakers, which
-        # are TaskTab's, and security_last_check/security_result, which are
-        # SecurityTab's), so writing self.settings back verbatim would
+        # self.settings cache -- mirrors TaskTab._persist(). TaskTab and
+        # SettingsTab are independent components each free to save at any
+        # time, and each only ever *sets* the keys it owns here (everything
+        # except output_dir/speaker_mode/speakers, which are TaskTab's), so
+        # writing self.settings back verbatim would
         # silently clobber whatever another component saved last with this
         # tab's stale in-memory copy of those fields. self.settings is
         # refreshed to the merged result afterwards so this tab's own reads
@@ -2113,7 +2092,7 @@ class SettingsTab(QWidget):
             """)
         for lbl in (self.profiles_hint_lbl, self.pii_patterns_hint_lbl):
             lbl.setStyleSheet(f"color: {tok['fg2']}; font-size: 11.5px; border: none; background: transparent;")
-        for btn in (self.add_template_btn, self.export_template_btn, self.security_updates_btn,
+        for btn in (self.add_template_btn, self.export_template_btn,
                     self.new_glossary_btn, self.edit_glossary_btn, self.delete_glossary_btn,
                     self.rename_profile_btn, self.delete_profile_btn,
                     self.new_pii_pattern_btn, self.edit_pii_pattern_btn, self.delete_pii_pattern_btn):
@@ -2234,4 +2213,3 @@ class SettingsTab(QWidget):
         for key, (k_lbl, _v_lbl) in self.sys_rows.items():
             k_lbl.setText(self._sys_row_labels[key])
         self._render_system(self.system)
-        self.security_updates_btn.setText(self.tr("Security & Updates…"))

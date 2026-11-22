@@ -1,53 +1,22 @@
 """Release-readiness guards (2026-11-07).
 
-1. The shipped code must not hardcode the developer's checkout location:
-   security_check.py derives its venv paths from its own file location, the
-   same way gui_pyside/main.py and workers.py already derive BASE_DIR.
-2. User-visible text (string literals that are not docstrings, the pinned
-   baseline's note, the launcher scripts) must not point users at internal
-   documents that are not published with the source.
+1. The shipped code must not hardcode the developer's checkout location
+   (gui_pyside/main.py and workers.py derive BASE_DIR from their own file
+   location; test_shipped_files_carry_no_dev_machine_path pins that no
+   shipped file names the development checkout).
+2. User-visible text (string literals that are not docstrings, the launcher
+   scripts) must not point users at internal documents that are not
+   published with the source.
 3. Python source as a whole (comments and docstrings too) must not name
    those unpublished documents either.
 """
 import ast
-import json
-import os
 import re
 from pathlib import Path
 
 import pytest
 
-import security_check as sc
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
-_ROOT = os.path.dirname(os.path.abspath(sc.__file__))
-
-# The checkout this project was developed in. The paths resolved from the
-# file location must be exactly the ones the old hardcoded constants named.
-_DEV_ROOT = r"C:\Local Projects\Scribby"
-
-
-def test_venv_paths_are_derived_from_the_module_location():
-    assert sc.VENV_PYTHON == os.path.join(_ROOT, "venv312", "Scripts", "python.exe")
-    assert sc.VENV_GUI_PYTHON == os.path.join(_ROOT, "venv_gui", "Scripts", "python.exe")
-    assert sc.VENV_GUI_SITE_PACKAGES == os.path.join(_ROOT, "venv_gui", "Lib", "site-packages")
-    assert sc.KNOWN_IOC_PATHS == [
-        os.path.join(_ROOT, "venv312", "Lib", "site-packages", "lightning", "_runtime"),
-    ]
-
-
-@pytest.mark.skipif(
-    os.path.normcase(_ROOT) != os.path.normcase(_DEV_ROOT),
-    reason="only meaningful in the original development checkout",
-)
-def test_resolved_paths_unchanged_on_the_development_machine():
-    assert sc.VENV_PYTHON == r"C:\Local Projects\Scribby\venv312\Scripts\python.exe"
-    assert sc.VENV_GUI_PYTHON == r"C:\Local Projects\Scribby\venv_gui\Scripts\python.exe"
-    assert sc.VENV_GUI_SITE_PACKAGES == r"C:\Local Projects\Scribby\venv_gui\Lib\site-packages"
-    assert sc.KNOWN_IOC_PATHS == [
-        r"C:\Local Projects\Scribby\venv312\Lib\site-packages\lightning\_runtime",
-    ]
-
 
 # Shipped code, scripts and data -- tests, throwaway harnesses and the
 # unpublished internal documents themselves are excluded.
@@ -105,11 +74,6 @@ def test_retired_bat_launcher_stays_deleted():
     # is run_transcribe.ps1 via powershell -File; don't bring a .bat back.
     assert not (REPO_ROOT / "run_transcribe.bat").exists()
     assert not list(REPO_ROOT.glob("*.bat"))
-
-
-def test_pinned_baseline_note_does_not_cite_unpublished_docs():
-    lock = json.loads((REPO_ROOT / "pinned-packages.lock.json").read_text(encoding="utf-8"))
-    assert not _INTERNAL_DOC_RE.search(lock["note"])
 
 
 # --------------------------------------------------------------------------
@@ -208,7 +172,7 @@ _TOKEN_ON_COMMAND_LINE_RE = re.compile(
 )
 
 
-@pytest.mark.parametrize("name", ["README.md", "setup.ps1", "security_check.py",
+@pytest.mark.parametrize("name", ["README.md", "setup.ps1", "summarize.py",
                                   "transcribe_with_speakers.py", "hf_token.py"])
 def test_no_token_on_the_command_line_advice(name):
     text = (REPO_ROOT / name).read_text(encoding="utf-8")

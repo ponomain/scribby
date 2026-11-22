@@ -22,6 +22,7 @@ CONSENT_METHODS = ("_live_consent_title", "_live_consent_text")
 # version -> sha256 of the consent source strings. Add a line, never edit one.
 PINNED_CONSENT_HASHES = {
     2: "b9c154af88e8db46424b9a7a29ab669dcfabebac4b7470e52e468b41f2223c09",  # 2026-11-07 rewrite
+    3: "52fed82448c6c8b74041f257ab49461faa5137d7c49e376b2f02b42024978eea",  # 2026-11-22: security check removed
 }
 
 

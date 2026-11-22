@@ -13,13 +13,10 @@ Two things every test in this directory relies on:
    SettingsTab (directly, or indirectly via MainWindow) kicks off a real
    QThread that shells out to venv312's python to run system_scan.py (see
    gui_pyside/settings_tab.py __init__ and gui_pyside/workers.py) whenever
-   the persisted settings look "stale" (no system info yet). Constructing
-   SecurityTab kicks off a similar QThread for security_check.py whenever
-   the last security check was >24h ago / never (gui_pyside/security_tab.py
-   __init__). The `no_live_workers` fixture below sidesteps both by
-   monkeypatching store.load_settings()/store.save_settings() so
-   construction always sees already-fresh settings (skipping all three
-   live checks) and never writes to the real %APPDATA%/Scribby/
+   the persisted settings look "stale" (no system info yet). The
+   `no_live_workers` fixture below sidesteps that by monkeypatching
+   store.load_settings()/store.save_settings() so construction always sees
+   already-fresh settings (skipping the live scan) and never writes to the real %APPDATA%/Scribby/
    settings.json. Tests that specifically want to exercise the real
    subprocess round trip use `@pytest.mark.slow` instead (see
    test_live_subprocess_checks.py) and construct things without this
@@ -27,7 +24,6 @@ Two things every test in this directory relies on:
 """
 import os
 import sys
-import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -52,8 +48,8 @@ import pytest
 def pytest_configure(config):
     config.addinivalue_line(
         "markers",
-        "slow: does a real subprocess call out to system_scan.py/security_check.py "
-        "under venv312; excluded from the default run (see pytest.ini)",
+        "slow: does a real subprocess call out to system_scan.py under venv312; "
+        "excluded from the default run (see pytest.ini)",
     )
 
 
@@ -83,7 +79,7 @@ FAKE_SYSTEM = {
 
 def make_fake_settings(**overrides):
     """A DEFAULT_SETTINGS-shaped dict that looks "fresh" to SettingsTab.__init__
-    (system already known, security checked recently) so construction never
+    (system already known) so construction never
     schedules a live scan. Import store lazily -- conftest runs before
     sys.path is guaranteed usable by a bare top-level import."""
     import store
@@ -92,8 +88,6 @@ def make_fake_settings(**overrides):
     settings.update({
         "first_run_done": True,
         "system": dict(FAKE_SYSTEM),
-        "security_last_check": time.time(),
-        "security_result": {"findings": [], "outdated_count": 0},
     })
     settings.update(overrides)
     return settings
@@ -103,7 +97,7 @@ def make_fake_settings(**overrides):
 def no_live_workers(monkeypatch, tmp_path):
     """Patches store.load_settings/save_settings so any SettingsTab/TaskTab/
     MainWindow constructed during the test sees fresh settings (no live
-    system-scan or security-check QThread gets started) and never touches
+    system-scan QThread gets started) and never touches
     the real settings.json. Also points glossaries.GLOSSARIES_DIR at a
     tmp_path location -- TaskTab._build_args()/SettingsTab's preset combo
     both call into gui_pyside/glossaries.py now, and without this a test
@@ -224,8 +218,8 @@ def _summary_cuda_runtime_already_checked(monkeypatch):
 
 @pytest.fixture
 def main_window(qapp, no_live_workers):
-    """A fully constructed MainWindow (TaskTab + SettingsTab + SecurityTab +
-    the modal SettingsDialog/SecurityDialog), never shown, with settings
+    """A fully constructed MainWindow (TaskTab + SettingsTab + the modal
+    SettingsDialog), never shown, with settings
     persistence stubbed out and no live subprocess workers running. Closed
     and scheduled for deletion after the test so QThreads/widgets don't pile
     up across the session."""

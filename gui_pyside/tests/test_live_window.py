@@ -1,7 +1,7 @@
 # coding: utf-8
 """LiveTranscriptionWindow (product feedback 2026-09-23): live recording
 moved out of an inline File/Live mode switch into its own window, opened via
-a dedicated header button; Security's header button is hidden. Covers the
+a dedicated header button. Covers the
 new header wiring, the window's lazy-construction contract (mirrors
 test_transcript_window.py's TaskTab-wiring tests for TranscriptWindow),
 free-text highlight search, the "Generate summary" button, and
@@ -13,16 +13,6 @@ import task_tab
 from task_tab import LiveTranscriptionWindow
 
 # ---------------------------------------------------------------- header wiring
-
-def test_security_button_is_hidden(main_window):
-    # isVisibleTo(tt), not isVisible() -- see test_export_redacted.py's
-    # test_export_redacted_button_hidden_by_default for why: a never-.show()-ed
-    # top-level MainWindow makes every descendant's isVisible() report False
-    # regardless of its own setVisible() state, which would make this
-    # assertion meaningless either way.
-    tt = main_window.task_tab
-    assert tt.security_btn.isVisibleTo(tt) is False
-
 
 def test_live_button_exists_and_is_visible(main_window):
     tt = main_window.task_tab

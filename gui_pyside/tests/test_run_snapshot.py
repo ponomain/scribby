@@ -207,11 +207,13 @@ def test_declining_the_overwrite_inside_a_batch_skips_to_the_next_file(main_wind
 # ---------------------------------------------------------------- "Run anyway?" declined
 
 def _run_anyway_answers(tt, monkeypatch, *answers):
-    """Plants a critical security finding so Start asks "Serious warnings
-    ... Run anyway?", and answers that prompt with `answers` in order;
-    anything else with Yes."""
-    tt.security_tab.settings["security_result"] = {
-        "findings": [{"severity": "critical", "title": "Compromised package"}]}
+    """Plants a critical (⛔) banner warning -- no Hugging Face token while
+    diarization is on -- so Start asks "Serious warnings ... Run anyway?",
+    and answers that prompt with `answers` in order; anything else with
+    Yes."""
+    monkeypatch.setattr("hf_token.hf_token_available", lambda *a, **k: False)
+    tt._revalidate()
+    assert any(w.startswith("⛔") for w in tt.hw_warnings), "needs a critical warning to gate Start"
     pending = list(answers)
     asked = []
 

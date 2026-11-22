@@ -1,14 +1,15 @@
 # coding: utf-8
-"""Adversarial coverage for the Settings/Security modal dialogs' resize fix
+"""Adversarial coverage for the Settings modal dialog's resize fix
 (main.py's _ScrollableModalDialog: setFixedWidth(560) -> setMinimumWidth(560),
-2026-09-16) -- both dialogs are now horizontally resizable rather than
-locked to exactly 560px. Same style as the project's other adversarial
+2026-09-16) -- the dialog is now horizontally resizable rather than locked
+to an exact width. (A second dialog, Security & Updates, used the same base
+class until that feature was removed on 2026-11-22.) Same style as the project's other adversarial
 suites (FakeLlama-style structural pins, FINDING-tagged tests for
 known-but-not-fixed-here issues).
 
 Every test in this file constructs a real, offscreen MainWindow (via the
 `main_window` fixture, gui_pyside/tests/conftest.py) and drives the real
-SettingsDialog/SecurityDialog -- no mocked widgets, no screenshot diffing
+SettingsDialog -- no mocked widgets, no screenshot diffing
 (that's local-ai-app-ux-designer's job, not this suite's); assertions are
 purely structural: does the dialog crash, does it respect its own minimum
 floor, does its "Done" button stay inside the dialog's own bounds, does a
@@ -16,7 +17,7 @@ horizontal scrollbar become necessary at the floor width.
 """
 import i18n
 import pytest
-from main import SECURITY_DIALOG_WIDTH, SETTINGS_DIALOG_WIDTH
+from main import SETTINGS_DIALOG_WIDTH
 from PySide6.QtWidgets import QScrollArea
 
 
@@ -38,14 +39,6 @@ def test_resizing_settings_dialog_below_the_floor_is_clamped(main_window):
     dlg.hide()
 
 
-def test_resizing_security_dialog_below_the_floor_is_clamped(main_window):
-    dlg = main_window.security_dialog
-    dlg.show()
-    dlg.resize(1, 560)
-    assert dlg.width() >= SECURITY_DIALOG_WIDTH
-    dlg.hide()
-
-
 # ---------------------------------------------------------------- extreme widths, both directions
 
 @pytest.mark.parametrize("width", [1, 100, SETTINGS_DIALOG_WIDTH, SETTINGS_DIALOG_WIDTH + 1, 2000, 5000])
@@ -57,19 +50,6 @@ def test_settings_dialog_survives_extreme_widths_without_crashing(main_window, w
     dlg = main_window.settings_dialog
     dlg.show()
     dlg.resize(width, 780)
-    geo = dlg.done_btn.geometry()
-    assert geo.width() > 0
-    assert geo.height() > 0
-    assert geo.x() >= 0
-    assert geo.right() <= dlg.width()
-    dlg.hide()
-
-
-@pytest.mark.parametrize("width", [1, 100, SECURITY_DIALOG_WIDTH, SECURITY_DIALOG_WIDTH + 1, 2000, 5000])
-def test_security_dialog_survives_extreme_widths_without_crashing(main_window, width):
-    dlg = main_window.security_dialog
-    dlg.show()
-    dlg.resize(width, 560)
     geo = dlg.done_btn.geometry()
     assert geo.width() > 0
     assert geo.height() > 0
@@ -146,10 +126,8 @@ def test_switching_to_arabic_then_resizing_keeps_rtl_layout(main_window, qapp):
 #      on its own to matter once (1) was fixed, e.g. "Recognize speakers
 #      across recordings" (38 chars, ~468px unwrapped).
 #   3. SectionHeader's "extra" status-text QLabel (widgets.py, shared by
-#      both dialogs) was unwrapped too -- SecurityTab's own analogous
-#      contributor ("Checking dependencies and environment… (may take a
-#      minute)" / "<n> finding(s), <n> critical, <n> warning(s) (checked N
-#      hour(s) ago)").
+#      both dialogs at the time) was unwrapped too -- the since-removed
+#      Security dialog's own analogous contributor (its check-status line).
 #   4. Two QComboBoxes size their minimumSizeHint() to their *widest item*
 #      regardless of selection: the Summarization page's model-selection
 #      combo (~668px, driven by the longest catalog label) and the summary
@@ -163,8 +141,8 @@ def test_switching_to_arabic_then_resizing_keeps_rtl_layout(main_window, qapp):
 # settings_tab.py, SectionHeader.extra in widgets.py) and capping (4) via
 # QComboBox.setMinimumContentsLength()/AdjustToMinimumContentsLengthWithIcon
 # (elided text's full value stays reachable via each combo's own tooltip).
-# That closed SecurityTab's gap outright (measured minimumSizeHint() width
-# ~486px, under SECURITY_DIALOG_WIDTH's 560px). SettingsTab's own
+# That closed the Security dialog's gap outright (since removed).
+# SettingsTab's own
 # minimumSizeHint() dropped from ~900-1300px to ~652px in English -- still
 # over the *original* 560px floor because of a fifth, non-wrappable
 # contributor the above content fixes can't touch: the Recognition/Privacy/
@@ -179,7 +157,7 @@ def test_switching_to_arabic_then_resizing_keeps_rtl_layout(main_window, qapp):
 # This reproduced in EVERY locale, including the default "en" -- it was not
 # specific to a long-translation language, though longer translations (de,
 # fr, es, pt_BR) made the gap worse still; only English is asserted by the
-# two tests below, per their own docstrings/bodies.
+# test below.
 
 def test_settings_dialog_does_not_need_horizontal_scrolling_at_its_own_default_width(main_window):
     dlg = main_window.settings_dialog
@@ -191,19 +169,5 @@ def test_settings_dialog_does_not_need_horizontal_scrolling_at_its_own_default_w
     assert hbar.maximum() == 0, (
         f"Settings dialog needs {hbar.maximum()}px of horizontal scrolling "
         f"at its own default width ({SETTINGS_DIALOG_WIDTH}px) in English"
-    )
-    dlg.hide()
-
-
-def test_security_dialog_does_not_need_horizontal_scrolling_at_its_own_default_width(main_window):
-    dlg = main_window.security_dialog
-    dlg.show()
-    dlg.resize(SECURITY_DIALOG_WIDTH, 560)
-    scroll = _first_scroll_area(dlg)
-    assert scroll is not None
-    hbar = scroll.horizontalScrollBar()
-    assert hbar.maximum() == 0, (
-        f"Security dialog needs {hbar.maximum()}px of horizontal scrolling "
-        f"at its own default width ({SECURITY_DIALOG_WIDTH}px) in English"
     )
     dlg.hide()

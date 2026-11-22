@@ -26,26 +26,33 @@
 # --------------------------------------------------------------------------
 # 1. Summarization engine (optional feature) -- llama-cpp-python CUDA build
 #    plus the NVIDIA cuBLAS 13 libraries it needs
-# Hardware-pinned (FRAGILE_PACKAGES). NOT on PyPI: the PyPI package is a
-# CPU-only source build. This is the official prebuilt CUDA wheel from the
-# abetlen/llama-cpp-python GitHub release v0.3.35-cu132 (221,512,278 bytes).
-# The #sha256 fragment makes pip verify the download; it equals the digest
-# GitHub's release API reports for that asset (checked 2026-11-12). Summarization
-# is optional: setup.ps1 installs this line and the two NVIDIA pins below last,
-# and continues with a warning if that step fails.
+# Hardware-pinned -- do not bump casually. NOT on PyPI: the PyPI package is a
+# CPU-only source build, so a plain `pip install --upgrade llama-cpp-python`
+# would silently replace this with the CPU-only build. This is the official
+# prebuilt CUDA wheel from the abetlen/llama-cpp-python GitHub release
+# v0.3.35-cu132 (221,512,278 bytes). The #sha256 fragment makes pip verify the
+# download; it equals the digest GitHub's release API reports for that asset
+# (checked 2026-11-12). Summarization is optional: setup.ps1 installs this
+# line and the two NVIDIA pins below last, and continues with a warning if that
+# step fails.
 #
 # The two nvidia-* pins below supply the CUDA 13 cuBLAS libraries (cublas64_13.dll,
 # cublasLt64_13.dll) that the wheel above loads. Without them summaries fail
 # even on the CPU unless the CUDA Toolkit 13.x is installed system-wide. With
 # them no Toolkit is needed (verified 2026-11-12 on a simulated clean machine,
 # no Toolkit on PATH, no CUDA_PATH: the DLLs load from
-# venv_gui\Lib\site-packages\nvidia\cu13\bin\x86_64). Hardware-pinned
-# (FRAGILE_PACKAGES): the 13.2 line matches the cu132 wheel; a newer cuBLAS may
-# need a newer NVIDIA driver [VERIFY the minimum driver for 13.2]. nvrtc is
-# pinned explicitly because cublas declares it unpinned (pip would pick a newer
-# one). Licence: LicenseRef-NVIDIA-Proprietary. They are installed by each user
-# from PyPI; this repository does not redistribute them. Size: about 430 MB to
-# download (cublas 386 MB, nvrtc 41 MB), about 586 MB on disk.
+# venv_gui\Lib\site-packages\nvidia\cu13\bin\x86_64). Hardware-pinned:
+# nvidia-cublas supplies the CUDA 13 cuBLAS libraries that local summaries
+# (the llama.cpp CUDA build) need, pinned to the CUDA 13.2 line that build was
+# made for; a newer release may need a newer NVIDIA driver [VERIFY the minimum
+# driver for 13.2]. Upgrade it only together with llama_cpp_python, then
+# re-test a summary. nvidia-cuda-nvrtc is a dependency of nvidia-cublas, kept
+# on the same 13.2 line; it is pinned explicitly because cublas declares it
+# unpinned (pip would pick a newer one). Upgrade it only together with
+# nvidia-cublas, then re-test a summary. Licence: LicenseRef-NVIDIA-Proprietary.
+# They are installed by each user from PyPI; this repository does not
+# redistribute them. Size: about 430 MB to download (cublas 386 MB, nvrtc
+# 41 MB), about 586 MB on disk.
 # --------------------------------------------------------------------------
 llama_cpp_python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.35-cu132/llama_cpp_python-0.3.35-py3-none-win_amd64.whl#sha256=34cd00fa6a399fefe78009c8bf3a8bf13d41a4c2e3401090e5a3807882bd0ecd
 nvidia-cublas==13.2.2.2

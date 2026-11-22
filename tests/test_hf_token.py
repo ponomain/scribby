@@ -286,23 +286,3 @@ def test_request_token_falls_back_to_the_file_content(monkeypatch, tmp_path, beh
 def test_request_token_without_any_source_is_none(monkeypatch):
     monkeypatch.delenv("HF_TOKEN", raising=False)
     assert hf_token.get_hf_token_for_request() is None
-
-
-# ---------------------------------------------------------------- consumers
-
-def test_security_check_reads_the_token_file(monkeypatch, tmp_path):
-    import security_check as sc
-
-    monkeypatch.delenv("HF_TOKEN", raising=False)
-    assert sc.check_hf_token_scope(offline=True) == {"status": "not_set"}
-    path = _file(tmp_path, "hf_from_file")
-    monkeypatch.setattr(hf_token, "token_file_path", lambda: path)
-    assert sc.check_hf_token_scope(offline=True) == {"status": "skipped_offline"}
-
-
-def test_security_check_missing_token_finding_names_both_ways(monkeypatch):
-    import security_check as sc
-
-    assert "hf auth login" in sc.HF_TOKEN_SETUP_HINT and "HF_TOKEN user environment" in sc.HF_TOKEN_SETUP_HINT
-    assert "setx" not in sc.HF_TOKEN_SETUP_HINT and "setx" not in sc.HF_TOKEN_REPLACE_HINT
-    assert "hf auth login" in sc.HF_TOKEN_REPLACE_HINT and "HF_TOKEN" in sc.HF_TOKEN_REPLACE_HINT

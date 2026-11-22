@@ -1,5 +1,5 @@
 # coding: utf-8
-"""Batch/scan/security workers keep their QThread referenced until the
+"""Batch/scan workers keep their QThread referenced until the
 thread's own QThread.finished -- not just until their result signal.
 
 Same race class as the Live Stop fix (TaskTab._release_finished_thread):
@@ -23,7 +23,6 @@ import weakref
 
 from PySide6.QtCore import QCoreApplication, QThread, Signal
 
-import security_tab
 import settings_tab
 import task_tab
 
@@ -99,27 +98,6 @@ class GatedScanWorker(_Gated):
 
     def emit_result(self):
         self.done.emit(dict(self.RESULT))
-
-
-class GatedSecurityCheckWorker(_Gated):
-    done = Signal(dict)
-
-    def __init__(self, output_dir, offline=False, parent=None):
-        super().__init__(parent)
-        self.offline = bool(offline)
-
-    def emit_result(self):
-        self.done.emit({"findings": [], "outdated_count": 0, "offline": self.offline})
-
-
-class GatedFixWorker(_Gated):
-    done = Signal(int, str)
-
-    def __init__(self, fix_command, parent=None):
-        super().__init__(parent)
-
-    def emit_result(self):
-        self.done.emit(0, "ok")
 
 
 def _open_gate_and_expect_release(ref):
@@ -241,7 +219,7 @@ def test_next_queued_file_can_start_while_the_previous_thread_is_still_finishing
     assert _wait_until(released), "both threads must be released once each has finished"
 
 
-# ---------------------------------------------------------------- settings / security tab workers
+# ---------------------------------------------------------------- settings tab workers
 
 def test_system_scan_worker_survives_its_done_signal_until_the_thread_ends(main_window, monkeypatch):
     st = main_window.settings_tab
@@ -254,41 +232,6 @@ def test_system_scan_worker_survives_its_done_signal_until_the_thread_ends(main_
         assert worker.isRunning()
         assert worker in st._workers
         assert worker in main_window._running_background_threads()
-    finally:
-        worker.gate.set()
-    ref = weakref.ref(worker)
-    del worker
-    _open_gate_and_expect_release(ref)
-
-
-def test_security_check_worker_survives_its_done_signal_until_the_thread_ends(main_window, monkeypatch):
-    sec = main_window.security_tab
-    monkeypatch.setattr(security_tab, "SecurityCheckWorker", GatedSecurityCheckWorker)
-    sec.start_security_check()
-    worker = sec._workers[-1]
-    try:
-        assert _wait_until(lambda: sec.hdr_security.link.isEnabled()), "done was never handled"
-        assert worker.isRunning()
-        assert worker in sec._workers
-        assert worker in main_window._running_background_threads()
-    finally:
-        worker.gate.set()
-    ref = weakref.ref(worker)
-    del worker
-    _open_gate_and_expect_release(ref)
-
-
-def test_fix_worker_survives_its_done_signal_until_the_thread_ends(main_window, monkeypatch):
-    sec = main_window.security_tab
-    monkeypatch.setattr(security_tab, "FixWorker", GatedFixWorker)
-    rechecks = []
-    monkeypatch.setattr(sec, "start_security_check", lambda: rechecks.append(True))
-    sec.confirm_and_fix({"fix_command": ["pip", "install", "x"], "explanation": ""})
-    worker = sec._workers[-1]
-    try:
-        assert _wait_until(lambda: rechecks), "done was never handled"
-        assert worker.isRunning()
-        assert worker in sec._workers
     finally:
         worker.gate.set()
     ref = weakref.ref(worker)

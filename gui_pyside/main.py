@@ -1,38 +1,27 @@
 # coding: utf-8
 """
-Window shell -- the UI redesign's window structure: a
-single main window (Transcription, formerly the "Задача" tab, now the
-*only* content of MainWindow) plus two separate modal dialogs -- Settings
-and Security & Updates -- opened from their own titlebar-row buttons,
-replacing the old QTabWidget + corner health-dot approach entirely. Three
-surfaces total, not two: "Security & Updates" used to be a section inside
-the Settings dialog, but doesn't conceptually belong under Settings, so it
-was pulled out into its own modal, parallel to Settings, rather than a
-QTabWidget page or a Settings sub-tab (see settings_tab.py's and
-security_tab.py's own docstrings). Titlebar chrome (icon, "Scribby" /
-"Settings" / "Security & Updates" title, min/max/close) is the native OS
-titlebar now -- the mockup's in-content header row doesn't exist; only the
-page heading ("Transcription" + subtitle + warnings/security/settings
-buttons) lives inside MainWindow's content, and that heading is built by
-TaskTab itself (it's part of the same padding/gap rhythm as the rest of its
-content).
+Window shell -- the UI redesign's window structure: a single main window
+(Transcription, formerly the "Задача" tab, now the *only* content of
+MainWindow) plus a separate modal Settings dialog, replacing the old
+QTabWidget + corner health-dot approach entirely. Titlebar chrome (icon,
+"Scribby" / "Settings" title, min/max/close) is the native OS titlebar now
+-- the mockup's in-content header row doesn't exist; only the page heading
+("Transcription" + subtitle + Live/settings buttons) lives inside
+MainWindow's content, and that heading is built by TaskTab itself (it's
+part of the same padding/gap rhythm as the rest of its content).
 
 output_dir ownership: TaskTab's output-dir field is the single source of
-truth for where results are saved, but SettingsTab and SecurityTab each
-need a `get_output_dir` *callback* synchronously during their own __init__
-(SecurityTab's first security check kicks off there; SettingsTab's first
-system scan doesn't need it, but shares the same callback shape).
-Constructing either tab first and having its callback reach into
-`self.task_tab` doesn't work -- TaskTab doesn't exist yet at that point, and
-TaskTab's own constructor needs the already-built SettingsTab/SecurityTab
-instances (for `.collect()`/`.system`/security data), so no tab can be built
-strictly before another if each depends on another's instance. Resolved by
+truth for where results are saved, but SettingsTab needs a
+`get_output_dir` *callback* during its own __init__. Constructing it first
+and having its callback reach into `self.task_tab` doesn't work -- TaskTab
+doesn't exist yet at that point, and TaskTab's own constructor needs the
+already-built SettingsTab instance (for `.collect()`/`.system`). Resolved by
 having MainWindow itself hold a small cached string (`self._output_dir`),
-seeded from store.load_settings() before any of these components exist, and
-kept in sync afterwards via TaskTab.outputDirChanged. All three components
-end up depending only on MainWindow, not on each other, which breaks the
-cycle. A future agent changing this: keep it this way rather than reaching
-for a direct task_tab/settings_tab/security_tab back-reference.
+seeded from store.load_settings() before either component exists, and kept
+in sync afterwards via TaskTab.outputDirChanged. Both components end up
+depending only on MainWindow, not on each other, which breaks the cycle. A
+future agent changing this: keep it this way rather than reaching for a
+direct task_tab/settings_tab back-reference.
 """
 import logging
 import os
@@ -62,7 +51,6 @@ import i18n
 import live_capture
 import store
 import theme as th
-from security_tab import SecurityTab
 from settings_tab import SettingsTab
 from task_tab import LIVE_RECORDINGS_TEMP_DIR, TaskTab
 
@@ -84,27 +72,25 @@ ICON_ICO_PATH = os.path.join(BASE_DIR, "assets", "icon", "scribby.ico")
 # cover, which were fixed by wrapping/capping content instead of by
 # widening).
 SETTINGS_DIALOG_WIDTH = 680
-SECURITY_DIALOG_WIDTH = 560
 
 logger = logging.getLogger(__name__)
 
 
 class _ScrollableModalDialog(QDialog):
-    """Shared shape for the Settings and Security & Updates modals: own
+    """Shape of the Settings modal (kept as a base class): own
     titlebar, a minimum width (freely resizable wider -- see below), content
     widget wrapped in a QScrollArea (either tab's content can run taller
     than a typical screen at that width), plus a non-scrolling "Done" button
-    row. Only the title, size, and embedded content widget differ between
-    the two dialogs -- both subclasses below just supply those and stash the
-    content widget under a name-appropriate attribute for callers that want
-    it back.
+    row. The subclass below just supplies the title, size, and embedded
+    content widget and stashes the content widget under a name-appropriate
+    attribute for callers that want it back.
 
     `width` is a minimum, not a fixed size (`setMinimumWidth`, not
     `setFixedWidth` -- the dialog was horizontally unresizable before this
     fix, which cramped languages whose translated labels run longer than
     English/Russian, e.g. German; nothing here pins the design to exactly
     `width` px, that value is just this dialog's original/smallest
-    comfortable size, per its own subclasses' docstrings below)."""
+    comfortable size, per its own subclass's docstring below)."""
 
     def __init__(self, content, title, width, height, dark, parent=None):
         super().__init__(parent)
@@ -172,21 +158,6 @@ class SettingsDialog(_ScrollableModalDialog):
 
     def retranslate_ui(self):
         self.setWindowTitle(self.tr("Settings"))
-        super().retranslate_ui()
-
-
-class SecurityDialog(_ScrollableModalDialog):
-    """Modal "Security & Updates" window, parallel to SettingsDialog --
-    same shape, its own titlebar, wraps SecurityTab's content widget
-    instead. Shorter default height than Settings since this dialog only
-    ever holds the one Security section."""
-
-    def __init__(self, security_tab, dark, parent=None):
-        self.security_tab = security_tab
-        super().__init__(security_tab, self.tr("Security & Updates"), SECURITY_DIALOG_WIDTH, 560, dark, parent)
-
-    def retranslate_ui(self):
-        self.setWindowTitle(self.tr("Security & Updates"))
         super().retranslate_ui()
 
 
@@ -294,24 +265,11 @@ class MainWindow(QMainWindow):
         self.settings_tab.uiLanguageChanged.connect(self._on_ui_language_changed)
         self.settings_dialog = SettingsDialog(self.settings_tab, self.dark, parent=self)
 
-        self.security_tab = SecurityTab(self._get_output_dir, dark=self.dark)
-        self.security_dialog = SecurityDialog(self.security_tab, self.dark, parent=self)
-        # The header's Security button is hidden (product feedback
-        # 2026-09-23, see TaskTab._build_ui) -- Settings -> General's
-        # "Security & Updates…" button is the UI entry point now, opening
-        # this same dialog.
-        self.settings_tab.securityRequested.connect(self._show_security)
-
-        self.task_tab = TaskTab(
-            self.settings_tab, self.security_tab,
-            self._show_settings, self._show_security, dark=self.dark)
+        self.task_tab = TaskTab(self.settings_tab, self._show_settings, dark=self.dark)
         self.task_tab.outputDirChanged.connect(self._on_output_dir_changed)
-        self.task_tab.warningsChanged.connect(self._update_warning_summary)
-        self.security_tab.securityChanged.connect(self._update_warning_summary)
 
         self.page_scroll = _PageScrollArea(self.task_tab)
         self.setCentralWidget(self.page_scroll)
-        self._update_warning_summary()
 
     # -------------------------------------------------------------- output dir plumbing
 
@@ -324,24 +282,6 @@ class MainWindow(QMainWindow):
     def _show_settings(self):
         self.settings_dialog.apply_theme(self.dark)
         self.settings_dialog.exec()
-
-    def _show_security(self):
-        self.security_dialog.apply_theme(self.dark)
-        self.security_dialog.exec()
-
-    # -------------------------------------------------------------- warnings button
-
-    def _update_warning_summary(self):
-        hw = self.task_tab.hw_warnings
-        n_critical = sum(1 for w in hw if w.startswith("⛔"))
-        n_warning = sum(1 for w in hw if w.startswith("⚠"))
-
-        sec = self.security_tab.settings.get("security_result") or {}
-        findings = sec.get("findings", [])
-        n_critical += sum(1 for f in findings if f.get("severity") == "critical")
-        n_warning += sum(1 for f in findings if f.get("severity") == "warning")
-
-        self.task_tab.set_warning_summary(n_critical, n_warning)
 
     # -------------------------------------------------------------- UI language
 
@@ -357,10 +297,8 @@ class MainWindow(QMainWindow):
         self._installed_translators = i18n.install_locale(
             QApplication.instance(), locale, self._installed_translators)
         self.settings_tab.retranslate_ui()
-        self.security_tab.retranslate_ui()
         self.task_tab.retranslate_ui()
         self.settings_dialog.retranslate_ui()
-        self.security_dialog.retranslate_ui()
 
     # -------------------------------------------------------------- theme
 
@@ -368,10 +306,8 @@ class MainWindow(QMainWindow):
         self.dark = dark
         setTheme(Theme.DARK if dark else Theme.LIGHT)
         self.settings_tab.apply_theme(dark)
-        self.security_tab.apply_theme(dark)
         self.task_tab.apply_theme(dark)
         self.settings_dialog.apply_theme(dark)
-        self.security_dialog.apply_theme(dark)
         tok = th.tokens(dark)
         self.setStyleSheet(f"background-color: {tok['bg']};")
 
@@ -482,11 +418,10 @@ class MainWindow(QMainWindow):
 
         # 2026-11-05 (child processes must not outlive the app): end every child
         # process the workers still own -- with their whole process trees --
-        # including system scan / security check, which used to be left
-        # running. Their threads then return within moments without
-        # reporting a result. A pip fix is not among them on purpose (see
-        # security_tab.FixWorker). Done only here, after the "Stop it and
-        # close?" prompts, so answering No never ends anything.
+        # including the system scan, which used to be left running. Their
+        # threads then return within moments without reporting a result.
+        # Done only here, after the "Stop it and close?" prompts, so
+        # answering No never ends anything.
         try:
             import workers
             workers.terminate_child_processes()
@@ -503,9 +438,8 @@ class MainWindow(QMainWindow):
 
         # 2026-11-03 (defect F): what is STILL running can't be interrupted
         # -- an in-flight llama.cpp call (summaries; stop() only prevents the
-        # next chunk), a pip fix (left to finish on purpose), or a scan /
-        # security check thread still returning after its child process was
-        # ended above. Exiting now would destroy those QThreads under
+        # next chunk) or a system-scan thread still returning after its child
+        # process was ended above. Exiting now would destroy those QThreads under
         # the running thread ("QThread: Destroyed while thread is still
         # running", abnormal exit). Instead the window disappears at once and
         # the process quits by itself as soon as the last one finishes,
@@ -539,7 +473,7 @@ class MainWindow(QMainWindow):
         # "still running, stop it?" prompt above) but whose thread is still
         # returning from run() -- see TaskTab._finishing_threads.
         candidates += list(tt._finishing_threads)
-        candidates += list(self.settings_tab._workers) + list(self.security_tab._workers)
+        candidates += list(self.settings_tab._workers)
         return [t for t in candidates if isinstance(t, QThread) and t.isRunning()]
 
     def _defer_close_until_finished(self, threads):
@@ -583,8 +517,7 @@ class MainWindow(QMainWindow):
         # fatal error anyway. Settings were already persisted above.
         # Child processes are ended first (2026-11-05): os._exit would
         # otherwise orphan any that were spawned after closeEvent() or that
-        # could not be put in a kill-on-close job (see workers.py). A pip
-        # fix (security_tab.FixWorker) is left to finish on its own.
+        # could not be put in a kill-on-close job (see workers.py).
         try:
             import workers
             workers.terminate_child_processes()
