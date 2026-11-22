@@ -1868,9 +1868,9 @@ class SettingsTab(QWidget):
             # QListWidget rendering), this is the one combo-item label in
             # this file whose text a user actually controls end to end. Two
             # defensive passes before it reaches any widget, matching this
-            # codebase's existing discipline elsewhere (SECURITY-TRUST-
-            # BOUNDARY.md's strip_bidi_controls() scope decision documented
-            # for transcript export/display, and wrap_tooltip()'s own
+            # codebase's existing discipline elsewhere (the
+            # strip_bidi_controls() scope decision applied to
+            # transcript export/display, and wrap_tooltip()'s own
             # html.escape() below): strip_bidi_controls()
             # so a filename crafted with Trojan-Source-class bidi-override
             # characters can't spoof the displayed label/tooltip text, and
