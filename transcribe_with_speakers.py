@@ -52,6 +52,17 @@ import dataclasses
 # (gui_pyside/workers.py), as a second layer.
 os.environ["PYANNOTE_METRICS_ENABLED"] = "0"
 
+# huggingface_hub's optional usage telemetry: unless HF_HUB_DISABLE_TELEMETRY
+# (or HF_HUB_OFFLINE) is set when it is imported, every request header it
+# builds runs detect_agent(), which fetches
+# https://huggingface.co/api/agent-harnesses (at most once per 24 h) and adds
+# the torch version to the user agent. Read ONCE at import, so it is set here,
+# before the import below; this covers the command line (run_transcribe.ps1,
+# a direct `python transcribe_with_speakers.py`). The GUI sets it for every
+# child too (gui_pyside/workers.py). setdefault: a value the user set
+# explicitly is kept (pinned by tests/test_hf_telemetry.py).
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+
 import huggingface_hub
 import huggingface_hub.constants
 import huggingface_hub.errors

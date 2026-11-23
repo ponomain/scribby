@@ -40,7 +40,9 @@ audio and transcripts are not sent anywhere.
 - **Audio and transcripts never leave your machine.** There is no cloud
   transcription and no telemetry. pyannote.audio's own usage metrics are on by
   default upstream; Scribby forces them off, in the engine and in every process
-  the GUI starts.
+  the GUI starts. Scribby also turns off Hugging Face's optional usage-telemetry
+  request (`HF_HUB_DISABLE_TELEMETRY=1`, unless you set that variable
+  yourself).
 - The network is used only for these things:
 
 | What | Where | When |

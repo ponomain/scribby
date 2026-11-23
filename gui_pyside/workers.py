@@ -333,6 +333,14 @@ def venv312_child_env(*, unbuffered=False, offline=False):
     # pyannote import); every venv312 child spawned from this module
     # gets it too, so nothing depends on that one line staying first.
     env["PYANNOTE_METRICS_ENABLED"] = "0"
+    # huggingface_hub's optional usage telemetry: with HF_HUB_DISABLE_TELEMETRY
+    # unset, every request header it builds (build_hf_headers -> user agent)
+    # runs detect_agent(), which fetches https://huggingface.co/api/agent-harnesses
+    # (at most once per 24 h, cached on disk) and adds the torch version to the
+    # user agent. Read ONCE at import, so it goes in the child's env from the
+    # start, Offline mode or not. setdefault, unlike the pyannote line above: a
+    # user who explicitly set the variable (even to "0") keeps their value.
+    env.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
     if offline:
         env.update(OFFLINE_ENV)
     return env

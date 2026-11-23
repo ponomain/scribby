@@ -175,6 +175,19 @@ def test_offline_mode_setting_exists_and_forces_hf_hub_offline_in_engine_childre
     assert "offline: bool = False" in summarize_src
 
 
+def test_readme_hf_telemetry_claim_matches_the_code():
+    """README says Hugging Face's optional usage telemetry is off: the GUI
+    process, every engine child and the engine itself must set it
+    (behaviour pinned by tests/test_hf_telemetry.py and
+    gui_pyside/tests/test_hf_telemetry_env.py)."""
+    flat = _flat((REPO_ROOT / "README.md").read_text(encoding="utf-8"))
+    assert "turns off Hugging Face's optional usage-telemetry request" in flat
+    line = 'setdefault("HF_HUB_DISABLE_TELEMETRY", "1")'
+    for rel in (("gui_pyside", "main.py"), ("gui_pyside", "workers.py"),
+                ("transcribe_with_speakers.py",)):
+        assert line in REPO_ROOT.joinpath(*rel).read_text(encoding="utf-8"), rel
+
+
 def test_readme_says_offline_mode_stops_all_runtime_network_use():
     flat = _flat((REPO_ROOT / "README.md").read_text(encoding="utf-8"))
     assert "**Offline mode** (Settings, General; off by default) stops all network use while Scribby runs" in flat

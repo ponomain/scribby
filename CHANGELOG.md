@@ -82,6 +82,11 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   loads (override: `SCRIBBY_MAX_INPUT_HOURS`).
 - pyannote.audio usage telemetry, which is on by default upstream, is forced
   off in the engine and in every process the GUI starts.
+- Hugging Face's optional usage telemetry is turned off
+  (`HF_HUB_DISABLE_TELEMETRY=1`) in the GUI, the engine and every process the
+  GUI starts, with Offline mode on or off: `huggingface_hub` no longer
+  requests `huggingface.co/api/agent-harnesses` or adds the PyTorch version to
+  its requests. A value you set for the variable yourself is kept.
 - The Hugging Face token is validated, never logged, and sent only to Hugging
   Face, for the gated pipeline. Public model repositories are fetched without
   it.

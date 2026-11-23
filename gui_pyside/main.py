@@ -28,6 +28,14 @@ import os
 import sys
 import tempfile
 
+# huggingface_hub's optional usage telemetry (the agent-harness request to
+# https://huggingface.co/api/agent-harnesses and the torch version in the user
+# agent) is off unless the user set HF_HUB_DISABLE_TELEMETRY themselves. The
+# library reads the variable ONCE, at import, and summarize.py imports it in
+# this process -- so this must run before any project import below. Children
+# inherit it, and workers.venv312_child_env() sets it as well.
+os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PySide6.QtCore import QEvent, QMargins, QRect, QSize, QThread, QTimer, Qt
