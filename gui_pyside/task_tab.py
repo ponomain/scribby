@@ -2602,6 +2602,15 @@ class TaskTab(QWidget):
         self._update_export_redacted_visibility()
         self._update_queue_ui()
         self.apply_theme(self.dark)
+        self._sync_accessibility()
+
+    def _sync_accessibility(self):
+        """Screen-reader names for the header buttons (a ClickableFrame has no
+        text of its own) and the Speakers segmented control, taken from the
+        visible, already-translated label texts; re-run by retranslate_ui()."""
+        self.live_btn.setAccessibleName(self.live_btn_label.text())
+        self.settings_btn.setAccessibleName(self.settings_text.text())
+        self.speakers_control.segment.setAccessibleName(self.speakers_label.text())
 
     # -------------------------------------------------------------- settings I/O
 
@@ -4969,6 +4978,7 @@ class TaskTab(QWidget):
                 ClickableFrame {{ background: {tok['card2']}; border: 1px solid {tok['line2']}; border-radius: 6px; }}
                 ClickableFrame:hover {{ background: {tok['btn']}; }}
             """)
+            frame.set_focus_colors(tok["fg"], tok["card2"])
             for w in label_widgets:
                 w.setStyleSheet(f"color: {tok['fg']}; font-size: 12.5px; border: none; background: transparent;")
 
@@ -5091,6 +5101,7 @@ class TaskTab(QWidget):
         self.speakers_label.setText(self.tr("Speakers"))
         self.speakers_sub.setText(self.tr("Detect automatically or set the count; 1 = no speaker labels"))
         self.speakers_control.retranslate_ui()
+        self._sync_accessibility()
 
         self.profile_label.setText(self.tr("Profile"))
         self.change_settings_link.setText(self.tr("Change…"))

@@ -9,13 +9,13 @@ equivalents, which don't expose these particular numbers per-token.
 import html
 import math
 
-from PySide6.QtCore import QEasingCurve, QRect, QRectF, QSize, Qt, QVariantAnimation, Signal
+from PySide6.QtCore import QEasingCurve, QPoint, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import (
     QAccessible, QAccessibleActionInterface, QAccessibleStateChangeEvent, QColor, QFont, QLinearGradient,
     QPainter, QPen,
 )
 from PySide6.QtWidgets import (
-    QAccessibleWidget, QFrame, QHBoxLayout, QLabel, QLayout, QPushButton, QStyle, QWidget,
+    QAccessibleWidget, QFrame, QHBoxLayout, QLabel, QLayout, QPushButton, QStyle, QToolTip, QWidget,
 )
 
 import theme as th
@@ -34,7 +34,140 @@ def wrap_tooltip(text, max_width=320):
     return f'<div style="max-width:{max_width}px;">{escaped}</div>'
 
 
-class HelpIcon(QLabel):
+# ---------------------------------------------------------------- keyboard focus + screen-reader plumbing
+# Shared by every custom-painted control below (ToggleSwitch,
+# ThemeDayNightToggle, SegmentedControl's buttons, ClickableFrame, HelpIcon,
+# LinkButton). Qt's stock focus rectangle disappears once a widget paints
+# itself or gets a QSS background/border, and a bare QWidget has no
+# accessible name/role/state -- both have to be supplied by hand.
+
+_ACTIVATE_KEYS = (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter)
+
+# Window (de)activation and popups also deliver focus events; they say
+# nothing about HOW a widget got focus, so they keep the ring state (Alt-Tab
+# away and back must not lose a keyboard user's ring).
+_FOCUS_KEEP_REASONS = (Qt.FocusReason.ActiveWindowFocusReason, Qt.FocusReason.PopupFocusReason)
+
+
+def _draw_focus_ring(p, width, height, radius, ring, gap=None):
+    """2 px `ring`-coloured outline on the widget's outer edge, plus (when
+    `gap` is given) a 1 px `gap`-coloured line just inside it, so the ring
+    also separates from an accent-filled interior. Drawn inside the widget's
+    own bounds (a fixed-size control cannot paint outside them); `radius` is
+    the outer path's corner radius. Symmetric, so nothing to mirror for RTL.
+    Contrast: `ring` is the theme's `fg` token against a surface token, which
+    clears 3:1 (WCAG 1.4.11) in both themes -- asserted in
+    tests/test_toggle_switch_a11y.py and tests/test_focus_ring_widgets.py."""
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    if gap is not None:
+        inner = QPen(QColor(gap))
+        inner.setWidthF(1)
+        p.setPen(inner)
+        p.drawRoundedRect(QRectF(2.5, 2.5, width - 5, height - 5), max(radius - 1.5, 0), max(radius - 1.5, 0))
+    outer = QPen(QColor(ring))
+    outer.setWidthF(2)
+    p.setPen(outer)
+    p.drawRoundedRect(QRectF(1, 1, width - 2, height - 2), radius, radius)
+    p.restore()
+
+
+class _FocusRingMixin:
+    """Keyboard-only focus-ring state for a custom-painted widget (put it
+    BEFORE the Qt base class). The ring is shown for keyboard focus
+    (Tab/Backtab/shortcut/programmatic) and hidden after a mouse click
+    (platform convention); the first activation key pressed while focused
+    brings it back. Subclasses paint it with `_focus_ring_active()` +
+    `_draw_focus_ring()`."""
+
+    _focus_visible = False
+
+    def _focus_ring_active(self):
+        return self._focus_visible and self.hasFocus()
+
+    def _note_keyboard_use(self):
+        if not self._focus_visible:
+            self._focus_visible = True
+            self.update()
+
+    def focusInEvent(self, e):
+        if e.reason() not in _FOCUS_KEEP_REASONS:
+            self._focus_visible = e.reason() != Qt.FocusReason.MouseFocusReason
+        self.update()
+        super().focusInEvent(e)
+
+    def focusOutEvent(self, e):
+        if e.reason() not in _FOCUS_KEEP_REASONS:
+            self._focus_visible = False
+        self.update()
+        super().focusOutEvent(e)
+
+
+class _A11yWidget(QAccessibleWidget, QAccessibleActionInterface):
+    """Screen-reader view of a custom control (Qt's default for a bare QWidget
+    is an unnamed "client" pane with no state). The widget class opts in by
+    defining:
+      _a11y_role           QAccessible.Role (class attribute or property)
+      _a11y_checked()      optional; True/False/None -> checkable+checked
+                           (or selectable+selected for the PageTab role)
+      _a11y_activate()     what the Toggle/Press action does
+      _a11y_default_name() optional; used when no accessibleName is set
+    Name and description otherwise come from the widget's
+    accessibleName/accessibleDescription, handled by QAccessibleWidget."""
+
+    def __init__(self, widget):
+        QAccessibleWidget.__init__(self, widget, widget._a11y_role)
+
+    def state(self):
+        st = super().state()
+        checked = getattr(self.widget(), "_a11y_checked", None)
+        if callable(checked):
+            value = checked()
+            if value is not None:
+                if self.role() == QAccessible.Role.PageTab:
+                    st.selectable = True
+                    st.selected = bool(value)
+                else:
+                    st.checkable = True
+                    st.checked = bool(value)
+        return st
+
+    def text(self, t):
+        out = super().text(t)
+        if t == QAccessible.Text.Name and not out:
+            fallback = getattr(self.widget(), "_a11y_default_name", None)
+            if callable(fallback):
+                return fallback()
+        return out
+
+    def actionNames(self):
+        main = (QAccessibleActionInterface.toggleAction() if self.role() == QAccessible.Role.CheckBox
+                else QAccessibleActionInterface.pressAction())
+        return [main, QAccessibleActionInterface.setFocusAction()]
+
+    def doAction(self, action_name):
+        w = self.widget()
+        if action_name in (QAccessibleActionInterface.toggleAction(), QAccessibleActionInterface.pressAction()):
+            if w.isEnabled():
+                w._a11y_activate()
+            return True
+        if action_name == QAccessibleActionInterface.setFocusAction():
+            w.setFocus(Qt.FocusReason.OtherFocusReason)
+            return True
+        return super().doAction(action_name)
+
+
+def _accessible_factory(class_name, obj):
+    if isinstance(obj, QWidget) and getattr(type(obj), "_a11y_role", None) is not None:
+        return _A11yWidget(obj)
+    return None
+
+
+QAccessible.installFactory(_accessible_factory)
+
+
+class HelpIcon(_FocusRingMixin, QLabel):
     """Small round "?" affordance that shows an explanatory native QToolTip
     on hover -- used next to setting-row labels (settings_tab.py) that need
     a short explanation. Plain `setToolTip()` (via `wrap_tooltip()` so long
@@ -51,15 +184,28 @@ class HelpIcon(QLabel):
     selected SegmentedControl state) rather than the theme-varying `acc`
     token, so contrast against the card background stays strong in both
     light and dark themes without a separate light/dark color to maintain.
+
+    Keyboard / screen reader (a11y, 2026-11-23): Tab-focusable; the tooltip
+    text pops up when it gets keyboard focus (Space/Enter shows it again
+    after any key press dismissed it), and goes away on Esc or when focus
+    leaves. Exposed as a Button whose accessible *description* is the help
+    text itself (kept in sync by setToolTip); the accessible *name* ("Help")
+    is set by the owner, settings_tab, because widgets.py is not in the
+    translation extraction list.
     """
 
     SIZE = 16
+    _a11y_role = QAccessible.Role.Button
 
     def __init__(self, tooltip_text, tok=None, parent=None):
         super().__init__("?", parent)
+        self._help_text = ""
+        self._tip_shown = False
+        self._tok = tok or th.tokens(True)
         self.setFixedSize(self.SIZE, self.SIZE)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setCursor(Qt.CursorShape.WhatsThisCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         f = QFont()
         f.setPointSize(8)
         f.setWeight(QFont.Weight.DemiBold)
@@ -68,13 +214,69 @@ class HelpIcon(QLabel):
         self.apply_theme(tok or th.tokens(True))
 
     def setToolTip(self, text):
+        self._help_text = text or ""
         super().setToolTip(wrap_tooltip(text))
+        self.setAccessibleDescription(self._help_text)
+
+    def helpText(self):
+        return self._help_text
 
     def apply_theme(self, tok):
+        self._tok = tok
         self.setStyleSheet(
             f"background: {tok['acc_solid']}; color: #ffffff; "
             f"border-radius: {self.SIZE // 2}px; border: none;"
         )
+
+    def _show_tip(self):
+        if self._help_text:
+            QToolTip.showText(self.mapToGlobal(QPoint(0, self.height() + 2)), self.toolTip(), self, QRect(), 60000)
+            self._tip_shown = True
+
+    def _hide_tip(self):
+        if self._tip_shown:
+            QToolTip.hideText()
+            self._tip_shown = False
+
+    def _a11y_activate(self):
+        self._show_tip()
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        if self._focus_visible:
+            # Deferred: a tip created from inside the focus event itself is
+            # torn down again by the focus change still being processed.
+            QTimer.singleShot(0, self._show_tip_if_focused)
+
+    def _show_tip_if_focused(self):
+        if self.hasFocus() and self._focus_visible:
+            self._show_tip()
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        if e.reason() not in _FOCUS_KEEP_REASONS:
+            self._hide_tip()
+
+    def keyPressEvent(self, e):
+        if e.key() in _ACTIVATE_KEYS:
+            e.accept()
+            if not e.isAutoRepeat():
+                self._note_keyboard_use()
+                self._show_tip()
+            return
+        if e.key() == Qt.Key.Key_Escape and self._tip_shown and QToolTip.isVisible():
+            QToolTip.hideText()
+            self._tip_shown = False
+            e.accept()      # first Esc only dismisses the tip, it does not close the dialog
+            return
+        super().keyPressEvent(e)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self._focus_ring_active():
+            p = QPainter(self)
+            _draw_focus_ring(p, self.width(), self.height(), self.SIZE / 2 - 1, self._tok["fg"])
+            p.end()
 
 
 class Card(QFrame):
@@ -218,27 +420,61 @@ class TrailingFlowLayout(QLayout):
         return y - rect.y() + m.bottom()
 
 
-class ClickableFrame(QFrame):
-    """QFrame that emits `clicked` -- used for the secondary "N warnings" /
-    "Settings" buttons in the titlebar row, which need custom multi-widget
-    content (a colored dot + text, or a glyph + text) that a plain
-    QPushButton can't host as cleanly."""
+class ClickableFrame(_FocusRingMixin, QFrame):
+    """QFrame that emits `clicked` -- used for the "Live" / "Settings"
+    buttons in the titlebar row, which need custom multi-widget content (a
+    glyph + text) that a plain QPushButton can't host as cleanly.
+
+    Keyboard / screen reader (a11y, 2026-11-23): Tab-focusable; Space, Enter
+    and Return emit `clicked`; a focus ring is painted over the frame's
+    border (colors from `set_focus_colors()`, which the owner calls from its
+    theme code); exposed as a Button, named by `setAccessibleName()` (the
+    owner passes the visible, already-translated label text)."""
 
     clicked = Signal()
+    _a11y_role = QAccessible.Role.Button
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._ring = th.DARK["fg"]
+        self._ring_gap = th.DARK["card2"]
+
+    def set_focus_colors(self, ring, gap):
+        self._ring, self._ring_gap = ring, gap
+        self.update()
 
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
             self.clicked.emit()
         super().mousePressEvent(e)
 
+    def keyPressEvent(self, e):
+        if e.key() in _ACTIVATE_KEYS and self.isEnabled():
+            e.accept()
+            if not e.isAutoRepeat():
+                self._note_keyboard_use()
+                self.clicked.emit()
+            return
+        super().keyPressEvent(e)
 
-class LinkButton(QPushButton):
+    def _a11y_activate(self):
+        self.clicked.emit()
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self._focus_ring_active():
+            p = QPainter(self)
+            _draw_focus_ring(p, self.width(), self.height(), 6, self._ring, self._ring_gap)
+            p.end()
+
+
+class LinkButton(_FocusRingMixin, QPushButton):
     """Text-only "link" action -- e.g. "Change…", "Rescan", "Check now",
-    "Reset to recommended"."""
+    "Reset to recommended". A QPushButton, so Tab/Space/Enter and the
+    accessible name/role already work; its QSS (`border: none`) removes Qt's
+    own focus rectangle, so a focus underline is painted here (a11y, 2026-11-23)."""
 
     def __init__(self, text, parent=None):
         super().__init__(text, parent)
@@ -246,7 +482,23 @@ class LinkButton(QPushButton):
         self.setFlat(True)
         self.apply_theme(th.tokens(True))
 
+    def keyPressEvent(self, e):
+        if e.key() in _ACTIVATE_KEYS:
+            self._note_keyboard_use()
+        super().keyPressEvent(e)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self._focus_ring_active():
+            # A link has no padding to hold a box ring without overpainting
+            # its glyphs, so its focus cue is a 2 px underline in the `fg`
+            # colour along the bottom edge.
+            p = QPainter(self)
+            p.fillRect(0, self.height() - 2, self.width(), 2, QColor(self._tok["fg"]))
+            p.end()
+
     def apply_theme(self, tok):
+        self._tok = tok
         self.setStyleSheet(f"""
             QPushButton {{
                 border: none; background: transparent; color: {tok['acc']};
@@ -302,35 +554,129 @@ class SectionHeader(QWidget):
             self.link.apply_theme(tok)
 
 
+class _SegmentButton(_FocusRingMixin, QPushButton):
+    """One option of a SegmentedControl. A plain QPushButton visually, but:
+    only the control's current option is a Tab stop (roving focus, like a
+    radio group / tab strip), arrow keys move between options (see
+    SegmentedControl._handle_nav_key), it paints a focus ring (the QSS
+    `border: none` removes Qt's own), and it reports itself to screen readers
+    as a RadioButton (or PageTab) with its selected state."""
+
+    def __init__(self, label, ctrl, key, parent=None):
+        super().__init__(label, parent)
+        self._ctrl = ctrl
+        self._key = key
+
+    @property
+    def _a11y_role(self):
+        return QAccessible.Role.PageTab if self._ctrl._tabs else QAccessible.Role.RadioButton
+
+    def _a11y_checked(self):
+        return self._ctrl._current == self._key
+
+    def _a11y_activate(self):
+        self.click()
+
+    def _a11y_default_name(self):
+        return self.text().replace("&", "")
+
+    def keyPressEvent(self, e):
+        if self._ctrl._handle_nav_key(e):
+            e.accept()
+            return
+        if e.key() in _ACTIVATE_KEYS:
+            self._note_keyboard_use()
+        super().keyPressEvent(e)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self._focus_ring_active():
+            tok = self._ctrl._tok
+            p = QPainter(self)
+            _draw_focus_ring(p, self.width(), self.height(), 5, tok["fg"], tok["seg"])
+            p.end()
+
+
 class SegmentedControl(QWidget):
     """Flex row of buttons on a `--seg` track, selected item filled with the
     fixed primary color -- reused for Speakers Auto/Exact/Range, Device
     GPU/CPU, and the Result panel's Transcript/Log toggle (the design spec's
-    segmented-control markup is identical in all three places)."""
+    segmented-control markup is identical in all three places).
+
+    Keyboard (a11y, 2026-11-23): behaves like a radio group / tab strip.
+    Tab lands on the current option only (the other options are not Tab
+    stops); Left/Right (mirrored in RTL) and Up/Down move to the previous/
+    next enabled option and SELECT it immediately (emitting currentChanged,
+    exactly like a click), Home/End jump to the first/last one. Space/Enter
+    on the focused (already selected) option do nothing further, and never
+    trigger the dialog's default button. `tabs=True` (the Settings page
+    strip) reports PageTab/PageTabList to screen readers instead of
+    RadioButton/Grouping."""
 
     currentChanged = Signal(str)
+    _a11y_role = QAccessible.Role.Grouping
 
-    def __init__(self, options, tok, small=False, parent=None):
+    def __init__(self, options, tok, small=False, parent=None, tabs=False):
         """options: list of (key, label)."""
         super().__init__(parent)
         self._options = list(options)
         self._current = self._options[0][0] if self._options else None
         self._buttons = {}
         self._small = small
+        self._tabs = tabs
+        if tabs:
+            self._a11y_role = QAccessible.Role.PageTabList
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(2, 2, 2, 2)
         layout.setSpacing(2)
 
         for key, label in self._options:
-            btn = QPushButton(label)
+            btn = _SegmentButton(label, self, key)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFlat(True)
-            btn.clicked.connect(lambda _checked=False, k=key: self.setCurrent(k, emit=True))
+            btn.clicked.connect(lambda _checked=False, k=key: self._on_clicked(k))
             layout.addWidget(btn)
             self._buttons[key] = btn
 
         self.apply_theme(tok)
+
+    def _on_clicked(self, key):
+        self.setCurrent(key, emit=True)
+        btn = self._buttons.get(key)
+        if btn is not None:
+            btn.setFocus(Qt.FocusReason.MouseFocusReason)
+
+    def _enabled_keys(self):
+        # isEnabledTo(self): the option's own flag, not the ancestors' -- a whole
+        # disabled panel must not strip the group of its Tab stop for good.
+        return [k for k, _label in self._options if self._buttons[k].isEnabledTo(self)]
+
+    def _handle_nav_key(self, e):
+        """Arrow/Home/End navigation; True if `e` was consumed."""
+        key = e.key()
+        rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        step = {
+            Qt.Key.Key_Right: -1 if rtl else 1, Qt.Key.Key_Left: 1 if rtl else -1,
+            Qt.Key.Key_Down: 1, Qt.Key.Key_Up: -1,
+        }.get(key)
+        enabled = self._enabled_keys()
+        if step is None and key not in (Qt.Key.Key_Home, Qt.Key.Key_End):
+            return False
+        if not enabled:
+            return True
+        if key == Qt.Key.Key_Home:
+            target = enabled[0]
+        elif key == Qt.Key.Key_End:
+            target = enabled[-1]
+        else:
+            if self._current in enabled:
+                target = enabled[(enabled.index(self._current) + step) % len(enabled)]
+            else:
+                target = enabled[0] if step > 0 else enabled[-1]
+        self.setCurrent(target, emit=True)
+        self._buttons[target].setFocus(Qt.FocusReason.TabFocusReason)
+        return True
 
     def setCurrent(self, key, emit=False):
         if key not in self._buttons or key == self._current:
@@ -361,9 +707,14 @@ class SegmentedControl(QWidget):
         tok = self._tok
         pad = "3px 10px" if self._small else "4px 13px"
         fsize = "11.5px" if self._small else "12.5px"
+        enabled_keys = self._enabled_keys()
+        # Roving tab stop: the current option (or, if that one is disabled,
+        # the first enabled one) is the group's only Tab stop.
+        stop = self._current if self._current in enabled_keys else (enabled_keys[0] if enabled_keys else None)
         for key, btn in self._buttons.items():
             on = key == self._current
             enabled = btn.isEnabled()
+            btn.setFocusPolicy(Qt.FocusPolicy.StrongFocus if key == stop else Qt.FocusPolicy.NoFocus)
             bg = th.ACC_SOLID if on else "transparent"
             fg = "#ffffff" if on else (tok["dis"] if not enabled else tok["fg3"])
             btn.setStyleSheet(f"""
@@ -396,7 +747,7 @@ def _knob_x_on_side(on, is_rtl, low_x, high_x):
     return high_x if on else low_x
 
 
-class ToggleSwitch(QWidget):
+class ToggleSwitch(_FocusRingMixin, QWidget):
     """40x22 pill switch -- VAD filter. Uses the theme-dependent `--acc`
     (not the fixed primary color) per the design spec's vadBg/vadRing/vadKnob.
 
@@ -416,14 +767,15 @@ class ToggleSwitch(QWidget):
     a mouse click (platform convention); the first key press while focused
     brings it back.
 
-    Screen readers: `_ToggleSwitchAccessible` below exposes it as a
+    Screen readers: `_A11yWidget` exposes it as a
     checkable CheckBox with a Toggle action. The accessible *name* is set by
     whoever places the switch next to its label (settings_tab's
     `_param_row`), because this widget has no text of its own."""
 
     toggled = Signal(bool)
 
-    _TOGGLE_KEYS = (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter)
+    _TOGGLE_KEYS = _ACTIVATE_KEYS
+    _a11y_role = QAccessible.Role.CheckBox
 
     def __init__(self, tok, parent=None):
         super().__init__(parent)
@@ -432,7 +784,12 @@ class ToggleSwitch(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._checked = False
         self._tok = tok
-        self._focus_visible = False
+
+    def _a11y_checked(self):
+        return self._checked
+
+    def _a11y_activate(self):
+        self.setChecked(not self._checked, emit=True)
 
     def isChecked(self):
         return self._checked
@@ -459,29 +816,10 @@ class ToggleSwitch(QWidget):
         if e.key() in self._TOGGLE_KEYS and self.isEnabled():
             e.accept()
             if not e.isAutoRepeat():
-                if not self._focus_visible:
-                    self._focus_visible = True
-                    self.update()
+                self._note_keyboard_use()
                 self.setChecked(not self._checked, emit=True)
             return
         super().keyPressEvent(e)
-
-    # Window (de)activation and popups also deliver focus events; they say
-    # nothing about HOW the switch got focus, so they keep the ring state
-    # (Alt-Tab away and back must not lose a keyboard user's ring).
-    _FOCUS_KEEP_REASONS = (Qt.FocusReason.ActiveWindowFocusReason, Qt.FocusReason.PopupFocusReason)
-
-    def focusInEvent(self, e):
-        if e.reason() not in self._FOCUS_KEEP_REASONS:
-            self._focus_visible = e.reason() != Qt.FocusReason.MouseFocusReason
-        self.update()
-        super().focusInEvent(e)
-
-    def focusOutEvent(self, e):
-        if e.reason() not in self._FOCUS_KEEP_REASONS:
-            self._focus_visible = False
-        self.update()
-        super().focusOutEvent(e)
 
     def apply_theme(self, tok):
         self._tok = tok
@@ -513,63 +851,12 @@ class ToggleSwitch(QWidget):
         p.setBrush(QColor(tok["bg"] if self._checked else tok["fg3"]))
         p.drawEllipse(QRectF(x, 2, knob_d, knob_d))
 
-        if self._focus_visible and self.hasFocus():
-            # Symmetric, so nothing to mirror for RTL. Painted last, over the
-            # track edge and the knob's outer pixel.
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            inner = QPen(QColor(tok["card"]))
-            inner.setWidthF(1)
-            p.setPen(inner)
-            p.drawRoundedRect(QRectF(2.5, 2.5, self.width() - 5, self.height() - 5), 8.5, 8.5)
-            outer = QPen(QColor(tok["fg"]))
-            outer.setWidthF(2)
-            p.setPen(outer)
-            p.drawRoundedRect(QRectF(1, 1, self.width() - 2, self.height() - 2), 10, 10)
+        if self._focus_ring_active():
+            # Painted last, over the track edge and the knob's outer pixel.
+            _draw_focus_ring(p, self.width(), self.height(), 10, tok["fg"], tok["card"])
 
 
-class _ToggleSwitchAccessible(QAccessibleWidget, QAccessibleActionInterface):
-    """Screen-reader view of a ToggleSwitch (Qt's default for a bare QWidget
-    is an unnamed "client" pane with no state): role CheckBox, `checkable` +
-    `checked` state read live from the widget, and a Toggle action (what UI
-    Automation's Toggle/Invoke patterns call). Name and description come from
-    the widget's accessibleName/accessibleDescription, handled by
-    QAccessibleWidget itself."""
-
-    def __init__(self, widget):
-        QAccessibleWidget.__init__(self, widget, QAccessible.Role.CheckBox)
-
-    def state(self):
-        st = super().state()
-        sw = self.widget()
-        st.checkable = True
-        st.checked = bool(sw.isChecked())
-        return st
-
-    def actionNames(self):
-        return [QAccessibleActionInterface.toggleAction(), QAccessibleActionInterface.setFocusAction()]
-
-    def doAction(self, action_name):
-        sw = self.widget()
-        if action_name in (QAccessibleActionInterface.toggleAction(), QAccessibleActionInterface.pressAction()):
-            if sw.isEnabled():
-                sw.setChecked(not sw.isChecked(), emit=True)
-            return True
-        if action_name == QAccessibleActionInterface.setFocusAction():
-            sw.setFocus(Qt.FocusReason.OtherFocusReason)
-            return True
-        return super().doAction(action_name)
-
-
-def _accessible_factory(class_name, obj):
-    if class_name == "ToggleSwitch" and isinstance(obj, ToggleSwitch):
-        return _ToggleSwitchAccessible(obj)
-    return None
-
-
-QAccessible.installFactory(_accessible_factory)
-
-
-class ThemeDayNightToggle(QWidget):
+class ThemeDayNightToggle(_FocusRingMixin, QWidget):
     """44x24 day/night switch -- compact variant of the design spec's
     original 118x32/"Light"/"Dark"-labelled Appearance slider, shrunk after
     that size read as too long
@@ -579,16 +866,23 @@ class ThemeDayNightToggle(QWidget):
     QVariantAnimation since that widget itself isn't portable to PySide6),
     just without the inline text label that drove the old width.
     Light track is a `#2e8bd6 -> #4cc2ff` gradient; dark track is `--seg`.
+
+    Keyboard / screen reader (a11y, 2026-11-23): same contract as
+    ToggleSwitch -- Tab-focusable, Space/Enter/Return flip it, focus ring,
+    exposed as a CheckBox whose checked state means "dark theme is on" (the
+    owner sets the accessible name).
     """
 
     toggled = Signal(bool)  # emits the new `dark` value
 
     KNOB_TRAVEL = 20
+    _a11y_role = QAccessible.Role.CheckBox
 
     def __init__(self, dark, tok, parent=None):
         super().__init__(parent)
         self.setFixedSize(44, 24)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._dark = dark
         self._tok = tok
         is_rtl = self.layoutDirection() == Qt.RightToLeft
@@ -633,12 +927,30 @@ class ThemeDayNightToggle(QWidget):
             return
         self.setDark(dark, animate=False)
 
+    def _flip(self):
+        new_dark = not self._dark
+        self.setDark(new_dark)
+        self.toggled.emit(new_dark)
+
+    def _a11y_checked(self):
+        return self._dark
+
+    def _a11y_activate(self):
+        self._flip()
+
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
-            new_dark = not self._dark
-            self.setDark(new_dark)
-            self.toggled.emit(new_dark)
+            self._flip()
         super().mousePressEvent(e)
+
+    def keyPressEvent(self, e):
+        if e.key() in _ACTIVATE_KEYS and self.isEnabled():
+            e.accept()
+            if not e.isAutoRepeat():
+                self._note_keyboard_use()
+                self._flip()
+            return
+        super().keyPressEvent(e)
 
     def paintEvent(self, _e):
         tok = self._tok
@@ -698,3 +1010,6 @@ class ThemeDayNightToggle(QWidget):
             # the knob's own white fill for the cutout instead, since we're
             # not guaranteed the page bg color at this paint level.
             p.drawEllipse(QRectF(cx - r + 2.0, cy - r + 0.9, 2 * r, 2 * r))
+
+        if self._focus_ring_active():
+            _draw_focus_ring(p, self.width(), self.height(), 11, tok["fg"], tok["card"])

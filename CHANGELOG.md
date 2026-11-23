@@ -76,6 +76,16 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   themes and in right-to-left layouts. Screen readers announce each one as a
   checkbox with its label, description and on/off state, in the interface
   language you chose.
+- The Live and Settings buttons in the main window, the Appearance (day/night)
+  switch, the segmented controls (including the Settings page tabs) and the
+  "?" help icons can now be reached with Tab and used from the keyboard
+  (Space or Enter; arrow keys, Home and End inside a segmented control, which
+  is a single Tab stop). Each shows a visible focus ring or underline in both
+  themes and in right-to-left layouts. A help icon shows its explanation when
+  it gets keyboard focus (Esc dismisses it). Screen readers announce them as
+  buttons, radio buttons or tabs with their label and selected state. Other
+  buttons, sliders and drop-down lists still show no focus indicator or have
+  no name for screen readers.
 
 ### Security
 

@@ -552,6 +552,7 @@ class SettingsTab(QWidget):
         self._help_texts = self._build_help_text()
         self._build_ui()
         self._load_from_settings()
+        self._sync_accessibility()
 
         if not self.settings.get("first_run_done") or not self.system:
             self.start_system_scan(first_run=True)
@@ -723,7 +724,7 @@ class SettingsTab(QWidget):
 
         self.settings_seg = SegmentedControl(
             [("recognition", self.tr("Recognition")), ("privacy", self.tr("Privacy")),
-             ("summarization", self.tr("Summarization")), ("general", self.tr("General"))], tok)
+             ("summarization", self.tr("Summarization")), ("general", self.tr("General"))], tok, tabs=True)
         self.settings_seg.currentChanged.connect(self._on_settings_page_changed)
         outer.addWidget(self.settings_seg)
 
@@ -1329,15 +1330,20 @@ class SettingsTab(QWidget):
             # reader announces an unnamed control. Name = the row's (already
             # translated) label; description = the help text, else the
             # caption. retranslate_ui() re-runs this via
-            # _sync_switch_accessibility() so both follow a language switch.
+            # _sync_accessibility() so both follow a language switch.
             control.setAccessibleName(label_text)
             control.setAccessibleDescription(help_text or sub or "")
         return row
 
-    def _sync_switch_accessibility(self):
-        """Re-derives every switch's accessible name/description from its
-        row's current label/help text (no strings of its own, so nothing to
-        translate here) -- called at the end of retranslate_ui()."""
+    def _sync_accessibility(self):
+        """Re-derives the screen-reader names/descriptions of the custom
+        controls from the CURRENT (already translated) texts -- called once
+        after the UI is built and again at the end of retranslate_ui().
+        Switch name = its row's label, description = the row's help text (else
+        its caption); the Appearance toggle is named after what it controls;
+        every help icon is "Help" (its description, the help text itself, is
+        kept in sync by HelpIcon.setToolTip); the segmented controls get a
+        group name where a visible label exists."""
         for row, switch, help_key in (
             (self.translate_row, self.translate_switch, "translate"),
             (self.vad_row, self.vad_switch, "vad"),
@@ -1348,6 +1354,16 @@ class SettingsTab(QWidget):
         ):
             switch.setAccessibleName(row._label.text())
             switch.setAccessibleDescription(self._help_texts.get(help_key) or row._sub_label.text())
+        #: Screen-reader name of the Appearance switch ("checked" means dark).
+        self.theme_toggle.setAccessibleName(self.tr("Dark theme"))
+        self.theme_toggle.setAccessibleDescription(self.appearance_row._label.text())
+        self.settings_seg.setAccessibleName(self.title_lbl.text())
+        self.device_seg.setAccessibleName(self.device_row._label.text())
+        #: Screen-reader name of the "?" help buttons next to setting labels;
+        #: the button's description is the help text itself.
+        help_name = self.tr("Help")
+        for icon in self.findChildren(HelpIcon):
+            icon.setAccessibleName(help_name)
 
     def _on_settings_page_changed(self, key):
         page = {
@@ -2294,4 +2310,4 @@ class SettingsTab(QWidget):
         for key, (k_lbl, _v_lbl) in self.sys_rows.items():
             k_lbl.setText(self._sys_row_labels[key])
         self._render_system(self.system)
-        self._sync_switch_accessibility()
+        self._sync_accessibility()

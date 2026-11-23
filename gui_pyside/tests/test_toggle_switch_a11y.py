@@ -377,7 +377,11 @@ def test_tab_order_in_settings_dialog_follows_visual_order(main_window):
             total_switches += len(switches)
             assert switches, f"no focusable switch reachable on the {page} page"
             ys = [r[1] for r in rows]
-            assert ys == sorted(ys), f"{page}: focus chain jumps against the visual order: {[(r[0], r[1]) for r in rows]}"
+            # A row's label-side help icon and its control sit a few px apart
+            # vertically (icon 16 px, control 22-30 px, both centred), so
+            # allow that much jitter; rows themselves are 40+ px apart.
+            assert all(b >= a - 12 for a, b in zip(ys, ys[1:])), (
+                f"{page}: focus chain jumps against the visual order: {[(r[0], r[1]) for r in rows]}")
         assert total_switches == 6
     finally:
         dlg.hide()
