@@ -1558,13 +1558,13 @@ Stop recording and close this window?</source>
         <location filename="../task_tab.py" line="3111"/>
         <source>Can&apos;t start live transcription</source>
         <extracomment>Title of the message shown when Live can&apos;t start (see the next message).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>无法启动实时转录</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3116"/>
         <source>The live transcription model ({model}) isn&apos;t downloaded yet, and Offline mode is on. Turn off Offline mode in Settings → General to download it (~{mb} MB).</source>
         <extracomment>{model} is the live speech-recognition model&apos;s name (&quot;small&quot;), {mb} its download size in megabytes. &quot;Offline mode&quot; and &quot;Settings → General&quot; are UI labels: use the same translation as everywhere else.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>实时转录模型（{model}）尚未下载，且离线模式已开启。请在“设置 → 常规”中关闭离线模式，以下载该模型（约 {mb} MB）。</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3176"/>
@@ -1598,17 +1598,17 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         <location filename="../task_tab.py" line="3210"/>
         <source>Live transcription stopped</source>
         <extracomment>Title of the warning shown when the live engine ends on its own during a recording (the recording is then stopped too).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>实时转录已停止</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3212"/>
         <source>The live transcription engine could not be started, so recording was stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>实时转录引擎无法启动，因此录音已停止。</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3214"/>
         <source>The live transcription engine stopped unexpectedly, so recording was stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>实时转录引擎意外停止，因此录音已停止。</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3249"/>

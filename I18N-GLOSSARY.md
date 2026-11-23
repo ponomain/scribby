@@ -1007,3 +1007,34 @@ each locale, now on the Settings -> General page.
 - `[VERIFY]` native-speaker review of all 7 non-`ru` locales, mainly `hi` "ऑनलाइन
   न जाएं", `ar` "وضع عدم الاتصال" / chip "غير متصل", `pt_BR` "off-line" (follows the
   catalog, may differ from current Brazilian usage), `fr` caption "jamais en ligne".
+
+### Live engine failure, Task tab (translated 2026-11-23)
+
+Five `[TaskTab]` strings (commit 5a9b560 extracted them as `unfinished`): the
+dialog title `Can't start live transcription` and its Offline-mode body (the
+live model is not downloaded and Offline mode is on), the dialog title/status
+line `Live transcription stopped`, and the two bodies `... engine could not be
+started ...` / `... engine stopped unexpectedly ...`, each ending "so recording
+was stopped". `en` keeps them `unfinished` (source text).
+
+"live transcription" reuses the existing renderings from the Live window section
+above (`ru` транскрибация в реальном времени, `de` Live-Transkription, `es`
+transcripción en tiempo real, `fr` transcription en temps réel, `pt_BR`
+transcrição em tempo real, `zh_CN` 实时转录, `hi` लाइव ट्रांसक्रिप्शन, `ar`
+التفريغ النصي الفوري). The offline body mirrors the existing `⛔ Model {model}
+isn't downloaded yet, and Offline mode is on` banner in each locale (same
+"Offline mode" label, same `Settings → General` path, `fr` "environ {mb} Mo", `ar`
+bidi isolates around `{model}`/`{mb}`); it differs only in being a dialog body
+(no ⛔, no "the run will fail"). "recording was stopped" reuses the catalog's
+verb from "Recording has stopped" (`ru` остановлена, `de` beendet, `es` se
+detuvo, `fr` arrêté, `pt_BR` interrompida, `zh_CN` 已停止, `hi` रोक दी गई, `ar`
+تم إيقاف).
+
+New term, "engine" (the live-transcription subprocess; no earlier string used
+it): `ru` движок, `de` Engine, `es` motor, `fr` moteur, `pt_BR` mecanismo,
+`zh_CN` 引擎, `hi` इंजन, `ar` محرّك. Reuse these if another string says "engine".
+
+- `[VERIFY]` native review of the new term "engine", mainly `de` Engine (loanword
+  vs. Modul), `pt_BR` mecanismo (vs. motor), `ru` движок (colloquial), `hi` इंजन,
+  `ar` محرّك; and the title `Live transcription stopped` as a past-state label
+  (`hi` रुक गया, `ar` توقّف, `pt_BR` interrompida).
