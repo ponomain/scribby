@@ -1093,3 +1093,96 @@ as a state.
 - `[VERIFY]` native-speaker check, mainly `hi` घटाएं/बढ़ाएं (vs घटाएँ/बढ़ाएँ
   spelling, the catalog uses the ं form), `ar` تقليل vs إنقاص, `zh_CN` 减少/增加
   vs 减小/增大.
+
+### Transcript window and elapsed/remaining timer (translated 2026-11-23)
+
+Seventeen strings (commit 3b0bdb6 extracted them as `unfinished`): `[TaskTab]` the
+two progress-timer strings, and the `[TranscriptWindow]` context (the window that
+opens a finished run's transcript and summary): the view-switch labels
+`Transcript` / `Summary`, the search placeholder, the "not available" and "no
+lines match" texts, the two window titles, the speaker-filter chip `All`, the
+five summary-state texts, and the numerus line counter. `en` keeps the plain
+ones `unfinished` (source text) and has its own one/other forms for the counter.
+Three of them (`Summary`, `(empty summary)`, `Summary failed: {error}`) are the
+same source text as in the `LiveTranscriptionWindow` context and use the same
+rendering there, so the two windows never disagree.
+
+| Term | ru | de | es | fr | pt_BR | zh_CN | hi | ar |
+|---|---|---|---|---|---|---|---|---|
+| Transcript (view label, window title) | Транскрипт | Transkript | Transcripción | Transcription | Transcrição | 转录文本 | ट्रांसक्रिप्ट | التفريغ النصي |
+| line (one row of the transcript) | строка | Zeile | línea | ligne | linha | 行 | पंक्ति | سطر |
+| All (speaker chip: every speaker) | Все | Alle | Todos | Tous | Todos | 全部 | सभी | الكل |
+| Elapsed | Прошло | Verstrichen | Transcurrido | Écoulé | Decorrido | 已用时间 | बीता हुआ समय | الوقت المنقضي |
+| Remaining (approx.) | Осталось (прибл.) | Verbleibend (ca.) | Restante (aprox.) | Restant (env.) | Restante (aprox.) | 预计剩余 | शेष (लगभग) | المتبقي (تقريبًا) |
+| Log (panel name, as on screen) | Журнал | Protokoll | Registro | Journal | Registro | 日志 | लॉग | السجلّ |
+
+Decisions and reuse:
+
+- "Transcript" reuses each locale's existing noun (see "Redaction status/errors,
+  queue, re-run warning"). `es`/`fr`/`pt_BR`/`ar` use one word for both
+  "transcript" and "transcription", as the rest of those catalogs already do.
+  The `Transcript`/`Summary` pair is the same view switch as `Live`'s, so
+  `Summary` is the Live window's word (`ru` Саммари, `de` Zusammenfassung, `es`
+  Resumen, `fr` Résumé, `pt_BR` Resumo, `zh_CN` 摘要, `hi` सारांश, `ar` الملخص).
+- "line" is new (no earlier string counted transcript lines). It is a row of the
+  transcript, not a text line in a file, in every locale.
+- **Timer.** The old plain string was `Elapsed: 0:00`; each locale keeps its
+  earlier word (`Прошло`, `Verstrichen`, ...) and the new "with an estimate"
+  string joins the two halves with the source's `   |   ` (three spaces each
+  side, unchanged in every locale; for `ar` the logical order is kept and the
+  display mirrors by itself). "approx." is the locale's usual abbreviation
+  (`прибл.`, `ca.`, `aprox.`, `env.`) or, where the language has no common
+  abbreviation (`zh_CN` 预计剩余 "estimated remaining", `hi` लगभग, `ar` تقريبًا),
+  the word itself. `fr` has a no-break space before each colon.
+- **`{setting}` is the translated `Generate summary` of Settings** (`ru`
+  Генерировать саммари, `de` Zusammenfassung erstellen, `es` Generar resumen, `fr`
+  Générer un résumé, `pt_BR` Gerar resumo, `zh_CN` 生成摘要, `hi` सारांश तैयार करें,
+  `ar` توليد ملخص), so the sentence names the switch exactly as the user sees it.
+  The quote marks around it follow each locale's existing convention: `ru` «…»,
+  `de` „…“, `fr` « … » (no-break spaces), `zh_CN`/`hi` “…”, `es`/`pt_BR`/`ar`
+  straight "…". "Settings" inside the sentence is the locale's `Settings` word
+  (lowercase in `ru`/`fr`: "в настройках", "dans les paramètres").
+- **Percent sign.** The text carries `{percent}%`. Every other progress string in
+  the catalog writes `42%` with no space in every locale, and this one follows
+  that, except `fr`, which has a no-break space (`42 %`, correct French).
+  `de` (DIN 5008), `es` and `ru` formally prefer a space too; they were kept
+  unspaced for consistency with the neighbouring strings. `[VERIFY]` — change
+  all progress strings together if a native reviewer wants the space.
+- **Line counter, `Showing {shown} of %n line(s)`.** `%n` is the TOTAL, so the
+  noun agrees with the total, not with `{shown}`:
+
+| Locale | Forms (Qt numerus order) |
+|---|---|
+| en | Showing {shown} of %n line / %n lines |
+| ru | Показано {shown} из %n строки / %n строк / %n строк (one 1, 21...; few 2-4; many 5-20, 0) |
+| de | {shown} von %n Zeile angezeigt / {shown} von %n Zeilen angezeigt |
+| es | Mostrando {shown} de %n línea / %n líneas |
+| fr | Affichage de {shown} sur %n ligne / %n lignes (Qt treats 0 as singular) |
+| pt_BR | Mostrando {shown} de %n linha / %n linhas (Qt treats 0 as singular) |
+| zh_CN | 显示 {shown} 行，共 %n 行 (one form) |
+| hi | दिखाई गई पंक्तियां: {shown} / %n (same text in both forms) |
+| ar | zero عرض {shown} من أصل %n سطر / one سطر واحد / two سطرين / few %n أسطر / many %n سطرًا / other %n سطر |
+
+  `hi` is a verbless "label: shown / total" on purpose: a Hindi sentence needs the
+  noun and the verb to agree with `{shown}` (1 vs more), which the catalog cannot
+  do, because `%n` selects the form by the total. This is the same workaround
+  the old match counter used. `ar` omits the digit in the one/two forms (as the
+  hours messages do) and uses the accusative singular after 11-99.
+  `[VERIFY]` native review of the `ar` agreement and of `hi`.
+- **File names stay verbatim:** `_result.json` and `.srt` in the "not available"
+  text. `ar` puts an LRM (U+200E) before each so the leading `_` and `.` stay
+  attached to the Latin name (same fix as for `_speakers.json`). The window
+  titles keep `{title_hint}` (the output file name) verbatim; `ar` has no bidi
+  isolates around it, since a title bar is not a label and an isolate character
+  may show as a box there. `[VERIFY]` in the running app.
+- "Log panel" is the name of the Task tab's Log card (`Журнал` etc.). `ru` writes
+  «панели «Журнал»» with quotes because the bare noun does not read as a name;
+  the other locales write the word unquoted ("panel Registro", "panneau
+  Journal"), and `de` quotes it („Protokoll“).
+- Register: `ru` impersonal/infinitive-style, `de` Sie, `es` tú ("Consulta",
+  "Activa"), `fr` vous, `pt_BR` neutral imperative ("Consulte", "Ative"), `ar`
+  masculine imperative, `hi` आप-form.
+- `[VERIFY]` native-speaker review of all 7 non-`ru` locales (written directly).
+  Points to check: `hi` "(मॉडल को डाउनलोड और लोड करना होता है)", `ar` "تنزيل النموذج
+  ثم تحميله في الذاكرة", `zh_CN` 预计剩余 (estimate vs. "approx."), `de` "Lauf"
+  for "run" (existing catalog word), and `ru` "(скачивание и загрузка модели)".

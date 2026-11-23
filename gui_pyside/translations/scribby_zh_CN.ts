@@ -1746,13 +1746,13 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         <location filename="../task_tab.py" line="4687"/>
         <source>Elapsed: {time}</source>
         <extracomment>Progress timer. {time} is the elapsed time, H:MM:SS or M:SS (Latin digits).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>已用时间：{time}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="4691"/>
         <source>Elapsed: {elapsed}   |   Remaining (approx.): {remaining}</source>
         <extracomment>Progress timer with an estimate. {elapsed} and {remaining} are times, H:MM:SS or M:SS (Latin digits); the &quot;|&quot; only separates the two parts.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>已用时间：{elapsed}   |   预计剩余：{remaining}</translation>
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="4873"/>
@@ -2082,51 +2082,51 @@ Running it again replaces that transcript, and the speaker names you entered wil
     <message>
         <location filename="../task_tab.py" line="1225"/>
         <source>Transcript</source>
-        <translation type="unfinished"></translation>
+        <translation>转录文本</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1225"/>
         <source>Summary</source>
-        <translation type="unfinished">摘要</translation>
+        <translation>摘要</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1227"/>
         <source>Search transcript…</source>
-        <translation type="unfinished"></translation>
+        <translation>搜索转录文本…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1231"/>
         <source>Transcript not available — couldn&apos;t find or read the transcript output files (_result.json or .srt). Check the Log panel for details.</source>
         <extracomment>Shown instead of the transcript when it could not be loaded. &quot;_result.json&quot; and &quot;.srt&quot; are file names/extensions, keep them as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>转录文本不可用 — 找不到或无法读取转录输出文件（_result.json 或 .srt）。详情请查看日志面板。</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1233"/>
         <source>No lines match your search.</source>
-        <translation type="unfinished"></translation>
+        <translation>没有与搜索匹配的行。</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1242"/>
         <source>Scribby — Transcript — {title_hint}</source>
         <extracomment>Window title. {title_hint} is the transcript&apos;s output file name (e.g. &quot;meeting_transcript_speakers.txt&quot;); keep it verbatim.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Scribby — 转录文本 — {title_hint}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1244"/>
         <source>Scribby — Transcript</source>
-        <translation type="unfinished"></translation>
+        <translation>Scribby — 转录文本</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1250"/>
         <source>All</source>
         <extracomment>Speaker filter chip that shows the lines of every speaker (the other chips are the speaker codes S1, S2, ...).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>全部</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1331"/>
         <source>Summary wasn&apos;t enabled for this run. Turn on &quot;{setting}&quot; in Settings, then run the transcription again.</source>
         <extracomment>{setting} is the name of the &quot;Generate summary&quot; switch in Settings, inserted already translated; keep the quotes around it (use your language&apos;s quotation marks).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>此次运行未启用摘要。请在设置中开启“{setting}”，然后重新运行转录。</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1338"/>
@@ -2134,35 +2134,37 @@ Running it again replaces that transcript, and the speaker names you entered wil
 
 This can take a while the first time (downloading and loading the model).</source>
         <extracomment>{percent} is a whole number 0-100 (Latin digits). The &quot;%&quot; sign is part of this text: place and space it as your language writes percentages.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>正在生成摘要… {percent}%
+
+首次可能需要较长时间（下载并加载模型）。</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1342"/>
         <source>(empty summary)</source>
-        <translation type="unfinished">（空摘要）</translation>
+        <translation>（空摘要）</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1346"/>
         <source>Summary failed: {error}</source>
         <extracomment>{error} is the error message, usually in English (from the summarization engine); keep it as is.</extracomment>
-        <translation type="unfinished">无法生成摘要：{error}</translation>
+        <translation>无法生成摘要：{error}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1348"/>
         <source>Summary generation was cancelled.</source>
-        <translation type="unfinished"></translation>
+        <translation>摘要生成已取消。</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1350"/>
         <source>The summary will be generated after transcription finishes.</source>
-        <translation type="unfinished"></translation>
+        <translation>摘要将在转录完成后生成。</translation>
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="1487"/>
         <source>Showing {shown} of %n line(s)</source>
         <extracomment>Line counter above the transcript. %n is the TOTAL number of lines and picks the plural form (e.g. ru &quot;из %n строки/строк&quot;); {shown} is how many of them match the current search/speaker filter (0 to %n).</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>显示 {shown} 行，共 %n 行</numerusform>
         </translation>
     </message>
 </context>

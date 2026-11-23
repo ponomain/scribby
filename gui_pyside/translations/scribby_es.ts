@@ -1756,13 +1756,13 @@ La grabación se detuvo. No se grabó audio, así que no hay nada que transcribi
         <location filename="../task_tab.py" line="4687"/>
         <source>Elapsed: {time}</source>
         <extracomment>Progress timer. {time} is the elapsed time, H:MM:SS or M:SS (Latin digits).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Transcurrido: {time}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="4691"/>
         <source>Elapsed: {elapsed}   |   Remaining (approx.): {remaining}</source>
         <extracomment>Progress timer with an estimate. {elapsed} and {remaining} are times, H:MM:SS or M:SS (Latin digits); the &quot;|&quot; only separates the two parts.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Transcurrido: {elapsed}   |   Restante (aprox.): {remaining}</translation>
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="4873"/>
@@ -2096,51 +2096,51 @@ Volver a ejecutarla reemplazará esa transcripción y se perderán los nombres d
     <message>
         <location filename="../task_tab.py" line="1225"/>
         <source>Transcript</source>
-        <translation type="unfinished"></translation>
+        <translation>Transcripción</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1225"/>
         <source>Summary</source>
-        <translation type="unfinished">Resumen</translation>
+        <translation>Resumen</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1227"/>
         <source>Search transcript…</source>
-        <translation type="unfinished"></translation>
+        <translation>Buscar en la transcripción…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1231"/>
         <source>Transcript not available — couldn&apos;t find or read the transcript output files (_result.json or .srt). Check the Log panel for details.</source>
         <extracomment>Shown instead of the transcript when it could not be loaded. &quot;_result.json&quot; and &quot;.srt&quot; are file names/extensions, keep them as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Transcripción no disponible — no se pudieron encontrar o leer los archivos de salida de la transcripción (_result.json o .srt). Consulta el panel Registro para ver los detalles.</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1233"/>
         <source>No lines match your search.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ninguna línea coincide con la búsqueda.</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1242"/>
         <source>Scribby — Transcript — {title_hint}</source>
         <extracomment>Window title. {title_hint} is the transcript&apos;s output file name (e.g. &quot;meeting_transcript_speakers.txt&quot;); keep it verbatim.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Scribby — Transcripción — {title_hint}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1244"/>
         <source>Scribby — Transcript</source>
-        <translation type="unfinished"></translation>
+        <translation>Scribby — Transcripción</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1250"/>
         <source>All</source>
         <extracomment>Speaker filter chip that shows the lines of every speaker (the other chips are the speaker codes S1, S2, ...).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Todos</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1331"/>
         <source>Summary wasn&apos;t enabled for this run. Turn on &quot;{setting}&quot; in Settings, then run the transcription again.</source>
         <extracomment>{setting} is the name of the &quot;Generate summary&quot; switch in Settings, inserted already translated; keep the quotes around it (use your language&apos;s quotation marks).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>El resumen no estaba activado en esta ejecución. Activa &quot;{setting}&quot; en Configuración y vuelve a ejecutar la transcripción.</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1338"/>
@@ -2148,36 +2148,38 @@ Volver a ejecutarla reemplazará esa transcripción y se perderán los nombres d
 
 This can take a while the first time (downloading and loading the model).</source>
         <extracomment>{percent} is a whole number 0-100 (Latin digits). The &quot;%&quot; sign is part of this text: place and space it as your language writes percentages.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Generando resumen… {percent}%
+
+La primera vez puede tardar un poco (descarga y carga del modelo).</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1342"/>
         <source>(empty summary)</source>
-        <translation type="unfinished">(resumen vacío)</translation>
+        <translation>(resumen vacío)</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1346"/>
         <source>Summary failed: {error}</source>
         <extracomment>{error} is the error message, usually in English (from the summarization engine); keep it as is.</extracomment>
-        <translation type="unfinished">No se pudo generar el resumen: {error}</translation>
+        <translation>No se pudo generar el resumen: {error}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1348"/>
         <source>Summary generation was cancelled.</source>
-        <translation type="unfinished"></translation>
+        <translation>Se canceló la generación del resumen.</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="1350"/>
         <source>The summary will be generated after transcription finishes.</source>
-        <translation type="unfinished"></translation>
+        <translation>El resumen se generará cuando termine la transcripción.</translation>
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="1487"/>
         <source>Showing {shown} of %n line(s)</source>
         <extracomment>Line counter above the transcript. %n is the TOTAL number of lines and picks the plural form (e.g. ru &quot;из %n строки/строк&quot;); {shown} is how many of them match the current search/speaker filter (0 to %n).</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Mostrando {shown} de %n línea</numerusform>
+            <numerusform>Mostrando {shown} de %n líneas</numerusform>
         </translation>
     </message>
 </context>

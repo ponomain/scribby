@@ -854,6 +854,12 @@ def test_every_numerus_message_resolves_for_the_probe_counts(qapp, locale):
     # with it). A floor, so a new plural message never needs this edited --
     # it only guards against the extraction silently finding fewer.
     assert len(messages) >= 10
+    # Isolate this param: Qt consults the most recently installed translator
+    # first and falls through to older ones for a message the newer one lacks.
+    # A translator left over from an earlier test or param (typically "en",
+    # whose catalog has every %n message) would therefore answer for an
+    # UNTRANSLATED message in `locale` and hide it. Start from a clean slate.
+    _remove_all_app_translators(qapp)
     installed = i18n.install_locale(qapp, locale)
     try:
         for ctx, src in messages:
@@ -863,7 +869,22 @@ def test_every_numerus_message_resolves_for_the_probe_counts(qapp, locale):
                 if n >= 3:
                     assert str(n) in text, (locale, ctx, n, text)
     finally:
-        i18n.install_locale(qapp, i18n.DEFAULT_UI_LOCALE, installed)
+        # install_locale() swaps `installed` out for the default locale's
+        # translators and RETURNS those; they must be removed too, or the next
+        # param starts with "en" still installed (the original bug here).
+        leftovers = i18n.install_locale(qapp, i18n.DEFAULT_UI_LOCALE, installed)
+        for t in leftovers:
+            qapp.removeTranslator(t)
+            t.deleteLater()
+
+
+def _remove_all_app_translators(app):
+    """Unregister every QTranslator parented to `app` (all of this app's own
+    translators are created as QTranslator(app)); removing one that is not
+    installed is a harmless no-op."""
+    from PySide6.QtCore import QTranslator
+    for t in app.findChildren(QTranslator):
+        app.removeTranslator(t)
 
 
 def test_english_numerus_forms_read_naturally_for_one_and_many(qapp):
