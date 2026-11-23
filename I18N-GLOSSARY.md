@@ -935,8 +935,11 @@ in every locale), `SettingsDialog` at its 680 px minimum, both catalog labels: `
 ### Security & Updates removal (2026-11-22)
 
 The in-app security check was removed (it is planned as a separate program).
-`security_tab.py` left the lupdate file list, which is now
-`main.py settings_tab.py task_tab.py params.py`. `lupdate -no-obsolete`
+`security_tab.py` left the lupdate file list, which was then
+`main.py settings_tab.py task_tab.py params.py` (since 2026-11-23 the list is
+`main.py settings_tab.py task_tab.py params.py workers.py glossaries.py
+pii_patterns.py speaker_profiles.py`, the same as `test_i18n.SOURCE_FILES`; see the
+last section). `lupdate -no-obsolete`
 dropped 41 messages from every catalog (387 -> 348): the whole `SecurityTab`
 (31), `FindingCard` (2) and `SecurityDialog` (1) contexts,
 `[SettingsTab] Security & Updates…`, and five `TaskTab` messages
@@ -1186,3 +1189,111 @@ Decisions and reuse:
   Points to check: `hi` "(मॉडल को डाउनलोड और लोड करना होता है)", `ar` "تنزيل النموذج
   ثم تحميله في الذاكرة", `zh_CN` 预计剩余 (estimate vs. "approx."), `de` "Lauf"
   for "run" (existing catalog word), and `ru` "(скачивание и загрузка модели)".
+
+### Remaining hard-coded strings: chips, drop-zone subtitle, dialog errors (translated 2026-11-23)
+
+Twenty-four strings (commit 6a1e09f extracted them as `unfinished`; `en` keeps them
+`unfinished`, source text): `[TaskTab]` three settings chips, `[DropZone]` the audio
+subtitle pieces, `[Glossaries]` / `[PIIPatterns]` / `[SpeakerProfiles]` validation and
+"no longer exists" errors, `[SettingsTab]` the two scan-error pieces, and the
+`[SummarizeWorker]` / `[RedactionWorker]` error texts. The **lupdate file list** is now
+the 8 files of `test_i18n.SOURCE_FILES`: `main.py settings_tab.py task_tab.py
+params.py workers.py glossaries.py pii_patterns.py speaker_profiles.py` (the earlier
+4-file list does not cover the new `tr()` calls in the last four files).
+
+| Term | ru | de | es | fr | pt_BR | zh_CN | hi | ar |
+|---|---|---|---|---|---|---|---|---|
+| no VAD (chip; `VAD` itself stays verbatim) | без VAD | ohne VAD | sin VAD | sans VAD | sem VAD | 无 VAD | बिना VAD | بدون VAD |
+| beam {size} (chip) | луч {size} | Beam {size} | haz {size} | faisceau {size} | feixe {size} | 束宽 {size} | बीम {size} | حزمة {size} |
+| Translate → EN (chip) | Перевод → EN | Übersetzen → EN | Traducir → EN | Traduire → EN | Traduzir → EN | 翻译 → EN | अनुवाद → EN | ترجمة ← EN |
+| mono | моно | Mono | mono | mono | mono | 单声道 | मोनो | أحادي |
+| stereo | стерео | Stereo | estéreo | stéréo | estéreo | 立体声 | स्टीरियो | ستيريو |
+| {count}ch (3+ channels, compact) | {count} кан. | {count} Kanäle | {count} canales | {count} canaux | {count} canais | {count}声道 | {count} चैनल | {count}ch |
+| kHz (inside the subtitle) | кГц | kHz | kHz | kHz | kHz | kHz | kHz | كيلوهرتز |
+| exit code | код завершения | Exitcode | código de salida | code de sortie | código de saída | 退出代码 | एग्ज़िट कोड | رمز الخروج |
+| empty output (after "Error: ") | пустой вывод | leere Ausgabe | salida vacía | sortie vide | saída vazia | 输出为空 | खाली आउटपुट | لا يوجد ناتج |
+
+Decisions and reuse:
+
+- **Chips.** `beam` reuses each locale's catalog noun for "beam size" (`ru` луч from
+  "ширина луча", `es` haz, `fr` faisceau, `pt_BR` feixe, `zh_CN` 束宽, `ar` الحزمة;
+  `de`/`hi` keep the loanword as in "Beam-Größe"/"बीम साइज़"). `Translate → EN`
+  follows the Settings switch "Translate to English" (`de`/`es`/`fr`/`pt_BR`
+  infinitive, `ru`/`hi`/`ar` noun, as those switches' own labels read).
+  **`ar` uses `←` instead of `→`**, the same convention as the existing
+  `الإعدادات ← عام` paths: in an RTL line the glyph must point from the first item
+  (right) toward `EN` (left); `→` would point backwards.
+- **Drop-zone subtitle** `{khz} kHz · {channels} · {duration}`. The " · " separators
+  are kept in every locale. `ru` writes `кГц` (the catalog already writes ГБ/МБ), `ar`
+  writes `كيلوهرتز` (like `غيغابايت`); the other locales keep `kHz`. Because the unit
+  is Arabic in `ar`, the digits and the unit need no bidi isolate; the logical
+  order (sample rate, channels, duration) displays right to left, first item on the
+  right, which is the natural reading order. A Latin unit after a number in an RTL
+  line would flip to "kHz 48", so do NOT change the `ar` unit back to `kHz` without
+  adding `U+2066 ... U+2069` around `{khz} kHz`. Channel count: `ru` abbreviates
+  (`кан.`, no case agreement needed); `de`/`es`/`fr`/`pt_BR` use the plural noun,
+  which is always right for 3+; `ar` keeps `{count}ch`, because Arabic number
+  agreement (3-10 plural, 11-99 singular) cannot be expressed without a numerus form.
+- **Validation errors** reuse the labels on the dialog the user is looking at:
+  `Name and terms` = the preset dialog's `Name`/`Terms`, `Label and pattern` = the
+  PII dialog's `Label`/`Pattern`, `Name` = the voice-profile rename dialog's `Name`
+  (`ru` `Название` in all three, even for a person's name, so the message matches the
+  field). The three "can't be empty" messages share one wording per locale
+  (`ru` "не могут быть пустыми / не может быть пустым", `de` "dürfen / darf nicht
+  leer sein", `es` "no pueden / puede estar vacíos / vacío", `fr` "ne peuvent / peut
+  pas être vides / vide", `pt_BR` "não podem / pode estar vazios / vazio", `zh_CN`
+  "不能为空", `hi` "खाली नहीं हो सकते / सकता", `ar` "يجب ملء حقل(ي) ...", an Arabic "must
+  fill in the field(s)", because "X and Y cannot be empty" needs mixed-gender dual
+  agreement).
+- **"already exists" / "no longer exists"** use one pattern per noun: `ru` "X с
+  названием/меткой «...» уже существует" / "X «...» больше не существует", `de`
+  "Ein X mit dem Namen/der Bezeichnung „...“ existiert bereits" / "Das X „...“ existiert
+  nicht mehr", `es` "Ya existe un X llamado/con la etiqueta «...»" / "El X «...» ya no
+  existe", `fr` "Un X nommé/libellé « ... » existe déjà" / "Le X « ... » n’existe plus",
+  `pt_BR` "Já existe um X chamado/com o rótulo "..."" / "O X "..." não existe mais".
+  The noun is the catalog's: preset (`ru` пресет, `de` Preset, `es` preset, `fr`
+  préréglage, `pt_BR` predefinição, `zh_CN` 预设, `hi` प्रीसेट, `ar` قالب), pattern
+  (`ru` паттерн, `de` Muster, `es` patrón, `fr` motif, `pt_BR` padrão, `zh_CN` 模式, `hi`
+  पैटर्न, `ar` نمط), profile (`ru` профиль, `de` Profil, `es` perfil, `fr` profil,
+  `pt_BR` perfil, `zh_CN` 档案, `hi` प्रोफ़ाइल, `ar` ملف تعريف). The source says
+  "preset"/"pattern"/"profile" without "terminology"/"PII"/"voice", so the
+  translations do too.
+- **Quotes** follow each locale's established style (`ru`/`es` «...», `de` „...“, `fr`
+  « ... » with no-break spaces U+00A0 inside the quotes, `zh_CN`/`hi` “...”, `pt_BR`/`ar`
+  "..."). Note: the older `fr` entries in the catalog use ordinary spaces (checked
+  2026-11-23: no U+00A0 anywhere in `scribby_fr.ts` before this pass); only the 24 new
+  strings carry no-break spaces before `:` and inside « ». Normalising the old ones is
+  a separate, optional pass.
+- **Error text with a placeholder** (`{error}`, Python or OS English text). `ar` wraps
+  `{error}` in `U+2066 ... U+2069` so trailing punctuation of the English text stays
+  attached to it in an RTL line. `fr` has a no-break space before `:`.
+- **`Error: {error}` + `empty output` / `Failed to run: {error}`** read, in each
+  locale, as: `ru` "Ошибка: пустой вывод" / "Ошибка: Не удалось запустить: ...",
+  `de` "Fehler: leere Ausgabe" / "Fehler: Ausführung fehlgeschlagen: ...", `es` "Error:
+  salida vacía" / "Error: No se pudo ejecutar: ...", `fr` "Erreur : sortie vide" /
+  "Erreur : Échec de l’exécution : ...", `pt_BR` "Erro: saída vazia" / "Erro: Falha ao
+  executar: ...", `zh_CN` "错误：输出为空" / "错误：运行失败：...", `hi` "त्रुटि: खाली
+  आउटपुट" / "त्रुटि: चलाना विफल रहा: ...", `ar` "خطأ: لا يوجد ناتج" / "خطأ: تعذّر
+  التشغيل: ...". `empty output` is lower case on purpose (it is a fragment after the
+  colon); `Failed to run` keeps the source's capital letter.
+- **Redaction/summary/exit code.** "redaction" = the catalog word (`ru` маскирование, `de`
+  Schwärzen, `es` ocultación de datos, `fr` masquage, `pt_BR` mascaramento, `zh_CN`
+  脱敏, `hi` रिडैक्शन, `ar` التنقيح); "summarization" reuses the summary words
+  (`саммари`, `Zusammenfassung`, `resumen`, `résumé`, `resumo`, `摘要`, `सारांश`,
+  `ملخص`). "exit code" is a new term (table above); it is lower case because it
+  appears after `Export failed: `.
+- **`(x+)+`** is kept verbatim in every locale, in the locale's quote marks; `ar` wraps
+  it in `U+2066 ... U+2069` so the parentheses and plus signs stay in order. "Quantifier"
+  is `ru` квантификатор, `de` Quantifizierer, `es` cuantificador, `fr` quantificateur,
+  `pt_BR` quantificador, `zh_CN` 量词, `hi` क्वांटिफ़ायर, `ar` مُكمِّم; "group" is
+  `ru`/`es`/`fr`/`pt_BR` the plain noun, `de` Gruppe, `zh_CN` 分组, `hi` ग्रुप, `ar`
+  مجموعة. Reuse these if another regex message appears.
+- `[VERIFY]` native-speaker review of all 7 non-`ru` locales (written directly), and of
+  `ru` where noted. Points to check: `ar` mono/stereo (`أحادي`/`ستيريو`), the `{count}ch`
+  kept Latin in `ar`, `كيلوهرتز`, `مُكمِّم`, the "must fill in the field" wording, and
+  `بدون VAD` / `حزمة {size}` (short chips next to Latin names); `hi` chip wording
+  (`बिना VAD`, `बीम {size}`), `क्वांटिफ़ायर`/`ग्रुप` and `एग्ज़िट कोड`; `ru` `луч {size}` (a
+  bare noun chip; keeping `beam {size}` may read better to Whisper users),
+  `Перевод → EN` and `{count} кан.`; `de` `Beam {size}` and `Exitcode`; `zh_CN` `档案`
+  reuse and `量词`; `fr`/`es`/`pt_BR` `faisceau`/`haz`/`feixe` as bare chip nouns;
+  `pt_BR` `predefinição` vs `preset` for the new messages.

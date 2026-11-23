@@ -7,25 +7,25 @@
         <location filename="../task_tab.py" line="211"/>
         <source>mono</source>
         <extracomment>Drop zone subtitle: a one-channel audio file.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>mono</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="214"/>
         <source>stereo</source>
         <extracomment>Drop zone subtitle: a two-channel audio file.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>estéreo</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="218"/>
         <source>{count}ch</source>
         <extracomment>Drop zone subtitle: the channel count of an audio file with neither one nor two channels, abbreviated (&quot;6ch&quot;). {count} is the number.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>{count} canais</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="224"/>
         <source>{khz} kHz · {channels} · {duration}</source>
         <extracomment>Drop zone subtitle under the file name, e.g. &quot;48 kHz · stereo · 00:09:30&quot;. {khz} is the sample rate in kHz, {channels} is &quot;mono&quot;/&quot;stereo&quot;/&quot;6ch&quot;, {duration} is the length (HH:MM:SS, Latin digits).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>{khz} kHz · {channels} · {duration}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="864"/>
@@ -68,20 +68,20 @@
         <location filename="../glossaries.py" line="200"/>
         <source>Name and terms can&apos;t be empty.</source>
         <extracomment>Shown in the terminology-preset edit dialog when Save is pressed with an empty name or an empty terms box.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>O nome e os termos não podem estar vazios.</translation>
     </message>
     <message>
         <location filename="../glossaries.py" line="187"/>
         <location filename="../glossaries.py" line="209"/>
         <source>A preset named &quot;{name}&quot; already exists.</source>
         <extracomment>Terminology-preset edit dialog. {name} is the preset name the user typed.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Já existe uma predefinição chamada &quot;{name}&quot;.</translation>
     </message>
     <message>
         <location filename="../glossaries.py" line="204"/>
         <source>Preset &quot;{preset_id}&quot; no longer exists.</source>
         <extracomment>Terminology-preset edit dialog: the preset was deleted (e.g. in another Scribby window) while it was being edited. {preset_id} is its file id.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>A predefinição &quot;{preset_id}&quot; não existe mais.</translation>
     </message>
 </context>
 <context>
@@ -787,34 +787,34 @@ Parar de fato pode levar alguns segundos — uma etapa de geração já em andam
         <location filename="../pii_patterns.py" line="205"/>
         <source>Label and pattern can&apos;t be empty.</source>
         <extracomment>Shown in the custom PII pattern edit dialog when Save is pressed with an empty label or an empty pattern.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>O rótulo e o padrão não podem estar vazios.</translation>
     </message>
     <message>
         <location filename="../pii_patterns.py" line="178"/>
         <location filename="../pii_patterns.py" line="211"/>
         <source>Not a valid regular expression: {error}</source>
         <extracomment>Custom PII pattern edit dialog. {error} is Python&apos;s own (English) regex error, e.g. &quot;missing ), unterminated subpattern at position 3&quot;.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Expressão regular inválida: {error}</translation>
     </message>
     <message>
         <location filename="../pii_patterns.py" line="182"/>
         <location filename="../pii_patterns.py" line="215"/>
         <source>This pattern contains a repeated group that is itself repeated internally (e.g. &quot;(x+)+&quot;), a shape known to cause catastrophic slowdown on certain input. Rewrite it without nesting a quantifier inside a repeated group.</source>
         <extracomment>Custom PII pattern edit dialog. &quot;(x+)+&quot; is regex syntax: keep it as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Este padrão contém um grupo repetido que é, ele mesmo, repetido internamente (por exemplo, &quot;(x+)+&quot;), uma forma conhecida por causar lentidão catastrófica em determinadas entradas. Reescreva-o sem aninhar um quantificador dentro de um grupo repetido.</translation>
     </message>
     <message>
         <location filename="../pii_patterns.py" line="192"/>
         <location filename="../pii_patterns.py" line="230"/>
         <source>A pattern labeled &quot;{label}&quot; already exists.</source>
         <extracomment>Custom PII pattern edit dialog. {label} is the label the user typed.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Já existe um padrão com o rótulo &quot;{label}&quot;.</translation>
     </message>
     <message>
         <location filename="../pii_patterns.py" line="225"/>
         <source>Pattern &quot;{pattern_id}&quot; no longer exists.</source>
         <extracomment>Custom PII pattern edit dialog: the pattern was deleted (e.g. in another Scribby window) while it was being edited. {pattern_id} is its file id.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>O padrão &quot;{pattern_id}&quot; não existe mais.</translation>
     </message>
 </context>
 <context>
@@ -823,13 +823,13 @@ Parar de fato pode levar alguns segundos — uma etapa de geração já em andam
         <location filename="../workers.py" line="926"/>
         <source>Failed to start redaction: {error}</source>
         <extracomment>Quoted in the &quot;Couldn&apos;t export redacted transcript&quot; dialog. {error} is the operating system&apos;s error text.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Não foi possível iniciar o mascaramento: {error}</translation>
     </message>
     <message>
         <location filename="../workers.py" line="943"/>
         <source>exit code {code}</source>
         <extracomment>Quoted in the &quot;Couldn&apos;t export redacted transcript&quot; dialog when the redaction helper process failed without saying why. {code} is its numeric exit code.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>código de saída {code}</translation>
     </message>
 </context>
 <context>
@@ -1424,13 +1424,13 @@ Isso pode acontecer se outra janela do Scribby salvou um perfil com o mesmo nome
         <location filename="../settings_tab.py" line="2128"/>
         <source>Failed to run: {error}</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan could not be started. {error} is the operating system&apos;s error text.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Falha ao executar: {error}</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="2132"/>
         <source>empty output</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan ended without printing a result. Shown after &quot;Error: &quot;.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>saída vazia</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="2135"/>
@@ -1471,26 +1471,26 @@ Isso pode acontecer se outra janela do Scribby salvou um perfil com o mesmo nome
         <location filename="../speaker_profiles.py" line="164"/>
         <source>Timed out waiting for another Scribby window to finish saving a voice profile. Try again.</source>
         <extracomment>Shown when saving or renaming a voice profile while another Scribby window holds the profile lock for too long.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Tempo esgotado ao esperar outra janela do Scribby terminar de salvar um perfil de voz. Tente novamente.</translation>
     </message>
     <message>
         <location filename="../speaker_profiles.py" line="335"/>
         <location filename="../speaker_profiles.py" line="368"/>
         <source>Name can&apos;t be empty.</source>
         <extracomment>Voice profile save/rename: the name field is empty.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>O nome não pode estar vazio.</translation>
     </message>
     <message>
         <location filename="../speaker_profiles.py" line="374"/>
         <source>Profile &quot;{profile_id}&quot; no longer exists.</source>
         <extracomment>Renaming a voice profile that was deleted meanwhile (e.g. in another Scribby window). {profile_id} is the profile&apos;s file id.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>O perfil &quot;{profile_id}&quot; não existe mais.</translation>
     </message>
     <message>
         <location filename="../speaker_profiles.py" line="381"/>
         <source>A profile named &quot;{name}&quot; already exists.</source>
         <extracomment>Renaming a voice profile. {name} is the new name the user typed.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Já existe um perfil chamado &quot;{name}&quot;.</translation>
     </message>
 </context>
 <context>
@@ -1537,7 +1537,7 @@ Isso pode acontecer se outra janela do Scribby salvou um perfil com o mesmo nome
         <location filename="../workers.py" line="839"/>
         <source>Unexpected error during summarization: {error}</source>
         <extracomment>Shown as the reason in &quot;Summary failed: {error}&quot;. {error} is the underlying (English) Python error text.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Erro inesperado durante a geração do resumo: {error}</translation>
     </message>
 </context>
 <context>
@@ -1839,19 +1839,19 @@ A gravação foi interrompida. Nenhum áudio foi gravado, então não há nada p
         <location filename="../task_tab.py" line="3902"/>
         <source>no VAD</source>
         <extracomment>Task tab chip: Settings -&gt; VAD filter is off. Keep &quot;VAD&quot; as is and keep it short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>sem VAD</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3908"/>
         <source>beam {size}</source>
         <extracomment>Task tab chip: the beam size setting, e.g. &quot;beam 5&quot;. {size} is the number. Keep it short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>feixe {size}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3913"/>
         <source>Translate → EN</source>
         <extracomment>Task tab chip: Settings -&gt; &quot;Translate to English&quot; is on. &quot;EN&quot; is the target language code; keep the chip short.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Traduzir → EN</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3917"/>
