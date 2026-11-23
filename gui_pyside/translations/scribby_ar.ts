@@ -1397,13 +1397,13 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../task_tab.py" line="648"/>
         <source>Decrease</source>
         <extracomment>Screen-reader name of the &quot;−&quot; button of a numeric stepper (e.g. the speaker count).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>تقليل</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="650"/>
         <source>Increase</source>
         <extracomment>Screen-reader name of the &quot;+&quot; button of a numeric stepper (e.g. the speaker count).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>زيادة</translation>
     </message>
 </context>
 <context>

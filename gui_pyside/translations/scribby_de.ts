@@ -1381,13 +1381,13 @@ Dies kann passieren, wenn ein anderes Scribby-Fenster im selben Moment ein Profi
         <location filename="../task_tab.py" line="648"/>
         <source>Decrease</source>
         <extracomment>Screen-reader name of the &quot;−&quot; button of a numeric stepper (e.g. the speaker count).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Verringern</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="650"/>
         <source>Increase</source>
         <extracomment>Screen-reader name of the &quot;+&quot; button of a numeric stepper (e.g. the speaker count).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Erhöhen</translation>
     </message>
 </context>
 <context>

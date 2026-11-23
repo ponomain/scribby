@@ -1067,3 +1067,29 @@ means dark, so the name says what the checked state is.
   wording, closer to the existing row label المظهر) would also be right.
 - `[VERIFY]` native-speaker check, mainly `ar` السمة الداكنة vs المظهر الداكن,
   `hi` डार्क थीम vs गहरी थीम, `de` Dunkles Design vs Dunkles Theme.
+
+### Accessibility names: Decrease, Increase (added 2026-11-23)
+
+Two `Stepper` strings (`task_tab.py`) that are never drawn on screen: the
+screen-reader names of the "−" and "+" buttons of the speaker-count stepper
+(the button's description is the current value). They name the action, so
+they are short imperatives/verbs, in the register each catalog already uses for
+buttons ("Start", "Change…", "Clear selection"); not nouns like "Decrease"
+as a state.
+
+| Term | ru | de | es | fr | pt_BR | zh_CN | hi | ar |
+|---|---|---|---|---|---|---|---|---|
+| Decrease | Уменьшить | Verringern | Disminuir | Diminuer | Diminuir | 减少 | घटाएं | تقليل |
+| Increase | Увеличить | Erhöhen | Aumentar | Augmenter | Aumentar | 增加 | बढ़ाएं | زيادة |
+
+- Register follows the existing button verbs: `ru` infinitive (Запустить), `de`
+  infinitive (Starten), `es`/`pt_BR`/`fr` infinitive (Iniciar, Démarrer), `hi`
+  polite imperative in -एं (हटाएं, बदलें), `ar` verbal noun (بدء, تغيير, مسح),
+  `zh_CN` bare verb. Reuse these pairs for any other "−"/"+" or "less/more"
+  control.
+- `de` Verringern/Erhöhen and `zh_CN` 减少/增加 are the wording Windows uses for
+  spin-button Increase/Decrease; `ar` تقليل/زيادة likewise (verbal nouns, matching
+  بدء/تغيير).
+- `[VERIFY]` native-speaker check, mainly `hi` घटाएं/बढ़ाएं (vs घटाएँ/बढ़ाएँ
+  spelling, the catalog uses the ं form), `ar` تقليل vs إنقاص, `zh_CN` 减少/增加
+  vs 减小/增大.
