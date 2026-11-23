@@ -22,7 +22,7 @@ import threading
 import time
 
 import numpy as np
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import QCoreApplication, QThread, Signal
 
 from live_capture import (
     LIVE_CHUNK_DIR_PREFIX,
@@ -375,7 +375,12 @@ def _run_json_script(args, timeout):
     """Runs a venv312 script and returns its last stdout line parsed as
     JSON, or {"error": ...}. Returns None when the child was ended by
     terminate_child_processes() (the app is closing): that run has no
-    result, and reporting it as an error would get it saved."""
+    result, and reporting it as an error would get it saved.
+
+    The two errors this function makes up itself also carry "error_kind"
+    ("failed_to_run" with "error_detail", or "empty_output"), so
+    SettingsTab._render_system() shows them in the UI language and
+    re-renders them on a language switch. "error" keeps the English text."""
     try:
         # The system scan makes no network call: offline mode is moot here.
         env = venv312_child_env()
@@ -399,9 +404,13 @@ def _run_json_script(args, timeout):
         if stopped:
             return None
         lines = (stdout or "").strip().splitlines()
-        return json.loads(lines[-1]) if lines else {"error": stderr or "empty output"}
+        if lines:
+            return json.loads(lines[-1])
+        if stderr:
+            return {"error": stderr}  # the script's own (English) output
+        return {"error": "empty output", "error_kind": "empty_output"}
     except Exception as e:
-        return {"error": f"Failed to run: {e}"}
+        return {"error": f"Failed to run: {e}", "error_kind": "failed_to_run", "error_detail": str(e)}
 
 
 def build_live_session_args(language, device, compute_type):
@@ -825,7 +834,10 @@ class SummarizeWorker(QThread):
             self.finished_error.emit(str(e))
             return
         except Exception as e:  # noqa: BLE001 -- last-resort net, see summarize.py's module docstring
-            self.finished_error.emit(f"Unexpected error during summarization: {e}")
+            #: Shown as the reason in "Summary failed: {error}". {error} is the
+            #: underlying (English) Python error text.
+            self.finished_error.emit(QCoreApplication.translate(
+                "SummarizeWorker", "Unexpected error during summarization: {error}").format(error=e))
             return
         self.finished_ok.emit(summary)
 
@@ -909,7 +921,10 @@ class RedactionWorker(QThread):
                 creationflags=subprocess.CREATE_NO_WINDOW, env=env,
             )
         except Exception as e:
-            self.finished_error.emit(f"Failed to start redaction: {e}")
+            #: Quoted in the "Couldn't export redacted transcript" dialog.
+            #: {error} is the operating system's error text.
+            self.finished_error.emit(QCoreApplication.translate(
+                "RedactionWorker", "Failed to start redaction: {error}").format(error=e))
             return
         try:
             try:
@@ -922,7 +937,11 @@ class RedactionWorker(QThread):
         finally:
             _release_child(self.process)
         if self.process.returncode != 0:
-            self.finished_error.emit((stderr or "").strip() or f"exit code {self.process.returncode}")
+            #: Quoted in the "Couldn't export redacted transcript" dialog when the
+            #: redaction helper process failed without saying why. {code} is
+            #: its numeric exit code.
+            self.finished_error.emit((stderr or "").strip() or QCoreApplication.translate(
+                "RedactionWorker", "exit code {code}").format(code=self.process.returncode))
             return
         self.finished_ok.emit(self.output_path)
 

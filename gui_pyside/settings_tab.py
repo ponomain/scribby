@@ -2118,13 +2118,29 @@ class SettingsTab(QWidget):
     def _render_system(self, s):
         s = s or {}
         if s.get("error"):
-            self.sys_rows["gpu"][1].setText(self.tr("Error: {error}").format(error=s['error']))
+            # workers._run_json_script() tags the two errors it makes up itself
+            # (error_kind), so they follow the UI language; anything else is
+            # the scan script's own English output, shown as is.
+            kind = s.get("error_kind")
+            if kind == "failed_to_run":
+                #: Settings -> System, the GPU row after the hardware scan could
+                #: not be started. {error} is the operating system's error text.
+                error = self.tr("Failed to run: {error}").format(error=s.get("error_detail", ""))
+            elif kind == "empty_output":
+                #: Settings -> System, the GPU row after the hardware scan ended
+                #: without printing a result. Shown after "Error: ".
+                error = self.tr("empty output")
+            else:
+                error = s['error']
+            self.sys_rows["gpu"][1].setText(self.tr("Error: {error}").format(error=error))
             for key in ("ram", "cpu", "torch"):
                 self.sys_rows[key][1].setText("—")
             return
 
         if s.get("cuda_available"):
-            gpu_text = f"{s.get('gpu_name', '?')} · {i18n.format_decimal(s.get('vram_gb', '?'))} GB"
+            # The GB amount reuses the RAM row's translated "{gb} GB".
+            gpu_text = f"{s.get('gpu_name', '?')} · " + self.tr("{gb} GB").format(
+                gb=i18n.format_decimal(s.get('vram_gb', '?')))
         elif s.get("gpu_name"):
             gpu_text = self.tr("{gpu} · CUDA not working").format(gpu=s['gpu_name'])
         else:

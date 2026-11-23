@@ -26,6 +26,8 @@ import tempfile
 from dataclasses import dataclass
 from typing import List, Optional
 
+from PySide6.QtCore import QCoreApplication
+
 GLOSSARIES_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Scribby", "glossaries")
 
 # Ported verbatim from transcribe_with_speakers.py's PROMPT_PRESETS /
@@ -54,7 +56,8 @@ _DEFAULT_PRESETS = [
 class GlossaryError(Exception):
     """Validation or name-collision error raised by create_glossary()/
     update_glossary() -- callers (GlossaryEditDialog) catch this and show
-    str(e) directly to the user."""
+    str(e) directly to the user. The message is already in the UI language
+    (QCoreApplication.translate, context "Glossaries"), English source."""
 
 
 @dataclass(frozen=True)
@@ -175,10 +178,14 @@ def create_glossary(name: str, text: str) -> GlossaryInfo:
     name = name.strip()
     text = text.strip()
     if not name or not text:
-        raise GlossaryError("Name and terms can't be empty.")
+        #: Shown in the terminology-preset edit dialog when Save is pressed with
+        #: an empty name or an empty terms box.
+        raise GlossaryError(QCoreApplication.translate("Glossaries", "Name and terms can't be empty."))
     existing_names = {info.name.lower() for info in list_glossaries()}
     if name.lower() in existing_names:
-        raise GlossaryError(f'A preset named "{name}" already exists.')
+        #: Terminology-preset edit dialog. {name} is the preset name the user typed.
+        raise GlossaryError(QCoreApplication.translate(
+            "Glossaries", 'A preset named "{name}" already exists.').format(name=name))
     preset_id = _unique_id(_slugify(name))
     _write(preset_id, name, text)
     return GlossaryInfo(id=preset_id, name=name, text=text)
@@ -188,12 +195,19 @@ def update_glossary(preset_id: str, name: str, text: str) -> GlossaryInfo:
     name = name.strip()
     text = text.strip()
     if not name or not text:
-        raise GlossaryError("Name and terms can't be empty.")
+        #: Shown in the terminology-preset edit dialog when Save is pressed with
+        #: an empty name or an empty terms box.
+        raise GlossaryError(QCoreApplication.translate("Glossaries", "Name and terms can't be empty."))
     if not os.path.isfile(_path(preset_id)):
-        raise GlossaryError(f'Preset "{preset_id}" no longer exists.')
+        #: Terminology-preset edit dialog: the preset was deleted (e.g. in another
+        #: Scribby window) while it was being edited. {preset_id} is its file id.
+        raise GlossaryError(QCoreApplication.translate(
+            "Glossaries", 'Preset "{preset_id}" no longer exists.').format(preset_id=preset_id))
     existing_names = {info.name.lower() for info in list_glossaries() if info.id != preset_id}
     if name.lower() in existing_names:
-        raise GlossaryError(f'A preset named "{name}" already exists.')
+        #: Terminology-preset edit dialog. {name} is the preset name the user typed.
+        raise GlossaryError(QCoreApplication.translate(
+            "Glossaries", 'A preset named "{name}" already exists.').format(name=name))
     _write(preset_id, name, text)
     return GlossaryInfo(id=preset_id, name=name, text=text)
 

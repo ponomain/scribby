@@ -44,6 +44,8 @@ import tempfile
 from dataclasses import dataclass
 from typing import List
 
+from PySide6.QtCore import QCoreApplication
+
 PII_PATTERNS_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Scribby", "pii_patterns")
 
 # ReDoS guard (QA, 2026-09-14), defense-in-depth layer
@@ -80,7 +82,9 @@ def _looks_like_catastrophic_backtracking(pattern: str) -> bool:
 class PIIPatternError(Exception):
     """Validation, regex-compile, or name-collision error raised by
     create_pattern()/update_pattern() -- callers (PIIPatternEditDialog)
-    catch this and show str(e) directly to the user."""
+    catch this and show str(e) directly to the user. The message is already
+    in the UI language (QCoreApplication.translate, context "PIIPatterns"),
+    English source."""
 
 
 @dataclass(frozen=True)
@@ -163,21 +167,30 @@ def create_pattern(label: str, pattern: str) -> PIIPatternInfo:
     label = label.strip()
     pattern = pattern.strip()
     if not label or not pattern:
-        raise PIIPatternError("Label and pattern can't be empty.")
+        #: Shown in the custom PII pattern edit dialog when Save is pressed with
+        #: an empty label or an empty pattern.
+        raise PIIPatternError(QCoreApplication.translate("PIIPatterns", "Label and pattern can't be empty."))
     try:
         re.compile(pattern)
     except re.error as e:
-        raise PIIPatternError(f"Not a valid regular expression: {e}") from e
+        #: Custom PII pattern edit dialog. {error} is Python's own (English) regex
+        #: error, e.g. "missing ), unterminated subpattern at position 3".
+        raise PIIPatternError(QCoreApplication.translate(
+            "PIIPatterns", "Not a valid regular expression: {error}").format(error=e)) from e
     if _looks_like_catastrophic_backtracking(pattern):
-        raise PIIPatternError(
+        #: Custom PII pattern edit dialog. "(x+)+" is regex syntax: keep it as is.
+        raise PIIPatternError(QCoreApplication.translate(
+            "PIIPatterns",
             "This pattern contains a repeated group that is itself repeated "
             "internally (e.g. \"(x+)+\"), a shape known to cause catastrophic "
             "slowdown on certain input. Rewrite it without nesting a "
             "quantifier inside a repeated group."
-        )
+        ))
     existing_labels = {info.label.lower() for info in list_patterns()}
     if label.lower() in existing_labels:
-        raise PIIPatternError(f'A pattern labeled "{label}" already exists.')
+        #: Custom PII pattern edit dialog. {label} is the label the user typed.
+        raise PIIPatternError(QCoreApplication.translate(
+            "PIIPatterns", 'A pattern labeled "{label}" already exists.').format(label=label))
     pattern_id = _unique_id(_slugify(label))
     _write(pattern_id, label, pattern)
     return PIIPatternInfo(id=pattern_id, label=label, pattern=pattern)
@@ -187,23 +200,35 @@ def update_pattern(pattern_id: str, label: str, pattern: str) -> PIIPatternInfo:
     label = label.strip()
     pattern = pattern.strip()
     if not label or not pattern:
-        raise PIIPatternError("Label and pattern can't be empty.")
+        #: Shown in the custom PII pattern edit dialog when Save is pressed with
+        #: an empty label or an empty pattern.
+        raise PIIPatternError(QCoreApplication.translate("PIIPatterns", "Label and pattern can't be empty."))
     try:
         re.compile(pattern)
     except re.error as e:
-        raise PIIPatternError(f"Not a valid regular expression: {e}") from e
+        #: Custom PII pattern edit dialog. {error} is Python's own (English) regex
+        #: error, e.g. "missing ), unterminated subpattern at position 3".
+        raise PIIPatternError(QCoreApplication.translate(
+            "PIIPatterns", "Not a valid regular expression: {error}").format(error=e)) from e
     if _looks_like_catastrophic_backtracking(pattern):
-        raise PIIPatternError(
+        #: Custom PII pattern edit dialog. "(x+)+" is regex syntax: keep it as is.
+        raise PIIPatternError(QCoreApplication.translate(
+            "PIIPatterns",
             "This pattern contains a repeated group that is itself repeated "
             "internally (e.g. \"(x+)+\"), a shape known to cause catastrophic "
             "slowdown on certain input. Rewrite it without nesting a "
             "quantifier inside a repeated group."
-        )
+        ))
     if not os.path.isfile(_path(pattern_id)):
-        raise PIIPatternError(f'Pattern "{pattern_id}" no longer exists.')
+        #: Custom PII pattern edit dialog: the pattern was deleted (e.g. in another
+        #: Scribby window) while it was being edited. {pattern_id} is its file id.
+        raise PIIPatternError(QCoreApplication.translate(
+            "PIIPatterns", 'Pattern "{pattern_id}" no longer exists.').format(pattern_id=pattern_id))
     existing_labels = {info.label.lower() for info in list_patterns() if info.id != pattern_id}
     if label.lower() in existing_labels:
-        raise PIIPatternError(f'A pattern labeled "{label}" already exists.')
+        #: Custom PII pattern edit dialog. {label} is the label the user typed.
+        raise PIIPatternError(QCoreApplication.translate(
+            "PIIPatterns", 'A pattern labeled "{label}" already exists.').format(label=label))
     _write(pattern_id, label, pattern)
     return PIIPatternInfo(id=pattern_id, label=label, pattern=pattern)
 

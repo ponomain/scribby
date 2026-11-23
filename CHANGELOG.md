@@ -165,6 +165,14 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   "Remaining") now follow the interface language, also when it is switched
   while the window is open. Before, they stayed in English. The line counter
   uses the language's plural forms.
+- The last English-only texts in the interface can now be translated and
+  follow a language switch: the "no VAD", "beam" and "Translate → EN" chips on
+  the main window, the audio details under the file name ("48 kHz · stereo"),
+  the error messages of the terminology preset, custom PII pattern and voice
+  profile dialogs, and a few failure messages (system scan, summary,
+  redacted export). Log lines, the
+  engine's own messages, and model, precision and device names stay in
+  English.
 
 ### Known issues
 

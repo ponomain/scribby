@@ -177,13 +177,16 @@ def _fmt_hms(seconds):
     return f"{h:02d}:{m:02d}:{s:02d}"
 
 
-def _probe_audio_sub(path):
-    """Best-effort "48 kHz · stereo · 00:09:30" subtitle shown under the file name.
+def _probe_audio_info(path):
+    """Best-effort (channels, sample_rate, duration_seconds) for the
+    "48 kHz · stereo · 00:09:30" subtitle shown under the file name, or None.
     Only .wav is probed via the stdlib `wave` module -- no new dependency
     for the common case; every other format (mp3/m4a/flac/ogg/aac/wma and
     the C5 video containers) falls
     back to showing the full path, same as the previous build. A real
-    cross-format probe would need mutagen/ffprobe, out of scope here."""
+    cross-format probe would need mutagen/ffprobe, out of scope here.
+    Kept separate from _format_audio_sub() so a language switch re-renders
+    the subtitle without opening the file again."""
     if os.path.splitext(path)[1].lower() == ".wav":
         try:
             with wave.open(path, "rb") as wf:
@@ -191,13 +194,35 @@ def _probe_audio_sub(path):
                 rate = wf.getframerate()
                 frames = wf.getnframes()
                 duration = frames / float(rate) if rate else 0
-                ch_text = {1: "mono", 2: "stereo"}.get(channels, f"{channels}ch")
-                khz = rate / 1000.0
-                khz_text = f"{khz:.0f}" if khz == int(khz) else f"{khz:.1f}"
-                return f"{khz_text} kHz · {ch_text} · {_fmt_hms(duration)}"
+                return channels, rate, duration
         except Exception:
             pass
-    return path
+    return None
+
+
+def _format_audio_sub(path, info):
+    """The DropZone subtitle for `info` (from _probe_audio_info) in the
+    current UI language; the full path when nothing could be probed."""
+    if info is None:
+        return path
+    channels, rate, duration = info
+    if channels == 1:
+        #: Drop zone subtitle: a one-channel audio file.
+        ch_text = QCoreApplication.translate("DropZone", "mono")
+    elif channels == 2:
+        #: Drop zone subtitle: a two-channel audio file.
+        ch_text = QCoreApplication.translate("DropZone", "stereo")
+    else:
+        #: Drop zone subtitle: the channel count of an audio file with neither
+        #: one nor two channels, abbreviated ("6ch"). {count} is the number.
+        ch_text = QCoreApplication.translate("DropZone", "{count}ch").format(count=channels)
+    khz = rate / 1000.0
+    khz_text = f"{khz:.0f}" if khz == int(khz) else i18n.format_decimal(khz, 1)
+    #: Drop zone subtitle under the file name, e.g. "48 kHz · stereo · 00:09:30".
+    #: {khz} is the sample rate in kHz, {channels} is "mono"/"stereo"/"6ch",
+    #: {duration} is the length (HH:MM:SS, Latin digits).
+    return QCoreApplication.translate("DropZone", "{khz} kHz · {channels} · {duration}").format(
+        khz=khz_text, channels=ch_text, duration=_fmt_hms(duration))
 
 
 def parse_srt_transcript(path):
@@ -810,6 +835,7 @@ class DropZone(QFrame):
         self._error_timer.timeout.connect(self._clear_error)
         self._error_active = False
         self._file_path = None
+        self._file_info = None  # _probe_audio_info() of _file_path
         self._file_sub = ""
         # Whether TaskTab currently allows clearing (False while a run or
         # Live recording is in progress). The button shows only when this
@@ -867,13 +893,15 @@ class DropZone(QFrame):
 
     def set_file(self, path):
         self._file_path = path
-        self._file_sub = _probe_audio_sub(path)
+        self._file_info = _probe_audio_info(path)
+        self._file_sub = _format_audio_sub(path, self._file_info)
         self._apply_style()
         self._sync_clear_btn()
 
     def clear_file(self):
         """Back to the empty "Drag an audio or video file here" state."""
         self._file_path = None
+        self._file_info = None
         self._file_sub = ""
         self._apply_style()
         self._sync_clear_btn()
@@ -977,6 +1005,9 @@ class DropZone(QFrame):
     def retranslate_ui(self):
         self.browse_btn.setText(self.tr("Browse…"))
         self._retranslate_clear_btn()
+        if self._file_path:
+            # "mono"/"stereo" and the kHz decimal follow the UI language.
+            self._file_sub = _format_audio_sub(self._file_path, self._file_info)
         self._apply_style()  # re-sets title + sub for the current state (idle/file/error)
 
     def apply_theme(self, tok):
@@ -3862,15 +3893,24 @@ class TaskTab(QWidget):
         tok = th.tokens(self.dark)
         self._clear_chips()
         sc = self.settings_tab.collect()
+        # "GPU (cuda)", "CPU", "VAD", the model/precision names and the
+        # language codes stay verbatim in every locale (I18N-GLOSSARY.md,
+        # "Kept verbatim").
         device_text = "GPU (cuda)" if sc["device"] == "cuda" else "CPU"
-        vad_text = "VAD" if sc["vad"] else "no VAD"
+        #: Task tab chip: Settings -> VAD filter is off. Keep "VAD" as is and
+        #: keep it short.
+        vad_text = "VAD" if sc["vad"] else self.tr("no VAD")
         lang_text = sc["language"]
         if sc.get("second_language") and sc["language"] != "auto":
             lang_text = f"{sc['language']} + {sc['second_language']}"
-        values = [sc["model"], sc["compute_type"], f"beam {sc['beam_size']}",
-                  lang_text, device_text, vad_text]
+        #: Task tab chip: the beam size setting, e.g. "beam 5". {size} is the
+        #: number. Keep it short.
+        beam_text = self.tr("beam {size}").format(size=sc['beam_size'])
+        values = [sc["model"], sc["compute_type"], beam_text, lang_text, device_text, vad_text]
         if sc.get("translate"):
-            values.append("Translate → EN")
+            #: Task tab chip: Settings -> "Translate to English" is on. "EN" is
+            #: the target language code; keep the chip short.
+            values.append(self.tr("Translate → EN"))
         if self.settings_tab.offline_mode():
             #: Task tab chip shown while Settings -> General -> Offline mode
             #: is on (no downloads, no network). Keep it one short word.
@@ -5209,7 +5249,7 @@ class TaskTab(QWidget):
         self.page_subtitle.setText(self.tr("Fully offline, with speaker diarization"))
         self.settings_text.setText(self.tr("Settings"))
         self.live_btn_label.setText(self.tr("Live"))
-        self._update_chips()  # the "Offline" chip is translated
+        self._update_chips()  # "Offline", "no VAD", "beam N", "Translate → EN" are translated
         self._revalidate()
 
         self.dropzone.retranslate_ui()

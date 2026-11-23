@@ -57,6 +57,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
+from PySide6.QtCore import QCoreApplication
+
 SPEAKER_PROFILES_DIR = os.path.join(
     os.environ.get("APPDATA", os.path.expanduser("~")), "Scribby", "speaker_profiles")
 
@@ -80,7 +82,8 @@ DEFAULT_MATCH_THRESHOLD = 0.75
 class SpeakerProfileError(Exception):
     """Validation/name-collision error raised by rename_profile() --
     callers (the Settings "Voice profiles" manager) catch this and show
-    str(e) directly to the user, same convention as glossaries.GlossaryError."""
+    str(e) directly to the user, same convention as glossaries.GlossaryError
+    (the message is already translated, context "SpeakerProfiles")."""
 
 
 @dataclass(frozen=True)
@@ -156,10 +159,13 @@ class _ProfilesLock:
                 except OSError:
                     continue  # someone else already removed/replaced it -- retry immediately
                 if time.monotonic() >= deadline:
-                    raise SpeakerProfileError(
+                    #: Shown when saving or renaming a voice profile while another
+                    #: Scribby window holds the profile lock for too long.
+                    raise SpeakerProfileError(QCoreApplication.translate(
+                        "SpeakerProfiles",
                         "Timed out waiting for another Scribby window to finish "
                         "saving a voice profile. Try again."
-                    )
+                    ))
                 time.sleep(_LOCK_POLL_SECONDS)
 
     def release(self) -> None:
@@ -325,7 +331,8 @@ def create_or_update_profile(
     strip every copy Scribby itself saved this profile from."""
     name = name.strip()
     if not name:
-        raise SpeakerProfileError("Name can't be empty.")
+        #: Voice profile save/rename: the name field is empty.
+        raise SpeakerProfileError(QCoreApplication.translate("SpeakerProfiles", "Name can't be empty."))
     embedding = [float(x) for x in embedding]
     new_source = None
     if source_path:
@@ -357,16 +364,22 @@ def rename_profile(profile_id: str, new_name: str) -> ProfileInfo:
     create landing on the same name in between the check and this write."""
     new_name = new_name.strip()
     if not new_name:
-        raise SpeakerProfileError("Name can't be empty.")
+        #: Voice profile save/rename: the name field is empty.
+        raise SpeakerProfileError(QCoreApplication.translate("SpeakerProfiles", "Name can't be empty."))
     with _ProfilesLock():
         existing = next((info for info in list_profiles() if info.id == profile_id), None)
         if existing is None:
-            raise SpeakerProfileError(f'Profile "{profile_id}" no longer exists.')
+            #: Renaming a voice profile that was deleted meanwhile (e.g. in another
+            #: Scribby window). {profile_id} is the profile's file id.
+            raise SpeakerProfileError(QCoreApplication.translate(
+                "SpeakerProfiles", 'Profile "{profile_id}" no longer exists.').format(profile_id=profile_id))
         collision = next(
             (info for info in list_profiles()
              if info.id != profile_id and info.name.lower() == new_name.lower()), None)
         if collision is not None:
-            raise SpeakerProfileError(f'A profile named "{new_name}" already exists.')
+            #: Renaming a voice profile. {name} is the new name the user typed.
+            raise SpeakerProfileError(QCoreApplication.translate(
+                "SpeakerProfiles", 'A profile named "{name}" already exists.').format(name=new_name))
         now = _now_iso()
         _write(profile_id, new_name, existing.embedding, existing.created, now, existing.sources)
         return ProfileInfo(
