@@ -83,9 +83,18 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   is a single Tab stop). Each shows a visible focus ring or underline in both
   themes and in right-to-left layouts. A help icon shows its explanation when
   it gets keyboard focus (Esc dismisses it). Screen readers announce them as
-  buttons, radio buttons or tabs with their label and selected state. Other
-  buttons, sliders and drop-down lists still show no focus indicator or have
-  no name for screen readers.
+  buttons, radio buttons or tabs with their label and selected state.
+- Every button in the app windows (Done, Browse, Start/Stop, the export
+  buttons, the speaker-count stepper, dialog buttons) now shows a keyboard
+  focus ring in both themes and in right-to-left layouts; it is not shown
+  after a mouse click. Sliders, drop-down lists and their popup lists, text
+  fields, list boxes, the log, the live transcript and the scroll areas have
+  names for screen readers taken from the label next to them, and the speaker
+  count buttons are announced as "Decrease" and "Increase" with the current
+  value. Not covered yet: validation errors in dialogs are not announced
+  automatically, and the transcript window's own texts are still English only.
+  Screen-reader behaviour was checked through Qt's accessibility interfaces,
+  not with Narrator.
 
 ### Security
 

@@ -4,35 +4,35 @@
 <context>
     <name>DropZone</name>
     <message>
-        <location filename="../task_tab.py" line="821"/>
-        <location filename="../task_tab.py" line="1023"/>
+        <location filename="../task_tab.py" line="838"/>
+        <location filename="../task_tab.py" line="1040"/>
         <source>Drag an audio or video file here</source>
         <translation>Arraste um arquivo de áudio ou vídeo aqui</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="823"/>
-        <location filename="../task_tab.py" line="1024"/>
+        <location filename="../task_tab.py" line="840"/>
+        <location filename="../task_tab.py" line="1041"/>
         <source>wav, mp3, m4a, flac, mp4, mkv — or choose manually</source>
         <translation>wav, mp3, m4a, flac, mp4, mkv — ou escolha manualmente</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="842"/>
-        <location filename="../task_tab.py" line="961"/>
+        <location filename="../task_tab.py" line="859"/>
+        <location filename="../task_tab.py" line="978"/>
         <source>Browse…</source>
         <translation>Procurar…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="884"/>
+        <location filename="../task_tab.py" line="901"/>
         <source>Discard live recording</source>
         <translation>Descartar gravação em tempo real</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="886"/>
+        <location filename="../task_tab.py" line="903"/>
         <source>Clear selection</source>
         <translation>Limpar seleção</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1002"/>
+        <location filename="../task_tab.py" line="1019"/>
         <source>Unsupported format — audio or video only</source>
         <translation>Formato não suportado — apenas áudio ou vídeo</translation>
     </message>
@@ -40,32 +40,32 @@
 <context>
     <name>GlossaryEditDialog</name>
     <message>
-        <location filename="../settings_tab.py" line="344"/>
+        <location filename="../settings_tab.py" line="356"/>
         <source>Edit terminology preset</source>
         <translation>Editar predefinição de terminologia</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="344"/>
+        <location filename="../settings_tab.py" line="356"/>
         <source>New terminology preset</source>
         <translation>Nova predefinição de terminologia</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="354"/>
+        <location filename="../settings_tab.py" line="366"/>
         <source>Name</source>
         <translation>Nome</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="359"/>
+        <location filename="../settings_tab.py" line="371"/>
         <source>Terms</source>
         <translation>Termos</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="372"/>
+        <location filename="../settings_tab.py" line="386"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="376"/>
+        <location filename="../settings_tab.py" line="390"/>
         <source>Save</source>
         <translation>Salvar</translation>
     </message>
@@ -581,19 +581,19 @@
 <context>
     <name>LivePanel</name>
     <message>
-        <location filename="../task_tab.py" line="2035"/>
-        <location filename="../task_tab.py" line="2062"/>
+        <location filename="../task_tab.py" line="2071"/>
+        <location filename="../task_tab.py" line="2098"/>
         <source>● Start recording</source>
         <translation>● Iniciar gravação</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2043"/>
-        <location filename="../task_tab.py" line="2070"/>
+        <location filename="../task_tab.py" line="2079"/>
+        <location filename="../task_tab.py" line="2106"/>
         <source>Live transcript will appear here once recording starts…</source>
         <translation>A transcrição em tempo real vai aparecer aqui assim que a gravação começar…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2062"/>
+        <location filename="../task_tab.py" line="2098"/>
         <source>■ Stop recording</source>
         <translation>■ Parar gravação</translation>
     </message>
@@ -601,52 +601,52 @@
 <context>
     <name>LiveTranscriptionWindow</name>
     <message>
-        <location filename="../task_tab.py" line="1474"/>
-        <location filename="../task_tab.py" line="1578"/>
+        <location filename="../task_tab.py" line="1500"/>
+        <location filename="../task_tab.py" line="1605"/>
         <source>Scribby — Live transcription</source>
         <translation>Scribby — Transcrição em tempo real</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1483"/>
-        <location filename="../task_tab.py" line="1579"/>
+        <location filename="../task_tab.py" line="1509"/>
+        <location filename="../task_tab.py" line="1606"/>
         <source>Live</source>
         <translation>Em tempo real</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1483"/>
-        <location filename="../task_tab.py" line="1579"/>
+        <location filename="../task_tab.py" line="1509"/>
+        <location filename="../task_tab.py" line="1606"/>
         <source>Summary</source>
         <translation>Resumo</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1501"/>
-        <location filename="../task_tab.py" line="1582"/>
+        <location filename="../task_tab.py" line="1527"/>
+        <location filename="../task_tab.py" line="1609"/>
         <source>Search live transcript…</source>
         <translation>Pesquisar na transcrição…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1514"/>
-        <location filename="../task_tab.py" line="1583"/>
+        <location filename="../task_tab.py" line="1540"/>
+        <location filename="../task_tab.py" line="1610"/>
         <source>Generate summary</source>
         <translation>Gerar resumo</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1636"/>
+        <location filename="../task_tab.py" line="1671"/>
         <source>Generating summary…</source>
         <translation>Gerando resumo…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1638"/>
+        <location filename="../task_tab.py" line="1673"/>
         <source>(empty summary)</source>
         <translation>(resumo vazio)</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1640"/>
+        <location filename="../task_tab.py" line="1675"/>
         <source>Summary failed: {error}</source>
         <translation>Não foi possível gerar o resumo: {error}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="1675"/>
+        <location filename="../task_tab.py" line="1710"/>
         <source>%n match(es)</source>
         <translation>
             <numerusform>%n correspondência</numerusform>
@@ -657,12 +657,12 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../main.py" line="333"/>
+        <location filename="../main.py" line="347"/>
         <source>Stop recording?</source>
         <translation>Parar a gravação?</translation>
     </message>
     <message numerus="yes">
-        <location filename="../main.py" line="335"/>
+        <location filename="../main.py" line="349"/>
         <source>Scribby is still recording from your microphone. Closing Scribby stops the recording. What was recorded so far is not transcribed: it stays in the temp folder and is deleted automatically after %n hour(s).
 
 Stop recording and close Scribby?</source>
@@ -676,22 +676,22 @@ Parar a gravação e fechar o Scribby?</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../main.py" line="349"/>
+        <location filename="../main.py" line="363"/>
         <source>Transcription running</source>
         <translation>Transcrição em andamento</translation>
     </message>
     <message>
-        <location filename="../main.py" line="350"/>
+        <location filename="../main.py" line="364"/>
         <source>Transcription is still running. Stop it and close?</source>
         <translation>A transcrição ainda está em andamento. Parar e fechar?</translation>
     </message>
     <message>
-        <location filename="../main.py" line="360"/>
+        <location filename="../main.py" line="374"/>
         <source>Summary running</source>
         <translation>Resumo em andamento</translation>
     </message>
     <message>
-        <location filename="../main.py" line="362"/>
+        <location filename="../main.py" line="376"/>
         <source>Summary generation is still running. Stop it and close?
 
 It may take a few seconds to actually stop -- a single in-progress generation step can&apos;t be interrupted instantly (see SummarizeWorker.stop()).</source>
@@ -703,32 +703,32 @@ Parar de fato pode levar alguns segundos — uma etapa de geração já em andam
 <context>
     <name>PIIPatternEditDialog</name>
     <message>
-        <location filename="../settings_tab.py" line="442"/>
+        <location filename="../settings_tab.py" line="456"/>
         <source>Edit PII pattern</source>
         <translation>Editar padrão de PII</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="442"/>
+        <location filename="../settings_tab.py" line="456"/>
         <source>New PII pattern</source>
         <translation>Novo padrão de PII</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="452"/>
+        <location filename="../settings_tab.py" line="466"/>
         <source>Label</source>
         <translation>Rótulo</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="457"/>
+        <location filename="../settings_tab.py" line="471"/>
         <source>Pattern (regular expression)</source>
         <translation>Padrão (expressão regular)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="469"/>
+        <location filename="../settings_tab.py" line="485"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="473"/>
+        <location filename="../settings_tab.py" line="489"/>
         <source>Save</source>
         <translation>Salvar</translation>
     </message>
@@ -736,47 +736,47 @@ Parar de fato pode levar alguns segundos — uma etapa de geração já em andam
 <context>
     <name>RenameSpeakersDialog</name>
     <message>
-        <location filename="../task_tab.py" line="1756"/>
+        <location filename="../task_tab.py" line="1791"/>
         <source>Rename speakers</source>
         <translation>Renomear falantes</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1777"/>
+        <location filename="../task_tab.py" line="1812"/>
         <source>No transcript result available to rename speakers in — run a transcription first (or check that its _result.json file still exists).</source>
         <translation>Nenhum resultado de transcrição disponível para renomear falantes — execute uma transcrição primeiro (ou verifique se o arquivo _result.json ainda existe).</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1795"/>
+        <location filename="../task_tab.py" line="1830"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1799"/>
+        <location filename="../task_tab.py" line="1834"/>
         <source>Save</source>
         <translation>Salvar</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1846"/>
+        <location filename="../task_tab.py" line="1881"/>
         <source>{speaker} →</source>
         <translation>{speaker} →</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1861"/>
+        <location filename="../task_tab.py" line="1897"/>
         <source>Suggested match: was &quot;{speaker}&quot; — {confidence:.0f}% confidence</source>
         <translation>Correspondência sugerida: era &quot;{speaker}&quot; — {confidence:.0f}% de confiança</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1871"/>
+        <location filename="../task_tab.py" line="1907"/>
         <source>Save this voice as a profile</source>
         <translation>Salvar esta voz como perfil</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1900"/>
+        <location filename="../task_tab.py" line="1936"/>
         <source>Couldn&apos;t save renamed speakers</source>
         <translation>Não foi possível salvar os falantes renomeados</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1902"/>
+        <location filename="../task_tab.py" line="1938"/>
         <source>Renaming failed while writing to disk: {error}
 
 Check that the output files aren&apos;t open in another program and the destination is writable, then try again.</source>
@@ -785,13 +785,13 @@ Check that the output files aren&apos;t open in another program and the destinat
 Verifique se os arquivos de saída não estão abertos em outro programa e se o destino permite gravação, depois tente novamente.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1925"/>
-        <location filename="../task_tab.py" line="1937"/>
+        <location filename="../task_tab.py" line="1961"/>
+        <location filename="../task_tab.py" line="1973"/>
         <source>Couldn&apos;t save voice profile</source>
         <translation>Não foi possível salvar o perfil de voz</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="1939"/>
+        <location filename="../task_tab.py" line="1975"/>
         <source>Saving this voice profile failed while writing to disk: {error}
 
 This can happen if another Scribby window saved a profile with the same name at the same moment. Try again.</source>
@@ -803,8 +803,8 @@ Isso pode acontecer se outra janela do Scribby salvou um perfil com o mesmo nome
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="../main.py" line="165"/>
-        <location filename="../main.py" line="168"/>
+        <location filename="../main.py" line="171"/>
+        <location filename="../main.py" line="174"/>
         <source>Settings</source>
         <translation>Configurações</translation>
     </message>
@@ -812,539 +812,542 @@ Isso pode acontecer se outra janela do Scribby salvou um perfil com o mesmo nome
 <context>
     <name>SettingsTab</name>
     <message>
-        <location filename="../settings_tab.py" line="596"/>
+        <location filename="../settings_tab.py" line="612"/>
         <source>Speech recognition model size. Bigger = more accurate but slower and more memory-hungry. tiny/base = rough draft, small/medium = good balance, large-v2/large-v3 = max accuracy, needs a powerful GPU.</source>
         <translation>Tamanho do modelo de reconhecimento de voz. Maior = mais preciso, porém mais lento e mais exigente em memória. tiny/base = rascunho, small/medium = bom equilíbrio, large-v2/large-v3 = precisão máxima, exige uma GPU potente.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="602"/>
+        <location filename="../settings_tab.py" line="618"/>
         <source>Computation precision, trading quality for speed/memory. int8 = most economical, noticeable quality loss. int8_float16 = economical, minimal quality loss (usual GPU choice). float16 = more accurate, more VRAM. float32 = max accuracy, very memory-hungry. On CPU only int8 makes sense.</source>
         <translation>Precisão de cálculo, uma troca entre qualidade e velocidade/memória. int8 = mais econômico, perda de qualidade perceptível. int8_float16 = econômico, perda de qualidade mínima (escolha usual em GPU). float16 = mais preciso, mais VRAM. float32 = precisão máxima, muito exigente em memória. Na CPU, só faz sentido usar int8.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="609"/>
+        <location filename="../settings_tab.py" line="625"/>
         <source>How many transcription candidates the model considers before picking the best one. 1 = fast but more errors. 5 = default, good balance. 8-10 = slightly more accurate but noticeably slower.</source>
         <translation>Quantos candidatos de transcrição o modelo considera antes de escolher o melhor. 1 = rápido, porém com mais erros. 5 = valor padrão, bom equilíbrio. 8-10 = um pouco mais preciso, porém sensivelmente mais lento.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="614"/>
+        <location filename="../settings_tab.py" line="630"/>
         <source>Language spoken in the recording. Specifying it is more accurate than auto. auto = model detects it itself, useful when unknown in advance, but can be less accurate on mixed speech. Type to search the full list (faster-whisper&apos;s ~100 supported languages).</source>
         <translation>Idioma falado na gravação. Especificá-lo é mais preciso do que auto. auto = o modelo detecta sozinho, útil quando o idioma não é conhecido de antemão, mas pode ser menos preciso em fala mista. Digite para pesquisar na lista completa (os ~100 idiomas suportados pelo faster-whisper).</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="620"/>
+        <location filename="../settings_tab.py" line="636"/>
         <source>Hints the model about expected terminology, so English terms don&apos;t turn into phonetic mush. android = Android dev terms, java = Java/backend dev terms, none = no hint. Also used by summarization (see &apos;Summary model&apos; below) if enabled, so the summary doesn&apos;t mangle the same terms.</source>
         <translation>Dá ao modelo uma dica sobre a terminologia esperada, para que os termos em inglês não virem uma papa fonética. android = termos de desenvolvimento Android, java = termos de desenvolvimento Java/backend, none = sem dica. Também usado na geração de resumo (veja &quot;Modelo de resumo&quot; abaixo), se ativada, para que o resumo não distorça os mesmos termos.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="627"/>
+        <location filename="../settings_tab.py" line="643"/>
         <source>Where to run computation. cuda = NVIDIA GPU, several times faster. cpu = works everywhere but slowly. If cuda is unavailable, no suitable GPU was found or drivers/libraries are misconfigured.</source>
         <translation>Onde executar o cálculo. cuda = GPU NVIDIA, várias vezes mais rápido. cpu = funciona em qualquer lugar, mas devagar. Se cuda estiver indisponível, nenhuma GPU adequada foi encontrada ou os drivers/bibliotecas estão mal configurados.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="633"/>
+        <location filename="../settings_tab.py" line="649"/>
         <source>Cuts out silent stretches before recognition. Speeds up processing and removes hallucinated text during pauses. Usually best left on.</source>
         <translation>Remove trechos silenciosos antes do reconhecimento. Acelera o processamento e evita texto alucinado durante as pausas. Geralmente é melhor deixar ativado.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="638"/>
+        <location filename="../settings_tab.py" line="654"/>
         <source>Use when the recording has speech in two languages: Scribby picks one of the two for each speech segment. Set the main language in &apos;Language&apos; (not auto). Needs the VAD filter (kept on automatically) and is slower, about 1.4x on large-v3, more on smaller models. Live mode uses only the main language.</source>
         <translation>Use quando a gravação tiver fala em dois idiomas: o Scribby escolhe um dos dois para cada trecho de fala. Defina o idioma principal em &quot;Idioma&quot; (não em detecção automática). Requer o filtro VAD (mantido ativado automaticamente) e é mais lento: cerca de 1,4 vez no large-v3, mais em modelos menores. O modo em tempo real usa apenas o idioma principal.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="645"/>
+        <location filename="../settings_tab.py" line="661"/>
         <source>Translates the speech to English text instead of transcribing it in its original language (faster-whisper&apos;s own task=translate, not a separate translation pass). Output filenames get an &apos;_en&apos; suffix, so a translated run never overwrites a plain transcription of the same file.</source>
         <translation>Traduz a fala para texto em inglês em vez de transcrevê-la no idioma original (o próprio modo task=translate do faster-whisper, não uma etapa de tradução separada). Os nomes dos arquivos de saída recebem o sufixo &quot;_en&quot;, então uma execução traduzida nunca sobrescreve uma transcrição simples do mesmo arquivo.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="652"/>
+        <location filename="../settings_tab.py" line="668"/>
         <source>After a run, suggests renaming a detected speaker to a name you&apos;ve previously confirmed (e.g. &apos;Speaker 1&apos; -&gt; &apos;Nikolai&apos;), based on voice similarity -- never automatic, always a suggestion you confirm in the Rename speakers dialog. When on, the app computes and can save a voice profile for EVERY speaker in a recording you confirm, not just your own voice -- other participants may not know this is happening. Getting their consent is your responsibility, the same way it already is for recording the conversation at all. Off by default. Saved profiles are listed below and can be deleted at any time, including after turning this off.</source>
         <translation>Após uma execução, sugere renomear um falante detectado para um nome que você já confirmou antes (por exemplo, &quot;Speaker 1&quot; -&gt; &quot;Nikolai&quot;), com base na semelhança de voz — nunca automático, sempre uma sugestão que você confirma na caixa de diálogo Renomear falantes. Quando ativado, o app calcula e pode salvar um perfil de voz para CADA falante de uma gravação que você confirmar, não só a sua própria voz — os demais participantes podem não saber que isso está acontecendo. Obter o consentimento deles é responsabilidade sua, assim como já é para gravar a conversa em si. Desativado por padrão. Os perfis salvos são listados abaixo e podem ser excluídos a qualquer momento, inclusive depois de desativar este recurso.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="678"/>
+        <location filename="../settings_tab.py" line="694"/>
         <source>After transcription finishes, also generate a text summary using a local LLM (llama.cpp). Runs after speech recognition/diarization are done and their GPU memory is freed, so it doesn&apos;t compete with them for VRAM. Needs a one-time model download (see &apos;Summary model&apos; below for sizes).</source>
         <translation>Depois que a transcrição terminar, também gera um resumo em texto usando um LLM local (llama.cpp). É executado depois que o reconhecimento de voz/a diarização terminam e liberam sua memória de GPU, então não compete com eles pela VRAM. Requer um download de modelo único (veja &quot;Modelo de resumo&quot; abaixo para os tamanhos).</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="691"/>
+        <location filename="../settings_tab.py" line="707"/>
         <source>Which local LLM to use for the summary. Hover an item in the list for what it&apos;s best for.</source>
         <translation>Qual LLM local usar para o resumo. Passe o cursor sobre um item da lista para ver para que ele é mais indicado.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="697"/>
+        <location filename="../settings_tab.py" line="713"/>
         <source>The section structure the summary is written to (Overview, Key topics, Decisions, ...). &apos;Add template...&apos; lets you use your own structure from a .md file; &apos;Export&apos; saves the selected template&apos;s markdown so you can inspect or edit it.</source>
         <translation>A estrutura de seções em que o resumo é escrito (Overview, Key topics, Decisions, ...). &quot;Adicionar template...&quot; permite usar sua própria estrutura a partir de um arquivo .md; &quot;Exportar&quot; salva o markdown do template selecionado para que você possa inspecioná-lo ou editá-lo.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="705"/>
+        <location filename="../settings_tab.py" line="721"/>
         <source>Use only models that are already downloaded. Scribby will not contact Hugging Face: no downloads and no online integrity checks. A model that isn&apos;t downloaded yet stops the run with an error until you turn this off.</source>
         <extracomment>Tooltip of Settings -&gt; General -&gt; &quot;Offline mode&quot;. Hugging Face is the model hosting site, keep the name as is.</extracomment>
         <translation>Usa apenas os modelos que já foram baixados. O Scribby não entrará em contato com o Hugging Face: sem downloads e sem verificações de integridade pela internet. Um modelo que ainda não foi baixado interrompe a execução com um erro até você desativar esta opção.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="718"/>
-        <location filename="../settings_tab.py" line="2220"/>
+        <location filename="../settings_tab.py" line="734"/>
+        <location filename="../settings_tab.py" line="2253"/>
         <source>Settings</source>
         <translation>Configurações</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="726"/>
-        <location filename="../settings_tab.py" line="761"/>
-        <location filename="../settings_tab.py" line="2222"/>
-        <location filename="../settings_tab.py" line="2227"/>
+        <location filename="../settings_tab.py" line="742"/>
+        <location filename="../settings_tab.py" line="777"/>
+        <location filename="../settings_tab.py" line="2255"/>
+        <location filename="../settings_tab.py" line="2260"/>
         <source>Recognition</source>
         <translation>Reconhecimento</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="726"/>
-        <location filename="../settings_tab.py" line="2222"/>
+        <location filename="../settings_tab.py" line="742"/>
+        <location filename="../settings_tab.py" line="2255"/>
         <source>Privacy</source>
         <translation>Privacidade</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="727"/>
-        <location filename="../settings_tab.py" line="1049"/>
-        <location filename="../settings_tab.py" line="2223"/>
-        <location filename="../settings_tab.py" line="2286"/>
+        <location filename="../settings_tab.py" line="743"/>
+        <location filename="../settings_tab.py" line="1065"/>
+        <location filename="../settings_tab.py" line="2256"/>
+        <location filename="../settings_tab.py" line="2319"/>
         <source>Summarization</source>
         <translation>Geração de resumo</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="727"/>
-        <location filename="../settings_tab.py" line="2223"/>
+        <location filename="../settings_tab.py" line="743"/>
+        <location filename="../settings_tab.py" line="2256"/>
         <source>General</source>
         <translation>Geral</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="768"/>
-        <location filename="../settings_tab.py" line="2228"/>
+        <location filename="../settings_tab.py" line="784"/>
+        <location filename="../settings_tab.py" line="2261"/>
         <source>Model</source>
         <translation>Modelo</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="769"/>
-        <location filename="../settings_tab.py" line="2230"/>
+        <location filename="../settings_tab.py" line="785"/>
+        <location filename="../settings_tab.py" line="2263"/>
         <source>Precision</source>
         <translation>Precisão</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="770"/>
-        <location filename="../settings_tab.py" line="2232"/>
+        <location filename="../settings_tab.py" line="786"/>
+        <location filename="../settings_tab.py" line="2265"/>
         <source>Beam size</source>
         <translation>Tamanho do feixe (beam size)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="825"/>
-        <location filename="../settings_tab.py" line="2235"/>
+        <location filename="../settings_tab.py" line="841"/>
+        <location filename="../settings_tab.py" line="2268"/>
         <source>Language</source>
         <translation>Idioma</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="834"/>
-        <location filename="../settings_tab.py" line="2237"/>
+        <location filename="../settings_tab.py" line="850"/>
+        <location filename="../settings_tab.py" line="2270"/>
         <source>Second language</source>
         <translation>Segundo idioma</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="844"/>
-        <location filename="../settings_tab.py" line="2241"/>
+        <location filename="../settings_tab.py" line="860"/>
+        <location filename="../settings_tab.py" line="2274"/>
         <source>Translate to English</source>
         <translation>Traduzir para o inglês</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="845"/>
-        <location filename="../settings_tab.py" line="2242"/>
+        <location filename="../settings_tab.py" line="861"/>
+        <location filename="../settings_tab.py" line="2275"/>
         <source>Output text in English instead of the spoken language</source>
         <translation>Gerar o texto em inglês em vez do idioma falado</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="852"/>
-        <location filename="../settings_tab.py" line="2244"/>
+        <location filename="../settings_tab.py" line="868"/>
+        <location filename="../settings_tab.py" line="2277"/>
         <source>Terms glossary</source>
         <translation>Glossário de termos</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="856"/>
+        <location filename="../settings_tab.py" line="872"/>
         <source>GPU (cuda)</source>
         <translation>GPU (cuda)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="856"/>
-        <location filename="../settings_tab.py" line="1239"/>
-        <location filename="../settings_tab.py" line="2309"/>
+        <location filename="../settings_tab.py" line="872"/>
+        <location filename="../settings_tab.py" line="1255"/>
+        <location filename="../settings_tab.py" line="2342"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="858"/>
-        <location filename="../settings_tab.py" line="2246"/>
+        <location filename="../settings_tab.py" line="874"/>
+        <location filename="../settings_tab.py" line="2279"/>
         <source>Device</source>
         <translation>Dispositivo</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="865"/>
-        <location filename="../settings_tab.py" line="2249"/>
+        <location filename="../settings_tab.py" line="881"/>
+        <location filename="../settings_tab.py" line="2282"/>
         <source>VAD filter</source>
         <translation>Filtro VAD</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="865"/>
-        <location filename="../settings_tab.py" line="2250"/>
+        <location filename="../settings_tab.py" line="881"/>
+        <location filename="../settings_tab.py" line="2283"/>
         <source>Skip stretches without speech</source>
         <translation>Ignorar trechos sem fala</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="872"/>
-        <location filename="../settings_tab.py" line="2252"/>
+        <location filename="../settings_tab.py" line="888"/>
+        <location filename="../settings_tab.py" line="2285"/>
         <source>Reset to recommended</source>
         <translation>Restaurar para os valores recomendados</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="880"/>
-        <location filename="../settings_tab.py" line="2254"/>
+        <location filename="../settings_tab.py" line="896"/>
+        <location filename="../settings_tab.py" line="1396"/>
+        <location filename="../settings_tab.py" line="2287"/>
         <source>Terminology presets</source>
         <translation>Predefinições de terminologia</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="896"/>
-        <location filename="../settings_tab.py" line="1027"/>
-        <location filename="../settings_tab.py" line="2255"/>
-        <location filename="../settings_tab.py" line="2282"/>
+        <location filename="../settings_tab.py" line="912"/>
+        <location filename="../settings_tab.py" line="1043"/>
+        <location filename="../settings_tab.py" line="2288"/>
+        <location filename="../settings_tab.py" line="2315"/>
         <source>New…</source>
         <translation>Novo…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="899"/>
-        <location filename="../settings_tab.py" line="1030"/>
-        <location filename="../settings_tab.py" line="2256"/>
-        <location filename="../settings_tab.py" line="2283"/>
+        <location filename="../settings_tab.py" line="915"/>
+        <location filename="../settings_tab.py" line="1046"/>
+        <location filename="../settings_tab.py" line="2289"/>
+        <location filename="../settings_tab.py" line="2316"/>
         <source>Edit…</source>
         <translation>Editar…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="902"/>
-        <location filename="../settings_tab.py" line="970"/>
-        <location filename="../settings_tab.py" line="1033"/>
-        <location filename="../settings_tab.py" line="2257"/>
-        <location filename="../settings_tab.py" line="2272"/>
-        <location filename="../settings_tab.py" line="2284"/>
+        <location filename="../settings_tab.py" line="918"/>
+        <location filename="../settings_tab.py" line="986"/>
+        <location filename="../settings_tab.py" line="1049"/>
+        <location filename="../settings_tab.py" line="2290"/>
+        <location filename="../settings_tab.py" line="2305"/>
+        <location filename="../settings_tab.py" line="2317"/>
         <source>Delete</source>
         <translation>Excluir</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="924"/>
-        <location filename="../settings_tab.py" line="2260"/>
+        <location filename="../settings_tab.py" line="940"/>
+        <location filename="../settings_tab.py" line="1397"/>
+        <location filename="../settings_tab.py" line="2293"/>
         <source>Voice identification</source>
         <translation>Identificação de voz</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="935"/>
-        <location filename="../settings_tab.py" line="2261"/>
+        <location filename="../settings_tab.py" line="951"/>
+        <location filename="../settings_tab.py" line="2294"/>
         <source>Recognize speakers across recordings</source>
         <translation>Reconhecer falantes entre gravações</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="936"/>
-        <location filename="../settings_tab.py" line="2262"/>
+        <location filename="../settings_tab.py" line="952"/>
+        <location filename="../settings_tab.py" line="2295"/>
         <source>Saves a voice profile for everyone in the recording, not just you</source>
         <translation>Salva um perfil de voz de todos os participantes da gravação, não só o seu</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="967"/>
-        <location filename="../settings_tab.py" line="2271"/>
+        <location filename="../settings_tab.py" line="983"/>
+        <location filename="../settings_tab.py" line="2304"/>
         <source>Rename…</source>
         <translation>Renomear…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="992"/>
-        <location filename="../settings_tab.py" line="2275"/>
+        <location filename="../settings_tab.py" line="1008"/>
+        <location filename="../settings_tab.py" line="1398"/>
+        <location filename="../settings_tab.py" line="2308"/>
         <source>PII masking</source>
         <translation>Mascaramento de dados pessoais</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1003"/>
-        <location filename="../settings_tab.py" line="2276"/>
+        <location filename="../settings_tab.py" line="1019"/>
+        <location filename="../settings_tab.py" line="2309"/>
         <source>Mask PII in redacted export</source>
         <translation>Mascarar dados pessoais na exportação com dados mascarados</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1004"/>
-        <location filename="../settings_tab.py" line="2277"/>
+        <location filename="../settings_tab.py" line="1020"/>
+        <location filename="../settings_tab.py" line="2310"/>
         <source>Phone/email/card/ID numbers -- built-in patterns plus your own</source>
         <translation>Números de telefone/e-mail/cartão/documento — padrões nativos mais os seus próprios</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1014"/>
-        <location filename="../settings_tab.py" line="2280"/>
+        <location filename="../settings_tab.py" line="1030"/>
+        <location filename="../settings_tab.py" line="2313"/>
         <source>Custom patterns (e.g. case numbers, patient IDs) applied in addition to the built-in detectors above.</source>
         <translation>Padrões personalizados (por exemplo, números de processo, IDs de paciente) aplicados além dos detectores nativos acima.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1060"/>
-        <location filename="../settings_tab.py" line="2287"/>
+        <location filename="../settings_tab.py" line="1076"/>
+        <location filename="../settings_tab.py" line="2320"/>
         <source>Generate summary</source>
         <translation>Gerar resumo</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1061"/>
-        <location filename="../settings_tab.py" line="2288"/>
+        <location filename="../settings_tab.py" line="1077"/>
+        <location filename="../settings_tab.py" line="2321"/>
         <source>Local LLM, runs after transcription</source>
         <translation>LLM local, executa depois da transcrição</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1108"/>
-        <location filename="../settings_tab.py" line="2290"/>
+        <location filename="../settings_tab.py" line="1124"/>
+        <location filename="../settings_tab.py" line="2323"/>
         <source>Summary model</source>
         <translation>Modelo de resumo</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1109"/>
-        <location filename="../settings_tab.py" line="1654"/>
+        <location filename="../settings_tab.py" line="1125"/>
+        <location filename="../settings_tab.py" line="1686"/>
         <source>Picked automatically for this PC</source>
         <translation>Escolhido automaticamente para este computador</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1151"/>
-        <location filename="../settings_tab.py" line="2295"/>
+        <location filename="../settings_tab.py" line="1167"/>
+        <location filename="../settings_tab.py" line="2328"/>
         <source>Add template…</source>
         <translation>Adicionar template…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1154"/>
-        <location filename="../settings_tab.py" line="2296"/>
+        <location filename="../settings_tab.py" line="1170"/>
+        <location filename="../settings_tab.py" line="2329"/>
         <source>Export</source>
         <translation>Exportar</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1140"/>
-        <location filename="../settings_tab.py" line="2293"/>
+        <location filename="../settings_tab.py" line="1156"/>
+        <location filename="../settings_tab.py" line="2326"/>
         <source>Summary template</source>
         <translation>Template de resumo</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="665"/>
+        <location filename="../settings_tab.py" line="681"/>
         <source>Regex-only first pass over common, well-structured PII shapes -- phone numbers, email addresses, credit/debit card numbers, and SSN/passport-shaped national IDs -- plus any custom patterns you add below. This is a best-effort detector, not a guarantee: it can both miss real PII in an unusual format and flag ordinary numbers (a date, a case number) that happen to look like one of these shapes -- always review a redacted export before sharing it. When on, a new &apos;Export redacted&apos; button appears next to the other export buttons; it never changes the existing TXT/SRT/VTT/DOCX/PDF exports, which always stay the full, unredacted transcript.</source>
         <translation>Primeira passagem baseada apenas em expressões regulares sobre formatos comuns e bem estruturados de dados pessoais — números de telefone, endereços de e-mail, números de cartão de crédito/débito e documentos de identidade no formato SSN/passaporte — além de quaisquer padrões personalizados que você adicionar abaixo. Este é um detector de melhor esforço, não uma garantia: ele pode tanto deixar passar dados pessoais reais em um formato incomum quanto marcar números comuns (uma data, um número de processo) que por acaso se pareçam com um desses formatos — sempre revise uma exportação com dados mascarados antes de compartilhá-la. Quando ativado, um novo botão &quot;Exportar com dados mascarados&quot; aparece ao lado dos outros botões de exportação; ele nunca altera as exportações existentes em TXT/SRT/VTT/DOCX/PDF, que sempre permanecem como a transcrição completa, sem mascaramento.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="950"/>
-        <location filename="../settings_tab.py" line="2265"/>
+        <location filename="../settings_tab.py" line="966"/>
+        <location filename="../settings_tab.py" line="2298"/>
         <source>Saved voice profiles. These identify real people. Deleting a profile also removes that voice from the _speakers.json file it was saved from (if Scribby recorded that file). Other _speakers.json files next to your transcripts keep every speaker&apos;s voice until you delete them -- turning this feature off doesn&apos;t delete them.</source>
         <translation>Perfis de voz salvos. Eles identificam pessoas reais. Ao excluir um perfil, essa voz também é removida do arquivo _speakers.json a partir do qual ele foi salvo (se o Scribby registrou o caminho desse arquivo). Os demais arquivos _speakers.json ao lado das suas transcrições mantêm a voz de cada falante até que você exclua esses arquivos — desativar este recurso não os exclui.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1173"/>
-        <location filename="../settings_tab.py" line="1183"/>
-        <location filename="../settings_tab.py" line="2298"/>
-        <location filename="../settings_tab.py" line="2299"/>
+        <location filename="../settings_tab.py" line="1189"/>
+        <location filename="../settings_tab.py" line="1199"/>
+        <location filename="../settings_tab.py" line="2331"/>
+        <location filename="../settings_tab.py" line="2332"/>
         <source>Appearance</source>
         <translation>Aparência</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1193"/>
-        <location filename="../settings_tab.py" line="2300"/>
+        <location filename="../settings_tab.py" line="1209"/>
+        <location filename="../settings_tab.py" line="2333"/>
         <source>Interface language</source>
         <translation>Idioma da interface</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1207"/>
-        <location filename="../settings_tab.py" line="2302"/>
+        <location filename="../settings_tab.py" line="1223"/>
+        <location filename="../settings_tab.py" line="2335"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
         <translation>Rede</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1217"/>
-        <location filename="../settings_tab.py" line="2303"/>
+        <location filename="../settings_tab.py" line="1233"/>
+        <location filename="../settings_tab.py" line="2336"/>
         <source>Offline mode</source>
         <translation>Modo off-line</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1219"/>
-        <location filename="../settings_tab.py" line="2304"/>
+        <location filename="../settings_tab.py" line="1235"/>
+        <location filename="../settings_tab.py" line="2337"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
         <translation>Usar apenas modelos baixados, sem nunca se conectar à internet</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1229"/>
-        <location filename="../settings_tab.py" line="2307"/>
+        <location filename="../settings_tab.py" line="1245"/>
+        <location filename="../settings_tab.py" line="2340"/>
         <source>System</source>
         <translation>Sistema</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1229"/>
-        <location filename="../settings_tab.py" line="2308"/>
+        <location filename="../settings_tab.py" line="1245"/>
+        <location filename="../settings_tab.py" line="2341"/>
         <source>Rescan</source>
         <translation>Reescanear</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1239"/>
-        <location filename="../settings_tab.py" line="2309"/>
+        <location filename="../settings_tab.py" line="1255"/>
+        <location filename="../settings_tab.py" line="2342"/>
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1239"/>
-        <location filename="../settings_tab.py" line="2309"/>
+        <location filename="../settings_tab.py" line="1255"/>
+        <location filename="../settings_tab.py" line="2342"/>
         <source>RAM</source>
         <translation>RAM</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1358"/>
+        <location filename="../settings_tab.py" line="1374"/>
         <source>Dark theme</source>
         <extracomment>Screen-reader name of the Appearance switch (&quot;checked&quot; means dark).</extracomment>
         <translation>Tema escuro</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1364"/>
+        <location filename="../settings_tab.py" line="1380"/>
         <source>Help</source>
         <extracomment>Screen-reader name of the &quot;?&quot; help buttons next to setting labels; the button&apos;s description is the help text itself.</extracomment>
         <translation>Ajuda</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1388"/>
-        <location filename="../settings_tab.py" line="1725"/>
+        <location filename="../settings_tab.py" line="1420"/>
+        <location filename="../settings_tab.py" line="1757"/>
         <source>None</source>
         <translation>Nenhum</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1550"/>
+        <location filename="../settings_tab.py" line="1582"/>
         <source>Pick a specific Language first: two languages can&apos;t be combined with Auto-detect.</source>
         <translation>Escolha primeiro um idioma específico: não é possível combinar um segundo idioma com a detecção automática do idioma.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1552"/>
+        <location filename="../settings_tab.py" line="1584"/>
         <source>A second language spoken in the recording. VAD filter stays on.</source>
         <translation>Um segundo idioma falado na gravação. O filtro VAD permanece ativado.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1554"/>
+        <location filename="../settings_tab.py" line="1586"/>
         <source>Always on while a second language is set.</source>
         <translation>Sempre ativado enquanto um segundo idioma estiver definido.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1658"/>
+        <location filename="../settings_tab.py" line="1690"/>
         <source>Recommended for this PC: {model}</source>
         <translation>Recomendado para este computador: {model}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1786"/>
+        <location filename="../settings_tab.py" line="1818"/>
         <source>Delete terminology preset</source>
         <translation>Excluir predefinição de terminologia</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1787"/>
-        <location filename="../settings_tab.py" line="1934"/>
+        <location filename="../settings_tab.py" line="1819"/>
+        <location filename="../settings_tab.py" line="1966"/>
         <source>Delete &quot;{name}&quot;? This can&apos;t be undone.</source>
         <translation>Excluir &quot;{name}&quot;? Esta ação não pode ser desfeita.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1810"/>
+        <location filename="../settings_tab.py" line="1842"/>
         <source>{name}  ·  saved {date}</source>
         <translation>{name}  ·  salvo em {date}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1843"/>
+        <location filename="../settings_tab.py" line="1875"/>
         <source>Rename voice profile</source>
         <translation>Renomear perfil de voz</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1843"/>
+        <location filename="../settings_tab.py" line="1875"/>
         <source>Name</source>
         <translation>Nome</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1849"/>
+        <location filename="../settings_tab.py" line="1881"/>
         <source>Couldn&apos;t rename profile</source>
         <translation>Não foi possível renomear o perfil</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1860"/>
+        <location filename="../settings_tab.py" line="1892"/>
         <source>Delete voice profile</source>
         <translation>Excluir perfil de voz</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1862"/>
+        <location filename="../settings_tab.py" line="1894"/>
         <source>Delete the saved voice profile &quot;{name}&quot;? This can&apos;t be undone -- the app will no longer suggest this name for that voice in future recordings.</source>
         <translation>Excluir o perfil de voz salvo &quot;{name}&quot;? Esta ação não pode ser desfeita — o app deixará de sugerir esse nome para essa voz em gravações futuras.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1933"/>
+        <location filename="../settings_tab.py" line="1965"/>
         <source>Delete PII pattern</source>
         <translation>Excluir padrão de PII</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1992"/>
+        <location filename="../settings_tab.py" line="2024"/>
         <source>Add summary template</source>
         <translation>Adicionar template de resumo</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1992"/>
-        <location filename="../settings_tab.py" line="2013"/>
+        <location filename="../settings_tab.py" line="2024"/>
+        <location filename="../settings_tab.py" line="2045"/>
         <source>Markdown files (*.md)</source>
         <translation>Arquivos Markdown (*.md)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1998"/>
+        <location filename="../settings_tab.py" line="2030"/>
         <source>Add template</source>
         <translation>Adicionar template</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2010"/>
-        <location filename="../settings_tab.py" line="2021"/>
+        <location filename="../settings_tab.py" line="2042"/>
+        <location filename="../settings_tab.py" line="2053"/>
         <source>Export template</source>
         <translation>Exportar template</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2013"/>
+        <location filename="../settings_tab.py" line="2045"/>
         <source>Export summary template</source>
         <translation>Exportar template de resumo</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2021"/>
+        <location filename="../settings_tab.py" line="2053"/>
         <source>Couldn&apos;t save &apos;{path}&apos;: {error}</source>
         <translation>Não foi possível salvar &quot;{path}&quot;: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2051"/>
+        <location filename="../settings_tab.py" line="2083"/>
         <source>Scanning (first run, ~10s)…</source>
         <translation>Verificando (primeira execução, ~10s)…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2051"/>
+        <location filename="../settings_tab.py" line="2083"/>
         <source>Scanning…</source>
         <translation>Verificando…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2089"/>
+        <location filename="../settings_tab.py" line="2121"/>
         <source>Error: {error}</source>
         <translation>Erro: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2097"/>
+        <location filename="../settings_tab.py" line="2129"/>
         <source>{gpu} · CUDA not working</source>
         <translation>{gpu} · CUDA não está funcionando</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2099"/>
+        <location filename="../settings_tab.py" line="2131"/>
         <source>No CUDA detected</source>
         <translation>Nenhuma CUDA detectada</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2102"/>
+        <location filename="../settings_tab.py" line="2134"/>
         <source>{gb} GB</source>
         <translation>{gb} GB</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2103"/>
+        <location filename="../settings_tab.py" line="2135"/>
         <source>{n} threads</source>
         <translation>{n} threads</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2108"/>
-        <location filename="../settings_tab.py" line="2248"/>
+        <location filename="../settings_tab.py" line="2140"/>
+        <location filename="../settings_tab.py" line="2281"/>
         <source>CUDA not detected</source>
         <translation>CUDA não detectada</translation>
     </message>
@@ -1352,181 +1355,196 @@ Isso pode acontecer se outra janela do Scribby salvou um perfil com o mesmo nome
 <context>
     <name>SpeakersControl</name>
     <message>
-        <location filename="../task_tab.py" line="700"/>
-        <location filename="../task_tab.py" line="717"/>
-        <location filename="../task_tab.py" line="731"/>
-        <location filename="../task_tab.py" line="761"/>
+        <location filename="../task_tab.py" line="716"/>
+        <location filename="../task_tab.py" line="733"/>
+        <location filename="../task_tab.py" line="747"/>
+        <location filename="../task_tab.py" line="777"/>
         <source>Auto</source>
         <translation>Automático</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="700"/>
-        <location filename="../task_tab.py" line="761"/>
+        <location filename="../task_tab.py" line="716"/>
+        <location filename="../task_tab.py" line="777"/>
         <source>Exact</source>
         <translation>Exato</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="700"/>
-        <location filename="../task_tab.py" line="761"/>
+        <location filename="../task_tab.py" line="716"/>
+        <location filename="../task_tab.py" line="777"/>
         <source>Range</source>
         <translation>Intervalo</translation>
     </message>
 </context>
 <context>
+    <name>Stepper</name>
+    <message>
+        <location filename="../task_tab.py" line="648"/>
+        <source>Decrease</source>
+        <extracomment>Screen-reader name of the &quot;−&quot; button of a numeric stepper (e.g. the speaker count).</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../task_tab.py" line="650"/>
+        <source>Increase</source>
+        <extracomment>Screen-reader name of the &quot;+&quot; button of a numeric stepper (e.g. the speaker count).</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TaskTab</name>
     <message>
-        <location filename="../task_tab.py" line="2283"/>
-        <location filename="../task_tab.py" line="5087"/>
+        <location filename="../task_tab.py" line="2319"/>
+        <location filename="../task_tab.py" line="5126"/>
         <source>Transcription</source>
         <translation>Transcrição</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2292"/>
-        <location filename="../task_tab.py" line="5088"/>
+        <location filename="../task_tab.py" line="2328"/>
+        <location filename="../task_tab.py" line="5127"/>
         <source>Fully offline, with speaker diarization</source>
         <translation>Totalmente off-line, com separação de falantes</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2306"/>
-        <location filename="../task_tab.py" line="5090"/>
+        <location filename="../task_tab.py" line="2342"/>
+        <location filename="../task_tab.py" line="5129"/>
         <source>Live</source>
         <translation>Em tempo real</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2317"/>
-        <location filename="../task_tab.py" line="5089"/>
+        <location filename="../task_tab.py" line="2353"/>
+        <location filename="../task_tab.py" line="5128"/>
         <source>Settings</source>
         <translation>Configurações</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2373"/>
-        <location filename="../task_tab.py" line="5097"/>
+        <location filename="../task_tab.py" line="2409"/>
+        <location filename="../task_tab.py" line="5136"/>
         <source>Save to</source>
         <translation>Salvar em</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2374"/>
-        <location filename="../task_tab.py" line="5098"/>
+        <location filename="../task_tab.py" line="2410"/>
+        <location filename="../task_tab.py" line="5137"/>
         <source>Next to the source file by default</source>
         <translation>Ao lado do arquivo de origem por padrão</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2380"/>
-        <location filename="../task_tab.py" line="5099"/>
+        <location filename="../task_tab.py" line="2416"/>
+        <location filename="../task_tab.py" line="5138"/>
         <source>Not selected</source>
         <translation>Não selecionado</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2385"/>
-        <location filename="../task_tab.py" line="5100"/>
+        <location filename="../task_tab.py" line="2421"/>
+        <location filename="../task_tab.py" line="5139"/>
         <source>Browse…</source>
         <translation>Procurar…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2397"/>
-        <location filename="../task_tab.py" line="5101"/>
+        <location filename="../task_tab.py" line="2433"/>
+        <location filename="../task_tab.py" line="5140"/>
         <source>Speakers</source>
         <translation>Falantes</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2425"/>
-        <location filename="../task_tab.py" line="5106"/>
+        <location filename="../task_tab.py" line="2461"/>
+        <location filename="../task_tab.py" line="5144"/>
         <source>Profile</source>
         <translation>Perfil</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2433"/>
-        <location filename="../task_tab.py" line="5107"/>
+        <location filename="../task_tab.py" line="2469"/>
+        <location filename="../task_tab.py" line="5145"/>
         <source>Change…</source>
         <translation>Alterar…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2451"/>
-        <location filename="../task_tab.py" line="3935"/>
+        <location filename="../task_tab.py" line="2487"/>
+        <location filename="../task_tab.py" line="3973"/>
         <source>▶  Start</source>
         <translation>▶  Iniciar</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2455"/>
-        <location filename="../task_tab.py" line="5110"/>
+        <location filename="../task_tab.py" line="2491"/>
+        <location filename="../task_tab.py" line="5148"/>
         <source>Open result</source>
         <translation>Abrir resultado</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2488"/>
-        <location filename="../task_tab.py" line="5112"/>
+        <location filename="../task_tab.py" line="2524"/>
+        <location filename="../task_tab.py" line="5150"/>
         <source>Overall progress</source>
         <translation>Progresso geral</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2513"/>
-        <location filename="../task_tab.py" line="5114"/>
+        <location filename="../task_tab.py" line="2549"/>
+        <location filename="../task_tab.py" line="5152"/>
         <source>Log</source>
         <translation>Registro</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2525"/>
-        <location filename="../task_tab.py" line="5115"/>
+        <location filename="../task_tab.py" line="2561"/>
+        <location filename="../task_tab.py" line="5153"/>
         <source>Rename speakers…</source>
         <translation>Renomear falantes…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2529"/>
-        <location filename="../task_tab.py" line="5116"/>
+        <location filename="../task_tab.py" line="2565"/>
+        <location filename="../task_tab.py" line="5154"/>
         <source>Export as DOCX</source>
         <translation>Exportar como DOCX</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2533"/>
-        <location filename="../task_tab.py" line="5117"/>
+        <location filename="../task_tab.py" line="2569"/>
+        <location filename="../task_tab.py" line="5155"/>
         <source>Export as PDF</source>
         <translation>Exportar como PDF</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2543"/>
-        <location filename="../task_tab.py" line="5118"/>
+        <location filename="../task_tab.py" line="2579"/>
+        <location filename="../task_tab.py" line="5156"/>
         <source>Export redacted</source>
         <translation>Exportar com dados mascarados</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2547"/>
-        <location filename="../task_tab.py" line="5119"/>
+        <location filename="../task_tab.py" line="2583"/>
+        <location filename="../task_tab.py" line="5157"/>
         <source>Open transcript ↗</source>
         <translation>Abrir transcrição ↗</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2561"/>
-        <location filename="../task_tab.py" line="5128"/>
+        <location filename="../task_tab.py" line="2597"/>
+        <location filename="../task_tab.py" line="5166"/>
         <source>No output yet</source>
         <translation>Ainda sem saída</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2677"/>
+        <location filename="../task_tab.py" line="2715"/>
         <source>Audio and video files ({exts})</source>
         <translation>Arquivos de áudio e vídeo ({exts})</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2678"/>
+        <location filename="../task_tab.py" line="2716"/>
         <source>Audio files ({exts})</source>
         <translation>Arquivos de áudio ({exts})</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2679"/>
+        <location filename="../task_tab.py" line="2717"/>
         <source>Video files ({exts})</source>
         <translation>Arquivos de vídeo ({exts})</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2680"/>
+        <location filename="../task_tab.py" line="2718"/>
         <source>All files (*.*)</source>
         <translation>Todos os arquivos (*.*)</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2683"/>
+        <location filename="../task_tab.py" line="2721"/>
         <source>Choose audio or video files</source>
         <translation>Escolha arquivos de áudio ou vídeo</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="2743"/>
+        <location filename="../task_tab.py" line="2781"/>
         <source>Discard %n live recording(s)?</source>
         <extracomment>%n is the number of kept live recordings that will be deleted.</extracomment>
         <translation>
@@ -1535,7 +1553,7 @@ Isso pode acontecer se outra janela do Scribby salvou um perfil com o mesmo nome
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="2746"/>
+        <location filename="../task_tab.py" line="2784"/>
         <source>%n live recording(s) haven&apos;t been transcribed yet and aren&apos;t saved anywhere else. Discarding deletes them permanently.
 
 Discard?</source>
@@ -1550,12 +1568,12 @@ Deseja descartá-las?</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2938"/>
+        <location filename="../task_tab.py" line="2976"/>
         <source>Stop recording?</source>
         <translation>Parar a gravação?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2940"/>
+        <location filename="../task_tab.py" line="2978"/>
         <source>Scribby is still recording from your microphone. Closing this window stops the recording; what was recorded so far is then transcribed as usual.
 
 Stop recording and close this window?</source>
@@ -1564,35 +1582,35 @@ Stop recording and close this window?</source>
 Parar a gravação e fechar esta janela?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3012"/>
+        <location filename="../task_tab.py" line="3050"/>
         <source>Before you record</source>
         <translation>Antes de gravar</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3044"/>
+        <location filename="../task_tab.py" line="3082"/>
         <source>Preview clips in the temp folder are deleted when you stop. The recording is saved in {folder}, with its transcript and summaries unless you set a “Save to” folder (Live-window summaries always stay there). Scribby never deletes transcripts or summaries automatically. With “Recognize speakers across recordings” on (off by default), everyone&apos;s voice data is saved too.</source>
         <extracomment>DRAFT LEGAL WORDING awaiting legal review (what is stored where, must match what the app really does). {folder} is the Live recordings temp folder path (keep it). The quoted “Save to” and “Recognize speakers across recordings” are UI labels: use this locale&apos;s translation of those labels. Any English change after legal review requires re-translating this message in every locale.</extracomment>
         <translation>Os trechos de pré-visualização na pasta temporária são excluídos quando você para a gravação. A gravação é salva em {folder}, junto com sua transcrição e seus resumos, a menos que você defina uma pasta em &quot;Salvar em&quot; (os resumos da janela em tempo real sempre ficam lá). O Scribby nunca exclui transcrições ou resumos automaticamente. Com &quot;Reconhecer falantes entre gravações&quot; ativado (desativado por padrão), os dados de voz de todos os falantes também são salvos.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3120"/>
+        <location filename="../task_tab.py" line="3158"/>
         <source>Can&apos;t start live transcription</source>
         <extracomment>Title of the message shown when Live can&apos;t start (see the next message).</extracomment>
         <translation>Não foi possível iniciar a transcrição em tempo real</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3125"/>
+        <location filename="../task_tab.py" line="3163"/>
         <source>The live transcription model ({model}) isn&apos;t downloaded yet, and Offline mode is on. Turn off Offline mode in Settings → General to download it (~{mb} MB).</source>
         <extracomment>{model} is the live speech-recognition model&apos;s name (&quot;small&quot;), {mb} its download size in megabytes. &quot;Offline mode&quot; and &quot;Settings → General&quot; are UI labels: use the same translation as everywhere else.</extracomment>
         <translation>O modelo de transcrição em tempo real ({model}) ainda não foi baixado e o modo off-line está ativado. Desative o modo off-line em Configurações → Geral para baixá-lo (~{mb} MB).</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3185"/>
+        <location filename="../task_tab.py" line="3223"/>
         <source>Microphone error: {message}</source>
         <translation>Erro no microfone: {message}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3189"/>
+        <location filename="../task_tab.py" line="3227"/>
         <source>Recording from the microphone failed: {message}
 
 Recording has stopped. The audio recorded before the error will be transcribed.</source>
@@ -1601,7 +1619,7 @@ Recording has stopped. The audio recorded before the error will be transcribed.<
 A gravação foi interrompida. O áudio gravado antes do erro será transcrito.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3194"/>
+        <location filename="../task_tab.py" line="3232"/>
         <source>Recording from the microphone failed: {message}
 
 Recording has stopped. No audio was recorded, so there is nothing to transcribe.</source>
@@ -1610,39 +1628,39 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
 A gravação foi interrompida. Nenhum áudio foi gravado, então não há nada para transcrever.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3197"/>
+        <location filename="../task_tab.py" line="3235"/>
         <source>Microphone error</source>
         <translation>Erro no microfone</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3219"/>
+        <location filename="../task_tab.py" line="3257"/>
         <source>Live transcription stopped</source>
         <extracomment>Title of the warning shown when the live engine ends on its own during a recording (the recording is then stopped too).</extracomment>
         <translation>Transcrição em tempo real interrompida</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3221"/>
+        <location filename="../task_tab.py" line="3259"/>
         <source>The live transcription engine could not be started, so recording was stopped.</source>
         <translation>Não foi possível iniciar o mecanismo de transcrição em tempo real, por isso a gravação foi interrompida.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3223"/>
+        <location filename="../task_tab.py" line="3261"/>
         <source>The live transcription engine stopped unexpectedly, so recording was stopped.</source>
         <translation>O mecanismo de transcrição em tempo real parou inesperadamente, por isso a gravação foi interrompida.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3258"/>
+        <location filename="../task_tab.py" line="3296"/>
         <source>Nothing was recorded, so there is nothing to transcribe.</source>
         <translation>Nada foi gravado, então não há nada para transcrever.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3335"/>
+        <location filename="../task_tab.py" line="3373"/>
         <source>Live recording queued — it will be transcribed after the current run finishes.</source>
         <translation>Gravação em tempo real na fila — ela será transcrita quando a execução atual terminar.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="3445"/>
-        <location filename="../task_tab.py" line="4426"/>
+        <location filename="../task_tab.py" line="3483"/>
+        <location filename="../task_tab.py" line="4464"/>
         <source>%n more file(s) queued</source>
         <translation>
             <numerusform>mais %n arquivo na fila</numerusform>
@@ -1650,12 +1668,12 @@ A gravação foi interrompida. Nenhum áudio foi gravado, então não há nada p
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3466"/>
+        <location filename="../task_tab.py" line="3504"/>
         <source>Remove from queue</source>
         <translation>Remover da fila</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="3577"/>
+        <location filename="../task_tab.py" line="3615"/>
         <source>Stopped. Your live recording is kept in {folder} (deleted automatically after %n hour(s)) — press Start to transcribe it, or ✕ to discard it.</source>
         <translation>
             <numerusform>Parado. Sua gravação em tempo real está guardada em {folder} (excluída automaticamente após %n hora) — clique em Iniciar para transcrevê-la ou em ✕ para descartá-la.</numerusform>
@@ -1663,78 +1681,78 @@ A gravação foi interrompida. Nenhum áudio foi gravado, então não há nada p
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3592"/>
+        <location filename="../task_tab.py" line="3630"/>
         <source>Choose a folder to save the result in</source>
         <translation>Escolha uma pasta para salvar o resultado</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3768"/>
+        <location filename="../task_tab.py" line="3806"/>
         <source>Offline</source>
         <extracomment>Task tab chip shown while Settings -&gt; General -&gt; Offline mode is on (no downloads, no network). Keep it one short word.</extracomment>
         <translation>Off-line</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3793"/>
+        <location filename="../task_tab.py" line="3831"/>
         <source>⛔ GPU is selected, but no working CUDA was detected — the run will almost certainly fail. Switch to CPU.</source>
         <translation>⛔ GPU está selecionado, mas nenhuma instalação de CUDA funcional foi detectada — a execução quase certamente falhará. Mude para CPU.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3800"/>
+        <location filename="../task_tab.py" line="3838"/>
         <source>⛔ Expected load ~{needed} GB exceeds available VRAM ({vram} GB). Pick a lighter model or a cheaper precision.</source>
         <translation>⛔ A carga prevista de ~{needed} GB excede a VRAM disponível ({vram} GB). Escolha um modelo mais leve ou uma precisão mais econômica.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3805"/>
+        <location filename="../task_tab.py" line="3843"/>
         <source>⚠ Expected load ~{needed} GB is close to the VRAM limit ({vram} GB). Keep other heavy apps closed.</source>
         <translation>⚠ A carga prevista de ~{needed} GB está próxima do limite de VRAM ({vram} GB). Feche outros aplicativos pesados.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3811"/>
+        <location filename="../task_tab.py" line="3849"/>
         <source>⛔ float16 isn&apos;t supported on CPU — pick int8 (fast) or float32 (slow and very heavy).</source>
         <translation>⛔ float16 não é compatível com CPU — escolha int8 (rápido) ou float32 (lento e muito pesado).</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3816"/>
+        <location filename="../task_tab.py" line="3854"/>
         <source>⚠ Model {model} runs very slowly on CPU: an hour of audio can take several hours to process.</source>
         <translation>⚠ O modelo {model} roda muito devagar na CPU: uma hora de áudio pode levar várias horas para ser processada.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3822"/>
+        <location filename="../task_tab.py" line="3860"/>
         <source>⚠ Expected load ~{needed} GB is large for {ram} GB of RAM — the system may start swapping and hang.</source>
         <translation>⚠ A carga prevista de ~{needed} GB é grande para {ram} GB de RAM — o sistema pode começar a usar memória de troca (swap) e travar.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3827"/>
+        <location filename="../task_tab.py" line="3865"/>
         <source>⚠ Beam size {beam} will noticeably slow things down.</source>
         <translation>⚠ Um tamanho do feixe (beam size) de {beam} vai deixar o processo visivelmente mais lento.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3834"/>
+        <location filename="../task_tab.py" line="3872"/>
         <source>⛔ Model {model} isn&apos;t downloaded yet, and Offline mode is on — the run will fail. Turn off Offline mode in Settings → General to download it (~{mb} MB).</source>
         <translation>⛔ O modelo {model} ainda não foi baixado e o modo off-line está ativado — a execução vai falhar. Desative o modo off-line em Configurações → Geral para baixá-lo (~{mb} MB).</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3839"/>
+        <location filename="../task_tab.py" line="3877"/>
         <source>ℹ Model {model} isn&apos;t downloaded yet — needs ~{mb} MB and an internet connection.</source>
         <translation>ℹ O modelo {model} ainda não foi baixado — precisa de ~{mb} MB e conexão com a internet.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3862"/>
+        <location filename="../task_tab.py" line="3900"/>
         <source>⚠ Summary model {model} isn&apos;t downloaded yet, and Offline mode is on — no summary will be made. Turn off Offline mode in Settings → General to download it (~{gb} GB).</source>
         <translation>⚠ O modelo de resumo {model} ainda não foi baixado e o modo off-line está ativado — nenhum resumo será gerado. Desative o modo off-line em Configurações → Geral para baixá-lo (~{gb} GB).</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3868"/>
+        <location filename="../task_tab.py" line="3906"/>
         <source>ℹ Summary model {model} isn&apos;t downloaded yet — the first summary downloads ~{gb} GB and needs an internet connection.</source>
         <translation>ℹ O modelo de resumo {model} ainda não foi baixado — o primeiro resumo baixa ~{gb} GB e precisa de conexão com a internet.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3885"/>
+        <location filename="../task_tab.py" line="3923"/>
         <source>⛔ No Hugging Face token found — diarization won&apos;t be able to download its model. Set the HF_TOKEN environment variable or sign in with “hf auth login”.</source>
         <translation>⛔ Nenhum token do Hugging Face encontrado — a separação de falantes não poderá baixar seu modelo. Defina a variável de ambiente HF_TOKEN ou faça login com &quot;hf auth login&quot;.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="4753"/>
+        <location filename="../task_tab.py" line="4791"/>
         <source>Stopped (code {code}). Your live recording is kept in {folder} (deleted automatically after %n hour(s)) — press Start to retry, or ✕ to discard it.</source>
         <translation>
             <numerusform>Parado (código {code}). Sua gravação em tempo real está guardada em {folder} (excluída automaticamente após %n hora) — clique em Iniciar para tentar de novo ou em ✕ para descartá-la.</numerusform>
@@ -1742,12 +1760,12 @@ A gravação foi interrompida. Nenhum áudio foi gravado, então não há nada p
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3935"/>
+        <location filename="../task_tab.py" line="3973"/>
         <source>❚❚  Stop</source>
         <translation>❚❚  Parar</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="3057"/>
+        <location filename="../task_tab.py" line="3095"/>
         <source>The raw recording is deleted once it is transcribed; otherwise it is kept for a retry until you discard it or %n hour(s) after recording ended (checked only while Scribby is open, at start and every {minutes} minutes, so it can stay longer). Audio and transcripts never leave this device; Scribby goes online only for model downloads and their integrity checks (huggingface.co). Shown once (again if it changes).</source>
         <extracomment>DRAFT LEGAL WORDING awaiting legal review (retention and network promise, must match what the app really does). %n is live_capture.LIVE_FAILED_RETENTION_HOURS, {minutes} is how often the running app re-checks it (keep both). Any English change after legal review requires re-translating this message in every locale.</extracomment>
         <translation>
@@ -1756,41 +1774,41 @@ A gravação foi interrompida. Nenhum áudio foi gravado, então não há nada p
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3965"/>
-        <location filename="../task_tab.py" line="3980"/>
-        <location filename="../task_tab.py" line="3988"/>
-        <location filename="../task_tab.py" line="3995"/>
-        <location filename="../task_tab.py" line="4002"/>
+        <location filename="../task_tab.py" line="4003"/>
+        <location filename="../task_tab.py" line="4018"/>
+        <location filename="../task_tab.py" line="4026"/>
+        <location filename="../task_tab.py" line="4033"/>
+        <location filename="../task_tab.py" line="4040"/>
         <source>No transcript available yet — finish a run first.</source>
         <translation>Ainda não há transcrição disponível — conclua uma execução primeiro.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3978"/>
+        <location filename="../task_tab.py" line="4016"/>
         <source>This transcript has no speaker labels — there are no speakers to rename.</source>
         <translation>Esta transcrição não tem rótulos de falante — não há falantes para renomear.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4068"/>
-        <location filename="../task_tab.py" line="4102"/>
-        <location filename="../task_tab.py" line="4151"/>
+        <location filename="../task_tab.py" line="4106"/>
+        <location filename="../task_tab.py" line="4140"/>
+        <location filename="../task_tab.py" line="4189"/>
         <source>Nothing to export</source>
         <translation>Nada para exportar</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4070"/>
-        <location filename="../task_tab.py" line="4104"/>
-        <location filename="../task_tab.py" line="4153"/>
+        <location filename="../task_tab.py" line="4108"/>
+        <location filename="../task_tab.py" line="4142"/>
+        <location filename="../task_tab.py" line="4191"/>
         <source>No transcript result available to export — run a transcription first (or check that its _result.json file still exists).</source>
         <translation>Nenhum resultado de transcrição disponível para exportar — execute uma transcrição primeiro (ou verifique se o arquivo _result.json ainda existe).</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4080"/>
+        <location filename="../task_tab.py" line="4118"/>
         <source>Couldn&apos;t export DOCX</source>
         <translation>Não foi possível exportar para DOCX</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4082"/>
-        <location filename="../task_tab.py" line="4116"/>
+        <location filename="../task_tab.py" line="4120"/>
+        <location filename="../task_tab.py" line="4154"/>
         <source>Export failed while writing to disk: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
@@ -1799,44 +1817,44 @@ Check that the destination isn&apos;t open in another program and is writable, t
 Verifique se o destino não está aberto em outro programa e se permite gravação, depois tente novamente.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4087"/>
-        <location filename="../task_tab.py" line="4121"/>
-        <location filename="../task_tab.py" line="4176"/>
+        <location filename="../task_tab.py" line="4125"/>
+        <location filename="../task_tab.py" line="4159"/>
+        <location filename="../task_tab.py" line="4214"/>
         <source>Exported {filename}</source>
         <translation>{filename} exportado</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4114"/>
+        <location filename="../task_tab.py" line="4152"/>
         <source>Couldn&apos;t export PDF</source>
         <translation>Não foi possível exportar para PDF</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4163"/>
+        <location filename="../task_tab.py" line="4201"/>
         <source>Redacting…</source>
         <translation>Mascarando dados…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4182"/>
+        <location filename="../task_tab.py" line="4220"/>
         <source>Redaction timed out — nothing exported</source>
         <translation>Tempo esgotado no mascaramento — nada foi exportado</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4189"/>
+        <location filename="../task_tab.py" line="4227"/>
         <source>Redaction timed out</source>
         <translation>Tempo esgotado no mascaramento</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4201"/>
+        <location filename="../task_tab.py" line="4239"/>
         <source>Redaction failed — see message</source>
         <translation>Falha no mascaramento — veja a mensagem</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4203"/>
+        <location filename="../task_tab.py" line="4241"/>
         <source>Couldn&apos;t export redacted transcript</source>
         <translation>Não foi possível exportar a transcrição com dados mascarados</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4205"/>
+        <location filename="../task_tab.py" line="4243"/>
         <source>Export failed: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
@@ -1845,35 +1863,35 @@ Check that the destination isn&apos;t open in another program and is writable, t
 Verifique se o destino não está aberto em outro programa e se permite gravação, depois tente novamente.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4320"/>
+        <location filename="../task_tab.py" line="4358"/>
         <source>Stopping summary…</source>
         <translation>Parando o resumo…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2564"/>
-        <location filename="../task_tab.py" line="5129"/>
+        <location filename="../task_tab.py" line="2600"/>
+        <location filename="../task_tab.py" line="5167"/>
         <source>Pick an audio or video file and press Start — the run&apos;s log will appear here.</source>
         <translation>Escolha um arquivo de áudio ou vídeo e clique em Iniciar — o registro da execução vai aparecer aqui.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2406"/>
-        <location filename="../task_tab.py" line="5102"/>
+        <location filename="../task_tab.py" line="2442"/>
+        <location filename="../task_tab.py" line="5141"/>
         <source>Detect automatically or set the count; 1 = no speaker labels</source>
         <translation>Detectar automaticamente ou definir a quantidade; 1 = sem rótulos de falante</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2763"/>
+        <location filename="../task_tab.py" line="2801"/>
         <source>Couldn&apos;t delete the live recording (it may be in use). Scribby deletes it automatically later.</source>
         <translation>Não foi possível excluir a gravação em tempo real (ela pode estar em uso). O Scribby a exclui automaticamente mais tarde.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="2864"/>
-        <location filename="../task_tab.py" line="3498"/>
+        <location filename="../task_tab.py" line="2902"/>
+        <location filename="../task_tab.py" line="3536"/>
         <source>Live recording discarded</source>
         <translation>Gravação em tempo real descartada</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="2996"/>
+        <location filename="../task_tab.py" line="3034"/>
         <source>Your live recording was deleted: it was kept for %n hour(s) without being transcribed.</source>
         <translation>
             <numerusform>Sua gravação em tempo real foi excluída: ela ficou guardada por %n hora sem ser transcrita.</numerusform>
@@ -1881,23 +1899,23 @@ Verifique se o destino não está aberto em outro programa e se permite gravaç�
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3028"/>
+        <location filename="../task_tab.py" line="3066"/>
         <source>Live mode records new audio from your microphone, including the voices of anyone else on the call or in the room -- not just your own. They may not know this is happening, and recording other people without their knowledge or consent may be restricted or illegal where you are (recording-consent laws vary by country and state, and by context -- a casual conversation is often treated differently than a work call). Getting the appropriate consent from everyone being recorded is your responsibility, not something this app verifies for you.</source>
         <extracomment>DRAFT LEGAL WORDING awaiting legal review (recording-consent warning). Translate faithfully and conservatively: do not soften or strengthen any obligation, keep the &quot;may be restricted or illegal&quot; hedge. Any English change after legal review requires re-translating this message in every locale.</extracomment>
         <translation>O modo em tempo real grava áudio novo do seu microfone, incluindo as vozes de qualquer outra pessoa na chamada ou na sala, e não apenas a sua. Elas podem não saber que isso está acontecendo, e gravar outras pessoas sem o conhecimento ou o consentimento delas pode ser restrito ou ilegal onde você está (as leis sobre consentimento para gravação variam conforme o país e o estado, e conforme o contexto: uma conversa informal costuma ser tratada de forma diferente de uma chamada de trabalho). Obter o consentimento adequado de todas as pessoas gravadas é responsabilidade sua, e não algo que este aplicativo verifica por você.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3464"/>
+        <location filename="../task_tab.py" line="3502"/>
         <source>Discard live recording</source>
         <translation>Descartar gravação em tempo real</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="3851"/>
+        <location filename="../task_tab.py" line="3889"/>
         <source>ℹ The summary model {old} is no longer included, for licensing reasons. Summaries now use {new}; you can choose another model in Settings → Summarization.</source>
         <translation>ℹ O modelo de resumo {old} não está mais incluído, por motivos de licenciamento. Os resumos agora usam {new}; você pode escolher outro modelo em Configurações → Geração de resumo.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="4191"/>
+        <location filename="../task_tab.py" line="4229"/>
         <source>Redaction took longer than %n second(s) and was stopped before finishing, so nothing was exported. This usually means one of the custom PII patterns in Settings → Privacy → &quot;PII masking&quot; is pathologically slow on this transcript&apos;s text — try removing or simplifying the most recently added one and export again.</source>
         <translation>
             <numerusform>O mascaramento levou mais de %n segundo e foi interrompido antes de terminar, então nada foi exportado. Isso geralmente significa que um dos seus padrões de PII personalizados em Configurações → Privacidade → &quot;Mascaramento de dados pessoais&quot; está extremamente lento no texto desta transcrição — tente remover ou simplificar o último padrão adicionado e exporte novamente.</numerusform>
@@ -1905,17 +1923,17 @@ Verifique se o destino não está aberto em outro programa e se permite gravaç�
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4325"/>
+        <location filename="../task_tab.py" line="4363"/>
         <source>Choose an existing audio or video file</source>
         <translation>Escolha um arquivo de áudio ou vídeo existente</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4334"/>
+        <location filename="../task_tab.py" line="4372"/>
         <source>Possible problems</source>
         <translation>Possíveis problemas</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4335"/>
+        <location filename="../task_tab.py" line="4373"/>
         <source>Serious warnings were found:
 
 {warnings}
@@ -1928,12 +1946,12 @@ Run anyway?</source>
 Executar mesmo assim?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4389"/>
+        <location filename="../task_tab.py" line="4427"/>
         <source>Replace edited transcript?</source>
         <translation>Substituir a transcrição editada?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4391"/>
+        <location filename="../task_tab.py" line="4429"/>
         <source>A transcript of &quot;{filename}&quot; with renamed speakers already exists in:
 {folder}
 
@@ -1944,123 +1962,123 @@ Running it again replaces that transcript, and the speaker names you entered wil
 Executar novamente substituirá essa transcrição, e os nomes de falantes que você digitou serão perdidos. Substituí-la?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4414"/>
+        <location filename="../task_tab.py" line="4452"/>
         <source>Elapsed: 0:00</source>
         <translation>Decorrido: 0:00</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4416"/>
+        <location filename="../task_tab.py" line="4454"/>
         <source>Starting (loading the model may take a while)…</source>
         <translation>Iniciando (carregar o modelo pode levar um tempo)…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4426"/>
+        <location filename="../task_tab.py" line="4464"/>
         <source>last file in this batch</source>
         <translation>último arquivo deste lote</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4427"/>
+        <location filename="../task_tab.py" line="4465"/>
         <source>▶ Batch: {filename} — {more}</source>
         <translation>▶ Lote: {filename} — {more}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4501"/>
+        <location filename="../task_tab.py" line="4539"/>
         <source>Speech recognition</source>
         <translation>Reconhecimento de voz</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4503"/>
+        <location filename="../task_tab.py" line="4541"/>
         <source>Speaker detection</source>
         <translation>Detecção de falantes</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4505"/>
+        <location filename="../task_tab.py" line="4543"/>
         <source>Assembling result</source>
         <translation>Montando o resultado</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4519"/>
+        <location filename="../task_tab.py" line="4557"/>
         <source>{title}{sub_suffix}: {percent:.0f}%</source>
         <translation>{title}{sub_suffix}: {percent:.0f}%</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4679"/>
-        <location filename="../task_tab.py" line="4941"/>
+        <location filename="../task_tab.py" line="4717"/>
+        <location filename="../task_tab.py" line="4979"/>
         <source>Done</source>
         <translation>Concluído</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4680"/>
+        <location filename="../task_tab.py" line="4718"/>
         <source>Took: {time}</source>
         <translation>Duração: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4759"/>
+        <location filename="../task_tab.py" line="4797"/>
         <source>Stopped with an error (code {code}) — see the log below</source>
         <translation>Parado com um erro (código {code}) — veja o registro abaixo</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4760"/>
+        <location filename="../task_tab.py" line="4798"/>
         <source>Stopped after: {time}</source>
         <translation>Parado após: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4780"/>
+        <location filename="../task_tab.py" line="4818"/>
         <source>Summarizing — starting…</source>
         <translation>Gerando resumo — iniciando…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4805"/>
+        <location filename="../task_tab.py" line="4843"/>
         <source>Downloading model</source>
         <translation>Baixando modelo</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4807"/>
+        <location filename="../task_tab.py" line="4845"/>
         <source>Loading model</source>
         <translation>Carregando modelo</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4809"/>
+        <location filename="../task_tab.py" line="4847"/>
         <source>Generating summary</source>
         <translation>Gerando resumo</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4816"/>
+        <location filename="../task_tab.py" line="4854"/>
         <source>Summarizing — {title}: {percent:.0f}%</source>
         <translation>Gerando resumo — {title}: {percent:.0f}%</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4825"/>
+        <location filename="../task_tab.py" line="4863"/>
         <source>one-time download of ~{gb} GB</source>
         <translation>download único de ~{gb} GB</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4835"/>
+        <location filename="../task_tab.py" line="4873"/>
         <source>the first summary after Scribby starts can take up to a minute while the graphics card gets ready; later ones are much faster.</source>
         <translation>o primeiro resumo depois que o Scribby inicia pode levar até um minuto enquanto a placa de vídeo se prepara; os seguintes são muito mais rápidos.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4845"/>
+        <location filename="../task_tab.py" line="4883"/>
         <source>Done — summary ready</source>
         <translation>Concluído — resumo pronto</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4859"/>
+        <location filename="../task_tab.py" line="4897"/>
         <source>Done (summary failed — see the log below)</source>
         <translation>Concluído (falha ao gerar o resumo — veja o registro abaixo)</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4871"/>
+        <location filename="../task_tab.py" line="4909"/>
         <source>Done (summary cancelled)</source>
         <translation>Concluído (geração do resumo cancelada)</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4943"/>
+        <location filename="../task_tab.py" line="4981"/>
         <source>Ready to start</source>
         <translation>Pronto para iniciar</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4945"/>
+        <location filename="../task_tab.py" line="4983"/>
         <source>No file selected</source>
         <translation>Nenhum arquivo selecionado</translation>
     </message>
@@ -2068,8 +2086,8 @@ Executar novamente substituirá essa transcrição, e os nomes de falantes que v
 <context>
     <name>_ScrollableModalDialog</name>
     <message>
-        <location filename="../main.py" line="126"/>
-        <location filename="../main.py" line="138"/>
+        <location filename="../main.py" line="132"/>
+        <location filename="../main.py" line="144"/>
         <source>Done</source>
         <translation>Concluído</translation>
     </message>

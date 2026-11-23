@@ -58,7 +58,10 @@ import speaker_profiles
 import store
 import theme as th
 from transcript_export import strip_bidi_controls
-from widgets import Card, HelpIcon, LinkButton, SectionHeader, SegmentedControl, ThemeDayNightToggle, ToggleSwitch, row_divider, wrap_tooltip
+from widgets import (
+    Card, FocusRingButton, HelpIcon, LinkButton, SectionHeader, SegmentedControl, ThemeDayNightToggle, ToggleSwitch,
+    row_divider, set_focus_ring_tokens, wrap_tooltip,
+)
 from workers import BASE_DIR, SystemScanWorker
 
 # summarize.py lives at the project root (BASE_DIR, same one workers.py
@@ -240,9 +243,17 @@ class LabeledSlider(QWidget):
 
         self.slider.valueChanged.connect(self._on_change)
         self.apply_theme(tok)
+        self._sync_a11y()
+
+    def _sync_a11y(self):
+        """Screen-reader name = the row label; description = the value as
+        shown ("large-v3"), since QSlider itself only knows its index."""
+        self.slider.setAccessibleName(self.label.text())
+        self.slider.setAccessibleDescription(self.value_label.text())
 
     def _on_change(self, i):
         self.value_label.setText(str(self.display_values[i]))
+        self._sync_a11y()
         self.indexChanged.emit(i)
 
     def index(self):
@@ -264,6 +275,7 @@ class LabeledSlider(QWidget):
         self.slider._adjustHandlePos()
         self.slider.blockSignals(False)
         self.value_label.setText(str(self.display_values[i]))
+        self._sync_a11y()
 
     def apply_theme(self, tok):
         self.label.setStyleSheet(f"color: {tok['fg']}; font-size: 13px; border: none; background: transparent;")
@@ -361,6 +373,8 @@ class GlossaryEditDialog(QDialog):
         self.text_edit = QTextEdit(existing_text or "")
         self.text_edit.setMinimumHeight(120)
         outer.addWidget(self.text_edit)
+        self.name_edit.setAccessibleName(self.name_lbl.text())
+        self.text_edit.setAccessibleName(self.terms_lbl.text())
 
         self.error_lbl = QLabel("")
         self.error_lbl.setWordWrap(True)
@@ -369,11 +383,11 @@ class GlossaryEditDialog(QDialog):
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
         btn_row.addStretch(1)
-        self.cancel_btn = QPushButton(self.tr("Cancel"))
+        self.cancel_btn = FocusRingButton(self.tr("Cancel"))
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.clicked.connect(self.reject)
         btn_row.addWidget(self.cancel_btn)
-        self.save_btn = QPushButton(self.tr("Save"))
+        self.save_btn = FocusRingButton(self.tr("Save"))
         self.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.save_btn.clicked.connect(self._on_save)
         btn_row.addWidget(self.save_btn)
@@ -458,6 +472,8 @@ class PIIPatternEditDialog(QDialog):
         outer.addWidget(self.pattern_lbl)
         self.pattern_edit = QLineEdit(existing_pattern or "")
         outer.addWidget(self.pattern_edit)
+        self.label_edit.setAccessibleName(self.label_lbl.text())
+        self.pattern_edit.setAccessibleName(self.pattern_lbl.text())
 
         self.error_lbl = QLabel("")
         self.error_lbl.setWordWrap(True)
@@ -466,11 +482,11 @@ class PIIPatternEditDialog(QDialog):
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
         btn_row.addStretch(1)
-        self.cancel_btn = QPushButton(self.tr("Cancel"))
+        self.cancel_btn = FocusRingButton(self.tr("Cancel"))
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.clicked.connect(self.reject)
         btn_row.addWidget(self.cancel_btn)
-        self.save_btn = QPushButton(self.tr("Save"))
+        self.save_btn = FocusRingButton(self.tr("Save"))
         self.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.save_btn.clicked.connect(self._on_save)
         btn_row.addWidget(self.save_btn)
@@ -893,13 +909,13 @@ class SettingsTab(QWidget):
         gloss_btn_row = QHBoxLayout()
         gloss_btn_row.setSpacing(8)
         gloss_btn_row.addStretch(1)
-        self.new_glossary_btn = QPushButton(self.tr("New…"))
+        self.new_glossary_btn = FocusRingButton(self.tr("New…"))
         self.new_glossary_btn.clicked.connect(self._on_new_glossary_clicked)
         gloss_btn_row.addWidget(self.new_glossary_btn)
-        self.edit_glossary_btn = QPushButton(self.tr("Edit…"))
+        self.edit_glossary_btn = FocusRingButton(self.tr("Edit…"))
         self.edit_glossary_btn.clicked.connect(self._on_edit_glossary_clicked)
         gloss_btn_row.addWidget(self.edit_glossary_btn)
-        self.delete_glossary_btn = QPushButton(self.tr("Delete"))
+        self.delete_glossary_btn = FocusRingButton(self.tr("Delete"))
         self.delete_glossary_btn.clicked.connect(self._on_delete_glossary_clicked)
         gloss_btn_row.addWidget(self.delete_glossary_btn)
         gloss_lay.addLayout(gloss_btn_row)
@@ -964,10 +980,10 @@ class SettingsTab(QWidget):
         profiles_btn_row = QHBoxLayout()
         profiles_btn_row.setSpacing(8)
         profiles_btn_row.addStretch(1)
-        self.rename_profile_btn = QPushButton(self.tr("Rename…"))
+        self.rename_profile_btn = FocusRingButton(self.tr("Rename…"))
         self.rename_profile_btn.clicked.connect(self._on_rename_profile_clicked)
         profiles_btn_row.addWidget(self.rename_profile_btn)
-        self.delete_profile_btn = QPushButton(self.tr("Delete"))
+        self.delete_profile_btn = FocusRingButton(self.tr("Delete"))
         self.delete_profile_btn.clicked.connect(self._on_delete_profile_clicked)
         profiles_btn_row.addWidget(self.delete_profile_btn)
         profiles_inner.addLayout(profiles_btn_row)
@@ -1024,13 +1040,13 @@ class SettingsTab(QWidget):
         pii_patterns_btn_row = QHBoxLayout()
         pii_patterns_btn_row.setSpacing(8)
         pii_patterns_btn_row.addStretch(1)
-        self.new_pii_pattern_btn = QPushButton(self.tr("New…"))
+        self.new_pii_pattern_btn = FocusRingButton(self.tr("New…"))
         self.new_pii_pattern_btn.clicked.connect(self._on_new_pii_pattern_clicked)
         pii_patterns_btn_row.addWidget(self.new_pii_pattern_btn)
-        self.edit_pii_pattern_btn = QPushButton(self.tr("Edit…"))
+        self.edit_pii_pattern_btn = FocusRingButton(self.tr("Edit…"))
         self.edit_pii_pattern_btn.clicked.connect(self._on_edit_pii_pattern_clicked)
         pii_patterns_btn_row.addWidget(self.edit_pii_pattern_btn)
-        self.delete_pii_pattern_btn = QPushButton(self.tr("Delete"))
+        self.delete_pii_pattern_btn = FocusRingButton(self.tr("Delete"))
         self.delete_pii_pattern_btn.clicked.connect(self._on_delete_pii_pattern_clicked)
         pii_patterns_btn_row.addWidget(self.delete_pii_pattern_btn)
         pii_patterns_inner.addLayout(pii_patterns_btn_row)
@@ -1148,10 +1164,10 @@ class SettingsTab(QWidget):
         template_btn_lay.setContentsMargins(18, 0, 18, 10)
         template_btn_lay.setSpacing(8)
         template_btn_lay.addStretch(1)
-        self.add_template_btn = QPushButton(self.tr("Add template…"))
+        self.add_template_btn = FocusRingButton(self.tr("Add template…"))
         self.add_template_btn.clicked.connect(self._on_add_template_clicked)
         template_btn_lay.addWidget(self.add_template_btn)
-        self.export_template_btn = QPushButton(self.tr("Export"))
+        self.export_template_btn = FocusRingButton(self.tr("Export"))
         self.export_template_btn.clicked.connect(self._on_export_template_clicked)
         template_btn_lay.addWidget(self.export_template_btn)
         sum_lay.addWidget(template_btn_row)
@@ -1364,6 +1380,22 @@ class SettingsTab(QWidget):
         help_name = self.tr("Help")
         for icon in self.findChildren(HelpIcon):
             icon.setAccessibleName(help_name)
+        for slider in (self.model_slider, self.compute_slider, self.beam_slider):
+            slider._sync_a11y()
+        # Stock widgets that have a row label next to them but no text of
+        # their own: name the control, its popup list and (editable combos)
+        # its line edit after that label.
+        for combo in (self.lang_combo, self.second_lang_combo, self.preset_combo, self.summary_model_combo,
+                      self.summary_template_combo, self.ui_lang_combo):
+            name = combo.parent()._label.text()
+            combo.setAccessibleName(name)
+            combo.view().setAccessibleName(name)
+            if combo.lineEdit() is not None:
+                combo.lineEdit().setAccessibleName(name)
+        # The list widgets sit under a section header (same strings as the headers).
+        self.glossary_list.setAccessibleName(self.tr("Terminology presets"))
+        self.profiles_list.setAccessibleName(self.tr("Voice identification"))
+        self.pii_patterns_list.setAccessibleName(self.tr("PII masking"))
 
     def _on_settings_page_changed(self, key):
         page = {
@@ -2133,6 +2165,7 @@ class SettingsTab(QWidget):
     def apply_theme(self, dark):
         self.dark = dark
         tok = th.tokens(dark)
+        set_focus_ring_tokens(tok)
         self.setStyleSheet(f"background-color: {tok['bg']}; color: {tok['fg']};")
         self.title_lbl.setStyleSheet(f"color: {tok['fg']};")
 

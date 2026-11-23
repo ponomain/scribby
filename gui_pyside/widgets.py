@@ -104,6 +104,42 @@ class _FocusRingMixin:
         super().focusOutEvent(e)
 
 
+# Theme colours for FocusRingButton's ring: its QSS is set per button by the
+# owner, so the button itself does not know the theme. MainWindow calls
+# set_focus_ring_tokens() at start-up and on every theme switch.
+_focus_tokens = th.tokens(True)
+
+
+def set_focus_ring_tokens(tok):
+    global _focus_tokens
+    _focus_tokens = tok
+
+
+class FocusRingButton(_FocusRingMixin, QPushButton):
+    """QPushButton that paints a keyboard-only focus ring. Every button in the
+    app that has its own QSS (border/background) must be one of these: such
+    QSS removes Qt's stock focus rectangle, leaving keyboard users with no
+    indication of where they are (a11y, 2026-11-23;
+    tests/test_focus_ring_buttons.py fails for any plain QPushButton left in
+    the app windows). Behaviour is otherwise exactly QPushButton's -- clicks,
+    Space/Enter, autoDefault/default semantics are untouched. The ring is
+    the theme's `fg` token (>= 3:1 against the page, card and button fills
+    in both themes -- asserted in the test), 2 px on the button's edge,
+    shown for Tab/Backtab/shortcut focus and hidden after a mouse click."""
+
+    def keyPressEvent(self, e):
+        if e.key() in _ACTIVATE_KEYS:
+            self._note_keyboard_use()
+        super().keyPressEvent(e)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self._focus_ring_active():
+            p = QPainter(self)
+            _draw_focus_ring(p, self.width(), self.height(), min(6, self.height() / 2 - 1), _focus_tokens["fg"])
+            p.end()
+
+
 class _A11yWidget(QAccessibleWidget, QAccessibleActionInterface):
     """Screen-reader view of a custom control (Qt's default for a bare QWidget
     is an unnamed "client" pane with no state). The widget class opts in by

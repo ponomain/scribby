@@ -49,6 +49,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -61,6 +62,7 @@ import store
 import theme as th
 from settings_tab import SettingsTab
 from task_tab import LIVE_RECORDINGS_TEMP_DIR, TaskTab
+from widgets import FocusRingButton
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ICON_ICO_PATH = os.path.join(BASE_DIR, "assets", "icon", "scribby.ico")
@@ -117,13 +119,17 @@ class _ScrollableModalDialog(QDialog):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll.setWidget(content)
+        # A keyboard-focusable scroll area (arrow keys scroll it): name it
+        # after the dialog so a screen reader does not announce a blank pane.
+        scroll.setAccessibleName(title)
+        self._scroll = scroll
         outer.addWidget(scroll, 1)
 
         done_row = QWidget()
         dl = QHBoxLayout(done_row)
         dl.setContentsMargins(22, 12, 22, 18)
         dl.addStretch(1)
-        self.done_btn = QPushButton(self.tr("Done"))
+        self.done_btn = FocusRingButton(self.tr("Done"))
         self.done_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.done_btn.clicked.connect(self.accept)
         f = QFont()
@@ -166,6 +172,7 @@ class SettingsDialog(_ScrollableModalDialog):
 
     def retranslate_ui(self):
         self.setWindowTitle(self.tr("Settings"))
+        self._scroll.setAccessibleName(self.windowTitle())
         super().retranslate_ui()
 
 
@@ -199,6 +206,11 @@ class _PageScrollArea(SingleDirectionScrollArea):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setWidget(page)
+        # The overlay scrollbar's 10 px arrow buttons are Tab stops with no
+        # name and no focus indicator; the keyboard already scrolls this area
+        # (arrows, PageUp/Down), so keep them out of the Tab order.
+        for arrow in self.findChildren(QToolButton):
+            arrow.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
     def minimumSizeHint(self):
         hint = super().minimumSizeHint()
@@ -277,6 +289,7 @@ class MainWindow(QMainWindow):
         self.task_tab.outputDirChanged.connect(self._on_output_dir_changed)
 
         self.page_scroll = _PageScrollArea(self.task_tab)
+        self.page_scroll.setAccessibleName(self.task_tab.page_title.text())
         self.setCentralWidget(self.page_scroll)
 
     # -------------------------------------------------------------- output dir plumbing
@@ -307,6 +320,7 @@ class MainWindow(QMainWindow):
         self.settings_tab.retranslate_ui()
         self.task_tab.retranslate_ui()
         self.settings_dialog.retranslate_ui()
+        self.page_scroll.setAccessibleName(self.task_tab.page_title.text())
 
     # -------------------------------------------------------------- theme
 

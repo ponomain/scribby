@@ -56,7 +56,10 @@ import store
 import theme as th
 import transcript_export
 from consent_dialog import ConsentDialog
-from widgets import Card, ClickableFrame, LinkButton, SegmentedControl, TrailingFlowLayout, row_divider
+from widgets import (
+    Card, ClickableFrame, FocusRingButton, LinkButton, SegmentedControl, TrailingFlowLayout, row_divider,
+    set_focus_ring_tokens,
+)
 from workers import (
     LIVE_MODEL,
     PYTHON_EXE,
@@ -560,7 +563,7 @@ class Stepper(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(7)
 
-        self.dec_btn = QPushButton("−")
+        self.dec_btn = FocusRingButton("−")
         self.dec_btn.setFixedSize(30, 28)
         self.dec_btn.clicked.connect(self._dec)
         layout.addWidget(self.dec_btn)
@@ -592,7 +595,7 @@ class Stepper(QWidget):
         self.value_lbl.setFont(vf)
         layout.addWidget(self.value_lbl)
 
-        self.inc_btn = QPushButton("+")
+        self.inc_btn = FocusRingButton("+")
         self.inc_btn.setFixedSize(30, 28)
         self.inc_btn.clicked.connect(self._inc)
         layout.addWidget(self.inc_btn)
@@ -635,6 +638,19 @@ class Stepper(QWidget):
         cursor = Qt.CursorShape.ArrowCursor if not self._enabled else Qt.CursorShape.PointingHandCursor
         self.dec_btn.setCursor(Qt.CursorShape.ArrowCursor if at_lo else cursor)
         self.inc_btn.setCursor(Qt.CursorShape.ArrowCursor if at_hi else cursor)
+        self._sync_a11y()
+
+    def _sync_a11y(self):
+        """The visible "−"/"+" glyphs say little to a screen reader: name the
+        buttons by what they do and let the description carry the current
+        value (what the label next to them shows)."""
+        #: Screen-reader name of the "−" button of a numeric stepper (e.g. the speaker count).
+        self.dec_btn.setAccessibleName(self.tr("Decrease"))
+        #: Screen-reader name of the "+" button of a numeric stepper (e.g. the speaker count).
+        self.inc_btn.setAccessibleName(self.tr("Increase"))
+        value = self.value_lbl.text()
+        self.dec_btn.setAccessibleDescription(value)
+        self.inc_btn.setAccessibleDescription(value)
 
     def apply_theme(self, tok):
         btn_qss = f"""
@@ -763,6 +779,7 @@ class SpeakersControl(QWidget):
                 self.segment._buttons[key].setText(text)
         self._reserve_stepper_texts()
         self._apply_mode_visual()
+        self.stepper._sync_a11y()
 
 
 class DropZone(QFrame):
@@ -831,7 +848,7 @@ class DropZone(QFrame):
         # matching the left-to-right visual order.
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
-        self.clear_btn = QPushButton("✕")
+        self.clear_btn = FocusRingButton("✕")
         self.clear_btn.setFixedSize(28, 28)
         self.clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.clear_btn.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -839,7 +856,7 @@ class DropZone(QFrame):
         self.clear_btn.setVisible(False)
         buttons.addWidget(self.clear_btn)
 
-        self.browse_btn = QPushButton(self.tr("Browse…"))
+        self.browse_btn = FocusRingButton(self.tr("Browse…"))
         self.browse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.browse_btn.clicked.connect(self.browseRequested.emit)
         buttons.addWidget(self.browse_btn)
@@ -1192,6 +1209,15 @@ class TranscriptWindow(QWidget):
         self.view_stack.setCurrentWidget(self.transcript_page)
 
         self.apply_theme(dark)
+        self._sync_accessibility()
+
+    def _sync_accessibility(self):
+        """Names for the stock widgets that have no text of their own, from
+        the segmented control's labels / the search placeholder (this window
+        is not retranslated, so once is enough)."""
+        self.search_edit.setAccessibleName(self.search_edit.placeholderText())
+        self.scroll.setAccessibleName(self.view_seg._buttons["transcript"].text())
+        self.summary_scroll.setAccessibleName(self.view_seg._buttons["summary"].text())
 
     # -------------------------------------------------------------- data
 
@@ -1283,7 +1309,7 @@ class TranscriptWindow(QWidget):
                 w.deleteLater()
         self._speaker_buttons = {}
         for key, label in self._distinct_speaker_keys():
-            btn = QPushButton(label)
+            btn = FocusRingButton(label)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setCheckable(True)
             btn.clicked.connect(lambda _checked=False, k=key: self._on_speaker_clicked(k))
@@ -1511,7 +1537,7 @@ class LiveTranscriptionWindow(QWidget):
         self.live_panel.stopRequested.connect(self.stopRequested)
         lp_lay.addWidget(self.live_panel, 1)
 
-        self.summary_btn = QPushButton(self.tr("Generate summary"))
+        self.summary_btn = FocusRingButton(self.tr("Generate summary"))
         self.summary_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.summary_btn.setEnabled(False)
         self.summary_btn.clicked.connect(self.summaryRequested)
@@ -1552,6 +1578,7 @@ class LiveTranscriptionWindow(QWidget):
         self.view_stack.addWidget(self.summary_page)
 
         self.view_stack.setCurrentWidget(self.live_page)
+        self._sync_accessibility()
 
         self._summary_state = "idle"
         self._summary_text = ""
@@ -1584,6 +1611,14 @@ class LiveTranscriptionWindow(QWidget):
         self.live_panel.retranslate_ui()
         self._render_summary_label()
         self._apply_search()
+        self._sync_accessibility()
+
+    def _sync_accessibility(self):
+        """Screen-reader names for the search box, the live text and the
+        summary scroll area, from the already-translated texts next to them."""
+        self.search_edit.setAccessibleName(self.search_edit.placeholderText())
+        self.live_panel.live_text.setAccessibleName(self.view_seg._buttons["live"].text())
+        self.summary_scroll.setAccessibleName(self.view_seg._buttons["summary"].text())
 
     # -------------------------------------------------------------- TaskTab-driven API
 
@@ -1792,11 +1827,11 @@ class RenameSpeakersDialog(QDialog):
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
         btn_row.addStretch(1)
-        self.cancel_btn = QPushButton(self.tr("Cancel"))
+        self.cancel_btn = FocusRingButton(self.tr("Cancel"))
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.clicked.connect(self.reject)
         btn_row.addWidget(self.cancel_btn)
-        self.save_btn = QPushButton(self.tr("Save"))
+        self.save_btn = FocusRingButton(self.tr("Save"))
         self.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.save_btn.clicked.connect(self._on_save)
         btn_row.addWidget(self.save_btn)
@@ -1850,6 +1885,7 @@ class RenameSpeakersDialog(QDialog):
             field = QLineEdit(suggestion.name if suggestion else speaker)
             row.addWidget(field, 1)
             self._fields[speaker] = field
+            field.setAccessibleName(speaker)  # the visible label is "<speaker> →"; the arrow is noise for a screen reader
 
             entry_widget = QWidget()
             entry_lay = QVBoxLayout(entry_widget)
@@ -2032,7 +2068,7 @@ class LivePanel(QFrame):
         layout.setContentsMargins(20, 17, 20, 17)
         layout.setSpacing(10)
 
-        self.start_stop_btn = QPushButton(self.tr("● Start recording"))
+        self.start_stop_btn = FocusRingButton(self.tr("● Start recording"))
         self.start_stop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.start_stop_btn.clicked.connect(self._on_clicked)
         layout.addWidget(self.start_stop_btn)
@@ -2382,7 +2418,7 @@ class TaskTab(QWidget):
         self.output_dir_edit.setFixedWidth(220)
         self.output_dir_edit.textChanged.connect(self._on_output_dir_text_changed)
         sr.addWidget(self.output_dir_edit)
-        self.output_browse_btn = QPushButton(self.tr("Browse…"))
+        self.output_browse_btn = FocusRingButton(self.tr("Browse…"))
         self.output_browse_btn.clicked.connect(self._browse_output_dir)
         sr.addWidget(self.output_browse_btn)
         list_lay.addWidget(save_row)
@@ -2448,11 +2484,11 @@ class TaskTab(QWidget):
         # ---- action row ---------------------------------------------------
         action_row = QHBoxLayout()
         action_row.setSpacing(12)
-        self.run_btn = QPushButton(self.tr("▶  Start"))
+        self.run_btn = FocusRingButton(self.tr("▶  Start"))
         self.run_btn.clicked.connect(self._on_run_clicked)
         action_row.addWidget(self.run_btn)
 
-        self.open_result_btn = QPushButton(self.tr("Open result"))
+        self.open_result_btn = FocusRingButton(self.tr("Open result"))
         self.open_result_btn.clicked.connect(self._open_output_folder)
         action_row.addWidget(self.open_result_btn)
 
@@ -2522,15 +2558,15 @@ class TaskTab(QWidget):
         # plain QHBoxLayout it alone dictated the window minimum width.
         self._result_actions = TrailingFlowLayout(h_spacing=10, v_spacing=6)
         rh.addLayout(self._result_actions)
-        self.rename_speakers_btn = QPushButton(self.tr("Rename speakers…"))
+        self.rename_speakers_btn = FocusRingButton(self.tr("Rename speakers…"))
         self.rename_speakers_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.rename_speakers_btn.clicked.connect(self._open_rename_dialog)
         self._result_actions.addWidget(self.rename_speakers_btn)
-        self.export_docx_btn = QPushButton(self.tr("Export as DOCX"))
+        self.export_docx_btn = FocusRingButton(self.tr("Export as DOCX"))
         self.export_docx_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.export_docx_btn.clicked.connect(self._export_docx)
         self._result_actions.addWidget(self.export_docx_btn)
-        self.export_pdf_btn = QPushButton(self.tr("Export as PDF"))
+        self.export_pdf_btn = FocusRingButton(self.tr("Export as PDF"))
         self.export_pdf_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.export_pdf_btn.clicked.connect(self._export_pdf)
         self._result_actions.addWidget(self.export_pdf_btn)
@@ -2540,11 +2576,11 @@ class TaskTab(QWidget):
         # "hidden when the opt-in toggle is off" contract the task asked
         # for, distinct from rename/docx/pdf/open-transcript above, which
         # stay always-visible and only toggle enabled/disabled.
-        self.export_redacted_btn = QPushButton(self.tr("Export redacted"))
+        self.export_redacted_btn = FocusRingButton(self.tr("Export redacted"))
         self.export_redacted_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.export_redacted_btn.clicked.connect(self._export_redacted)
         self._result_actions.addWidget(self.export_redacted_btn)
-        self.open_transcript_btn = QPushButton(self.tr("Open transcript ↗"))
+        self.open_transcript_btn = FocusRingButton(self.tr("Open transcript ↗"))
         self.open_transcript_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_transcript_btn.clicked.connect(self._open_transcript_window)
         self._result_actions.addWidget(self.open_transcript_btn)
@@ -2611,6 +2647,8 @@ class TaskTab(QWidget):
         self.live_btn.setAccessibleName(self.live_btn_label.text())
         self.settings_btn.setAccessibleName(self.settings_text.text())
         self.speakers_control.segment.setAccessibleName(self.speakers_label.text())
+        self.output_dir_edit.setAccessibleName(self.save_label.text())
+        self.log_text.setAccessibleName(self.result_title.text())
 
     # -------------------------------------------------------------- settings I/O
 
@@ -3455,7 +3493,7 @@ class TaskTab(QWidget):
             name_lbl.setFullText(os.path.basename(path), tooltip=path)
             name_lbl.setStyleSheet(f"color: {tok['fg3']}; font-size: 12px; border: none; background: transparent;")
             rl.addWidget(name_lbl, 1)
-            remove_btn = QPushButton("✕")
+            remove_btn = FocusRingButton("✕")
             remove_btn.setFixedSize(20, 20)
             remove_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             # A queued raw Live WAV exists only in %TEMP%: its ✕ discards
@@ -4949,6 +4987,7 @@ class TaskTab(QWidget):
     def apply_theme(self, dark):
         self.dark = dark
         tok = th.tokens(dark)
+        set_focus_ring_tokens(tok)
         # WA_StyledBackground: a plain QWidget's `background-color` QSS rule
         # is stored but never actually painted unless this attribute is on
         # (QFrame-derived widgets like Card get it implicitly; a bare
@@ -5101,7 +5140,6 @@ class TaskTab(QWidget):
         self.speakers_label.setText(self.tr("Speakers"))
         self.speakers_sub.setText(self.tr("Detect automatically or set the count; 1 = no speaker labels"))
         self.speakers_control.retranslate_ui()
-        self._sync_accessibility()
 
         self.profile_label.setText(self.tr("Profile"))
         self.change_settings_link.setText(self.tr("Change…"))
@@ -5133,3 +5171,4 @@ class TaskTab(QWidget):
         # language anyway.
         if self._live_window is not None:
             self._live_window.retranslate_ui()
+        self._sync_accessibility()  # after every label above was re-set
