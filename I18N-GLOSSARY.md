@@ -1038,3 +1038,32 @@ it): `ru` движок, `de` Engine, `es` motor, `fr` moteur, `pt_BR` mecanismo,
   vs. Modul), `pt_BR` mecanismo (vs. motor), `ru` движок (colloquial), `hi` इंजन,
   `ar` محرّك; and the title `Live transcription stopped` as a past-state label
   (`hi` रुक गया, `ar` توقّف, `pt_BR` interrompida).
+
+### Accessibility names: Help, Dark theme (added 2026-11-23)
+
+Two `SettingsTab` strings that are never drawn on screen; a screen reader reads
+them. `Help` is the accessible name of every "?" help button (the button's
+description is the help text itself), so it is a short noun, not a verb.
+`Dark theme` is the accessible name of the Appearance day/night switch; "checked"
+means dark, so the name says what the checked state is.
+
+| Term | ru | de | es | fr | pt_BR | zh_CN | hi | ar |
+|---|---|---|---|---|---|---|---|---|
+| Help | Справка | Hilfe | Ayuda | Aide | Ajuda | 帮助 | सहायता | مساعدة |
+| Dark theme | Тёмная тема | Dunkles Design | Tema oscuro | Thème sombre | Tema escuro | 深色主题 | डार्क थीम | السمة الداكنة |
+
+- No earlier string used "help", "dark" or "theme". Only the row label
+  `Appearance` existed (`ru` Оформление, `de` Erscheinungsbild, `es` Aspecto, `fr`
+  Apparence, `pt_BR` Aparência, `zh_CN` 外观, `hi` दिखावट, `ar` المظهر); the
+  switch name does not reuse it, because the screen reader reads the row label
+  separately as the switch's description.
+- "Help" is the usual software noun in each locale (`ru` Справка, not the verb
+  Помощь/Помогите; `de` Hilfe; `zh_CN` 帮助; `hi` सहायता). If a menu or button
+  that means "Help" is added later, reuse these.
+- `de` "Design" (the Windows/macOS German word for a visual theme), not the
+  loanword "Theme". `hi` "डार्क थीम" is the loanword form used by Hindi OS
+  settings; `zh_CN` 深色 is the Windows wording (not 暗色/黑暗). `ar` uses
+  السمة (theme) to match the source; المظهر الداكن ("dark appearance", the Apple
+  wording, closer to the existing row label المظهر) would also be right.
+- `[VERIFY]` native-speaker check, mainly `ar` السمة الداكنة vs المظهر الداكن,
+  `hi` डार्क थीम vs गहरी थीम, `de` Dunkles Design vs Dunkles Theme.

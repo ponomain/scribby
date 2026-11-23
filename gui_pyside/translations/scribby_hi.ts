@@ -1195,13 +1195,13 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../settings_tab.py" line="1358"/>
         <source>Dark theme</source>
         <extracomment>Screen-reader name of the Appearance switch (&quot;checked&quot; means dark).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>डार्क थीम</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1364"/>
         <source>Help</source>
         <extracomment>Screen-reader name of the &quot;?&quot; help buttons next to setting labels; the button&apos;s description is the help text itself.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>सहायता</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1388"/>
