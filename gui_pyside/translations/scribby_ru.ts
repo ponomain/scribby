@@ -1137,7 +1137,7 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../settings_tab.py" line="704"/>
         <source>Use only models that are already downloaded. Scribby will not contact Hugging Face: no downloads and no online integrity checks. A model that isn&apos;t downloaded yet stops the run with an error until you turn this off.</source>
         <extracomment>Tooltip of Settings -&gt; General -&gt; &quot;Offline mode&quot;. Hugging Face is the model hosting site, keep the name as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Использовать только уже скачанные модели. Scribby не будет обращаться к Hugging Face: ни загрузок, ни проверок целостности через интернет. Если модель ещё не скачана, запуск завершится ошибкой, пока вы не выключите этот режим.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="949"/>
@@ -1156,20 +1156,20 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../settings_tab.py" line="2263"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Сеть</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1216"/>
         <location filename="../settings_tab.py" line="2264"/>
         <source>Offline mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Офлайн-режим</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1218"/>
         <location filename="../settings_tab.py" line="2265"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Только скачанные модели, без выхода в интернет</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1228"/>
@@ -1641,7 +1641,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         <location filename="../task_tab.py" line="3698"/>
         <source>Offline</source>
         <extracomment>Task tab chip shown while Settings -&gt; General -&gt; Offline mode is on (no downloads, no network). Keep it one short word.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Офлайн</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3723"/>
@@ -1681,7 +1681,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
     <message>
         <location filename="../task_tab.py" line="3764"/>
         <source>⛔ Model {model} isn&apos;t downloaded yet, and Offline mode is on — the run will fail. Turn off Offline mode in Settings → General to download it (~{mb} MB).</source>
-        <translation type="unfinished"></translation>
+        <translation>⛔ Модель {model} ещё не скачана, а офлайн-режим включён — запуск завершится ошибкой. Чтобы скачать её (~{mb} МБ), выключите офлайн-режим в разделе Настройки → Общие.</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3769"/>
@@ -1691,7 +1691,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
     <message>
         <location filename="../task_tab.py" line="3792"/>
         <source>⚠ Summary model {model} isn&apos;t downloaded yet, and Offline mode is on — no summary will be made. Turn off Offline mode in Settings → General to download it (~{gb} GB).</source>
-        <translation type="unfinished"></translation>
+        <translation>⚠ Модель для саммари {model} ещё не скачана, а офлайн-режим включён — саммари не будет создано. Чтобы скачать её (~{gb} ГБ), выключите офлайн-режим в разделе Настройки → Общие.</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3798"/>

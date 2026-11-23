@@ -880,7 +880,7 @@ Dies kann passieren, wenn ein anderes Scribby-Fenster im selben Moment ein Profi
         <location filename="../settings_tab.py" line="704"/>
         <source>Use only models that are already downloaded. Scribby will not contact Hugging Face: no downloads and no online integrity checks. A model that isn&apos;t downloaded yet stops the run with an error until you turn this off.</source>
         <extracomment>Tooltip of Settings -&gt; General -&gt; &quot;Offline mode&quot;. Hugging Face is the model hosting site, keep the name as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Es werden nur bereits heruntergeladene Modelle verwendet. Scribby nimmt keinen Kontakt zu Hugging Face auf: keine Downloads und keine Online-Integritätsprüfungen. Ein noch nicht heruntergeladenes Modell bricht den Lauf mit einem Fehler ab, bis Sie diese Option ausschalten.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="717"/>
@@ -1152,20 +1152,20 @@ Dies kann passieren, wenn ein anderes Scribby-Fenster im selben Moment ein Profi
         <location filename="../settings_tab.py" line="2263"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Netzwerk</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1216"/>
         <location filename="../settings_tab.py" line="2264"/>
         <source>Offline mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Offline-Modus</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1218"/>
         <location filename="../settings_tab.py" line="2265"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Nur heruntergeladene Modelle nutzen, nie ins Internet gehen</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1228"/>
@@ -1631,7 +1631,7 @@ Die Aufnahme wurde beendet. Es wurde kein Ton aufgenommen, daher gibt es nichts 
         <location filename="../task_tab.py" line="3698"/>
         <source>Offline</source>
         <extracomment>Task tab chip shown while Settings -&gt; General -&gt; Offline mode is on (no downloads, no network). Keep it one short word.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Offline</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3723"/>
@@ -1671,7 +1671,7 @@ Die Aufnahme wurde beendet. Es wurde kein Ton aufgenommen, daher gibt es nichts 
     <message>
         <location filename="../task_tab.py" line="3764"/>
         <source>⛔ Model {model} isn&apos;t downloaded yet, and Offline mode is on — the run will fail. Turn off Offline mode in Settings → General to download it (~{mb} MB).</source>
-        <translation type="unfinished"></translation>
+        <translation>⛔ Modell {model} ist noch nicht heruntergeladen, und der Offline-Modus ist aktiv — der Lauf schlägt fehl. Schalten Sie den Offline-Modus unter Einstellungen → Allgemein aus, um es herunterzuladen (~{mb} MB).</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3769"/>
@@ -1681,7 +1681,7 @@ Die Aufnahme wurde beendet. Es wurde kein Ton aufgenommen, daher gibt es nichts 
     <message>
         <location filename="../task_tab.py" line="3792"/>
         <source>⚠ Summary model {model} isn&apos;t downloaded yet, and Offline mode is on — no summary will be made. Turn off Offline mode in Settings → General to download it (~{gb} GB).</source>
-        <translation type="unfinished"></translation>
+        <translation>⚠ Zusammenfassungsmodell {model} ist noch nicht heruntergeladen, und der Offline-Modus ist aktiv — es wird keine Zusammenfassung erstellt. Schalten Sie den Offline-Modus unter Einstellungen → Allgemein aus, um es herunterzuladen (~{gb} GB).</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3798"/>

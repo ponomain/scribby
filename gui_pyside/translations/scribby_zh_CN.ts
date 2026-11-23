@@ -876,7 +876,7 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../settings_tab.py" line="704"/>
         <source>Use only models that are already downloaded. Scribby will not contact Hugging Face: no downloads and no online integrity checks. A model that isn&apos;t downloaded yet stops the run with an error until you turn this off.</source>
         <extracomment>Tooltip of Settings -&gt; General -&gt; &quot;Offline mode&quot;. Hugging Face is the model hosting site, keep the name as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>仅使用已下载的模型。Scribby 不会连接 Hugging Face：不下载，也不进行在线完整性校验。在关闭此模式之前，尚未下载的模型会使运行因错误而中止。</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="717"/>
@@ -1148,20 +1148,20 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../settings_tab.py" line="2263"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>网络</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1216"/>
         <location filename="../settings_tab.py" line="2264"/>
         <source>Offline mode</source>
-        <translation type="unfinished"></translation>
+        <translation>离线模式</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1218"/>
         <location filename="../settings_tab.py" line="2265"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>仅使用已下载的模型，绝不联网</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1228"/>
@@ -1621,7 +1621,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         <location filename="../task_tab.py" line="3698"/>
         <source>Offline</source>
         <extracomment>Task tab chip shown while Settings -&gt; General -&gt; Offline mode is on (no downloads, no network). Keep it one short word.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>离线</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3723"/>
@@ -1661,7 +1661,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
     <message>
         <location filename="../task_tab.py" line="3764"/>
         <source>⛔ Model {model} isn&apos;t downloaded yet, and Offline mode is on — the run will fail. Turn off Offline mode in Settings → General to download it (~{mb} MB).</source>
-        <translation type="unfinished"></translation>
+        <translation>⛔ 模型 {model} 尚未下载，且离线模式已开启——运行将失败。请在“设置 → 常规”中关闭离线模式，以下载该模型（约 {mb} MB）。</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3769"/>
@@ -1671,7 +1671,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
     <message>
         <location filename="../task_tab.py" line="3792"/>
         <source>⚠ Summary model {model} isn&apos;t downloaded yet, and Offline mode is on — no summary will be made. Turn off Offline mode in Settings → General to download it (~{gb} GB).</source>
-        <translation type="unfinished"></translation>
+        <translation>⚠ 摘要模型 {model} 尚未下载，且离线模式已开启——将不会生成摘要。请在“设置 → 常规”中关闭离线模式，以下载该模型（约 {gb} GB）。</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3798"/>

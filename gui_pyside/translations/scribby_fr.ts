@@ -880,7 +880,7 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
         <location filename="../settings_tab.py" line="704"/>
         <source>Use only models that are already downloaded. Scribby will not contact Hugging Face: no downloads and no online integrity checks. A model that isn&apos;t downloaded yet stops the run with an error until you turn this off.</source>
         <extracomment>Tooltip of Settings -&gt; General -&gt; &quot;Offline mode&quot;. Hugging Face is the model hosting site, keep the name as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Utilise uniquement les modèles déjà téléchargés. Scribby ne contactera pas Hugging Face : ni téléchargements, ni vérifications d’intégrité en ligne. Un modèle pas encore téléchargé interrompt l’exécution avec une erreur jusqu’à ce que vous désactiviez ce mode.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="717"/>
@@ -1152,20 +1152,20 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
         <location filename="../settings_tab.py" line="2263"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Réseau</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1216"/>
         <location filename="../settings_tab.py" line="2264"/>
         <source>Offline mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Mode hors ligne</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1218"/>
         <location filename="../settings_tab.py" line="2265"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Modèles téléchargés uniquement, jamais en ligne</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1228"/>
@@ -1631,7 +1631,7 @@ L’enregistrement est arrêté. Aucun son n’a été enregistré, il n’y a d
         <location filename="../task_tab.py" line="3698"/>
         <source>Offline</source>
         <extracomment>Task tab chip shown while Settings -&gt; General -&gt; Offline mode is on (no downloads, no network). Keep it one short word.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Hors ligne</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3723"/>
@@ -1671,7 +1671,7 @@ L’enregistrement est arrêté. Aucun son n’a été enregistré, il n’y a d
     <message>
         <location filename="../task_tab.py" line="3764"/>
         <source>⛔ Model {model} isn&apos;t downloaded yet, and Offline mode is on — the run will fail. Turn off Offline mode in Settings → General to download it (~{mb} MB).</source>
-        <translation type="unfinished"></translation>
+        <translation>⛔ Le modèle {model} n’est pas encore téléchargé et le mode hors ligne est activé — l’exécution échouera. Désactivez le mode hors ligne dans Paramètres → Général pour le télécharger (environ {mb} Mo).</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3769"/>
@@ -1681,7 +1681,7 @@ L’enregistrement est arrêté. Aucun son n’a été enregistré, il n’y a d
     <message>
         <location filename="../task_tab.py" line="3792"/>
         <source>⚠ Summary model {model} isn&apos;t downloaded yet, and Offline mode is on — no summary will be made. Turn off Offline mode in Settings → General to download it (~{gb} GB).</source>
-        <translation type="unfinished"></translation>
+        <translation>⚠ Le modèle de résumé {model} n’est pas encore téléchargé et le mode hors ligne est activé — aucun résumé ne sera généré. Désactivez le mode hors ligne dans Paramètres → Général pour le télécharger (environ {gb} Go).</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3798"/>

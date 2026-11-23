@@ -967,3 +967,43 @@ rendered as: `ru` проверки их целостности, `de` deren Integ
 integridad, `fr` vérifier leur intégrité, `pt_BR` verificar a integridade deles, `zh_CN`
 校验其完整性, `hi` उनकी अखंडता जांच, `ar` عمليات التحقق من سلامتها. `[VERIFY]` — native check
 of the new network sentence, mainly `hi` (अखंडता) and `ar` (سلامة), and the legal wording as a whole.
+
+### Offline mode, Settings -> General + Task tab (translated 2026-11-22)
+
+Seven strings (commit 9552981 extracted them as `unfinished`): `[SettingsTab]`
+`Network` (section header), `Offline mode` (switch label), its caption and its
+tooltip; `[TaskTab]` the `Offline` chip and two warning banners (`⛔ Model … the
+run will fail`, `⚠ Summary model … no summary will be made`). `en` keeps them
+`unfinished` (source text). This section supersedes the history-only "Offline
+mode (Security tab)" section for the label wording; it is the same label in
+each locale, now on the Settings -> General page.
+
+| Term | ru | de | es | fr | pt_BR | zh_CN | hi | ar |
+|---|---|---|---|---|---|---|---|---|
+| Network (header) | Сеть | Netzwerk | Red | Réseau | Rede | 网络 | नेटवर्क | الشبكة |
+| Offline mode (label) | Офлайн-режим | Offline-Modus | Modo sin conexión | Mode hors ligne | Modo off-line | 离线模式 | ऑफ़लाइन मोड | وضع عدم الاتصال |
+| Offline (chip, keep short) | Офлайн | Offline | Sin conexión | Hors ligne | Off-line | 离线 | ऑफ़लाइन | غير متصل |
+
+- The label and the chip reuse the existing "Offline" words (see the history
+  section above). The banners say "Offline mode" with the same label as the switch,
+  and the path `Settings → General` is built from each locale's on-screen
+  `Settings` and `General` strings (`ru` Настройки → Общие, `de` Einstellungen →
+  Allgemein, `es` Configuración → General, `fr` Paramètres → Général, `pt_BR`
+  Configurações → Geral, `zh_CN` “设置 → 常规”, `hi` सेटिंग्स → सामान्य, `ar` الإعدادات ←
+  عام). If any of the three labels changes, change both banners in the same edit.
+- "the run will fail" / "no summary will be made" keep their difference in every
+  locale: the Whisper banner is an error (⛔), the summary banner only says that no
+  summary is made (⚠). "run" uses the catalog word (`запуск`, `Lauf`, `ejecución`,
+  `exécution`, `execução`, `运行`, `रन`, `التشغيل`).
+- `Hugging Face` stays verbatim. "integrity checks" reuses the renderings from the
+  consent paragraph (de Integritätsprüfungen, es comprobaciones de integridad,
+  fr vérifications d’intégrité, zh_CN 完整性校验, hi अखंडता जांच, ar التحقق من السلامة).
+- `fr` has a no-break space before `:` in the tooltip and writes "environ {mb} Mo"
+  where the source has "~". `ar` wraps `{model}`/`{mb}`/`{gb}` in bidi isolates
+  (U+2066 … U+2069), as in the existing summary-model banner.
+- Register: tooltips follow each locale's existing help texts (`ru` вы, `de` Sie,
+  `es` tú, `fr` vous, `ar` masculine imperative); the switch caption is a short
+  infinitive/imperative label.
+- `[VERIFY]` native-speaker review of all 7 non-`ru` locales, mainly `hi` "ऑनलाइन
+  न जाएं", `ar` "وضع عدم الاتصال" / chip "غير متصل", `pt_BR` "off-line" (follows the
+  catalog, may differ from current Brazilian usage), `fr` caption "jamais en ligne".
