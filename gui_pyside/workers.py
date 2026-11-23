@@ -14,6 +14,7 @@ import ctypes
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -34,6 +35,7 @@ from live_capture import (
     write_wav_chunk,
 )
 from live_dedup import merge_window, next_prompt
+from transcript_export import strip_bidi_controls
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +62,29 @@ LIVE_MODEL = "small"
 # preview's lag to roughly 4 windows (~10 s of audio).
 LIVE_MAX_IN_FLIGHT_WINDOWS = 2
 LIVE_MAX_PENDING_WINDOWS = 2
+
+# When the live engine exits on its own with an error, TaskTab quotes ONE line
+# of its output in the "Live transcription stopped" dialog. The worker keeps
+# only the last few plain (non-[LIVE...]) lines, and the quoted line is
+# sanitized and capped (sanitize_engine_line) -- never a traceback dump.
+LIVE_ENGINE_TAIL_LINES = 20
+LIVE_ENGINE_MESSAGE_MAX_CHARS = 300
+
+# C0/C1 control characters (newlines, tabs, ESC sequences, NUL, ...).
+_CONTROL_CHARS_RE = re.compile("[\x00-\x1f\x7f-\x9f]")
+
+
+def sanitize_engine_line(text, max_chars=LIVE_ENGINE_MESSAGE_MAX_CHARS):
+    """One line of engine output made safe to show in a dialog: bidi
+    override/isolate controls removed (transcript_export.strip_bidi_controls,
+    the app's single chokepoint for them), control characters turned into
+    spaces, whitespace collapsed, and at most `max_chars` characters (an
+    ellipsis marks a cut)."""
+    text = strip_bidi_controls(text or "")
+    text = " ".join(_CONTROL_CHARS_RE.sub(" ", text).split())
+    if len(text) > max_chars:
+        text = text[:max_chars - 1].rstrip() + "…"
+    return text
 
 # ReDoS guard (QA, 2026-09-14) -- how long a redaction
 # pass (built-in patterns + any user-added custom ones) is allowed to run
@@ -505,6 +530,11 @@ class LiveTranscribeWorker(QThread):
         self._windows_in_flight = 0
         self._writer_done = False
         self.dropped_windows = 0
+        # Last plain output lines of the engine (see last_engine_message);
+        # written by this thread only, read by the GUI after finished_with_code.
+        self._output_tail = collections.deque(maxlen=LIVE_ENGINE_TAIL_LINES)
+        # The engine process could not be spawned at all (run() emitted -1).
+        self.failed_to_start = False
 
     def run(self):
         env = venv312_child_env(unbuffered=True, offline=self.offline)
@@ -514,7 +544,10 @@ class LiveTranscribeWorker(QThread):
                 text=True, encoding="utf-8", errors="replace",
                 creationflags=subprocess.CREATE_NO_WINDOW, env=env,
             )
-        except Exception:
+        except Exception as e:  # noqa: BLE001 -- any spawn failure, reported to TaskTab
+            logger.warning("Live engine could not be started (%s).", type(e).__name__)
+            self.failed_to_start = True
+            self._output_tail.append(str(e))
             self.finished_with_code.emit(-1)
             return
         try:
@@ -546,17 +579,42 @@ class LiveTranscribeWorker(QThread):
                     continue
                 self._accepted_text, _appended = merge_window(self._accepted_text, payload.get("text") or "")
                 self.partial_result.emit(self._accepted_text)
-            # [LIVE-ERROR] lines and plain log lines (model loading, the
-            # "Live session ready." marker) are intentionally not surfaced
-            # here -- live text is disposable UI feedback (it is replaced
-            # by the batch pass after Stop); a single bad window
-            # just silently contributes nothing, same as run_live_session()
-            # already tolerates on the engine side.
+            elif not line.startswith("[LIVE"):
+                # Plain log lines (model loading, "Live session ready.", an
+                # ERROR: message, a traceback) are not shown while the engine
+                # runs, but the last few are kept: if it exits with an error,
+                # TaskTab quotes one of them (last_engine_message).
+                stripped = line.strip()
+                if stripped:
+                    self._output_tail.append(stripped)
+            # [LIVE-ERROR] lines are intentionally not surfaced -- live text
+            # is disposable UI feedback (it is replaced by the batch pass
+            # after Stop); a single bad window just silently contributes
+            # nothing, same as run_live_session() already tolerates on the
+            # engine side.
         self.process.wait()
         self._stop_writer()
         # The process is gone, so a write the writer may still be inside
         # fails right away -- this join doesn't wait on the engine.
         writer.join(5)
+
+    def stop_requested(self):
+        """stop() was called (the user's Stop, a microphone error, the app
+        closing): a non-zero exit code after it is expected, not a failure."""
+        return self._stop_requested.is_set()
+
+    def last_engine_message(self):
+        """One sanitized line explaining why the engine ended, or "". Prefers
+        the engine's own last `ERROR:` line (e.g. the Offline-mode "model is
+        not downloaded" message, whose second line is only advice), otherwise
+        the last plain line (for a crash: the exception line that ends the
+        traceback, never the traceback itself). Call it after
+        finished_with_code -- run() has stopped appending by then."""
+        lines = list(self._output_tail)
+        chosen = next((line for line in reversed(lines) if line.startswith("ERROR:")), None)
+        if chosen is None and lines:
+            chosen = lines[-1]
+        return sanitize_engine_line(chosen)
 
     def submit_window(self, index, wav_path):
         """Queues one window for the engine -- called from the GUI thread

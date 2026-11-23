@@ -122,6 +122,17 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   consent text changed accordingly (the network sentence), so it is shown
   once more.
 
+### Fixed
+
+- Live mode: when the live transcription engine ended with an error during a
+  recording (for example a model not downloaded in Offline mode, a crash, or
+  out of GPU memory), the microphone kept recording with nothing on screen.
+  The recording now stops as if you had pressed Stop (what was recorded is
+  transcribed as usual) and a "Live transcription stopped" message quotes the
+  engine's last message. With Offline mode on and the live model (`small`)
+  not downloaded, Live does not start recording at all and says how to get
+  the model.
+
 ### Known issues
 
 - Windows 11 and NVIDIA GPUs only. Tested on a single GPU model (RTX 5070 Ti

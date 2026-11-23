@@ -258,6 +258,9 @@ def test_live_session_passes_the_offline_switch(main_window, monkeypatch, tmp_pa
     monkeypatch.setattr(task_tab, "LIVE_RECORDINGS_TEMP_DIR", str(tmp_path / "live_recordings"))
     tt = main_window.task_tab
     monkeypatch.setattr(tt, "_live_consent_already_acknowledged", lambda: True)
+    # The live model is cached here: offline + uncached blocks the start
+    # (test_live_engine_failure.py).
+    monkeypatch.setattr(task_tab.params, "model_cached", lambda model: True)
     main_window.settings_tab.offline_switch.setChecked(True, emit=True)
     tt._on_open_live_window()
     tt._live_window.live_panel.start_stop_btn.click()

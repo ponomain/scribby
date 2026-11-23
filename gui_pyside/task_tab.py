@@ -15,6 +15,7 @@ only owns what's specific to it: the picked audio file, output
 directory, and speakers mode.
 """
 import html
+import logging
 import math
 import os
 import re
@@ -57,6 +58,7 @@ import transcript_export
 from consent_dialog import ConsentDialog
 from widgets import Card, ClickableFrame, LinkButton, SegmentedControl, TrailingFlowLayout, row_divider
 from workers import (
+    LIVE_MODEL,
     PYTHON_EXE,
     REDACTION_TIMEOUT_SECONDS,
     SCRIPT_PATH,
@@ -69,6 +71,8 @@ from workers import (
 )
 
 import hf_token  # project root, on sys.path via workers (BASE_DIR)
+
+logger = logging.getLogger(__name__)
 
 AUDIO_EXTENSIONS = {".mp3", ".m4a", ".wav", ".ogg", ".flac", ".aac", ".wma"}
 # Video input: video files need no extraction step -- the engine's
@@ -3087,10 +3091,33 @@ class TaskTab(QWidget):
             # A previous session's threads haven't exited yet (Stop is
             # still settling) -- starting now would orphan them.
             return
+        if not self._live_model_available_or_explain():
+            return
         if not self._live_consent_already_acknowledged():
             if not self._show_live_consent_dialog():
                 return
         self._start_live_recording()
+
+    def _live_model_available_or_explain(self):
+        """False (after a message) when Offline mode is on and the live model
+        isn't in the local cache: the engine would only exit 1 right away, so
+        the microphone is never opened. Checked before the consent dialog --
+        no point agreeing to a recording that can't start. Same cache check
+        as the Task tab's "isn't downloaded yet" warning (params.model_cached)."""
+        if not self.settings_tab.offline_mode() or params.model_cached(LIVE_MODEL):
+            return True
+        mb = params.MODEL_DOWNLOAD_MB.get(LIVE_MODEL, 0)
+        #: Title of the message shown when Live can't start (see the next message).
+        title = self.tr("Can't start live transcription")
+        #: {model} is the live speech-recognition model's name ("small"), {mb}
+        #: its download size in megabytes. "Offline mode" and "Settings →
+        #: General" are UI labels: use the same translation as everywhere else.
+        text = self.tr(
+            "The live transcription model ({model}) isn't downloaded yet, and Offline mode is on. "
+            "Turn off Offline mode in Settings → General to download it (~{mb} MB)."
+        ).format(model=LIVE_MODEL, mb=mb)
+        QMessageBox.warning(self._live_window or self, title, text)
+        return False
 
     def _start_live_recording(self):
         os.makedirs(LIVE_RECORDINGS_TEMP_DIR, exist_ok=True)
@@ -3115,6 +3142,9 @@ class TaskTab(QWidget):
         self._live_capture_error_reported = False
         self._live_transcribe_worker = LiveTranscribeWorker(live_args, offline=self.settings_tab.offline_mode())
         self._live_transcribe_worker.partial_result.connect(self._live_window.set_live_text)
+        # Delivered before the thread's own finished (both queued from run(),
+        # in that order), so the worker is still referenced in the handler.
+        self._live_transcribe_worker.finished_with_code.connect(self._on_live_engine_finished)
         self._live_transcribe_worker.finished.connect(self._on_live_transcribe_thread_finished)
         self._live_transcribe_worker.start()
 
@@ -3156,6 +3186,37 @@ class TaskTab(QWidget):
                 "Recording has stopped. No audio was recorded, so there is nothing to transcribe."
             ).format(message=message)
         QMessageBox.warning(self._live_window or self, self.tr("Microphone error"), text)
+
+    def _on_live_engine_finished(self, code):
+        """LiveTranscribeWorker.finished_with_code. A non-zero exit while
+        recording and with no Stop (a crash, OOM, a missing model offline,
+        a failed download, or no engine process at all) used to leave the
+        microphone recording with nothing on screen. It now ends the session
+        through the Stop path (the WAV goes to the usual batch pass under
+        the usual retention rules, chunk dir removed, microphone released,
+        buttons back to idle) and says why. Exit 0, or any code after a Stop,
+        a microphone error or the app closing (they all stop the worker
+        first), changes nothing."""
+        worker = self._live_transcribe_worker
+        if (code == 0 or worker is None or self.app_closing or self._live_stopping
+                or self._live_capture_worker is None or worker.stop_requested()):
+            return
+        detail = worker.last_engine_message()
+        failed_to_start = worker.failed_to_start
+        logger.warning("Live engine ended with exit code %s while recording; stopping the recording.", code)
+        self._on_stop_live_clicked()
+        #: Title of the warning shown when the live engine ends on its own
+        #: during a recording (the recording is then stopped too).
+        title = self.tr("Live transcription stopped")
+        if failed_to_start:
+            text = self.tr("The live transcription engine could not be started, so recording was stopped.")
+        else:
+            text = self.tr("The live transcription engine stopped unexpectedly, so recording was stopped.")
+        if detail:
+            # The engine's own (English, untranslated) last line.
+            text = f"{text}\n\n{detail}"
+        self.status_label.setText(title)
+        QMessageBox.warning(self._live_window or self, title, text)
 
     def _on_stop_live_clicked(self):
         if self._live_stopping:
