@@ -68,6 +68,15 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   token claims) and guard against token-on-command-line advice.
 - Licence (GPL-3.0-or-later), `NOTICE.md`, `SECURITY.md`.
 
+### Accessibility
+
+- Settings switches (Translate to English, VAD filter, Recognize speakers across
+  recordings, Mask PII, Generate summary, Offline mode) can now be reached with
+  Tab and flipped with Space or Enter, with a visible focus ring in both
+  themes and in right-to-left layouts. Screen readers announce each one as a
+  checkbox with its label, description and on/off state, in the interface
+  language you chose.
+
 ### Security
 
 - Model revisions are pinned (Whisper tiny/small/medium/large-v3, the

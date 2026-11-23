@@ -1324,7 +1324,30 @@ class SettingsTab(QWidget):
         row._help_icon = help_icon
         lay.addStretch(1)
         lay.addWidget(control)
+        if isinstance(control, ToggleSwitch):
+            # A ToggleSwitch has no text of its own: without these a screen
+            # reader announces an unnamed control. Name = the row's (already
+            # translated) label; description = the help text, else the
+            # caption. retranslate_ui() re-runs this via
+            # _sync_switch_accessibility() so both follow a language switch.
+            control.setAccessibleName(label_text)
+            control.setAccessibleDescription(help_text or sub or "")
         return row
+
+    def _sync_switch_accessibility(self):
+        """Re-derives every switch's accessible name/description from its
+        row's current label/help text (no strings of its own, so nothing to
+        translate here) -- called at the end of retranslate_ui()."""
+        for row, switch, help_key in (
+            (self.translate_row, self.translate_switch, "translate"),
+            (self.vad_row, self.vad_switch, "vad"),
+            (self.speaker_id_row, self.speaker_id_switch, "speaker_id"),
+            (self.pii_masking_row, self.pii_masking_switch, "pii_masking"),
+            (self.summary_row, self.summary_switch, "generate_summary"),
+            (self.offline_row, self.offline_switch, "offline_mode"),
+        ):
+            switch.setAccessibleName(row._label.text())
+            switch.setAccessibleDescription(self._help_texts.get(help_key) or row._sub_label.text())
 
     def _on_settings_page_changed(self, key):
         page = {
@@ -2271,3 +2294,4 @@ class SettingsTab(QWidget):
         for key, (k_lbl, _v_lbl) in self.sys_rows.items():
             k_lbl.setText(self._sys_row_labels[key])
         self._render_system(self.system)
+        self._sync_switch_accessibility()

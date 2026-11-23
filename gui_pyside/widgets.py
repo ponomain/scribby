@@ -10,8 +10,13 @@ import html
 import math
 
 from PySide6.QtCore import QEasingCurve, QRect, QRectF, QSize, Qt, QVariantAnimation, Signal
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLayout, QPushButton, QStyle, QWidget
+from PySide6.QtGui import (
+    QAccessible, QAccessibleActionInterface, QAccessibleStateChangeEvent, QColor, QFont, QLinearGradient,
+    QPainter, QPen,
+)
+from PySide6.QtWidgets import (
+    QAccessibleWidget, QFrame, QHBoxLayout, QLabel, QLayout, QPushButton, QStyle, QWidget,
+)
 
 import theme as th
 
@@ -393,16 +398,41 @@ def _knob_x_on_side(on, is_rtl, low_x, high_x):
 
 class ToggleSwitch(QWidget):
     """40x22 pill switch -- VAD filter. Uses the theme-dependent `--acc`
-    (not the fixed primary color) per the design spec's vadBg/vadRing/vadKnob."""
+    (not the fixed primary color) per the design spec's vadBg/vadRing/vadKnob.
+
+    Keyboard (a11y fix, 2026-11-23): the switch is Tab-focusable
+    (Qt.StrongFocus); Space, Enter and Return toggle it exactly like a click
+    (same `toggled` emission). Enter is consumed here on purpose -- with the
+    switch focused it flips the switch instead of reaching the dialog's
+    default "Done" button, so toggling never closes the Settings dialog by
+    accident (Esc still closes it). Held-key auto-repeat is ignored so
+    holding Space does not flicker the setting.
+
+    Focus ring: a 2 px `fg`-coloured outline (plus a 1 px `card`-coloured gap
+    inside it, so it also separates from the accent-filled track) painted
+    inside the widget's own 40x22 bounds -- the fixed size is kept so the
+    row layouts and the pixel-sampling tests do not move. It is shown for
+    keyboard focus only (Tab/Backtab/shortcut/programmatic) and hidden after
+    a mouse click (platform convention); the first key press while focused
+    brings it back.
+
+    Screen readers: `_ToggleSwitchAccessible` below exposes it as a
+    checkable CheckBox with a Toggle action. The accessible *name* is set by
+    whoever places the switch next to its label (settings_tab's
+    `_param_row`), because this widget has no text of its own."""
 
     toggled = Signal(bool)
+
+    _TOGGLE_KEYS = (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter)
 
     def __init__(self, tok, parent=None):
         super().__init__(parent)
         self.setFixedSize(40, 22)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._checked = False
         self._tok = tok
+        self._focus_visible = False
 
     def isChecked(self):
         return self._checked
@@ -413,6 +443,10 @@ class ToggleSwitch(QWidget):
             return
         self._checked = checked
         self.update()
+        if QAccessible.isActive():
+            state = QAccessible.State()
+            state.checked = True
+            QAccessible.updateAccessibility(QAccessibleStateChangeEvent(self, state))
         if emit:
             self.toggled.emit(self._checked)
 
@@ -420,6 +454,34 @@ class ToggleSwitch(QWidget):
         if e.button() == Qt.MouseButton.LeftButton:
             self.setChecked(not self._checked, emit=True)
         super().mousePressEvent(e)
+
+    def keyPressEvent(self, e):
+        if e.key() in self._TOGGLE_KEYS and self.isEnabled():
+            e.accept()
+            if not e.isAutoRepeat():
+                if not self._focus_visible:
+                    self._focus_visible = True
+                    self.update()
+                self.setChecked(not self._checked, emit=True)
+            return
+        super().keyPressEvent(e)
+
+    # Window (de)activation and popups also deliver focus events; they say
+    # nothing about HOW the switch got focus, so they keep the ring state
+    # (Alt-Tab away and back must not lose a keyboard user's ring).
+    _FOCUS_KEEP_REASONS = (Qt.FocusReason.ActiveWindowFocusReason, Qt.FocusReason.PopupFocusReason)
+
+    def focusInEvent(self, e):
+        if e.reason() not in self._FOCUS_KEEP_REASONS:
+            self._focus_visible = e.reason() != Qt.FocusReason.MouseFocusReason
+        self.update()
+        super().focusInEvent(e)
+
+    def focusOutEvent(self, e):
+        if e.reason() not in self._FOCUS_KEEP_REASONS:
+            self._focus_visible = False
+        self.update()
+        super().focusOutEvent(e)
 
     def apply_theme(self, tok):
         self._tok = tok
@@ -450,6 +512,61 @@ class ToggleSwitch(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(tok["bg"] if self._checked else tok["fg3"]))
         p.drawEllipse(QRectF(x, 2, knob_d, knob_d))
+
+        if self._focus_visible and self.hasFocus():
+            # Symmetric, so nothing to mirror for RTL. Painted last, over the
+            # track edge and the knob's outer pixel.
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            inner = QPen(QColor(tok["card"]))
+            inner.setWidthF(1)
+            p.setPen(inner)
+            p.drawRoundedRect(QRectF(2.5, 2.5, self.width() - 5, self.height() - 5), 8.5, 8.5)
+            outer = QPen(QColor(tok["fg"]))
+            outer.setWidthF(2)
+            p.setPen(outer)
+            p.drawRoundedRect(QRectF(1, 1, self.width() - 2, self.height() - 2), 10, 10)
+
+
+class _ToggleSwitchAccessible(QAccessibleWidget, QAccessibleActionInterface):
+    """Screen-reader view of a ToggleSwitch (Qt's default for a bare QWidget
+    is an unnamed "client" pane with no state): role CheckBox, `checkable` +
+    `checked` state read live from the widget, and a Toggle action (what UI
+    Automation's Toggle/Invoke patterns call). Name and description come from
+    the widget's accessibleName/accessibleDescription, handled by
+    QAccessibleWidget itself."""
+
+    def __init__(self, widget):
+        QAccessibleWidget.__init__(self, widget, QAccessible.Role.CheckBox)
+
+    def state(self):
+        st = super().state()
+        sw = self.widget()
+        st.checkable = True
+        st.checked = bool(sw.isChecked())
+        return st
+
+    def actionNames(self):
+        return [QAccessibleActionInterface.toggleAction(), QAccessibleActionInterface.setFocusAction()]
+
+    def doAction(self, action_name):
+        sw = self.widget()
+        if action_name in (QAccessibleActionInterface.toggleAction(), QAccessibleActionInterface.pressAction()):
+            if sw.isEnabled():
+                sw.setChecked(not sw.isChecked(), emit=True)
+            return True
+        if action_name == QAccessibleActionInterface.setFocusAction():
+            sw.setFocus(Qt.FocusReason.OtherFocusReason)
+            return True
+        return super().doAction(action_name)
+
+
+def _accessible_factory(class_name, obj):
+    if class_name == "ToggleSwitch" and isinstance(obj, ToggleSwitch):
+        return _ToggleSwitchAccessible(obj)
+    return None
+
+
+QAccessible.installFactory(_accessible_factory)
 
 
 class ThemeDayNightToggle(QWidget):
