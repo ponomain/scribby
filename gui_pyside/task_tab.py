@@ -24,7 +24,7 @@ import time
 import wave
 from dataclasses import dataclass
 
-from PySide6.QtCore import QEvent, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QTextCharFormat, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -1080,10 +1080,12 @@ class TranscriptWindow(QWidget):
 
     def __init__(self, mono_font, dark, parent=None):
         super().__init__(parent, Qt.WindowType.Window)
-        self.setWindowTitle("Scribby — Transcript")
         self.resize(560, 640)
         self._mono_font = mono_font
         self.dark = dark
+        # Output file name shown in the title (load_rows()); kept so
+        # retranslate_ui() can rebuild the title in the new language.
+        self._title_hint = None
         self._rows = []
         self._row_entries = []  # (row_widget, speaker_key, text_lower)
         self._speaker_key = "all"
@@ -1107,8 +1109,10 @@ class TranscriptWindow(QWidget):
         outer.setContentsMargins(18, 16, 18, 16)
         outer.setSpacing(10)
 
+        # Labels (like every other static text here) are set in
+        # _apply_static_texts(), the single place retranslate_ui() re-runs.
         self.view_seg = SegmentedControl(
-            [("transcript", "Transcript"), ("summary", "Summary")], th.tokens(dark),
+            [("transcript", ""), ("summary", "")], th.tokens(dark),
         )
         self.view_seg.currentChanged.connect(self._on_view_changed)
         self.view_seg.setKeyEnabled("summary", False)
@@ -1124,7 +1128,6 @@ class TranscriptWindow(QWidget):
         tp_lay.setSpacing(10)
 
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("Search transcript…")
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.textChanged.connect(self._apply_filter)
         tp_lay.addWidget(self.search_edit)
@@ -1150,15 +1153,12 @@ class TranscriptWindow(QWidget):
         self.scroll.setWidget(self.body)
         tp_lay.addWidget(self.scroll, 1)
 
-        self.empty_msg = QLabel(
-            "Transcript not available — couldn't find or read the transcript "
-            "output files (_result.json or .srt). Check the Log panel for details."
-        )
+        self.empty_msg = QLabel("")
         self.empty_msg.setWordWrap(True)
         self.empty_msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
         tp_lay.addWidget(self.empty_msg)
 
-        self.no_match_msg = QLabel("No lines match your search.")
+        self.no_match_msg = QLabel("")
         self.no_match_msg.setWordWrap(True)
         self.no_match_msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
         tp_lay.addWidget(self.no_match_msg)
@@ -1208,13 +1208,64 @@ class TranscriptWindow(QWidget):
 
         self.view_stack.setCurrentWidget(self.transcript_page)
 
+        self._apply_static_texts()
         self.apply_theme(dark)
+        self._sync_accessibility()
+
+    # -------------------------------------------------------------- i18n
+
+    def _apply_static_texts(self):
+        """Every fixed (state-independent) text of this window, from
+        self.tr(); shared by __init__ and retranslate_ui() so each literal
+        lives in one place."""
+        self._apply_window_title()
+        # SegmentedControl has no relabel API; writing the button text
+        # directly is the same approach SpeakersControl/LiveTranscriptionWindow
+        # .retranslate_ui() already use.
+        for key, text in (("transcript", self.tr("Transcript")), ("summary", self.tr("Summary"))):
+            self.view_seg._buttons[key].setText(text)
+        self.search_edit.setPlaceholderText(self.tr("Search transcript…"))
+        #: Shown instead of the transcript when it could not be loaded.
+        #: "_result.json" and ".srt" are file names/extensions, keep them as is.
+        self.empty_msg.setText(self.tr(
+            "Transcript not available — couldn't find or read the transcript "
+            "output files (_result.json or .srt). Check the Log panel for details."))
+        self.no_match_msg.setText(self.tr("No lines match your search."))
+        all_btn = self._speaker_buttons.get("all")
+        if all_btn is not None:
+            all_btn.setText(self._all_chip_label())
+
+    def _apply_window_title(self):
+        if self._title_hint:
+            #: Window title. {title_hint} is the transcript's output file name
+            #: (e.g. "meeting_transcript_speakers.txt"); keep it verbatim.
+            title = self.tr("Scribby — Transcript — {title_hint}").format(title_hint=self._title_hint)
+        else:
+            title = self.tr("Scribby — Transcript")
+        self.setWindowTitle(title)
+
+    def _all_chip_label(self):
+        #: Speaker filter chip that shows the lines of every speaker (the other
+        #: chips are the speaker codes S1, S2, ...).
+        return self.tr("All")
+
+    def retranslate_ui(self):
+        """Same role as LiveTranscriptionWindow.retranslate_ui(): this window
+        is built once and reused (TaskTab._transcript_window), so a language
+        switch must re-run its tr() calls. State-dependent texts (line
+        counter, summary pane) are re-rendered for the state the window is in
+        right now; nothing is reset or rebuilt -- the rows, search text,
+        speaker filter and visible page stay as they are (row widgets carry
+        no translatable text: time codes, S1/? badges, transcript content)."""
+        self._apply_static_texts()
+        self._apply_filter()
+        self._render_summary()
         self._sync_accessibility()
 
     def _sync_accessibility(self):
         """Names for the stock widgets that have no text of their own, from
-        the segmented control's labels / the search placeholder (this window
-        is not retranslated, so once is enough)."""
+        the segmented control's labels / the search placeholder -- re-run by
+        retranslate_ui() after those texts change."""
         self.search_edit.setAccessibleName(self.search_edit.placeholderText())
         self.scroll.setAccessibleName(self.view_seg._buttons["transcript"].text())
         self.summary_scroll.setAccessibleName(self.view_seg._buttons["summary"].text())
@@ -1222,7 +1273,8 @@ class TranscriptWindow(QWidget):
     # -------------------------------------------------------------- data
 
     def load_rows(self, rows, title_hint=None):
-        self.setWindowTitle(f"Scribby — Transcript — {title_hint}" if title_hint else "Scribby — Transcript")
+        self._title_hint = title_hint
+        self._apply_window_title()
         self._rows = rows or []
         self.search_edit.blockSignals(True)
         self.search_edit.clear()
@@ -1268,20 +1320,34 @@ class TranscriptWindow(QWidget):
 
     def _render_summary(self):
         if not self._summary_enabled:
-            text = (
-                "Summary wasn't enabled for this run. Turn on \"Generate summary\" "
-                "in Settings, then run the transcription again."
-            )
+            # The switch's name is looked up in SettingsTab's own context, so
+            # the quoted name is always exactly the label the user sees in
+            # Settings (a separate TranscriptWindow copy of it could drift).
+            setting = QCoreApplication.translate("SettingsTab", "Generate summary")
+            #: {setting} is the name of the "Generate summary" switch in
+            #: Settings, inserted already translated; keep the quotes around
+            #: it (use your language's quotation marks).
+            text = self.tr(
+                "Summary wasn't enabled for this run. Turn on \"{setting}\" "
+                "in Settings, then run the transcription again.").format(setting=setting)
         elif self._summary_state == "running":
-            text = f"Generating summary… {self._summary_percent:.0f}%\n\nThis can take a while the first time (downloading and loading the model)."
+            #: {percent} is a whole number 0-100 (Latin digits). The "%" sign is
+            #: part of this text: place and space it as your language writes
+            #: percentages.
+            text = self.tr(
+                "Generating summary… {percent}%\n\nThis can take a while the first "
+                "time (downloading and loading the model)."
+            ).format(percent=i18n.format_decimal(int(round(self._summary_percent))))
         elif self._summary_state == "ready":
-            text = self._summary_text or "(empty summary)"
+            text = self._summary_text or self.tr("(empty summary)")
         elif self._summary_state == "error":
-            text = f"Summary failed: {self._summary_error}"
+            #: {error} is the error message, usually in English (from the
+            #: summarization engine); keep it as is.
+            text = self.tr("Summary failed: {error}").format(error=self._summary_error)
         elif self._summary_state == "cancelled":
-            text = "Summary generation was cancelled."
+            text = self.tr("Summary generation was cancelled.")
         else:  # "idle" -- enabled for this run but not started yet
-            text = "The summary will be generated after transcription finishes."
+            text = self.tr("The summary will be generated after transcription finishes.")
         self.summary_label.setText(text)
 
     def _distinct_speaker_keys(self):
@@ -1296,7 +1362,7 @@ class TranscriptWindow(QWidget):
             elif idx not in seen:
                 seen.append(idx)
         seen.sort()
-        keys = [("all", "All")]
+        keys = [("all", self._all_chip_label())]
         keys += [(str(idx), f"S{idx + 1}") for idx in seen]
         if has_none:
             keys.append(("none", "?"))
@@ -1413,7 +1479,12 @@ class TranscriptWindow(QWidget):
         self.no_match_msg.setVisible(has_rows and visible_count == 0)
         self.count_label.setVisible(has_rows)
         if has_rows:
-            self.count_label.setText(f"Showing {visible_count} of {total} line{'s' if total != 1 else ''}")
+            #: Line counter above the transcript. %n is the TOTAL number of
+            #: lines and picks the plural form (e.g. ru "из %n строки/строк");
+            #: {shown} is how many of them match the current search/speaker
+            #: filter (0 to %n).
+            self.count_label.setText(
+                self.tr("Showing {shown} of %n line(s)", "", total).format(shown=visible_count))
 
     # -------------------------------------------------------------- theme
 
@@ -4449,7 +4520,7 @@ class TaskTab(QWidget):
         self._stage_completed_seconds = {}
         self._set_progress(0)
         self._set_percent(0)
-        self.timing_label.setText(self.tr("Elapsed: 0:00"))
+        self.timing_label.setText(self._timing_text(0))
         self._reset_log()
         self.status_label.setText(self.tr("Starting (loading the model may take a while)…"))
 
@@ -4603,11 +4674,22 @@ class TaskTab(QWidget):
         if not self._start_time:
             return
         elapsed = time.time() - self._start_time
-        text = f"Elapsed: {self._fmt_time(elapsed)}"
-        remaining = self._estimate_remaining(overall)
-        if remaining is not None:
-            text += f"   |   Remaining (approx.): {self._fmt_time(remaining)}"
-        self.timing_label.setText(text)
+        self.timing_label.setText(self._timing_text(elapsed, self._estimate_remaining(overall)))
+
+    def _timing_text(self, elapsed, remaining=None):
+        """The progress timer's text -- the run's first "Elapsed: 0:00" and
+        every later tick go through here, so they can't drift apart. One
+        whole sentence per variant (not "Elapsed" + appended "Remaining"), so
+        a translation can order/punctuate the two parts its own way (RTL)."""
+        if remaining is None:
+            #: Progress timer. {time} is the elapsed time, H:MM:SS or M:SS
+            #: (Latin digits).
+            return self.tr("Elapsed: {time}").format(time=self._fmt_time(elapsed))
+        #: Progress timer with an estimate. {elapsed} and {remaining} are
+        #: times, H:MM:SS or M:SS (Latin digits); the "|" only separates the
+        #: two parts.
+        return self.tr("Elapsed: {elapsed}   |   Remaining (approx.): {remaining}").format(
+            elapsed=self._fmt_time(elapsed), remaining=self._fmt_time(remaining))
 
     def _linear_fallback_remaining(self, overall, elapsed):
         """The old whole-job estimate: assume progress accrues at a constant
@@ -5103,11 +5185,11 @@ class TaskTab(QWidget):
         top-level page chrome, the
         Save-to/Speakers/profile rows, the action row and result-panel
         header buttons (and their state-dependent tooltips), DropZone/
-        SpeakersControl and the Live window, if already built
-        (LiveTranscriptionWindow/LivePanel -- each has its own
-        retranslate_ui(), called here). Deliberately does NOT cover
-        TranscriptWindow (borders on C1's confidence-highlighting code,
-        left untouched per this task's guardrails) or the diagnostic Log
+        SpeakersControl, the Live window and the transcript window, if
+        already built (LiveTranscriptionWindow/LivePanel/TranscriptWindow --
+        each has its own retranslate_ui(), called here; a window not built
+        yet is built in the new language anyway). Deliberately does NOT
+        cover the diagnostic Log
         panel's own line content (mixes real subprocess stdout with any
         GUI-authored lines -- translating only the GUI-authored ones would
         look more broken, not less, than leaving the whole panel as-is).
@@ -5171,4 +5253,10 @@ class TaskTab(QWidget):
         # language anyway.
         if self._live_window is not None:
             self._live_window.retranslate_ui()
+        # Same for the transcript window: one instance per TaskTab, owned by
+        # it (Qt parent) and only hidden on close, so this reference is never
+        # stale -- a hidden window is retranslated too and reopens in the
+        # new language.
+        if self._transcript_window is not None:
+            self._transcript_window.retranslate_ui()
         self._sync_accessibility()  # after every label above was re-set

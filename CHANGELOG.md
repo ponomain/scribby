@@ -92,7 +92,7 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   names for screen readers taken from the label next to them, and the speaker
   count buttons are announced as "Decrease" and "Increase" with the current
   value. Not covered yet: validation errors in dialogs are not announced
-  automatically, and the transcript window's own texts are still English only.
+  automatically.
   Screen-reader behaviour was checked through Qt's accessibility interfaces,
   not with Narrator.
 
@@ -160,6 +160,11 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   engine's last message. With Offline mode on and the live model (`small`)
   not downloaded, Live does not start recording at all and says how to get
   the model.
+- The transcript window (title, search field, speaker filter, line counter,
+  summary messages, screen-reader names) and the progress timer ("Elapsed",
+  "Remaining") now follow the interface language, also when it is switched
+  while the window is open. Before, they stayed in English. The line counter
+  uses the language's plural forms.
 
 ### Known issues
 
