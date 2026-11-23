@@ -106,3 +106,6 @@ design_handoff_*/
 
 # Internal legal brief for counsel (Live consent text); not published.
 /live-consent-legal-brief.md
+
+# Crash dumps from Windows-side Unix tools (e.g. grep.exe.stackdump)
+*.stackdump
