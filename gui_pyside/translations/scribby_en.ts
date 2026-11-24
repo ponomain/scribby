@@ -1543,9 +1543,9 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../summary_errors.py" line="60"/>
         <source>Summary template &apos;{template}&apos; is %n byte(s), over the {limit}-byte limit for a summary template.</source>
         <extracomment>A summary template in the templates folder is too large to use. %n is the file size in bytes; {template} is the template&apos;s name as shown in Settings; {limit} is the maximum size in bytes (a whole number).</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Summary template &apos;{template}&apos; is %n byte, over the {limit}-byte limit for a summary template.</numerusform>
+            <numerusform>Summary template &apos;{template}&apos; is %n bytes, over the {limit}-byte limit for a summary template.</numerusform>
         </translation>
     </message>
     <message>
@@ -1576,9 +1576,9 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../summary_errors.py" line="94"/>
         <source>&apos;{name}&apos; is %n byte(s) -- summary templates are short structural instructions (section headings + brief notes), not full documents. The limit is {limit} bytes.</source>
         <extracomment>Settings -&gt; Add template: the file the user picked is too large to be a summary template. %n is its size in bytes; {name} is the file name; {limit} is the maximum size in bytes (a whole number).</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>&apos;{name}&apos; is %n byte -- summary templates are short structural instructions (section headings + brief notes), not full documents. The limit is {limit} bytes.</numerusform>
+            <numerusform>&apos;{name}&apos; is %n bytes -- summary templates are short structural instructions (section headings + brief notes), not full documents. The limit is {limit} bytes.</numerusform>
         </translation>
     </message>
     <message>
@@ -1642,9 +1642,9 @@ This means a corrupted download or a modified file in the Hugging Face cache. De
         <location filename="../summary_errors.py" line="191"/>
         <source>The transcript can&apos;t be summarized within this model&apos;s %n-token context window: the summary instructions (template and terminology) leave too little room. Try a shorter summary template or terminology preset, or free GPU memory so the model can load with its full context.</source>
         <extracomment>The summary instructions do not leave room for the transcript in the model&apos;s context window. %n is the window size in tokens (for example 4096). &quot;template&quot; and &quot;terminology preset&quot; are the summary template and the terminology preset chosen in Settings.</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>The transcript can&apos;t be summarized within this model&apos;s %n-token context window: the summary instructions (template and terminology) leave too little room. Try a shorter summary template or terminology preset, or free GPU memory so the model can load with its full context.</numerusform>
+            <numerusform>The transcript can&apos;t be summarized within this model&apos;s %n-token context window: the summary instructions (template and terminology) leave too little room. Try a shorter summary template or terminology preset, or free GPU memory so the model can load with its full context.</numerusform>
         </translation>
     </message>
     <message>

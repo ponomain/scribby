@@ -938,8 +938,8 @@ The in-app security check was removed (it is planned as a separate program).
 `security_tab.py` left the lupdate file list, which was then
 `main.py settings_tab.py task_tab.py params.py` (since 2026-11-23 the list is
 `main.py settings_tab.py task_tab.py params.py workers.py glossaries.py
-pii_patterns.py speaker_profiles.py`, the same as `test_i18n.SOURCE_FILES`; see the
-last section). `lupdate -no-obsolete`
+pii_patterns.py speaker_profiles.py`, and since 2026-11-24 also `summary_errors.py`
+(9 files), the same as `test_i18n.SOURCE_FILES`; see the last section). `lupdate -no-obsolete`
 dropped 41 messages from every catalog (387 -> 348): the whole `SecurityTab`
 (31), `FindingCard` (2) and `SecurityDialog` (1) contexts,
 `[SettingsTab] Security & Updates…`, and five `TaskTab` messages
@@ -1197,9 +1197,11 @@ Twenty-four strings (commit 6a1e09f extracted them as `unfinished`; `en` keeps t
 subtitle pieces, `[Glossaries]` / `[PIIPatterns]` / `[SpeakerProfiles]` validation and
 "no longer exists" errors, `[SettingsTab]` the two scan-error pieces, and the
 `[SummarizeWorker]` / `[RedactionWorker]` error texts. The **lupdate file list** is now
-the 8 files of `test_i18n.SOURCE_FILES`: `main.py settings_tab.py task_tab.py
-params.py workers.py glossaries.py pii_patterns.py speaker_profiles.py` (the earlier
-4-file list does not cover the new `tr()` calls in the last four files).
+the 9 files of `test_i18n.SOURCE_FILES`: `main.py settings_tab.py task_tab.py
+params.py workers.py glossaries.py pii_patterns.py speaker_profiles.py
+summary_errors.py` (the earlier 4-file list does not cover the new `tr()` calls in the
+last four files; `summary_errors.py` joined on 2026-11-24, see the last section; this
+section was written when the list had 8 files).
 
 | Term | ru | de | es | fr | pt_BR | zh_CN | hi | ar |
 |---|---|---|---|---|---|---|---|---|
@@ -1302,3 +1304,131 @@ Decisions and reuse:
   `Перевод → EN` and `{count} кан.`; `de` `Beam {size}` and `Exitcode`; `zh_CN` `档案`
   reuse and `量词`; `fr`/`es`/`pt_BR` `faisceau`/`haz`/`feixe` as bare chip nouns;
   `pt_BR` `predefinição` vs `preset` for the new messages.
+
+### Summarization error messages (translated 2026-11-24)
+
+Twenty-one messages in the new `[SummarizeErrors]` context (`gui_pyside\summary_errors.py`,
+commit f936915 extracted them as `unfinished`; `summarize.py`'s `SummarizationError`/`TemplateError`
+carry a `code` plus `params`, and the GUI turns them into text at display time, so the reason
+follows a language switch). **The lupdate file list is now the 9 files of
+`test_i18n.SOURCE_FILES`** (`summary_errors.py` is the ninth); `en` finished only the three `%n`
+messages, the other 18 stay `unfinished` (source text). Three are numerus: the two byte-size
+messages and the context-window message. The count is the SIZE (`%n`), `{limit}` is a separate
+placeholder, so the plural agrees with the size only.
+
+| Term | ru | de | es | fr | pt_BR | zh_CN | hi | ar |
+|---|---|---|---|---|---|---|---|---|
+| byte | байт | Byte | byte | octet | byte | 字节 | बाइट | بايت |
+| (LLM) token | токен | Token | token | jeton | token | token (Latin) | टोकन | رمز |
+| context window | контекстное окно | Kontextfenster | ventana de contexto | fenêtre de contexte | janela de contexto | 上下文窗口 | संदर्भ विंडो | نافذة السياق |
+| Hugging Face cache | кэш Hugging Face | Hugging-Face-Cache | caché de Hugging Face | cache de Hugging Face | cache do Hugging Face | Hugging Face 缓存 | Hugging Face कैश | ذاكرة التخزين المؤقت لـ Hugging Face |
+| SHA256 checksum | контрольная сумма SHA256 | SHA256-Prüfsumme | suma de comprobación SHA256 | SHA256 | SHA256 | SHA256 | SHA256 | قيمة SHA256 |
+| expected / actual (hash lines) | ожидалось / получено | erwartet / tatsächlich | esperado / obtenido | attendu / obtenu | esperado / obtido | 预期 / 实际 | अपेक्षित / वास्तविक | المتوقع / الفعلي |
+| summary runtime (llama.cpp) | среда выполнения саммари | Laufzeitumgebung für Zusammenfassungen | entorno de ejecución de resúmenes | environnement d’exécution des résumés | runtime de resumo | 摘要运行时 | सारांश रनटाइम | بيئة تشغيل الملخص |
+| limit (size limit) | предел | Obergrenze | límite | limite | limite | 上限 | सीमा | الحد |
+
+Reuse and decisions:
+
+- **Existing terms reused, not re-decided:** summary template / summary model / terminology preset
+  / transcript / GPU memory / Offline mode / `Settings → General` come straight from the
+  catalog (see the sections above): `ru` шаблон саммари / модель для саммари / пресет терминологии
+  / транскрипт / память GPU / офлайн-режим; `de` Zusammenfassungsvorlage / Zusammenfassungsmodell
+  / Terminologie-Preset / Transkript / GPU-Speicher / Offline-Modus; `es` plantilla de resumen /
+  modelo de resumen / preset de terminología / transcripción / memoria de GPU / modo sin conexión;
+  `fr` gabarit de résumé / modèle de résumé / préréglage de terminologie / transcription / mémoire
+  GPU / mode hors ligne; `pt_BR` template de resumo / modelo de resumo / predefinição de terminologia
+  / transcrição / memória de GPU / modo off-line; `zh_CN` 摘要模板 / 摘要模型 / 术语预设 / 转录文本 /
+  GPU 显存 / 离线模式; `hi` सारांश टेम्पलेट / सारांश मॉडल / शब्दावली प्रीसेट / ट्रांसक्रिप्ट /
+  GPU मेमोरी / ऑफ़लाइन मोड; `ar` قالب الملخص / نموذج الملخص / قالب المصطلحات / التفريغ النصي /
+  ذاكرة وحدة معالجة الرسومات / وضع عدم الاتصال.
+- **`Settings -> General` in the source is `Settings → General` in the translations** (the arrow
+  `→`, `ar` `←`), built from each locale's on-screen words, exactly as in the other Offline-mode
+  banners. The Offline-mode sentence is the existing banner wording plus "so no summary was made"
+  and "you can turn Offline mode back on afterwards". `{gb}` goes through `i18n.format_decimal`
+  (`4,7` in `ru`/`es`/`fr`/`pt_BR`/`de`, `4.7` elsewhere); the unit follows the banners (`ГБ`, `Go`
+  with "environ", `约 … GB`, `غيغابايت`, `GB`).
+- **Plural forms.** Source `%n byte(s)` / `%n-token`:
+
+| Locale | Byte messages (Qt numerus order) | Token message |
+|---|---|---|
+| en | %n byte / %n bytes | %n-token in both forms ("1-token", "4096-token") |
+| ru | "занимает %n байт / %n байта / %n байт" (one 1, 21, ...; few 2-4, 22-24; many 0, 5-20) | "размером в %n токен / %n токена / %n токенов" |
+| ar | zero %n بايت / one بايتًا واحدًا / two بايتين / few (3-10) %n بايتات / many (11-99) %n بايتًا / other %n بايت, after "يبلغ حجم ... " | after "التي تبلغ": %n رمز / رمزًا واحدًا / رمزين / %n رموز / %n رمزًا / %n رمز |
+| hi | "%n बाइट" in both forms (the noun does not change) | "%n टोकन" in both forms |
+| zh_CN | one form: "%n 字节" | one form: "%n 个 token" |
+| de | "%n Byte" in both forms (Byte is invariable) | "%n Token" in both forms |
+| es, pt_BR | byte / bytes | token / tokens |
+| fr | octet / octets (Qt puts 0 in the singular, correct French) | jeton / jetons |
+
+- **`{limit}` is a plain whole number and never agrees with a noun.** To avoid a fixed noun form
+  that is wrong for other values, the limit is written either with an invariable noun (`de` "{limit}
+  Byte", `hi` "{limit} बाइट", `zh_CN` "{limit} 字节") or as a label (`ru` "в байтах: {limit}", `es`
+  "límite en bytes: {limit}", `fr` "limite en octets : {limit}", `pt_BR` "limite em bytes: {limit}",
+  `ar` "الحد بالبايت: {limit}").
+- **The four-line hash message** keeps its layout: sentence, `  expected: ...`, `  actual:   ...`,
+  explanation. The labels are translated and padded with spaces to the same number of characters so
+  the two values start in the same column (`ru` "ожидалось:" / "получено: ", `de` "erwartet:" padded to the width of "tatsächlich:",
+  `fr` "attendu :" / "obtenu : " with a no-break space, `zh_CN` "预期：" / "实际："). `ar` wraps each hash in
+  bidi isolates and the labels are Arabic; with a proportional font the alignment is only
+  approximate, as it already is in English. The command `hf cache delete` (in backticks) stays
+  verbatim in every locale (`ar` isolates it).
+- **`cuda_runtime_missing`:** `cublas64_13.dll`, `cublasLt64_13.dll`, `setup.ps1`, `CUDA 13`,
+  `NVIDIA CUDA Toolkit 13.x` and `{command}` are verbatim. `ar` puts each of these Latin tokens in
+  its own `U+2066 ... U+2069` pair, so the dots, digits and underscores keep their order.
+- **`model_load_failed`:** the source means "neither on the GPU nor on the CPU"; `ru`/`de`/`es`/`fr`/
+  `pt_BR`/`hi`/`ar` say so (`ни ... ни`, `weder ... noch`, `ni ... ni`, `nem ... nem`, `न तो ... और न ही`,
+  `لا ... ولا`); `zh_CN` "无法在 GPU 或 CPU 上加载" reads the same way in Chinese.
+- **`generation_failed`** is not rendered like `Summary failed:` (the window's own prefix, `Не удалось
+  сгенерировать саммари: ...`), so the two never echo each other: `ru` "Ошибка при генерации
+  саммари", `de` "Fehler beim Erstellen der Zusammenfassung", `es` "Error al generar el resumen", `fr`
+  "Erreur lors de la génération du résumé", `pt_BR` "Erro ao gerar o resumo", `zh_CN` 生成摘要时出错,
+  `hi` सारांश तैयार करने में त्रुटि, `ar` حدث خطأ أثناء توليد الملخص.
+- **Dashes:** the ASCII ` -- ` of the source is an em dash with spaces in `ru`/`de`/`es`/`fr`/`pt_BR`/
+  `hi`/`ar` (as the catalog already writes it) and `——` in `zh_CN`. "(section headings + brief
+  notes)" is "and": `ru` заголовки разделов и краткие пояснения, `de` Abschnittsüberschriften und
+  kurze Hinweise, `es` títulos de sección y notas cortas, `fr` titres de section et brèves notes,
+  `pt_BR` títulos de seção e breves anotações, `zh_CN` 章节标题和简要备注, `hi` अनुभागों के शीर्षक और
+  संक्षिप्त टिप्पणियां, `ar` عناوين الأقسام وملاحظات موجزة.
+- **Quotes** around `{template}`/`{name}`/`{path}`/`{model}`/`{key}`/`{filename}` follow the rule in
+  "Remaining hard-coded strings" (`ru`/`es` «…», `de` „…“, `fr` « … » with U+00A0, `zh_CN`/`hi` “…”,
+  `pt_BR`/`ar` "…"). `ru` `template_file_empty` ("Файл «x» пуст") and `ar` `template_file_empty` /
+  `template_file_too_large` ("الملف") name the noun, because a bare quoted name at the start of the
+  sentence reads oddly; the meaning is the same.
+- **`fr`** follows the whole-catalog typography rule (U+00A0, stored as `&#xa0;`, before `:` and
+  inside « »); the two-space gap after `obtenu :` is ordinary spaces for alignment.
+- **`ar` bidi policy for this context.** `{error}` (English OS/library text) is wrapped in
+  `U+2066 ... U+2069` (LRI/PDI), as in the newest `ar` strings (`Failed to run: {error}`,
+  `Unexpected error during summarization: {error}`), so trailing punctuation stays attached to it.
+  The same pair wraps the technical placeholders `{path}`, `{command}`, `{model}`, `{repo}`,
+  `{filename}`, `{expected}`, `{actual}`, `{gb}`, `llama.cpp` and `.md`. **New in this pass:**
+  the user-chosen names `{template}`, `{name}` and `{key}` use FSI `U+2068 ... U+2069` instead, since
+  a template or file name may be Arabic as well as Latin (LRI would force an Arabic name into
+  left-to-right order). Numbers (`{limit}`, `%n`) are not wrapped.
+- **How it was checked.** `summary_errors.summary_error_text()` falls back to the English text
+  silently when a translation's placeholders do not fit, so a typo would hide. Every one of the 21
+  codes was rendered with realistic params in each of the 8 locales and compared with the
+  English `str(exc)`: none fell back, none kept a `{...}` or `%n`, and the three plural messages
+  were probed for n = 0, 1, 2, 3, 5, 11, 21, 24, 100, 4096, 8192 in every locale.
+
+`[VERIFY]` native-speaker review, all 8 locales (written directly, same status as the earlier
+passes). Points to check:
+
+- **Byte-size plurals in `ru`/`ar`/`hi`:** `ru` "занимает 2 байта / 5 байт / 21 байт" after the verb
+  (nominative = accusative for this noun; read as correct, not native-reviewed); `ar` the whole
+  agreement chain "يبلغ حجم ... X" (accusative singular after 11-99, genitive plural بايتات for
+  3-10, dual بايتين, "بايتًا واحدًا"), and whether بايتات is preferred over an invariable بايت;
+  `hi` an invariable "बाइट" in both forms.
+- **Token plurals:** `ru` "размером в %n токен/токена/токенов"; `ar` "التي تبلغ ... رمزًا" and the
+  word رمز for "token" (the catalog also uses رمز for an access token and for a code, e.g.
+  "رمز Hugging Face", "الرمز {code}"); `fr` jeton vs. token; `zh_CN` keeping "token" Latin vs. 词元;
+  `hi` टोकन, "संदर्भ विंडो" for "context window".
+- **`ar` `cuda_runtime_missing`:** the whole sentence (word order around the isolates, "الملفان
+  ... و...", the em dash before "ثم أعد تشغيل Scribby") and how it renders in the real label; the
+  isolates may show as boxes with a font that lacks them; check in the running app.
+- **`ar` hash lines** (Arabic labels, LRI around each 64-character value) and FSI around names
+  (see the bidi policy above).
+- `ru` "саммари не из чего составлять" (`transcript_empty`), "среда выполнения саммари";
+  `de` "Obergrenze" (limit); `pt_BR` "runtime de resumo" and "template" (follows the catalog);
+  `hi` "अंतर्निहित" for built-in, "दूषित" for corrupted, "रनटाइम"; `es` «…» here but straight
+  "…" in the older `TranscriptWindow` message (both exist in the catalog; this context follows
+  the quote rule above); `fr` "gabarit de résumé" / "préréglage" reuse.

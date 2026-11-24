@@ -1537,67 +1537,67 @@ Isso pode acontecer se outra janela do Scribby salvou um perfil com o mesmo nome
         <location filename="../summary_errors.py" line="44"/>
         <source>The built-in default summary template is missing from the installation (expected at &apos;{path}&apos;).</source>
         <extracomment>The bundled summary template file is missing (a broken installation). {path} is the full path where it was expected; keep it as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>O template de resumo padrão integrado está ausente da instalação (esperado em &quot;{path}&quot;).</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="52"/>
         <source>Couldn&apos;t read summary template &apos;{template}&apos;: {error}</source>
         <extracomment>A summary template file could not be read while making a summary or exporting the template. {template} is the template&apos;s name as shown in Settings; {error} is the operating system&apos;s error text (usually English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Não foi possível ler o template de resumo &quot;{template}&quot;: {error}</translation>
     </message>
     <message numerus="yes">
         <location filename="../summary_errors.py" line="60"/>
         <source>Summary template &apos;{template}&apos; is %n byte(s), over the {limit}-byte limit for a summary template.</source>
         <extracomment>A summary template in the templates folder is too large to use. %n is the file size in bytes; {template} is the template&apos;s name as shown in Settings; {limit} is the maximum size in bytes (a whole number).</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>O template de resumo &quot;{template}&quot; tem %n byte, acima do limite para um template de resumo (limite em bytes: {limit}).</numerusform>
+            <numerusform>O template de resumo &quot;{template}&quot; tem %n bytes, acima do limite para um template de resumo (limite em bytes: {limit}).</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="68"/>
         <source>Summary template &apos;{template}&apos; is empty.</source>
         <extracomment>The chosen summary template file has no text. {template} is the template&apos;s name as shown in Settings.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>O template de resumo &quot;{template}&quot; está vazio.</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="74"/>
         <source>Unknown summary template &apos;{key}&apos;.</source>
         <extracomment>Settings -&gt; Export template: the selected template no longer exists. {key} is the template&apos;s file name without &quot;.md&quot;.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Template de resumo desconhecido &quot;{key}&quot;.</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="80"/>
         <source>&apos;{name}&apos; is not a .md (Markdown) file.</source>
         <extracomment>Settings -&gt; Add template: the file the user picked is not a Markdown file. {name} is the file name. Keep &quot;.md&quot; as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>&quot;{name}&quot; não é um arquivo Markdown (.md).</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="87"/>
         <source>Couldn&apos;t read &apos;{path}&apos;: {error}</source>
         <extracomment>Settings -&gt; Add template: the file the user picked could not be read. {path} is its full path; {error} is the operating system&apos;s error text (usually English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Não foi possível ler &quot;{path}&quot;: {error}</translation>
     </message>
     <message numerus="yes">
         <location filename="../summary_errors.py" line="94"/>
         <source>&apos;{name}&apos; is %n byte(s) -- summary templates are short structural instructions (section headings + brief notes), not full documents. The limit is {limit} bytes.</source>
         <extracomment>Settings -&gt; Add template: the file the user picked is too large to be a summary template. %n is its size in bytes; {name} is the file name; {limit} is the maximum size in bytes (a whole number).</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>&quot;{name}&quot; tem %n byte — os templates de resumo são instruções estruturais curtas (títulos de seção e breves anotações), não documentos completos. O limite, em bytes, é {limit}.</numerusform>
+            <numerusform>&quot;{name}&quot; tem %n bytes — os templates de resumo são instruções estruturais curtas (títulos de seção e breves anotações), não documentos completos. O limite, em bytes, é {limit}.</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="102"/>
         <source>&apos;{name}&apos; is empty.</source>
         <extracomment>Settings -&gt; Add template: the file the user picked has no text. {name} is the file name.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>&quot;{name}&quot; está vazio.</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="109"/>
         <source>Couldn&apos;t copy &apos;{name}&apos; into the templates folder: {error}</source>
         <extracomment>Settings -&gt; Add template: the picked file could not be copied into Scribby&apos;s own templates folder. {name} is the file name; {error} is the operating system&apos;s error text (usually English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Não foi possível copiar &quot;{name}&quot; para a pasta de templates: {error}</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="119"/>
@@ -1606,70 +1606,73 @@ Isso pode acontecer se outra janela do Scribby salvou um perfil com o mesmo nome
   actual:   {actual}
 This means a corrupted download or a modified file in the Hugging Face cache. Delete the cached copy (for example with `hf cache delete`) and let Scribby download it again.</source>
         <extracomment>A downloaded summary model file failed its integrity check. {filename} is the model file name; {model} is the model&apos;s name as shown in Settings; {expected} and {actual} are SHA256 checksums (keep the two aligned lines and the indentation). Keep `hf cache delete` as is: it is a command.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>O arquivo baixado do modelo de resumo &quot;{filename}&quot; ({model}) não corresponde ao SHA256 que o Hugging Face publica para ele.
+  esperado: {expected}
+  obtido:   {actual}
+Isso significa que o download está corrompido ou que um arquivo no cache do Hugging Face foi modificado. Exclua a cópia em cache (por exemplo, com `hf cache delete`) e deixe o Scribby baixá-la novamente.</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="136"/>
         <source>Offline mode is on, and the summary model &apos;{model}&apos; ({repo}) is not downloaded yet, so no summary was made. Turn off Offline mode in Settings -&gt; General to download it (~{gb} GB) with the next summary. You can turn Offline mode back on afterwards.</source>
         <extracomment>Offline mode is on and the summary model has never been downloaded. {model} is the model&apos;s name as shown in Settings; {repo} is its Hugging Face repository id (keep as is); {gb} is the download size in gigabytes, already formatted for your language. &quot;Offline mode&quot;, &quot;Settings&quot; and &quot;General&quot; are the names of the switch, the window and its section: use the same words as there.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>O modo off-line está ativado e o modelo de resumo &quot;{model}&quot; ({repo}) ainda não foi baixado, então nenhum resumo foi gerado. Desative o modo off-line em Configurações → Geral para baixá-lo (~{gb} GB) no próximo resumo. Depois, você pode reativar o modo off-line.</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="147"/>
         <source>Couldn&apos;t download the summary model &apos;{model}&apos; from Hugging Face ({repo}): {error}. Check your internet connection and try again.</source>
         <extracomment>Downloading the summary model failed. {model} is the model&apos;s name as shown in Settings; {repo} is its Hugging Face repository id (keep as is); {error} is the download library&apos;s error text (English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Não foi possível baixar o modelo de resumo &quot;{model}&quot; do Hugging Face ({repo}): {error}. Verifique sua conexão com a internet e tente novamente.</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="156"/>
         <source>Summaries need NVIDIA&apos;s CUDA 13 cuBLAS libraries (cublas64_13.dll and cublasLt64_13.dll), and they were not found. To fix it, run setup.ps1 again, or reinstall them from the Scribby folder with: {command} -- then restart Scribby. Alternatively, install the NVIDIA CUDA Toolkit 13.x and restart Scribby. Transcription doesn&apos;t need them and still works.</source>
         <extracomment>Summaries need NVIDIA libraries that are not installed. Keep the file names (cublas64_13.dll, cublasLt64_13.dll, setup.ps1) as is. {command} is a command line the user can copy and run: keep it as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Os resumos precisam das bibliotecas cuBLAS do CUDA 13 da NVIDIA (cublas64_13.dll e cublasLt64_13.dll), e elas não foram encontradas. Para corrigir, execute setup.ps1 novamente ou reinstale-as a partir da pasta do Scribby com: {command} — e reinicie o Scribby. Como alternativa, instale o NVIDIA CUDA Toolkit 13.x e reinicie o Scribby. A transcrição não precisa delas e continua funcionando.</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="167"/>
         <source>Couldn&apos;t start the summary runtime (llama.cpp): {error}</source>
         <extracomment>The local summary runtime (llama.cpp, keep the name) could not start. {error} is the library&apos;s error text (English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Não foi possível iniciar o runtime de resumo (llama.cpp): {error}</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="174"/>
         <source>Couldn&apos;t load the summary model on GPU or CPU: {error}. The GPU may be out of memory (close other GPU-heavy apps and try again), or the downloaded file may be corrupted (delete it from the Hugging Face cache and let it re-download).</source>
         <extracomment>The summary model could not be loaded, neither on the graphics card (GPU) nor on the processor (CPU). {error} is the library&apos;s error text (English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Não foi possível carregar o modelo de resumo nem na GPU nem na CPU: {error}. A GPU pode estar sem memória (feche outros aplicativos que usam muito a GPU e tente novamente) ou o arquivo baixado pode estar corrompido (exclua-o do cache do Hugging Face e deixe-o ser baixado de novo).</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="182"/>
         <source>Summary generation failed: {error}</source>
         <extracomment>The summary model failed while writing the summary. {error} is the library&apos;s error text (English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Erro ao gerar o resumo: {error}</translation>
     </message>
     <message numerus="yes">
         <location filename="../summary_errors.py" line="191"/>
         <source>The transcript can&apos;t be summarized within this model&apos;s %n-token context window: the summary instructions (template and terminology) leave too little room. Try a shorter summary template or terminology preset, or free GPU memory so the model can load with its full context.</source>
         <extracomment>The summary instructions do not leave room for the transcript in the model&apos;s context window. %n is the window size in tokens (for example 4096). &quot;template&quot; and &quot;terminology preset&quot; are the summary template and the terminology preset chosen in Settings.</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Não é possível resumir a transcrição dentro da janela de contexto deste modelo (%n token): as instruções do resumo (template e terminologia) deixam pouco espaço. Tente um template de resumo ou uma predefinição de terminologia mais curtos, ou libere memória de GPU para que o modelo possa ser carregado com todo o seu contexto.</numerusform>
+            <numerusform>Não é possível resumir a transcrição dentro da janela de contexto deste modelo (%n tokens): as instruções do resumo (template e terminologia) deixam pouco espaço. Tente um template de resumo ou uma predefinição de terminologia mais curtos, ou libere memória de GPU para que o modelo possa ser carregado com todo o seu contexto.</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="199"/>
         <source>Unknown summary model &apos;{model}&apos;.</source>
         <extracomment>The summary model saved in the settings is not one Scribby knows. {model} is the saved model id (keep as is).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Modelo de resumo desconhecido &quot;{model}&quot;.</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="204"/>
         <source>The transcript is empty -- nothing to summarize.</source>
         <extracomment>Summary requested for a transcript with no text in it.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>A transcrição está vazia — não há nada para resumir.</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="211"/>
         <source>Summary was generated but couldn&apos;t be saved to &apos;{path}&apos;: {error}</source>
         <extracomment>The summary was made but writing the summary file failed. {path} is the file&apos;s full path; {error} is the operating system&apos;s error text (usually English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>O resumo foi gerado, mas não foi possível salvá-lo em &quot;{path}&quot;: {error}</translation>
     </message>
 </context>
 <context>

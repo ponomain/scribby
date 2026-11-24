@@ -1537,67 +1537,67 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../summary_errors.py" line="44"/>
         <source>The built-in default summary template is missing from the installation (expected at &apos;{path}&apos;).</source>
         <extracomment>The bundled summary template file is missing (a broken installation). {path} is the full path where it was expected; keep it as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>इंस्टॉलेशन में अंतर्निहित डिफ़ॉल्ट सारांश टेम्पलेट मौजूद नहीं है (अपेक्षित स्थान: “{path}”)।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="52"/>
         <source>Couldn&apos;t read summary template &apos;{template}&apos;: {error}</source>
         <extracomment>A summary template file could not be read while making a summary or exporting the template. {template} is the template&apos;s name as shown in Settings; {error} is the operating system&apos;s error text (usually English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>सारांश टेम्पलेट “{template}” पढ़ा नहीं जा सका: {error}</translation>
     </message>
     <message numerus="yes">
         <location filename="../summary_errors.py" line="60"/>
         <source>Summary template &apos;{template}&apos; is %n byte(s), over the {limit}-byte limit for a summary template.</source>
         <extracomment>A summary template in the templates folder is too large to use. %n is the file size in bytes; {template} is the template&apos;s name as shown in Settings; {limit} is the maximum size in bytes (a whole number).</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>सारांश टेम्पलेट “{template}” का आकार %n बाइट है, जो सारांश टेम्पलेट की {limit} बाइट की सीमा से अधिक है।</numerusform>
+            <numerusform>सारांश टेम्पलेट “{template}” का आकार %n बाइट है, जो सारांश टेम्पलेट की {limit} बाइट की सीमा से अधिक है।</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="68"/>
         <source>Summary template &apos;{template}&apos; is empty.</source>
         <extracomment>The chosen summary template file has no text. {template} is the template&apos;s name as shown in Settings.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>सारांश टेम्पलेट “{template}” खाली है।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="74"/>
         <source>Unknown summary template &apos;{key}&apos;.</source>
         <extracomment>Settings -&gt; Export template: the selected template no longer exists. {key} is the template&apos;s file name without &quot;.md&quot;.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>अज्ञात सारांश टेम्पलेट “{key}”।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="80"/>
         <source>&apos;{name}&apos; is not a .md (Markdown) file.</source>
         <extracomment>Settings -&gt; Add template: the file the user picked is not a Markdown file. {name} is the file name. Keep &quot;.md&quot; as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>“{name}” .md (Markdown) फ़ाइल नहीं है।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="87"/>
         <source>Couldn&apos;t read &apos;{path}&apos;: {error}</source>
         <extracomment>Settings -&gt; Add template: the file the user picked could not be read. {path} is its full path; {error} is the operating system&apos;s error text (usually English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>“{path}” पढ़ा नहीं जा सका: {error}</translation>
     </message>
     <message numerus="yes">
         <location filename="../summary_errors.py" line="94"/>
         <source>&apos;{name}&apos; is %n byte(s) -- summary templates are short structural instructions (section headings + brief notes), not full documents. The limit is {limit} bytes.</source>
         <extracomment>Settings -&gt; Add template: the file the user picked is too large to be a summary template. %n is its size in bytes; {name} is the file name; {limit} is the maximum size in bytes (a whole number).</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>“{name}” का आकार %n बाइट है — सारांश टेम्पलेट छोटे संरचनात्मक निर्देश होते हैं (अनुभागों के शीर्षक और संक्षिप्त टिप्पणियां), पूरे दस्तावेज़ नहीं। सीमा {limit} बाइट है।</numerusform>
+            <numerusform>“{name}” का आकार %n बाइट है — सारांश टेम्पलेट छोटे संरचनात्मक निर्देश होते हैं (अनुभागों के शीर्षक और संक्षिप्त टिप्पणियां), पूरे दस्तावेज़ नहीं। सीमा {limit} बाइट है।</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="102"/>
         <source>&apos;{name}&apos; is empty.</source>
         <extracomment>Settings -&gt; Add template: the file the user picked has no text. {name} is the file name.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>“{name}” खाली है।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="109"/>
         <source>Couldn&apos;t copy &apos;{name}&apos; into the templates folder: {error}</source>
         <extracomment>Settings -&gt; Add template: the picked file could not be copied into Scribby&apos;s own templates folder. {name} is the file name; {error} is the operating system&apos;s error text (usually English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>“{name}” को टेम्पलेट फ़ोल्डर में कॉपी नहीं किया जा सका: {error}</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="119"/>
@@ -1606,70 +1606,73 @@ This can happen if another Scribby window saved a profile with the same name at 
   actual:   {actual}
 This means a corrupted download or a modified file in the Hugging Face cache. Delete the cached copy (for example with `hf cache delete`) and let Scribby download it again.</source>
         <extracomment>A downloaded summary model file failed its integrity check. {filename} is the model file name; {model} is the model&apos;s name as shown in Settings; {expected} and {actual} are SHA256 checksums (keep the two aligned lines and the indentation). Keep `hf cache delete` as is: it is a command.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>डाउनलोड की गई सारांश मॉडल फ़ाइल “{filename}” ({model}) Hugging Face द्वारा उसके लिए प्रकाशित SHA256 से मेल नहीं खाती।
+  अपेक्षित: {expected}
+  वास्तविक: {actual}
+इसका मतलब है कि डाउनलोड दूषित है या Hugging Face कैश में मौजूद फ़ाइल बदल दी गई है। कैश की गई प्रति को हटाएं (उदाहरण के लिए `hf cache delete` से) और Scribby को उसे दोबारा डाउनलोड करने दें।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="136"/>
         <source>Offline mode is on, and the summary model &apos;{model}&apos; ({repo}) is not downloaded yet, so no summary was made. Turn off Offline mode in Settings -&gt; General to download it (~{gb} GB) with the next summary. You can turn Offline mode back on afterwards.</source>
         <extracomment>Offline mode is on and the summary model has never been downloaded. {model} is the model&apos;s name as shown in Settings; {repo} is its Hugging Face repository id (keep as is); {gb} is the download size in gigabytes, already formatted for your language. &quot;Offline mode&quot;, &quot;Settings&quot; and &quot;General&quot; are the names of the switch, the window and its section: use the same words as there.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>ऑफ़लाइन मोड चालू है, और सारांश मॉडल “{model}” ({repo}) अभी डाउनलोड नहीं हुआ है, इसलिए कोई सारांश नहीं बना। अगला सारांश बनाते समय इसे डाउनलोड करने (~{gb} GB) के लिए सेटिंग्स → सामान्य में ऑफ़लाइन मोड बंद करें। बाद में आप ऑफ़लाइन मोड फिर से चालू कर सकते हैं।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="147"/>
         <source>Couldn&apos;t download the summary model &apos;{model}&apos; from Hugging Face ({repo}): {error}. Check your internet connection and try again.</source>
         <extracomment>Downloading the summary model failed. {model} is the model&apos;s name as shown in Settings; {repo} is its Hugging Face repository id (keep as is); {error} is the download library&apos;s error text (English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Hugging Face ({repo}) से सारांश मॉडल “{model}” डाउनलोड नहीं किया जा सका: {error}। अपना इंटरनेट कनेक्शन जांचें और फिर से कोशिश करें।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="156"/>
         <source>Summaries need NVIDIA&apos;s CUDA 13 cuBLAS libraries (cublas64_13.dll and cublasLt64_13.dll), and they were not found. To fix it, run setup.ps1 again, or reinstall them from the Scribby folder with: {command} -- then restart Scribby. Alternatively, install the NVIDIA CUDA Toolkit 13.x and restart Scribby. Transcription doesn&apos;t need them and still works.</source>
         <extracomment>Summaries need NVIDIA libraries that are not installed. Keep the file names (cublas64_13.dll, cublasLt64_13.dll, setup.ps1) as is. {command} is a command line the user can copy and run: keep it as is.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>सारांश के लिए NVIDIA की CUDA 13 cuBLAS लाइब्रेरी (cublas64_13.dll और cublasLt64_13.dll) चाहिए, और वे नहीं मिलीं। इसे ठीक करने के लिए setup.ps1 दोबारा चलाएं, या Scribby फ़ोल्डर से इन्हें इस कमांड से दोबारा इंस्टॉल करें: {command} — फिर Scribby को फिर से शुरू करें। वैकल्पिक रूप से NVIDIA CUDA Toolkit 13.x इंस्टॉल करें और Scribby को फिर से शुरू करें। ट्रांसक्रिप्शन को इनकी ज़रूरत नहीं है और वह पहले की तरह काम करता है।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="167"/>
         <source>Couldn&apos;t start the summary runtime (llama.cpp): {error}</source>
         <extracomment>The local summary runtime (llama.cpp, keep the name) could not start. {error} is the library&apos;s error text (English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>सारांश रनटाइम (llama.cpp) शुरू नहीं हो सका: {error}</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="174"/>
         <source>Couldn&apos;t load the summary model on GPU or CPU: {error}. The GPU may be out of memory (close other GPU-heavy apps and try again), or the downloaded file may be corrupted (delete it from the Hugging Face cache and let it re-download).</source>
         <extracomment>The summary model could not be loaded, neither on the graphics card (GPU) nor on the processor (CPU). {error} is the library&apos;s error text (English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>सारांश मॉडल न तो GPU पर और न ही CPU पर लोड किया जा सका: {error}। हो सकता है GPU की मेमोरी कम पड़ गई हो (GPU का भारी उपयोग करने वाले अन्य ऐप बंद करें और फिर से कोशिश करें), या डाउनलोड की गई फ़ाइल दूषित हो (उसे Hugging Face कैश से हटाएं और दोबारा डाउनलोड होने दें)।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="182"/>
         <source>Summary generation failed: {error}</source>
         <extracomment>The summary model failed while writing the summary. {error} is the library&apos;s error text (English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>सारांश तैयार करने में त्रुटि: {error}</translation>
     </message>
     <message numerus="yes">
         <location filename="../summary_errors.py" line="191"/>
         <source>The transcript can&apos;t be summarized within this model&apos;s %n-token context window: the summary instructions (template and terminology) leave too little room. Try a shorter summary template or terminology preset, or free GPU memory so the model can load with its full context.</source>
         <extracomment>The summary instructions do not leave room for the transcript in the model&apos;s context window. %n is the window size in tokens (for example 4096). &quot;template&quot; and &quot;terminology preset&quot; are the summary template and the terminology preset chosen in Settings.</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>इस मॉडल की %n टोकन की संदर्भ विंडो में ट्रांसक्रिप्ट का सारांश नहीं बनाया जा सकता: सारांश के निर्देश (टेम्पलेट और शब्दावली) बहुत कम जगह छोड़ते हैं। छोटा सारांश टेम्पलेट या शब्दावली प्रीसेट आज़माएं, या GPU मेमोरी खाली करें ताकि मॉडल अपने पूरे संदर्भ के साथ लोड हो सके।</numerusform>
+            <numerusform>इस मॉडल की %n टोकन की संदर्भ विंडो में ट्रांसक्रिप्ट का सारांश नहीं बनाया जा सकता: सारांश के निर्देश (टेम्पलेट और शब्दावली) बहुत कम जगह छोड़ते हैं। छोटा सारांश टेम्पलेट या शब्दावली प्रीसेट आज़माएं, या GPU मेमोरी खाली करें ताकि मॉडल अपने पूरे संदर्भ के साथ लोड हो सके।</numerusform>
         </translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="199"/>
         <source>Unknown summary model &apos;{model}&apos;.</source>
         <extracomment>The summary model saved in the settings is not one Scribby knows. {model} is the saved model id (keep as is).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>अज्ञात सारांश मॉडल “{model}”।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="204"/>
         <source>The transcript is empty -- nothing to summarize.</source>
         <extracomment>Summary requested for a transcript with no text in it.</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>ट्रांसक्रिप्ट खाली है — सारांश बनाने के लिए कुछ नहीं है।</translation>
     </message>
     <message>
         <location filename="../summary_errors.py" line="211"/>
         <source>Summary was generated but couldn&apos;t be saved to &apos;{path}&apos;: {error}</source>
         <extracomment>The summary was made but writing the summary file failed. {path} is the file&apos;s full path; {error} is the operating system&apos;s error text (usually English).</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>सारांश तैयार हो गया था, लेकिन उसे “{path}” में सहेजा नहीं जा सका: {error}</translation>
     </message>
 </context>
 <context>
