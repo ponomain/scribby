@@ -48,6 +48,8 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   `.redacted.txt` file. Off by default. Not a guarantee that all personal data
   is found.
 - Translate-to-English task (`--task translate`).
+- Version number: `transcribe_with_speakers.py --version` prints
+  `Scribby 0.1.0`, and the main window title shows the same version.
 - Offline mode (Settings, General; off by default): no network use at all
   while Scribby runs, for transcription, Live mode and summaries. Only models
   that are already downloaded can be used; a missing one stops the run or the

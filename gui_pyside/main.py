@@ -65,6 +65,13 @@ from task_tab import LIVE_RECORDINGS_TEMP_DIR, TaskTab
 from widgets import FocusRingButton
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# scribby_version.py lives in the project root. workers.py (imported through
+# task_tab above) already puts BASE_DIR on sys.path; repeated here so this
+# import does not depend on that side effect.
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from scribby_version import version_text  # noqa: E402
+
 ICON_ICO_PATH = os.path.join(BASE_DIR, "assets", "icon", "scribby.ico")
 
 # 560 was the mockup's originally-documented width
@@ -267,7 +274,9 @@ class MainWindow(QMainWindow):
         self._installed_translators = i18n.install_locale(
             QApplication.instance(), settings.get("ui_language", i18n.DEFAULT_UI_LOCALE))
 
-        self.setWindowTitle("Scribby")
+        # "Scribby 0.1.0": the product name and the version from the single
+        # source (scribby_version.py); not translatable, so no tr().
+        self.setWindowTitle(version_text())
         # Height only: the minimum *width* is left to Qt's layout system,
         # which takes it from TaskTab.minimumSizeHint() (the content's real
         # minimum, 700 px floor; passed through _PageScrollArea) and keeps it

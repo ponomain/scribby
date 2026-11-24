@@ -1,10 +1,14 @@
 """Single source of truth for Scribby's version number.
 
-Nothing imports this module yet. The GUI title/About text, a `--version` flag
-for the engine CLI and the release tooling are meant to read `__version__` from
-here instead of keeping their own copy; until that is wired in, this constant
-and the git tag (`v<__version__>`) are changed together, by hand, in the same
-commit as the CHANGELOG.md entry.
+Read by the engine CLI (`transcribe_with_speakers.py --version`) and the GUI's
+main window title, both through `version_text()`; nobody keeps their own copy.
+A version bump changes this constant, the newest `## [x.y.z]` heading in
+CHANGELOG.md (tests/test_version.py checks the two agree) and the git tag
+(`v<__version__>`), by hand, in the same commit.
+
+Import-free on purpose: the engine imports it BEFORE torch/faster-whisper/
+pyannote so that `--version` answers without loading them, and the GUI imports
+it from its own venv (`venv_gui`), so keep any import out of this file.
 
 Versioning policy: Semantic Versioning, MAJOR.MINOR.PATCH.
 
@@ -24,3 +28,11 @@ This is the application's version only. A future machine-readable output
 """
 
 __version__ = "0.1.0"
+
+
+def version_text() -> str:
+    """The one display form, "Scribby <version>" (CLI `--version`, GUI title).
+
+    A product name and a number, not a translatable phrase: keep it out of
+    tr()."""
+    return f"Scribby {__version__}"

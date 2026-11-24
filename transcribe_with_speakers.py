@@ -40,6 +40,19 @@ import wave
 import contextlib
 import dataclasses
 
+# The single version source (project root, no imports of its own).
+from scribby_version import version_text
+
+# `transcribe_with_speakers.py --version` on its own answers here, before the
+# torch/faster-whisper/pyannote imports below (several seconds, and a CUDA
+# initialisation, just to print a number). Only the exact one-argument form
+# takes this path; `--version` mixed with other arguments still works, through
+# argparse's action="version" in parse_args(), after the full import. Both
+# print the same version_text() (pinned by tests/test_version.py).
+if __name__ == "__main__" and sys.argv[1:] == ["--version"]:
+    print(version_text())
+    sys.exit(0)
+
 # pyannote.audio's OpenTelemetry usage metrics are ON by default:
 # pyannote/audio/telemetry/metrics.py fills PYANNOTE_METRICS_ENABLED in from
 # its own config.yaml (`metrics_enabled: true`) when the variable is unset,
@@ -1600,6 +1613,10 @@ def parse_args():
         description="Audio transcription with speaker identification (locally, on GPU)."
     )
     parser.add_argument("audio", nargs="?", default=None, help="Path to the audio file")
+    parser.add_argument(
+        "--version", action="version", version=version_text(),
+        help="Print the Scribby version and exit"
+    )
     parser.add_argument(
         "--detect-hardware", action="store_true",
         help="Print JSON with hardware info (GPU/VRAM/CPU/RAM) and exit without transcribing anything"
