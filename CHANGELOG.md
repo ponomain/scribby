@@ -175,6 +175,13 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   redacted export). Log lines, the
   engine's own messages, and model, precision and device names stay in
   English.
+- Summary error messages can now be translated too: a summary template that
+  can't be added, read or exported, a summary model that can't be downloaded,
+  verified or loaded, Offline mode without the model, missing CUDA libraries,
+  and a transcript that doesn't fit the model's context. In the transcript and
+  Live windows they follow a language switch. Error text from Windows or a
+  library quoted inside them (for example "Permission denied") stays in
+  English, and so do the Log lines.
 
 ### Known issues
 

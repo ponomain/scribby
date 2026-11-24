@@ -79,7 +79,20 @@ class SummarizationError(RuntimeError):
     """Raised for any expected/explainable failure in this module (download,
     load, or generation) -- callers (gui_pyside/workers.py) can show
     str(exc) directly to the user instead of a raw traceback, the same
-    pattern transcribe_with_speakers.py uses for its own ERROR: messages."""
+    pattern transcribe_with_speakers.py uses for its own ERROR: messages.
+
+    str(exc) is always the English message (logs, tests, a plain script).
+    Every error this module raises also carries `code` (a stable key of
+    ERROR_MESSAGES) and `params` (the values filled into that message), so
+    the GUI can show the same message in the UI language at display time
+    (gui_pyside/summary_errors.py) -- this module itself stays Qt-free.
+    `code` is None (and `params` empty) for an error raised without one,
+    e.g. by a caller or a test; a display layer then shows str(exc)."""
+
+    def __init__(self, *args, code: Optional[str] = None, params: Optional[dict] = None):
+        super().__init__(*args)
+        self.code = code
+        self.params = dict(params or {})
 
 
 class SummarizationCancelled(SummarizationError):
@@ -101,6 +114,90 @@ class TemplateError(SummarizationError):
     Settings UI's own template-management calls (add/export) catch this
     specifically to show a message right next to the button that triggered
     it instead of a generic summarization-failure dialog."""
+
+
+# The English text of every error this module raises, by `code`
+# (SummarizationError.code). gui_pyside/summary_errors.py holds the same
+# English text as literal QCoreApplication.translate() sources (lupdate can
+# only extract literals there, and this module must not import Qt); its
+# tests check that the two stay identical. Placeholders hold plain values:
+# exception texts are passed as str (so an exception never keeps a
+# traceback alive through `params`), numbers as int/float so the GUI can
+# format them per locale.
+ERROR_MESSAGES = {
+    "template_default_missing": (
+        "The built-in default summary template is missing from the installation "
+        "(expected at '{path}')."
+    ),
+    "template_unreadable": "Couldn't read summary template '{template}': {error}",
+    "template_too_large": (
+        "Summary template '{template}' is {size} bytes, over the "
+        "{limit}-byte limit for a summary template."
+    ),
+    "template_empty": "Summary template '{template}' is empty.",
+    "template_unknown": "Unknown summary template '{key}'.",
+    "template_file_not_markdown": "'{name}' is not a .md (Markdown) file.",
+    "template_file_unreadable": "Couldn't read '{path}': {error}",
+    "template_file_too_large": (
+        "'{name}' is {size} bytes -- summary templates are short "
+        "structural instructions (section headings + brief notes), not full "
+        "documents. The limit is {limit} bytes."
+    ),
+    "template_file_empty": "'{name}' is empty.",
+    "template_copy_failed": "Couldn't copy '{name}' into the templates folder: {error}",
+    "model_hash_mismatch": (
+        "The downloaded summary model file '{filename}' ({model}) does not match "
+        "the SHA256 Hugging Face publishes for it.\n"
+        "  expected: {expected}\n"
+        "  actual:   {actual}\n"
+        "This means a corrupted download or a modified file in the Hugging Face cache. "
+        "Delete the cached copy (for example with `hf cache delete`) and let Scribby "
+        "download it again."
+    ),
+    "model_missing_offline": (
+        "Offline mode is on, and the summary model '{model}' ({repo}) is not "
+        "downloaded yet, so no summary was made. Turn off Offline mode in Settings -> General "
+        "to download it (~{gb:.1f} GB) with the next summary. You can "
+        "turn Offline mode back on afterwards."
+    ),
+    "model_download_failed": (
+        "Couldn't download the summary model '{model}' from Hugging Face "
+        "({repo}): {error}. Check your internet connection and try again."
+    ),
+    "cuda_runtime_missing": (
+        "Summaries need NVIDIA's CUDA 13 cuBLAS libraries (cublas64_13.dll and "
+        "cublasLt64_13.dll), and they were not found. To fix it, run setup.ps1 "
+        "again, or reinstall them from the Scribby folder with: "
+        "{command} -- then restart Scribby. Alternatively, install the NVIDIA CUDA "
+        "Toolkit 13.x and restart Scribby. Transcription doesn't need them and "
+        "still works."
+    ),
+    "runtime_start_failed": "Couldn't start the summary runtime (llama.cpp): {error}",
+    "model_load_failed": (
+        "Couldn't load the summary model on GPU or CPU: {error}. "
+        "The GPU may be out of memory (close other GPU-heavy apps and try again), "
+        "or the downloaded file may be corrupted (delete it from the Hugging Face "
+        "cache and let it re-download)."
+    ),
+    "generation_failed": "Summary generation failed: {error}",
+    "context_too_small": (
+        "The transcript can't be summarized within this model's {tokens}-token context window: "
+        "the summary instructions (template and terminology) leave too little room. "
+        "Try a shorter summary template or terminology preset, or free GPU memory "
+        "so the model can load with its full context."
+    ),
+    "model_unknown": "Unknown summary model '{model}'.",
+    "transcript_empty": "The transcript is empty -- nothing to summarize.",
+    "save_failed": "Summary was generated but couldn't be saved to '{path}': {error}",
+}
+
+
+def _error(cls, code: str, **params):
+    """`cls` (SummarizationError or a subclass) with the English
+    ERROR_MESSAGES[code] text plus `code`/`params` for a translated display.
+    An exception passed as a param is stored as its str()."""
+    params = {k: str(v) if isinstance(v, BaseException) else v for k, v in params.items()}
+    return cls(ERROR_MESSAGES[code].format(**params), code=code, params=params)
 
 
 @dataclass(frozen=True)
@@ -324,30 +421,26 @@ def load_template_body(key: str) -> str:
         logger.warning("Summary template '%s' not found -- falling back to the built-in default.", key)
         info = get_template(DEFAULT_TEMPLATE_KEY)
         if info is None:
-            raise TemplateError(
-                f"The built-in default summary template is missing from the installation "
-                f"(expected at '{BUILTIN_TEMPLATES_DIR / (DEFAULT_TEMPLATE_KEY + '.md')}')."
-            )
+            raise _error(TemplateError, "template_default_missing",
+                         path=str(BUILTIN_TEMPLATES_DIR / (DEFAULT_TEMPLATE_KEY + ".md")))
     try:
         size = info.path.stat().st_size
     except OSError as e:
-        raise TemplateError(f"Couldn't read summary template '{info.label}': {e}") from e
+        raise _error(TemplateError, "template_unreadable", template=info.label, error=e) from e
     if size > MAX_TEMPLATE_FILE_BYTES:
         # Defense in depth for a file that reached this directory some way
         # other than add_user_template()'s own gate (hand-edited/hand-copied
         # into %APPDATA%\Scribby\summary_templates\ directly) -- see
         # MAX_TEMPLATE_FILE_BYTES' docstring for why an oversized template
         # is a real, not just theoretical, resource-exhaustion concern here.
-        raise TemplateError(
-            f"Summary template '{info.label}' is {size} bytes, over the "
-            f"{MAX_TEMPLATE_FILE_BYTES}-byte limit for a summary template."
-        )
+        raise _error(TemplateError, "template_too_large",
+                     template=info.label, size=size, limit=MAX_TEMPLATE_FILE_BYTES)
     try:
         content = info.path.read_text(encoding="utf-8").strip()
     except OSError as e:
-        raise TemplateError(f"Couldn't read summary template '{info.label}': {e}") from e
+        raise _error(TemplateError, "template_unreadable", template=info.label, error=e) from e
     if not content:
-        raise TemplateError(f"Summary template '{info.label}' is empty.")
+        raise _error(TemplateError, "template_empty", template=info.label)
     return content
 
 
@@ -358,11 +451,11 @@ def read_template_file(key: str) -> str:
     only meant for prompt-building."""
     info = get_template(key)
     if info is None:
-        raise TemplateError(f"Unknown summary template '{key}'.")
+        raise _error(TemplateError, "template_unknown", key=key)
     try:
         return info.path.read_text(encoding="utf-8")
     except OSError as e:
-        raise TemplateError(f"Couldn't read summary template '{info.label}': {e}") from e
+        raise _error(TemplateError, "template_unreadable", template=info.label, error=e) from e
 
 
 def validate_template_file(path) -> None:
@@ -372,27 +465,24 @@ def validate_template_file(path) -> None:
     reason instead of silently added and only failing later, mid-run."""
     path = Path(path)
     if path.suffix.lower() != ".md":
-        raise TemplateError(f"'{path.name}' is not a .md (Markdown) file.")
+        raise _error(TemplateError, "template_file_not_markdown", name=path.name)
     try:
         size = path.stat().st_size
     except OSError as e:
-        raise TemplateError(f"Couldn't read '{path}': {e}") from e
+        raise _error(TemplateError, "template_file_unreadable", path=str(path), error=e) from e
     # Checked via stat() before reading any content -- rejecting an
     # oversized file shouldn't itself require loading all of it into memory
     # first (a user could point "Add template..." at an arbitrarily large
     # file by mistake, or a crafted one). See MAX_TEMPLATE_FILE_BYTES.
     if size > MAX_TEMPLATE_FILE_BYTES:
-        raise TemplateError(
-            f"'{path.name}' is {size} bytes -- summary templates are short "
-            f"structural instructions (section headings + brief notes), not full "
-            f"documents. The limit is {MAX_TEMPLATE_FILE_BYTES} bytes."
-        )
+        raise _error(TemplateError, "template_file_too_large",
+                     name=path.name, size=size, limit=MAX_TEMPLATE_FILE_BYTES)
     try:
         content = path.read_text(encoding="utf-8", errors="replace").strip()
     except OSError as e:
-        raise TemplateError(f"Couldn't read '{path}': {e}") from e
+        raise _error(TemplateError, "template_file_unreadable", path=str(path), error=e) from e
     if not content:
-        raise TemplateError(f"'{path.name}' is empty.")
+        raise _error(TemplateError, "template_file_empty", name=path.name)
 
 
 def add_user_template(source_path) -> SummaryTemplateInfo:
@@ -414,7 +504,7 @@ def add_user_template(source_path) -> SummaryTemplateInfo:
     try:
         shutil.copyfile(source_path, dest)
     except OSError as e:
-        raise TemplateError(f"Couldn't copy '{source_path.name}' into the templates folder: {e}") from e
+        raise _error(TemplateError, "template_copy_failed", name=source_path.name, error=e) from e
     return SummaryTemplateInfo(key=candidate, label=_prettify_template_name(candidate), path=dest, is_builtin=False)
 
 
@@ -1010,28 +1100,20 @@ def _verify_parts(spec: SummaryModelSpec, paths) -> None:
             logger.warning("Could not verify summary model file %s: %s", filename, e.__class__.__name__)
             continue
         if actual != expected:
-            raise SummarizationError(
-                f"The downloaded summary model file '{filename}' ({spec.label}) does not match "
-                f"the SHA256 Hugging Face publishes for it.\n"
-                f"  expected: {expected}\n"
-                f"  actual:   {actual}\n"
-                "This means a corrupted download or a modified file in the Hugging Face cache. "
-                "Delete the cached copy (for example with `hf cache delete`) and let Scribby "
-                "download it again."
-            )
+            raise _error(SummarizationError, "model_hash_mismatch",
+                         filename=filename, model=spec.label, expected=expected, actual=actual)
         new_record[filename] = {"sha256": expected, **fingerprint}
     if new_record and new_record != recorded:
         stamps[stamp_key] = new_record
         _save_hash_stamps(stamps)
 
 
+def _offline_missing_model_params(spec: SummaryModelSpec) -> dict:
+    return {"model": spec.label, "repo": spec.repo_id, "gb": spec.approx_download_gb}
+
+
 def offline_missing_model_message(spec: SummaryModelSpec) -> str:
-    return (
-        f"Offline mode is on, and the summary model '{spec.label}' ({spec.repo_id}) is not "
-        f"downloaded yet, so no summary was made. Turn off Offline mode in Settings -> General "
-        f"to download it (~{spec.approx_download_gb:.1f} GB) with the next summary. You can "
-        "turn Offline mode back on afterwards."
-    )
+    return ERROR_MESSAGES["model_missing_offline"].format(**_offline_missing_model_params(spec))
 
 
 def download_model(spec: SummaryModelSpec, progress_callback: ProgressCallback = None,
@@ -1073,7 +1155,7 @@ def download_model(spec: SummaryModelSpec, progress_callback: ProgressCallback =
             except Exception:  # noqa: BLE001 -- an unreadable cache counts as "not cached"
                 path = None
             if not isinstance(path, str) or not os.path.isfile(path):
-                raise SummarizationError(offline_missing_model_message(spec))
+                raise _error(SummarizationError, "model_missing_offline", **_offline_missing_model_params(spec))
             paths.append(path)
         _verify_parts(spec, paths)
         return Path(paths[0])
@@ -1091,10 +1173,8 @@ def download_model(spec: SummaryModelSpec, progress_callback: ProgressCallback =
                 repo_id=spec.repo_id, filename=filename, revision=spec.revision, token=False,
             ))
     except Exception as e:
-        raise SummarizationError(
-            f"Couldn't download the summary model '{spec.label}' from Hugging Face "
-            f"({spec.repo_id}): {e}. Check your internet connection and try again."
-        ) from e
+        raise _error(SummarizationError, "model_download_failed",
+                     model=spec.label, repo=spec.repo_id, error=e) from e
     _verify_parts(spec, paths)
     if not already_cached:
         _emit(progress_callback, "download", 100.0)
@@ -1194,16 +1274,8 @@ def ensure_llama_runtime() -> None:
     if all(_can_load_dll(name) for name in LLAMA_CUDA_DLLS):
         _llama_runtime_ready = True
         return
-    raise SummarizationError(
-        "Summaries need NVIDIA's CUDA 13 cuBLAS libraries (cublas64_13.dll and "
-        "cublasLt64_13.dll), and they were not found. To fix it, run setup.ps1 "
-        "again, or reinstall them from the Scribby folder with: "
-        "venv_gui\\Scripts\\python.exe -m pip install "
-        + " ".join(LLAMA_CUDA_WHEEL_PINS)
-        + " -- then restart Scribby. Alternatively, install the NVIDIA CUDA "
-        "Toolkit 13.x and restart Scribby. Transcription doesn't need them and "
-        "still works."
-    )
+    raise _error(SummarizationError, "cuda_runtime_missing",
+                 command="venv_gui\\Scripts\\python.exe -m pip install " + " ".join(LLAMA_CUDA_WHEEL_PINS))
 
 
 def load_model(model_path: Path, n_gpu_layers: int = -1, n_ctx: int = N_CTX):
@@ -1216,7 +1288,7 @@ def load_model(model_path: Path, n_gpu_layers: int = -1, n_ctx: int = N_CTX):
     try:
         from llama_cpp import Llama
     except Exception as e:  # noqa: BLE001 -- llama_cpp raises RuntimeError/OSError for a DLL it can't load
-        raise SummarizationError(f"Couldn't start the summary runtime (llama.cpp): {e}") from e
+        raise _error(SummarizationError, "runtime_start_failed", error=e) from e
 
     attempts = [
         (n_gpu_layers, n_ctx),
@@ -1235,12 +1307,7 @@ def load_model(model_path: Path, n_gpu_layers: int = -1, n_ctx: int = N_CTX):
                 "Failed to load summary model with n_gpu_layers=%s n_ctx=%s: %s",
                 gpu_layers, ctx, e,
             )
-    raise SummarizationError(
-        f"Couldn't load the summary model on GPU or CPU: {last_error}. "
-        "The GPU may be out of memory (close other GPU-heavy apps and try again), "
-        "or the downloaded file may be corrupted (delete it from the Hugging Face "
-        "cache and let it re-download)."
-    )
+    raise _error(SummarizationError, "model_load_failed", error=str(last_error))
 
 
 def _prompt_overhead_tokens(llm, system_prompt_template: str) -> int:
@@ -1275,8 +1342,8 @@ def _prompt_overhead_tokens(llm, system_prompt_template: str) -> int:
         # the same situation _no_room_message() describes; anything else is
         # a generation failure, worded like _complete()'s.
         if isinstance(e, ValueError) and "context window" in str(e):
-            raise SummarizationError(_no_room_message(_context_size(llm))) from e
-        raise SummarizationError(f"Summary generation failed: {e}") from e
+            raise _no_room_error(_context_size(llm)) from e
+        raise _error(SummarizationError, "generation_failed", error=e) from e
     return rendered["usage"]["prompt_tokens"]
 
 
@@ -1408,7 +1475,7 @@ def _complete(llm, system_prompt_template: str, user_content: str, max_tokens: i
             temperature=temperature,
         )
     except Exception as e:  # noqa: BLE001 -- see module docstring
-        raise SummarizationError(f"Summary generation failed: {e}") from e
+        raise _error(SummarizationError, "generation_failed", error=e) from e
     return out["choices"][0]["message"]["content"].strip()
 
 
@@ -1501,12 +1568,11 @@ def _restore_template_headings(summary: str, template_body: str) -> str:
 
 
 def _no_room_message(n_ctx: int) -> str:
-    return (
-        f"The transcript can't be summarized within this model's {n_ctx}-token context window: "
-        "the summary instructions (template and terminology) leave too little room. "
-        "Try a shorter summary template or terminology preset, or free GPU memory "
-        "so the model can load with its full context."
-    )
+    return ERROR_MESSAGES["context_too_small"].format(tokens=n_ctx)
+
+
+def _no_room_error(n_ctx: int) -> SummarizationError:
+    return _error(SummarizationError, "context_too_small", tokens=n_ctx)
 
 
 def _map_reduce_summarize(
@@ -1553,7 +1619,7 @@ def _map_reduce_summarize(
     chunk_overhead = _prompt_overhead_tokens(llm, chunk_prompt)
     chunk_budget = n_ctx - chunk_overhead - chunk_notes_tokens - MAX_TOKENS_CHUNK - SAFETY_MARGIN_TOKENS
     if chunk_budget <= 0:
-        raise SummarizationError(_no_room_message(n_ctx))
+        raise _no_room_error(n_ctx)
     chunks = _chunk_lines(transcript_text.split("\n"), llm, chunk_budget)
 
     summaries = []
@@ -1581,7 +1647,7 @@ def _map_reduce_summarize(
         # smaller than what one reduce call itself returns (a small context,
         # a large template) -- another level would loop forever.
         if reduce_budget <= 0 or (previous_joined_tokens is not None and joined_tokens >= previous_joined_tokens):
-            raise SummarizationError(_no_room_message(n_ctx))
+            raise _no_room_error(n_ctx)
         previous_joined_tokens = joined_tokens
         # Still too big -- reduce one level: group summaries into batches
         # that fit reduce_budget and summarize each batch down, then loop.
@@ -1635,7 +1701,7 @@ def summarize_transcript(
     failure (download, load, generation, or write)."""
     spec = MODEL_CATALOG.get(model_key)
     if spec is None:
-        raise SummarizationError(f"Unknown summary model '{model_key}'.")
+        raise _error(SummarizationError, "model_unknown", model=model_key)
 
     vram_gb = (system or {}).get("vram_gb")
     if not fits_in_vram_gb(spec, vram_gb):
@@ -1647,7 +1713,7 @@ def summarize_transcript(
 
     transcript_text = _format_rows(rows)
     if not transcript_text.strip():
-        raise SummarizationError("The transcript is empty -- nothing to summarize.")
+        raise _error(SummarizationError, "transcript_empty")
 
     template_key = template_key or DEFAULT_TEMPLATE_KEY
     summary_prompt, chunk_prompt, reduce_prompt = _render_system_prompts(template_key, rows, glossary_text)
@@ -1689,8 +1755,6 @@ def summarize_transcript(
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(summary + "\n", encoding="utf-8")
     except OSError as e:
-        raise SummarizationError(
-            f"Summary was generated but couldn't be saved to '{output_path}': {e}"
-        ) from e
+        raise _error(SummarizationError, "save_failed", path=str(output_path), error=e) from e
 
     return summary

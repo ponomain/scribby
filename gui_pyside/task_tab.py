@@ -53,6 +53,7 @@ import pii_patterns
 import pii_redaction
 import speaker_profiles
 import store
+import summary_errors
 import theme as th
 import transcript_export
 from consent_dialog import ConsentDialog
@@ -1372,9 +1373,10 @@ class TranscriptWindow(QWidget):
         elif self._summary_state == "ready":
             text = self._summary_text or self.tr("(empty summary)")
         elif self._summary_state == "error":
-            #: {error} is the error message, usually in English (from the
-            #: summarization engine); keep it as is.
-            text = self.tr("Summary failed: {error}").format(error=self._summary_error)
+            #: {error} is the reason, already translated (an error text from
+            #: the system or a library inside it stays English); keep it as is.
+            text = self.tr("Summary failed: {error}").format(
+                error=summary_errors.summary_error_text(self._summary_error))
         elif self._summary_state == "cancelled":
             text = self.tr("Summary generation was cancelled.")
         else:  # "idle" -- enabled for this run but not started yet
@@ -1774,7 +1776,8 @@ class LiveTranscriptionWindow(QWidget):
         elif state == "ready":
             self.summary_label.setText(self._summary_text or self.tr("(empty summary)"))
         elif state == "error":
-            self.summary_label.setText(self.tr("Summary failed: {error}").format(error=self._summary_error))
+            self.summary_label.setText(self.tr("Summary failed: {error}").format(
+                error=summary_errors.summary_error_text(self._summary_error)))
         else:  # "idle"
             self.summary_label.setText("")
 

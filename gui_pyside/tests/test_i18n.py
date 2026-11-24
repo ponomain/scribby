@@ -40,10 +40,13 @@ GUI_PYSIDE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TRANSLATIONS_DIR = os.path.join(GUI_PYSIDE_DIR, "translations")
 # The lupdate file list: every gui_pyside module with a tr()/translate()
 # call. workers.py, glossaries.py, pii_patterns.py and speaker_profiles.py
-# joined on 2026-11-23 (their user-visible error messages are translated).
+# joined on 2026-11-23 (their user-visible error messages are translated);
+# summary_errors.py (summarize.py's error messages, context SummarizeErrors)
+# on 2026-11-24.
 SOURCE_FILES = [
     "main.py", "settings_tab.py", "task_tab.py", "params.py",
     "workers.py", "glossaries.py", "pii_patterns.py", "speaker_profiles.py",
+    "summary_errors.py",
 ]
 
 # The real lupdate binary this task's own extraction pass used (see

@@ -68,7 +68,10 @@ def test_run_emits_finished_error_on_summarization_error(qapp, monkeypatch):
 
     worker.run()
 
-    assert results == ["clear, user-facing message"]
+    # The signal carries the exception itself (its code/params let the window
+    # translate it, see summary_errors.py); its text is unchanged.
+    assert [str(m) for m in results] == ["clear, user-facing message"]
+    assert isinstance(results[0], summarize.SummarizationError)
 
 
 def test_run_emits_cancelled_on_summarization_cancelled(qapp, monkeypatch):

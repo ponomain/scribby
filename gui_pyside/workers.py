@@ -10,6 +10,7 @@ queue + root.after() poll loop to a QThread that emits a Qt signal on
 completion — same subprocess contract, Qt-native delivery instead of polling.
 """
 import collections
+import copy
 import ctypes
 import json
 import logging
@@ -801,7 +802,12 @@ class SummarizeWorker(QThread):
 
     progress = Signal(str, float)  # (stage, percent) -- stage: "download"/"load"/"summarize"
     finished_ok = Signal(str)      # summary text
-    finished_error = Signal(str)   # user-facing message, already explained (see SummarizationError)
+    # The reason: a summarize.SummarizationError (str() is the English text;
+    # its code/params let the window translate it at display time and again
+    # after a language switch, see summary_errors.summary_error_text), or a
+    # str already in the UI language (the last-resort message below).
+    # object, not str: a str signal would drop the code/params.
+    finished_error = Signal(object)
     cancelled = Signal()
 
     def __init__(self, rows, model_key, output_path, system, template_key=None, glossary_text=None, parent=None,
@@ -831,7 +837,10 @@ class SummarizeWorker(QThread):
             self.cancelled.emit()
             return
         except summarize.SummarizationError as e:
-            self.finished_error.emit(str(e))
+            # A shallow copy: same class, message, code and params, but no
+            # traceback, so the GUI keeping it (TaskTab._summary_error) does
+            # not keep the summarization frames (rows, the closed model) alive.
+            self.finished_error.emit(copy.copy(e))
             return
         except Exception as e:  # noqa: BLE001 -- last-resort net, see summarize.py's module docstring
             #: Shown as the reason in "Summary failed: {error}". {error} is the

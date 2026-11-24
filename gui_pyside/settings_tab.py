@@ -56,6 +56,7 @@ import params
 import pii_patterns
 import speaker_profiles
 import store
+import summary_errors
 import theme as th
 from transcript_export import strip_bidi_controls
 from widgets import (
@@ -2027,7 +2028,7 @@ class SettingsTab(QWidget):
         try:
             info = summarize.add_user_template(path)
         except summarize.TemplateError as e:
-            QMessageBox.warning(self, self.tr("Add template"), str(e))
+            QMessageBox.warning(self, self.tr("Add template"), summary_errors.summary_error_text(e))
             return
         self._reload_template_combo(select_key=info.key)
         self._on_param_change()
@@ -2039,7 +2040,7 @@ class SettingsTab(QWidget):
         try:
             content = summarize.read_template_file(key)
         except summarize.TemplateError as e:
-            QMessageBox.warning(self, self.tr("Export template"), str(e))
+            QMessageBox.warning(self, self.tr("Export template"), summary_errors.summary_error_text(e))
             return
         path, _ = QFileDialog.getSaveFileName(
             self, self.tr("Export summary template"), f"{key}.md", self.tr("Markdown files (*.md)"))
