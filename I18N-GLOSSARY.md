@@ -515,7 +515,7 @@ count; 1 = no speaker labels`.
   available, not a blocker for shipping the catalogs as-is.
   **Correction found 2026-09-17**: the blanket "all straight quotes" claim
   above does not actually hold for the shipped corpus — `de` already used
-  `„…“`, `fr` already used `« … »` (with narrow spaces), and `zh_CN`/`hi`
+  `„…“`, `fr` already used `« … »` (with spaces inside; no-break since 2026-11-24), and `zh_CN`/`hi`
   already used curly `"…"` for an embedded quoted reference (`"Suggested
   match: was \"{speaker}\""`'s translation), while only `es`/`pt_BR`/`ar`
   actually used straight quotes there. The new HF_TOKEN-missing warning's
@@ -650,7 +650,7 @@ redundant); `zh_CN` one form; `hi` "%n घंटे" in both forms (the postposi
 the oblique form even for 1). `[VERIFY]` the `ar` forms with a native speaker. The
 folder path is a `{folder}` placeholder; in `ar` it is wrapped in bidi isolates
 (U+2066 … U+2069) so the Latin path keeps its order inside RTL text. `fr` uses
-no-break spaces before `:` `;` `?` and inside « » in the new strings.
+no-break spaces before `:` `;` `?` and inside « » (the whole `fr` catalog follows this rule since 2026-11-24).
 
 **Consent dialog (DRAFT LEGAL WORDING).** The English text is a draft awaiting legal review;
 the translations are faithful, conservative renderings of that draft, not legal advice
@@ -1260,10 +1260,15 @@ Decisions and reuse:
   translations do too.
 - **Quotes** follow each locale's established style (`ru`/`es` «...», `de` „...“, `fr`
   « ... » with no-break spaces U+00A0 inside the quotes, `zh_CN`/`hi` “...”, `pt_BR`/`ar`
-  "..."). Note: the older `fr` entries in the catalog use ordinary spaces (checked
-  2026-11-23: no U+00A0 anywhere in `scribby_fr.ts` before this pass); only the 24 new
-  strings carry no-break spaces before `:` and inside « ». Normalising the old ones is
-  a separate, optional pass.
+  "..."). **French typography rule (whole `scribby_fr.ts`, 2026-11-24):** every
+  translation uses a no-break space U+00A0 (not U+202F) before `:` `;` `?` `!` and inside
+  « … », stored by lupdate as `&#xa0;`. The older entries were normalised in one scripted,
+  whitespace-only pass (56 ordinary spaces replaced). A new or edited `fr` string must
+  follow the same rule; no-break space is NOT applied to a time (`0:00`), a URL, a Windows
+  path, a `{name:.0f}` format spec or a `%n`/`%1` placeholder. The `%` sign is the one
+  exception that is not catalog-wide: only the `Generating summary… {percent}%` string has
+  `42 %` (no-break space), while the three other fr strings ending in `{…:.0f}%` keep `42%`
+  like every other locale. Decide that separately if a catalog-wide `%` rule is wanted.
 - **Error text with a placeholder** (`{error}`, Python or OS English text). `ar` wraps
   `{error}` in `U+2066 ... U+2069` so trailing punctuation of the English text stays
   attached to it in an RTL line. `fr` has a no-break space before `:`.

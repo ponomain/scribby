@@ -75,13 +75,13 @@
         <location filename="../glossaries.py" line="209"/>
         <source>A preset named &quot;{name}&quot; already exists.</source>
         <extracomment>Terminology-preset edit dialog. {name} is the preset name the user typed.</extracomment>
-        <translation>Un préréglage nommé « {name} » existe déjà.</translation>
+        <translation>Un préréglage nommé «&#xa0;{name}&#xa0;» existe déjà.</translation>
     </message>
     <message>
         <location filename="../glossaries.py" line="204"/>
         <source>Preset &quot;{preset_id}&quot; no longer exists.</source>
         <extracomment>Terminology-preset edit dialog: the preset was deleted (e.g. in another Scribby window) while it was being edited. {preset_id} is its file id.</extracomment>
-        <translation>Le préréglage « {preset_id} » n’existe plus.</translation>
+        <translation>Le préréglage «&#xa0;{preset_id}&#xa0;» n’existe plus.</translation>
     </message>
 </context>
 <context>
@@ -690,7 +690,7 @@
     <message>
         <location filename="../task_tab.py" line="1777"/>
         <source>Summary failed: {error}</source>
-        <translation>Impossible de générer le résumé : {error}</translation>
+        <translation>Impossible de générer le résumé&#xa0;: {error}</translation>
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="1812"/>
@@ -730,7 +730,7 @@ Arrêter l’enregistrement et fermer Scribby&#xa0;?</numerusform>
     <message>
         <location filename="../main.py" line="364"/>
         <source>Transcription is still running. Stop it and close?</source>
-        <translation>La transcription est toujours en cours. L’arrêter et fermer ?</translation>
+        <translation>La transcription est toujours en cours. L’arrêter et fermer&#xa0;?</translation>
     </message>
     <message>
         <location filename="../main.py" line="374"/>
@@ -742,7 +742,7 @@ Arrêter l’enregistrement et fermer Scribby&#xa0;?</numerusform>
         <source>Summary generation is still running. Stop it and close?
 
 It may take a few seconds to actually stop -- a single in-progress generation step can&apos;t be interrupted instantly (see SummarizeWorker.stop()).</source>
-        <translation>La génération du résumé est toujours en cours. L’arrêter et fermer ?
+        <translation>La génération du résumé est toujours en cours. L’arrêter et fermer&#xa0;?
 
 L’arrêt peut prendre quelques secondes — une étape de génération déjà en cours ne peut pas être interrompue instantanément (voir SummarizeWorker.stop()).</translation>
     </message>
@@ -794,27 +794,27 @@ L’arrêt peut prendre quelques secondes — une étape de génération déjà 
         <location filename="../pii_patterns.py" line="211"/>
         <source>Not a valid regular expression: {error}</source>
         <extracomment>Custom PII pattern edit dialog. {error} is Python&apos;s own (English) regex error, e.g. &quot;missing ), unterminated subpattern at position 3&quot;.</extracomment>
-        <translation>Expression régulière non valide : {error}</translation>
+        <translation>Expression régulière non valide&#xa0;: {error}</translation>
     </message>
     <message>
         <location filename="../pii_patterns.py" line="182"/>
         <location filename="../pii_patterns.py" line="215"/>
         <source>This pattern contains a repeated group that is itself repeated internally (e.g. &quot;(x+)+&quot;), a shape known to cause catastrophic slowdown on certain input. Rewrite it without nesting a quantifier inside a repeated group.</source>
         <extracomment>Custom PII pattern edit dialog. &quot;(x+)+&quot; is regex syntax: keep it as is.</extracomment>
-        <translation>Ce motif contient un groupe répété qui est lui-même répété en interne (par exemple « (x+)+ »), une forme connue pour provoquer un ralentissement catastrophique sur certaines entrées. Réécrivez-le sans imbriquer de quantificateur dans un groupe répété.</translation>
+        <translation>Ce motif contient un groupe répété qui est lui-même répété en interne (par exemple «&#xa0;(x+)+&#xa0;»), une forme connue pour provoquer un ralentissement catastrophique sur certaines entrées. Réécrivez-le sans imbriquer de quantificateur dans un groupe répété.</translation>
     </message>
     <message>
         <location filename="../pii_patterns.py" line="192"/>
         <location filename="../pii_patterns.py" line="230"/>
         <source>A pattern labeled &quot;{label}&quot; already exists.</source>
         <extracomment>Custom PII pattern edit dialog. {label} is the label the user typed.</extracomment>
-        <translation>Un motif libellé « {label} » existe déjà.</translation>
+        <translation>Un motif libellé «&#xa0;{label}&#xa0;» existe déjà.</translation>
     </message>
     <message>
         <location filename="../pii_patterns.py" line="225"/>
         <source>Pattern &quot;{pattern_id}&quot; no longer exists.</source>
         <extracomment>Custom PII pattern edit dialog: the pattern was deleted (e.g. in another Scribby window) while it was being edited. {pattern_id} is its file id.</extracomment>
-        <translation>Le motif « {pattern_id} » n’existe plus.</translation>
+        <translation>Le motif «&#xa0;{pattern_id}&#xa0;» n’existe plus.</translation>
     </message>
 </context>
 <context>
@@ -823,7 +823,7 @@ L’arrêt peut prendre quelques secondes — une étape de génération déjà 
         <location filename="../workers.py" line="926"/>
         <source>Failed to start redaction: {error}</source>
         <extracomment>Quoted in the &quot;Couldn&apos;t export redacted transcript&quot; dialog. {error} is the operating system&apos;s error text.</extracomment>
-        <translation>Impossible de démarrer le masquage : {error}</translation>
+        <translation>Impossible de démarrer le masquage&#xa0;: {error}</translation>
     </message>
     <message>
         <location filename="../workers.py" line="943"/>
@@ -862,7 +862,7 @@ L’arrêt peut prendre quelques secondes — une étape de génération déjà 
     <message>
         <location filename="../task_tab.py" line="1999"/>
         <source>Suggested match: was &quot;{speaker}&quot; — {confidence:.0f}% confidence</source>
-        <translation>Correspondance suggérée : c’était « {speaker} » — confiance de {confidence:.0f}%</translation>
+        <translation>Correspondance suggérée&#xa0;: c’était «&#xa0;{speaker}&#xa0;» — confiance de {confidence:.0f}%</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2009"/>
@@ -879,7 +879,7 @@ L’arrêt peut prendre quelques secondes — une étape de génération déjà 
         <source>Renaming failed while writing to disk: {error}
 
 Check that the output files aren&apos;t open in another program and the destination is writable, then try again.</source>
-        <translation>Échec de l&apos;écriture du renommage sur le disque : {error}
+        <translation>Échec de l&apos;écriture du renommage sur le disque&#xa0;: {error}
 
 Vérifiez que les fichiers de sortie ne sont pas ouverts dans un autre programme et que la destination est accessible en écriture, puis réessayez.</translation>
     </message>
@@ -894,7 +894,7 @@ Vérifiez que les fichiers de sortie ne sont pas ouverts dans un autre programme
         <source>Saving this voice profile failed while writing to disk: {error}
 
 This can happen if another Scribby window saved a profile with the same name at the same moment. Try again.</source>
-        <translation>Échec de l’enregistrement de ce profil vocal sur le disque : {error}
+        <translation>Échec de l’enregistrement de ce profil vocal sur le disque&#xa0;: {error}
 
 Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil du même nom au même moment. Réessayez.</translation>
     </message>
@@ -933,7 +933,7 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
     <message>
         <location filename="../settings_tab.py" line="636"/>
         <source>Hints the model about expected terminology, so English terms don&apos;t turn into phonetic mush. android = Android dev terms, java = Java/backend dev terms, none = no hint. Also used by summarization (see &apos;Summary model&apos; below) if enabled, so the summary doesn&apos;t mangle the same terms.</source>
-        <translation>Indique au modèle la terminologie attendue, pour que les termes anglais ne se transforment pas en bouillie phonétique. android = termes du développement Android, java = termes du développement Java/backend, none = aucune indication. Également utilisé par la génération de résumé (voir « Modèle de résumé » ci-dessous) si elle est activée, pour que le résumé ne déforme pas les mêmes termes.</translation>
+        <translation>Indique au modèle la terminologie attendue, pour que les termes anglais ne se transforment pas en bouillie phonétique. android = termes du développement Android, java = termes du développement Java/backend, none = aucune indication. Également utilisé par la génération de résumé (voir «&#xa0;Modèle de résumé&#xa0;» ci-dessous) si elle est activée, pour que le résumé ne déforme pas les mêmes termes.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="643"/>
@@ -948,22 +948,22 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
     <message>
         <location filename="../settings_tab.py" line="654"/>
         <source>Use when the recording has speech in two languages: Scribby picks one of the two for each speech segment. Set the main language in &apos;Language&apos; (not auto). Needs the VAD filter (kept on automatically) and is slower, about 1.4x on large-v3, more on smaller models. Live mode uses only the main language.</source>
-        <translation>À utiliser lorsque l’enregistrement contient de la parole dans deux langues : Scribby choisit l’une des deux pour chaque segment de parole. Définissez la langue principale dans « Langue » (pas en détection automatique). Nécessite le filtre VAD (maintenu activé automatiquement) et ralentit le traitement : environ 1,4 fois sur large-v3, davantage sur les modèles plus petits. Le mode en temps réel n’utilise que la langue principale.</translation>
+        <translation>À utiliser lorsque l’enregistrement contient de la parole dans deux langues&#xa0;: Scribby choisit l’une des deux pour chaque segment de parole. Définissez la langue principale dans «&#xa0;Langue&#xa0;» (pas en détection automatique). Nécessite le filtre VAD (maintenu activé automatiquement) et ralentit le traitement&#xa0;: environ 1,4 fois sur large-v3, davantage sur les modèles plus petits. Le mode en temps réel n’utilise que la langue principale.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="661"/>
         <source>Translates the speech to English text instead of transcribing it in its original language (faster-whisper&apos;s own task=translate, not a separate translation pass). Output filenames get an &apos;_en&apos; suffix, so a translated run never overwrites a plain transcription of the same file.</source>
-        <translation>Traduit la parole en texte anglais au lieu de la transcrire dans sa langue d&apos;origine (le mode task=translate propre à faster-whisper, pas une passe de traduction séparée). Les noms des fichiers de sortie reçoivent le suffixe « _en », donc un lancement traduit n&apos;écrase jamais une transcription simple du même fichier.</translation>
+        <translation>Traduit la parole en texte anglais au lieu de la transcrire dans sa langue d&apos;origine (le mode task=translate propre à faster-whisper, pas une passe de traduction séparée). Les noms des fichiers de sortie reçoivent le suffixe «&#xa0;_en&#xa0;», donc un lancement traduit n&apos;écrase jamais une transcription simple du même fichier.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="668"/>
         <source>After a run, suggests renaming a detected speaker to a name you&apos;ve previously confirmed (e.g. &apos;Speaker 1&apos; -&gt; &apos;Nikolai&apos;), based on voice similarity -- never automatic, always a suggestion you confirm in the Rename speakers dialog. When on, the app computes and can save a voice profile for EVERY speaker in a recording you confirm, not just your own voice -- other participants may not know this is happening. Getting their consent is your responsibility, the same way it already is for recording the conversation at all. Off by default. Saved profiles are listed below and can be deleted at any time, including after turning this off.</source>
-        <translation>Après un lancement, propose de renommer un intervenant détecté avec un nom que vous avez déjà confirmé auparavant (par exemple « Speaker 1 » -&gt; « Nikolai »), sur la base de la similarité vocale — jamais automatique, toujours une suggestion que vous confirmez dans la boîte de dialogue Renommer les intervenants. Une fois activée, l&apos;application calcule et peut enregistrer un profil vocal pour CHAQUE intervenant d&apos;un enregistrement que vous confirmez, pas seulement votre propre voix — les autres participants peuvent ne pas savoir que cela se produit. Obtenir leur consentement est de votre responsabilité, tout comme pour l&apos;enregistrement de la conversation elle-même. Désactivé par défaut. Les profils enregistrés sont listés ci-dessous et peuvent être supprimés à tout moment, y compris après la désactivation de cette fonction.</translation>
+        <translation>Après un lancement, propose de renommer un intervenant détecté avec un nom que vous avez déjà confirmé auparavant (par exemple «&#xa0;Speaker 1&#xa0;» -&gt; «&#xa0;Nikolai&#xa0;»), sur la base de la similarité vocale — jamais automatique, toujours une suggestion que vous confirmez dans la boîte de dialogue Renommer les intervenants. Une fois activée, l&apos;application calcule et peut enregistrer un profil vocal pour CHAQUE intervenant d&apos;un enregistrement que vous confirmez, pas seulement votre propre voix — les autres participants peuvent ne pas savoir que cela se produit. Obtenir leur consentement est de votre responsabilité, tout comme pour l&apos;enregistrement de la conversation elle-même. Désactivé par défaut. Les profils enregistrés sont listés ci-dessous et peuvent être supprimés à tout moment, y compris après la désactivation de cette fonction.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="694"/>
         <source>After transcription finishes, also generate a text summary using a local LLM (llama.cpp). Runs after speech recognition/diarization are done and their GPU memory is freed, so it doesn&apos;t compete with them for VRAM. Needs a one-time model download (see &apos;Summary model&apos; below for sizes).</source>
-        <translation>Une fois la transcription terminée, génère aussi un résumé texte à l&apos;aide d&apos;un LLM local (llama.cpp). S&apos;exécute une fois la reconnaissance vocale/la diarisation terminées et leur mémoire GPU libérée, donc n&apos;entre pas en concurrence avec elles pour la VRAM. Nécessite un téléchargement de modèle ponctuel (voir « Modèle de résumé » ci-dessous pour les tailles).</translation>
+        <translation>Une fois la transcription terminée, génère aussi un résumé texte à l&apos;aide d&apos;un LLM local (llama.cpp). S&apos;exécute une fois la reconnaissance vocale/la diarisation terminées et leur mémoire GPU libérée, donc n&apos;entre pas en concurrence avec elles pour la VRAM. Nécessite un téléchargement de modèle ponctuel (voir «&#xa0;Modèle de résumé&#xa0;» ci-dessous pour les tailles).</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="707"/>
@@ -973,7 +973,7 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
     <message>
         <location filename="../settings_tab.py" line="713"/>
         <source>The section structure the summary is written to (Overview, Key topics, Decisions, ...). &apos;Add template...&apos; lets you use your own structure from a .md file; &apos;Export&apos; saves the selected template&apos;s markdown so you can inspect or edit it.</source>
-        <translation>La structure de sections dans laquelle le résumé est rédigé (Overview, Key topics, Decisions, ...). « Ajouter un gabarit... » permet d&apos;utiliser votre propre structure depuis un fichier .md ; « Exporter » enregistre le markdown du gabarit sélectionné pour pouvoir l&apos;inspecter ou le modifier.</translation>
+        <translation>La structure de sections dans laquelle le résumé est rédigé (Overview, Key topics, Decisions, ...). «&#xa0;Ajouter un gabarit...&#xa0;» permet d&apos;utiliser votre propre structure depuis un fichier .md&#xa0;; «&#xa0;Exporter&#xa0;» enregistre le markdown du gabarit sélectionné pour pouvoir l&apos;inspecter ou le modifier.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="721"/>
@@ -1315,7 +1315,7 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
     <message>
         <location filename="../settings_tab.py" line="1582"/>
         <source>Pick a specific Language first: two languages can&apos;t be combined with Auto-detect.</source>
-        <translation>Choisissez d’abord une langue précise : une seconde langue ne peut pas être combinée avec la détection automatique de la langue.</translation>
+        <translation>Choisissez d’abord une langue précise&#xa0;: une seconde langue ne peut pas être combinée avec la détection automatique de la langue.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1584"/>
@@ -1341,7 +1341,7 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
         <location filename="../settings_tab.py" line="1819"/>
         <location filename="../settings_tab.py" line="1966"/>
         <source>Delete &quot;{name}&quot;? This can&apos;t be undone.</source>
-        <translation>Supprimer « {name} » ? Cette action est irréversible.</translation>
+        <translation>Supprimer «&#xa0;{name}&#xa0;»&#xa0;? Cette action est irréversible.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1842"/>
@@ -1371,7 +1371,7 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
     <message>
         <location filename="../settings_tab.py" line="1894"/>
         <source>Delete the saved voice profile &quot;{name}&quot;? This can&apos;t be undone -- the app will no longer suggest this name for that voice in future recordings.</source>
-        <translation>Supprimer le profil vocal enregistré « {name} » ? Cette action est irréversible — l’application ne suggérera plus ce nom pour cette voix dans les futurs enregistrements.</translation>
+        <translation>Supprimer le profil vocal enregistré «&#xa0;{name}&#xa0;»&#xa0;? Cette action est irréversible — l’application ne suggérera plus ce nom pour cette voix dans les futurs enregistrements.</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1965"/>
@@ -1408,7 +1408,7 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
     <message>
         <location filename="../settings_tab.py" line="2053"/>
         <source>Couldn&apos;t save &apos;{path}&apos;: {error}</source>
-        <translation>Impossible d&apos;enregistrer « {path} » : {error}</translation>
+        <translation>Impossible d&apos;enregistrer «&#xa0;{path}&#xa0;»&#xa0;: {error}</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="2083"/>
@@ -1424,7 +1424,7 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
         <location filename="../settings_tab.py" line="2128"/>
         <source>Failed to run: {error}</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan could not be started. {error} is the operating system&apos;s error text.</extracomment>
-        <translation>Échec de l’exécution : {error}</translation>
+        <translation>Échec de l’exécution&#xa0;: {error}</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="2132"/>
@@ -1435,7 +1435,7 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
     <message>
         <location filename="../settings_tab.py" line="2135"/>
         <source>Error: {error}</source>
-        <translation>Erreur : {error}</translation>
+        <translation>Erreur&#xa0;: {error}</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="2145"/>
@@ -1484,13 +1484,13 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
         <location filename="../speaker_profiles.py" line="374"/>
         <source>Profile &quot;{profile_id}&quot; no longer exists.</source>
         <extracomment>Renaming a voice profile that was deleted meanwhile (e.g. in another Scribby window). {profile_id} is the profile&apos;s file id.</extracomment>
-        <translation>Le profil « {profile_id} » n’existe plus.</translation>
+        <translation>Le profil «&#xa0;{profile_id}&#xa0;» n’existe plus.</translation>
     </message>
     <message>
         <location filename="../speaker_profiles.py" line="381"/>
         <source>A profile named &quot;{name}&quot; already exists.</source>
         <extracomment>Renaming a voice profile. {name} is the new name the user typed.</extracomment>
-        <translation>Un profil nommé « {name} » existe déjà.</translation>
+        <translation>Un profil nommé «&#xa0;{name}&#xa0;» existe déjà.</translation>
     </message>
 </context>
 <context>
@@ -1537,7 +1537,7 @@ Cela peut se produire si une autre fenêtre de Scribby a enregistré un profil d
         <location filename="../workers.py" line="839"/>
         <source>Unexpected error during summarization: {error}</source>
         <extracomment>Shown as the reason in &quot;Summary failed: {error}&quot;. {error} is the underlying (English) Python error text.</extracomment>
-        <translation>Erreur inattendue lors de la génération du résumé : {error}</translation>
+        <translation>Erreur inattendue lors de la génération du résumé&#xa0;: {error}</translation>
     </message>
 </context>
 <context>
@@ -1757,14 +1757,14 @@ Arrêter l’enregistrement et fermer cette fenêtre&#xa0;?</translation>
     <message>
         <location filename="../task_tab.py" line="3325"/>
         <source>Microphone error: {message}</source>
-        <translation>Erreur du microphone : {message}</translation>
+        <translation>Erreur du microphone&#xa0;: {message}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3329"/>
         <source>Recording from the microphone failed: {message}
 
 Recording has stopped. The audio recorded before the error will be transcribed.</source>
-        <translation>L’enregistrement depuis le microphone a échoué : {message}
+        <translation>L’enregistrement depuis le microphone a échoué&#xa0;: {message}
 
 L’enregistrement est arrêté. L’audio enregistré avant l’erreur sera transcrit.</translation>
     </message>
@@ -1773,7 +1773,7 @@ L’enregistrement est arrêté. L’audio enregistré avant l’erreur sera tra
         <source>Recording from the microphone failed: {message}
 
 Recording has stopped. No audio was recorded, so there is nothing to transcribe.</source>
-        <translation>L’enregistrement depuis le microphone a échoué : {message}
+        <translation>L’enregistrement depuis le microphone a échoué&#xa0;: {message}
 
 L’enregistrement est arrêté. Aucun son n’a été enregistré, il n’y a donc rien à transcrire.</translation>
     </message>
@@ -1791,12 +1791,12 @@ L’enregistrement est arrêté. Aucun son n’a été enregistré, il n’y a d
     <message>
         <location filename="../task_tab.py" line="3361"/>
         <source>The live transcription engine could not be started, so recording was stopped.</source>
-        <translation>Le moteur de transcription en temps réel n’a pas pu être démarré ; l’enregistrement a donc été arrêté.</translation>
+        <translation>Le moteur de transcription en temps réel n’a pas pu être démarré&#xa0;; l’enregistrement a donc été arrêté.</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3363"/>
         <source>The live transcription engine stopped unexpectedly, so recording was stopped.</source>
-        <translation>Le moteur de transcription en temps réel s’est arrêté de manière inattendue ; l’enregistrement a donc été arrêté.</translation>
+        <translation>Le moteur de transcription en temps réel s’est arrêté de manière inattendue&#xa0;; l’enregistrement a donc été arrêté.</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3398"/>
@@ -1992,7 +1992,7 @@ L’enregistrement est arrêté. Aucun son n’a été enregistré, il n’y a d
         <source>Export failed while writing to disk: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
-        <translation>Échec de l&apos;écriture de l&apos;export sur le disque : {error}
+        <translation>Échec de l&apos;écriture de l&apos;export sur le disque&#xa0;: {error}
 
 Vérifiez que la destination n&apos;est pas ouverte dans un autre programme et est accessible en écriture, puis réessayez.</translation>
     </message>
@@ -2038,7 +2038,7 @@ Vérifiez que la destination n&apos;est pas ouverte dans un autre programme et e
         <source>Export failed: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
-        <translation>Échec de l&apos;export : {error}
+        <translation>Échec de l&apos;export&#xa0;: {error}
 
 Vérifiez que la destination n&apos;est pas ouverte dans un autre programme et est accessible en écriture, puis réessayez.</translation>
     </message>
@@ -2057,7 +2057,7 @@ Vérifiez que la destination n&apos;est pas ouverte dans un autre programme et e
         <location filename="../task_tab.py" line="2544"/>
         <location filename="../task_tab.py" line="5263"/>
         <source>Detect automatically or set the count; 1 = no speaker labels</source>
-        <translation>Détecter automatiquement ou définir le nombre ; 1 = sans étiquettes d’intervenant</translation>
+        <translation>Détecter automatiquement ou définir le nombre&#xa0;; 1 = sans étiquettes d’intervenant</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2903"/>
@@ -2119,16 +2119,16 @@ Vérifiez que la destination n&apos;est pas ouverte dans un autre programme et e
 {warnings}
 
 Run anyway?</source>
-        <translation>Des avertissements sérieux ont été détectés :
+        <translation>Des avertissements sérieux ont été détectés&#xa0;:
 
 {warnings}
 
-Lancer quand même ?</translation>
+Lancer quand même&#xa0;?</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="4538"/>
         <source>Replace edited transcript?</source>
-        <translation>Remplacer la transcription modifiée ?</translation>
+        <translation>Remplacer la transcription modifiée&#xa0;?</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="4540"/>
@@ -2136,10 +2136,10 @@ Lancer quand même ?</translation>
 {folder}
 
 Running it again replaces that transcript, and the speaker names you entered will be lost. Replace it?</source>
-        <translation>Une transcription de «&#xa0;{filename}&#xa0;» avec des intervenants renommés existe déjà dans :
+        <translation>Une transcription de «&#xa0;{filename}&#xa0;» avec des intervenants renommés existe déjà dans&#xa0;:
 {folder}
 
-Une nouvelle exécution remplacera cette transcription, et les noms d’intervenants que vous avez saisis seront perdus. La remplacer ?</translation>
+Une nouvelle exécution remplacera cette transcription, et les noms d’intervenants que vous avez saisis seront perdus. La remplacer&#xa0;?</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="4565"/>
@@ -2154,7 +2154,7 @@ Une nouvelle exécution remplacera cette transcription, et les noms d’interven
     <message>
         <location filename="../task_tab.py" line="4576"/>
         <source>▶ Batch: {filename} — {more}</source>
-        <translation>▶ Lot : {filename} — {more}</translation>
+        <translation>▶ Lot&#xa0;: {filename} — {more}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="4650"/>
@@ -2174,7 +2174,7 @@ Une nouvelle exécution remplacera cette transcription, et les noms d’interven
     <message>
         <location filename="../task_tab.py" line="4668"/>
         <source>{title}{sub_suffix}: {percent:.0f}%</source>
-        <translation>{title}{sub_suffix} : {percent:.0f}%</translation>
+        <translation>{title}{sub_suffix}&#xa0;: {percent:.0f}%</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="4839"/>
@@ -2185,7 +2185,7 @@ Une nouvelle exécution remplacera cette transcription, et les noms d’interven
     <message>
         <location filename="../task_tab.py" line="4840"/>
         <source>Took: {time}</source>
-        <translation>Durée : {time}</translation>
+        <translation>Durée&#xa0;: {time}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="4919"/>
@@ -2195,7 +2195,7 @@ Une nouvelle exécution remplacera cette transcription, et les noms d’interven
     <message>
         <location filename="../task_tab.py" line="4920"/>
         <source>Stopped after: {time}</source>
-        <translation>Arrêté après : {time}</translation>
+        <translation>Arrêté après&#xa0;: {time}</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="4940"/>
@@ -2220,7 +2220,7 @@ Une nouvelle exécution remplacera cette transcription, et les noms d’interven
     <message>
         <location filename="../task_tab.py" line="4976"/>
         <source>Summarizing — {title}: {percent:.0f}%</source>
-        <translation>Génération du résumé — {title} : {percent:.0f}%</translation>
+        <translation>Génération du résumé — {title}&#xa0;: {percent:.0f}%</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="4985"/>
