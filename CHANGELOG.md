@@ -182,6 +182,11 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   Live windows they follow a language switch. Error text from Windows or a
   library quoted inside them (for example "Permission denied") stays in
   English, and so do the Log lines.
+- Summary template names and file names shown in error messages (the Add and
+  Export template warnings, "Summary failed", the Log line) and the Export
+  dialog's suggested file name no longer carry Unicode bidirectional control
+  characters, so a crafted file name can't make itself look like a different
+  name (for example a different extension). The template list already did this.
 
 ### Known issues
 

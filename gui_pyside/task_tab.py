@@ -5020,7 +5020,11 @@ class TaskTab(QWidget):
         self._summary_state = "error"
         self._summary_error = message
         self.status_label.setText(self.tr("Done (summary failed — see the log below)"))
-        self._append_log_line(f"Summary error: {message}")
+        # An exception's English text quotes user-chosen names: strip its bidi
+        # controls. A str is the worker's already sanitized, translated text
+        # (its translation may wrap {error} in isolates that must stay).
+        self._append_log_line("Summary error: {}".format(
+            transcript_export.strip_bidi_controls(str(message)) if isinstance(message, BaseException) else message))
         self._sync_transcript_window_summary()
         self._update_run_button_state()
         # Auto-advance (Phase A #6) -- see _on_summary_finished_ok's comment

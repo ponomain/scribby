@@ -843,10 +843,13 @@ class SummarizeWorker(QThread):
             self.finished_error.emit(copy.copy(e))
             return
         except Exception as e:  # noqa: BLE001 -- last-resort net, see summarize.py's module docstring
+            # The value (it can quote a file or template name) loses its bidi
+            # controls; the translation's own isolates around {error} stay.
             #: Shown as the reason in "Summary failed: {error}". {error} is the
             #: underlying (English) Python error text.
             self.finished_error.emit(QCoreApplication.translate(
-                "SummarizeWorker", "Unexpected error during summarization: {error}").format(error=e))
+                "SummarizeWorker", "Unexpected error during summarization: {error}").format(
+                    error=strip_bidi_controls(str(e))))
             return
         self.finished_ok.emit(summary)
 

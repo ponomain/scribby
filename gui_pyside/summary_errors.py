@@ -26,10 +26,25 @@ Anything this module can't translate falls back to str(error): an error
 without a code (raised by a caller or a test), an unknown code, a missing or
 malformed param, or a translation whose placeholders don't fit. It never
 raises and never returns an empty string for an exception.
+
+Bidi controls: the string params carry user-chosen names (template names and
+file names from "Add template", a template key, a saved model id, paths) and
+OS/library text that can quote them. Each string param VALUE goes through
+transcript_export.strip_bidi_controls() before it is formatted in, the same
+display-time rule the Settings template list applies to the same names, so a
+file name crafted with an override (e.g. RLO U+202E) can't reorder the
+message around it. Only the values are stripped, never the formatted result:
+translations wrap placeholders in isolates (ar uses FSI/LRI ... PDI) and
+those must survive. The English fallback (str(exc) of a coded exception) is
+stripped as a whole: its template is ERROR_MESSAGES (no bidi controls) and the
+rest is the same untrusted values. A plain str (the worker's already
+translated last-resort text) is shown as is; the worker strips its own value.
+summarize.py's str(exc)/params stay unchanged (logs, tests).
 """
 from PySide6.QtCore import QObject
 
 import i18n
+from transcript_export import strip_bidi_controls
 
 
 class SummarizeErrors(QObject):
@@ -254,9 +269,18 @@ def _decimal(value):
 
 def _english(error) -> str:
     text = str(error)
-    if not text and isinstance(error, BaseException):
-        return type(error).__name__
+    if isinstance(error, BaseException):
+        # English text built from untrusted values (see the module docstring).
+        text = strip_bidi_controls(text)
+        if not text:
+            return type(error).__name__
     return text
+
+
+def _display_params(params: dict) -> dict:
+    """`params` with every str value passed through strip_bidi_controls();
+    numbers (counts, sizes) are left as they are."""
+    return {k: strip_bidi_controls(v) if isinstance(v, str) else v for k, v in params.items()}
 
 
 def summary_error_text(error) -> str:
@@ -272,7 +296,7 @@ def summary_error_text(error) -> str:
     if render is None or not isinstance(params, dict):
         return _english(error)
     try:
-        text = render(SummarizeErrors(), params)
+        text = render(SummarizeErrors(), _display_params(params))
     except (KeyError, IndexError, ValueError, TypeError, AttributeError):
         # A missing/malformed param, or a translation whose {placeholders}
         # don't match the source: the English text is still correct.

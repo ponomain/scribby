@@ -2042,8 +2042,11 @@ class SettingsTab(QWidget):
         except summarize.TemplateError as e:
             QMessageBox.warning(self, self.tr("Export template"), summary_errors.summary_error_text(e))
             return
+        # The suggested name is the user-chosen template file name: bidi
+        # controls stripped, like the template list itself shows it.
         path, _ = QFileDialog.getSaveFileName(
-            self, self.tr("Export summary template"), f"{key}.md", self.tr("Markdown files (*.md)"))
+            self, self.tr("Export summary template"), f"{strip_bidi_controls(key)}.md",
+            self.tr("Markdown files (*.md)"))
         if not path:
             return
         if not path.lower().endswith(".md"):
@@ -2051,7 +2054,10 @@ class SettingsTab(QWidget):
         try:
             Path(path).write_text(content, encoding="utf-8")
         except OSError as e:
-            QMessageBox.warning(self, self.tr("Export template"), self.tr("Couldn't save '{path}': {error}").format(path=path, error=e))
+            # Strip the VALUES only: a translation's own isolates around the
+            # placeholders must survive (see summary_errors' docstring).
+            QMessageBox.warning(self, self.tr("Export template"), self.tr("Couldn't save '{path}': {error}").format(
+                path=strip_bidi_controls(path), error=strip_bidi_controls(str(e))))
 
     def _on_ui_language_change(self, _index):
         locale = self.ui_lang_combo.currentData() or i18n.DEFAULT_UI_LOCALE
