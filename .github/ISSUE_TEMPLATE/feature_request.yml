@@ -1,0 +1,47 @@
+name: Feature request
+description: Suggest an improvement or a new feature
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Scribby is a small, volunteer-run project and runs on Windows 11 with an NVIDIA GPU only. Please search the existing issues first. **Never attach recordings, transcripts or Hugging Face tokens.** Security problems: do not file them here, see SECURITY.md.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the situation, not only the solution you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like Scribby to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered (optional)
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part is it about?
+      options:
+        - GUI
+        - Command line (transcribe_with_speakers.py)
+        - Live mode
+        - Summaries
+        - Exports
+        - Translations / interface languages
+        - setup.ps1 / installation
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy and scope
+      options:
+        - label: I understand that Scribby keeps audio and transcripts on the local machine, and this request does not need them to be sent anywhere.
+          required: true

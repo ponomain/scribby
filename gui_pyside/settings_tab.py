@@ -1840,7 +1840,9 @@ class SettingsTab(QWidget):
         lst.clear()
         for info in speaker_profiles.list_profiles():
             created_date = info.created.split("T")[0] if info.created else "?"
-            item = QListWidgetItem(self.tr("{name}  ·  saved {date}").format(name=info.name, date=created_date))
+            # Display-time bidi stripping of the user-chosen profile name.
+            item = QListWidgetItem(self.tr("{name}  ·  saved {date}").format(
+                name=strip_bidi_controls(info.name), date=created_date))
             item.setData(Qt.ItemDataRole.UserRole, info.id)
             lst.addItem(item)
         lst.blockSignals(False)

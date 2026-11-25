@@ -64,6 +64,64 @@ def test_no_unnamed_tab_stop_in_any_app_window(main_window, tmp_path):
         assert _unnamed_tab_stops(root) == [], label
 
 
+def _hf_access_dialogs():
+    """HfAccessDialog in every state and variant (design §13 item 13), plus
+    the transient sub-states: checking, overwrite confirmation shown,
+    command copied, a rejected paste, the save notes."""
+    from hf_access import AccessResult, AccessState
+    from hf_access_dialog import HfAccessDialog
+
+    out = {}
+    for state in AccessState:
+        for source in (None, "env", "file"):
+            for gate, offline, cached, live in ((True, False, True, 24), (False, False, False, None),
+                                                (True, True, False, None)):
+                status = 503 if state is AccessState.OTHER_HTTP else None
+                dlg = HfAccessDialog(True, gate=gate, offline=offline, cached=cached, live_hours=live,
+                                     initial=AccessResult(state, source=source, http_status=status),
+                                     start_check=lambda cb, token=None, save=False: None,
+                                     cancel_check=lambda: None, login_command="& 'C:\\x\\hf.exe' auth login")
+                out[f"{state.value}/{source}/gate={gate}/offline={offline}"] = dlg
+    base = dict(start_check=lambda cb, token=None, save=False: None, cancel_check=lambda: None,
+                login_command="& 'C:\\x\\hf.exe' auth login")
+    checking = HfAccessDialog(True, gate=True, initial=AccessResult(AccessState.TOKEN_UNCHECKED, source="env"),
+                              **base)
+    checking._begin_checking()
+    out["checking"] = checking
+    confirm = HfAccessDialog(True, gate=True, initial=AccessResult(AccessState.NO_TOKEN), **base)
+    confirm.confirm_frame.setVisible(True)
+    confirm.copy_btn.click()
+    out["confirm+copied"] = confirm
+    rejected = HfAccessDialog(True, gate=False, initial=AccessResult(AccessState.NO_TOKEN), **base)
+    rejected.token_edit.setText("not a token")
+    rejected.save_btn.click()
+    out["rejected paste"] = rejected
+    for saved, failed, source in ((True, False, "env"), (False, True, None), (True, False, "file")):
+        d = HfAccessDialog(True, gate=True, initial=AccessResult(AccessState.NO_TOKEN), **base)
+        d._last_check_was_paste = True
+        d._on_check_result(AccessResult(AccessState.VERIFIED, source=source, saved=saved, save_failed=failed))
+        out[f"after paste saved={saved} failed={failed} source={source}"] = d
+    return out
+
+
+def test_no_unnamed_tab_stop_in_the_hf_access_dialog_in_any_state(qapp):
+    """Design first-run-token-flow-design.md §13 item 13: every
+    Tab-reachable widget of the «Set up speaker identification» dialog has
+    an accessible name, in every state (QA 2026-11-25)."""
+    dialogs = _hf_access_dialogs()
+    try:
+        for label, dlg in dialogs.items():
+            assert _unnamed_tab_stops(dlg) == [], label
+            # Visible, enabled tab stops are named by their visible text where they have one.
+            for b in (dlg.primary_btn, dlg.no_speakers_btn, dlg.try_anyway_btn, dlg.close_btn, dlg.save_btn,
+                      dlg.copy_btn):
+                assert _name(b) == b.text() != "", (label, b.text())
+            assert _name(dlg.status_view) != "", label
+    finally:
+        for dlg in dialogs.values():
+            dlg.deleteLater()
+
+
 def test_scrollbar_arrow_buttons_are_not_tab_stops(main_window):
     arrows = [b for b in main_window.page_scroll.findChildren(QToolButton)]
     assert arrows

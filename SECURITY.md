@@ -100,11 +100,29 @@ own machine. It has no server component and no accounts.
     text) is passed to the engine in a form that cannot be read as an option.
 - **Hugging Face token.** Read from the `HF_TOKEN` environment variable or the
   standard Hugging Face token file. It should have the Read role. It is sent
-  only to Hugging Face, for the gated diarization pipeline (download and
-  integrity check). It is not logged, and it is not
-  sent to the public Whisper and summary-model repositories. It is not stored by
-  Scribby itself. Whoever can read your environment or your Hugging Face token
-  file can read it, as with any such token.
+  only to Hugging Face: for the gated diarization pipeline (download and
+  integrity check), and for the access check the GUI makes when you press
+  Start with speaker labels on (once, while the token is unchecked and the
+  model is not downloaded yet) or click "Check my setup" / "Save and check"
+  in the speaker-identification dialog. It is not logged or shown, and it is
+  not sent to the public Whisper and summary-model repositories. Requests go
+  to Hugging Face's endpoint as configured in your environment
+  (`huggingface.co` unless you set `HF_ENDPOINT` yourself).
+- **Where the token is stored.** Scribby keeps no copy in its own settings.
+  If you paste a token into the dialog and Hugging Face accepts it, it is
+  saved through Hugging Face's own login code to the standard token file
+  (`%HF_TOKEN_PATH%` if set, else `%HF_HOME%\token`, else
+  `~\.cache\huggingface\token`) and Hugging Face's `stored_tokens` file next
+  to it, exactly where `hf auth login` saves it. On Windows Scribby then
+  restricts both files to your user account (and SYSTEM). The write is not
+  atomic; if it is interrupted, the token counts as missing and you paste it
+  again. Whoever can read your environment or your Hugging Face token file
+  can read the token, as with any such token.
+- **Revoking the token.** Delete or regenerate it at
+  <https://huggingface.co/settings/tokens>; that makes every saved copy
+  useless. To remove the local copy as well, run
+  `venv312\Scripts\hf.exe auth logout` from the project folder, or delete the
+  two files above (and unset `HF_TOKEN` if you used the variable).
 - **Not in the threat model:** a malicious local administrator, other
   software running as you, physical access, or multi-user machines.
 

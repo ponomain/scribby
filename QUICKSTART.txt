@@ -1,0 +1,437 @@
+SCRIBBY 0.1.0 - QUICK START (Windows)
+=====================================
+
+DRAFT. Lines marked [TODO] or [VERIFY] are not final: they must be resolved
+before this file is shipped.
+
+Scribby turns audio and video recordings into text, with a label for who is
+speaking. Everything runs on your own computer, on your NVIDIA graphics card.
+Your recordings and transcripts are not sent anywhere.
+
+This is the first public version (0.1.0) and it is a SOURCE release: there is
+no installer and no .exe. You run one setup script, and then you start the
+program. Expect rough edges. It has been tested on one computer only (see
+section 1), and setup on a clean computer has not been fully verified yet.
+
+You can check the version of the engine at any time with:
+    venv312\Scripts\python.exe transcribe_with_speakers.py --version
+The main window title also shows it.
+
+
+-------------------------------------------------------------------------
+1. WHAT YOU NEED
+-------------------------------------------------------------------------
+
+ - Windows 11, 64-bit. Other systems are not supported.
+
+ - An NVIDIA graphics card with an up-to-date driver. The setup script
+   warns you if the driver is older than version 580 (the version the CUDA 13
+   build of PyTorch needs). Scribby was tested ONLY on an RTX 5070 Ti Laptop
+   GPU with 12 GB of video memory. Other cards are untested. Working without
+   an NVIDIA card (CPU only) is possible in principle but has NOT been
+   tested, and is very slow.
+   To see your driver version, open PowerShell and run:  nvidia-smi
+
+ - Python 3.12 (64-bit), installed from https://www.python.org/downloads/windows/
+   Only 3.12.x works: setup stops on any other version, including 3.13 and
+   3.14. Python 3.12 installs side by side with other versions. When you
+   install it, keep the "py launcher" option ticked.
+   [VERIFY: that python.org still offers a Windows installer for a 3.12.x
+   release. The program was verified with 3.12.0. If no installer is offered,
+   tell the user where to get one.]
+
+ - Free disk space:
+     * Setup checks for about 13 GB free on the drive where you put the
+       Scribby folder (10 GB for the speech engine + 3 GB for the window and
+       summaries). When it finishes, the two environments use about 7.5 GB.
+       pip also keeps a download cache under %LOCALAPPDATA%\pip\Cache (a few
+       GB; it can be deleted afterwards with:  pip cache purge).
+     * The AI models are NOT part of setup. Each one is downloaded the first
+       time you need it, and takes extra space (Hugging Face cache, normally
+       C:\Users\<you>\.cache\huggingface):
+           speech recognition, "small" model ...... about 0.5 GB
+           speech recognition, "medium" model ..... about 1.5 GB
+           speech recognition, "large-v3" model ... about 3 GB
+           speaker identification model ........... small (tens of MB)
+           summary model "Qwen2.5-7B" ............. about 4.7 GB (optional)
+           summary model "Vikhr 1.5B" ............. about 1 GB (optional)
+
+ - Internet access for setup and for the first download of each model.
+   Afterwards you can switch the network off completely (see section 9).
+
+ - Memory: the whole recording is decoded into RAM. Plan for roughly 3.35 GB
+   of RAM per hour of audio. Recordings longer than 6 hours are refused.
+
+ - No administrator rights are needed, and you should NOT run setup as
+   administrator.
+
+
+-------------------------------------------------------------------------
+2. INSTALL (run setup.ps1 once)
+-------------------------------------------------------------------------
+
+ 1. Put the Scribby folder somewhere short and local, for example
+    C:\Scribby. Avoid OneDrive folders, network drives and very long paths:
+    setup warns about them, and they can make the install fail.
+    Do not move the folder after setup: the environments inside it are not
+    portable. If you must, run setup again from the new place with -Recreate
+    (see the options below). [VERIFY: on a clean machine, what happens when
+    the folder is moved after setup.]
+
+ 2. If you downloaded the folder as a ZIP and Windows blocks the script, run
+    this in PowerShell first (inside the Scribby folder):
+        Unblock-File .\setup.ps1
+
+ 3. Open PowerShell in the Scribby folder (for example: type "powershell"
+    in the File Explorer address bar while the folder is open [VERIFY:
+    wording on Windows 11]) and run:
+        powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+    The -ExecutionPolicy Bypass part only affects this one run. It changes
+    no Windows setting.
+
+    Add -CreateShortcut to also get a "Scribby" icon in the Start menu and on
+    the desktop:
+        powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -CreateShortcut
+
+ 4. Wait. Setup checks your computer, creates two folders inside the Scribby
+    folder (venv312 for the speech engine, venv_gui for the window) and
+    downloads about 2 GB for PyTorch plus many smaller packages.
+    [VERIFY: typical total time; measure on a clean machine.]
+    Setup changes nothing outside the Scribby folder, apart from a log file in
+    %TEMP% (scribby-setup-<date>-<time>.log) and the optional shortcuts.
+    It does not touch the registry or PATH.
+
+ 5. At the end you should see "Setup finished." Warnings in yellow do not
+    mean setup failed; read them (section 11 explains the common ones).
+
+Setup options (add after setup.ps1):
+    -DryRun            show every step, change nothing
+    -CreateShortcut    create the Start menu and desktop shortcuts
+    -Recreate          delete and rebuild the environments from scratch
+    -SkipEngine        do not set up the speech engine (venv312)
+    -SkipGui           do not set up the window (venv_gui)
+    -PythonExe <path>  full path of a Python 3.12 python.exe, if the "py"
+                       launcher is not installed
+
+It is safe to run setup again: it continues where it stopped. If the
+summaries part (llama-cpp-python and NVIDIA's cuBLAS libraries, about 650 MB
+in total) fails to download, setup continues with a warning and only the
+optional summaries are unavailable; run setup again later to retry.
+
+If setup stops, its message says why. The exit code tells the category:
+    2 = something required is missing (Python 3.12, disk space, files)
+    3 = creating or removing an environment failed
+    4 = installing packages failed (internet, proxy, antivirus)
+    5 = installed, but a check failed
+    6 = invalid options
+
+
+-------------------------------------------------------------------------
+3. START SCRIBBY
+-------------------------------------------------------------------------
+
+ - With the shortcut (if you used -CreateShortcut): open "Scribby" from the
+   Start menu or the desktop.
+
+ - Without it, from PowerShell in the Scribby folder:
+        venv_gui\Scripts\pythonw.exe gui_pyside\main.py
+   (pythonw.exe opens no console window. If nothing appears, run the same
+   line with python.exe instead of pythonw.exe to see the error message.)
+
+Starting the window does not use the internet.
+
+
+-------------------------------------------------------------------------
+4. FIRST LAUNCH
+-------------------------------------------------------------------------
+
+On the very first start, Scribby scans your computer for about 10 seconds
+(you see "Scanning (first run, ~10s)" in Settings -> General -> System)
+and then picks recommended settings for your graphics card: a Whisper model
+size and precision that fit its memory. For example, a card with 10 GB or
+more of video memory gets the "large-v3" model (about 3 GB to download).
+You can change this in Settings, Recognition.
+
+Check two things before your first run:
+
+ - Spoken language. It is set to "automatic": it follows the language of the
+   Scribby window (interface language, Settings -> General). If your
+   recordings are in another language than the window, pick the spoken
+   language yourself in Settings -> Recognition.
+
+ - Speakers. The default is "Auto": Scribby finds who speaks when. That
+   needs the Hugging Face token from section 6. If your recording has
+   exactly ONE speaker, set Speakers to "Exact" and the number to 1: no
+   token is needed and the transcript has no speaker labels.
+
+
+-------------------------------------------------------------------------
+5. TRANSCRIBE A FILE
+-------------------------------------------------------------------------
+
+ 1. Drag an audio or video file onto the window, or click "Browse...".
+    You can add several files; they are processed one after another.
+    Supported: wav, mp3, m4a, flac, ogg, aac, wma (audio) and mp4, mov, mkv,
+    webm, avi, m4v (video; the audio is read directly, and the FIRST audio
+    track is used).
+ 2. Set Speakers (Auto, Exact or Range) and, if you want, "Save to" (see
+    section 7).
+ 3. Press "Start". The first run with a new model downloads it first (the
+    window tells you if a model is missing and how big it is) and then
+    loads it, so the beginning can take a while. A progress bar and a log
+    show what is happening.
+ 4. When the status says "Done", use "Open result" (opens the folder), "Open
+    transcript" (a window with the text, with search and a speaker filter)
+    or the export buttons.
+
+Do not use recordings from sources you do not trust: the video/audio decoder
+inside Scribby has known open security issues (see README.md).
+
+There is also a "Live" button that transcribes the microphone while you
+speak. It records everyone who can be heard; read the Live warning in
+README.md before using it. You are responsible for having permission to
+record other people.
+
+
+-------------------------------------------------------------------------
+6. HUGGING FACE TOKEN (only for speaker labels with 2 or more speakers)
+-------------------------------------------------------------------------
+
+Transcription itself needs no account. Telling speakers apart uses a model
+called pyannote/speaker-diarization-community-1 from Hugging Face. It is
+"gated": every user has to create a free Hugging Face account, accept the
+model's terms on its page, and give Scribby their OWN access token. Scribby
+does not include any token and never sends your token anywhere except to
+Hugging Face for this one model.
+
+[TODO: align with first-run flow - the first-run screen that explains the
+token (why it is needed, what to click, where to paste it) is being designed
+separately. Replace or shorten the steps below to match it, and mention the
+screen by its real name.]
+
+The steps, in short:
+ 1. Create a free account at https://huggingface.co/join
+ 2. Open https://huggingface.co/pyannote/speaker-diarization-community-1
+    and accept the terms. The form asks for some details about you and how
+    you will use the model; read it before you submit.
+ 3. Create an access token with the "Read" role at
+    https://huggingface.co/settings/tokens
+ 4. Give the token to Scribby in ONE of these ways:
+      a) In PowerShell, in the Scribby folder, run:
+             venv312\Scripts\hf.exe auth login
+         and paste the token when it asks for it. [VERIFY: on a clean
+         install, confirm that hf.exe exists in venv312\Scripts.]
+         It is saved in the standard Hugging Face token file and used from
+         the next run on; no restart needed.
+      b) Or in Windows: press Start, type "Edit environment variables for
+         your account", open it, click New under "User variables", enter
+         HF_TOKEN as the name and paste the token as the value. Then close
+         and restart Scribby.
+    Never type or paste the token into a command line (such as "setx" or
+    "hf auth login --token ..."): it would stay in your shell history. Never
+    post it anywhere, and never send it in a bug report.
+
+The token is needed only to download the speaker model the first time. If
+you already downloaded it and switched on Offline mode, no token is needed.
+
+
+-------------------------------------------------------------------------
+7. WHERE YOUR RESULTS GO
+-------------------------------------------------------------------------
+
+ - Transcripts are written next to the recording, unless you choose another
+   folder in "Save to". When you pick a file, "Save to" is filled in with
+   that file's folder automatically.
+
+ - For a file called meeting.mp3 you get, in that folder:
+       meeting_transcript_speakers.txt   plain text
+       meeting_transcript_speakers.srt   subtitles
+       meeting_transcript_speakers.vtt   subtitles (web)
+       meeting_result.json               everything, for other programs
+   The buttons "Export as DOCX" and "Export as PDF" write
+   meeting_transcript_speakers.docx / .pdf into the same folder.
+   If the transcript has fewer than two speakers, the lines have no speaker
+   label.
+
+ - Live recordings: the raw microphone WAV is kept temporarily in
+   %TEMP%\Scribby\live_recordings. If you do not set a "Save to" folder, Live
+   transcripts are written there too, and Scribby never deletes them, so set
+   a folder you will find again.
+
+ - Scribby's own settings, your terminology presets and similar data are in
+   %APPDATA%\Scribby. Downloaded models are in the Hugging Face cache
+   (normally C:\Users\<you>\.cache\huggingface).
+
+
+-------------------------------------------------------------------------
+8. SUMMARIES (optional, off by default)
+-------------------------------------------------------------------------
+
+Scribby can write a short summary of a transcript with a small language model
+that runs on your graphics card. Switch it on in Settings -> Summarization
+("Generate summary"). Summaries are made after the transcription finishes.
+[VERIFY: confirm in a live run that a summary starts automatically after
+"Done" when this switch is on, and where the summary is shown/saved.]
+
+ - The model is downloaded the first time you make a summary. Scribby picks
+   it for you from your card's memory: Qwen2.5-7B (about 4.7 GB) if the card
+   has about 7.65 GB or more, otherwise Vikhr 1.5B (about 1 GB). You can
+   choose in Settings -> Summarization. The window tells you the download
+   size before the run.
+ - The small model is clearly less faithful: it can attribute a name or a
+   decision to the wrong person. Check a summary before relying on it.
+ - The first summary after each start of Scribby takes about 20 to 30
+   seconds longer (observed on the development card), while the graphics
+   driver prepares itself. Later ones are fast.
+ - If setup warned that the summaries part could not be installed, run setup
+   again (section 2). Transcription works without it.
+
+
+-------------------------------------------------------------------------
+9. OFFLINE MODE (optional)
+-------------------------------------------------------------------------
+
+Settings -> General -> Network -> "Offline mode" makes Scribby use no network
+at all while it runs. Only models that are already downloaded can be used;
+if one is missing, the run stops with a message that names it. Turn Offline
+mode off once to download it.
+
+
+-------------------------------------------------------------------------
+10. COMMAND LINE (optional)
+-------------------------------------------------------------------------
+
+The speech engine can be used without the window:
+    venv312\Scripts\python.exe transcribe_with_speakers.py --help
+    venv312\Scripts\python.exe transcribe_with_speakers.py talk.mp3 --language en
+    venv312\Scripts\python.exe transcribe_with_speakers.py talk.mp3 --speakers 1 --language en
+
+Note: from the command line the language defaults to Russian (--language ru)
+and the model to large-v3; pass --language en (or another code, or auto).
+The small launcher run_transcribe.ps1 passes only the file and the number of
+speakers, so it also uses these defaults:
+    powershell -File .\run_transcribe.ps1 C:\path\to\recording.mp3 2
+
+
+-------------------------------------------------------------------------
+11. IF SOMETHING GOES WRONG
+-------------------------------------------------------------------------
+
+"Python 3.12 was not found" (setup, exit code 2)
+    Install Python 3.12 (64-bit) from python.org with the "py launcher"
+    option, then run setup again. If it is installed but not found, point
+    setup at it:
+        powershell -File .\setup.ps1 -PythonExe "C:\path\to\python.exe"
+
+"running scripts is disabled on this system"
+    Use the full command from section 2 (with -ExecutionPolicy Bypass).
+
+Setup stops while installing packages (exit code 4)
+    Usually no internet, a proxy/firewall, or antivirus. Fix that and run
+    setup again; it continues where it stopped. The log file named at the
+    bottom of the message has the details. Behind a proxy, set it first:
+        $env:HTTPS_PROXY = "http://proxy.example:8080"
+
+"import torch fails" (setup, exit code 5)
+    Install the Microsoft Visual C++ Redistributable (x64) from Microsoft
+    (vc_redist.x64.exe), or check whether antivirus removed a file.
+
+No NVIDIA GPU, or Scribby does not see it
+    Signs: setup warns "nvidia-smi was not found" or "PyTorch cannot see a
+    CUDA GPU here"; in Settings -> General -> System the GPU row says "No
+    CUDA detected" (or "<card name> - CUDA not working"); the GPU option
+    in Settings -> Recognition -> Device is greyed out and Scribby switches
+    to CPU by itself.
+    What to do: install the current driver for your card from
+    https://www.nvidia.com/Download/index.aspx , restart the computer, open
+    Settings -> General and click "Rescan" next to System. Without a
+    working NVIDIA card Scribby runs on the CPU, which has not been tested
+    and is very slow (for the medium and large models an hour of audio can
+    take several hours).
+    If you choose GPU while CUDA does not work, the window shows "GPU is
+    selected, but no working CUDA was detected ... Switch to CPU."
+
+Driver too old
+    Setup warns "NVIDIA driver <version> is older than 580 ...". Update the
+    driver (link above), restart, run setup again if the warning came from
+    the PyTorch check, and click "Rescan" in Settings -> General. [VERIFY: whether the
+    summaries part needs a newer minimum driver than 580; this was not
+    confirmed.]
+
+"No Hugging Face token found" (red banner in the window), or the run stops
+with "ERROR: Hugging Face token is not set."
+    You asked for speaker labels without a token. Follow section 6, or set
+    Speakers to "Exact" with 1 if the recording has one speaker.
+
+"couldn't load the speaker-identification model"
+    The token is wrong or expired, you have not accepted the terms on the
+    model page (section 6, step 2), or there is no internet. Check
+    https://huggingface.co/settings/tokens and the model page, then try
+    again. The first download of this model needs the internet.
+
+"Model ... isn't downloaded yet, and Offline mode is on"
+    Turn Offline mode off (Settings -> General -> Network), run once to
+    download, and switch it back on.
+
+Not enough disk space during a model download
+    Scribby checks free space before downloading a model and stops with a
+    message instead of failing halfway. Free some space and start again.
+
+The window does not open
+    Start it with python.exe instead of pythonw.exe (section 3) and read the
+    error text.
+
+Reporting a problem
+    Do NOT attach recordings, transcripts or your Hugging Face token. See
+    SECURITY.md for security problems (report them privately). For other
+    bugs, describe what you did and quote the error text from the log panel.
+    [TODO: add the reporting address / issue tracker and, if the diagnostics
+    export is adopted, how to create a diagnostic report.]
+
+
+-------------------------------------------------------------------------
+12. UNINSTALL
+-------------------------------------------------------------------------
+
+Scribby has no installer and changes nothing outside your user account:
+no registry entries, no startup items, no services, no administrator
+rights.
+
+1. Close Scribby.
+2. Delete the Scribby folder. This removes the program and both
+   environments (about 7.5 GB).
+3. If you ran setup.ps1 with -CreateShortcut, delete the two Scribby.lnk
+   files, one in your Start menu Programs folder and one on your Desktop.
+4. Delete %APPDATA%\Scribby. It holds your settings, terminology presets,
+   custom redaction patterns, summary templates and any saved voice
+   profiles (voice data).
+5. Delete %TEMP%\Scribby and %TEMP%\scribby-setup-*.log. If you used Live
+   mode without a "Save to" folder, copy any transcripts out of
+   %TEMP%\Scribby\live_recordings first.
+
+Optional, shared with other programs, so delete only what you know came
+from Scribby: Hugging Face models in %USERPROFILE%\.cache\huggingface\hub
+(folders models--Systran--faster-whisper-*, models--pyannote--*,
+models--Qwen--*, models--Vikhrmodels--*, 0.1 to 4.4 GB each) and pip's
+download cache ("pip cache purge").
+
+Left on purpose: your Hugging Face login (HF_TOKEN or
+~\.cache\huggingface\token; revoke it at
+https://huggingface.co/settings/tokens if you like), Python, the NVIDIA
+driver and your own transcripts.
+
+
+-------------------------------------------------------------------------
+13. MORE INFORMATION
+-------------------------------------------------------------------------
+
+README.md      full description, privacy details, limits and known issues
+NOTICE.md      licences of the software and models Scribby uses
+SECURITY.md    how to report a security problem
+CHANGELOG.md   what is in each version
+LICENSE        Scribby is free software under the GNU GPL v3 or later
+
+Known limits of this version: Windows 11 and NVIDIA GPUs only; tested on one
+GPU model; the translations of the window (9 languages) are machine-written
+and not checked by native speakers; the Live-mode consent text is a draft
+that has not had legal review.

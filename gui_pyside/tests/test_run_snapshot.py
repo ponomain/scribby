@@ -207,11 +207,18 @@ def test_declining_the_overwrite_inside_a_batch_skips_to_the_next_file(main_wind
 # ---------------------------------------------------------------- "Run anyway?" declined
 
 def _run_anyway_answers(tt, monkeypatch, *answers):
-    """Plants a critical (⛔) banner warning -- no Hugging Face token while
-    diarization is on -- so Start asks "Serious warnings ... Run anyway?",
-    and answers that prompt with `answers` in order; anything else with
-    Yes."""
-    monkeypatch.setattr("hf_token.hf_token_available", lambda *a, **k: False)
+    """Plants a critical (⛔) banner warning so Start asks "Serious warnings
+    ... Run anyway?", and answers that prompt with `answers` in order;
+    anything else with Yes. A GPU warning, not the missing-token one: since
+    the first-run token flow (2026-11-24) a missing token opens the setup
+    dialog instead and is never quoted by this box."""
+    original = task_tab.TaskTab._revalidate
+
+    def revalidate_with_gpu_warning(self):
+        original(self)
+        self._hw_warnings.append("⛔ GPU is selected, but no working CUDA was detected (test).")
+
+    monkeypatch.setattr(task_tab.TaskTab, "_revalidate", revalidate_with_gpu_warning)
     tt._revalidate()
     assert any(w.startswith("⛔") for w in tt.hw_warnings), "needs a critical warning to gate Start"
     pending = list(answers)

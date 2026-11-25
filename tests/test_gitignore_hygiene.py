@@ -349,6 +349,7 @@ MUST_BE_PUBLIC = [
 MUST_BE_PRIVATE = [
     "HANDOFF.md", "SECURITY-TRUST-BOUNDARY.md", "SYSTEM-BOUNDARY.md",
     "release-readiness-plan.md", "live-consent-legal-brief.md",
+    "first-run-token-flow-design.md",
     "feature-roadmap.md", "CLAUDE.md", "WORKLOG.md",
     "qa-adversarial-findings-2026-09-14.md",
     "ui-localization-plan.md", "some-new-plan.md", "docs/nested-plan.md",
@@ -421,6 +422,7 @@ EXPECTED_IGNORED_SOURCE_LIKE = [
     "HANDOFF.md", "SECURITY-TRUST-BOUNDARY.md", "SYSTEM-BOUNDARY.md",
     "feature-roadmap.md", "qa-adversarial-findings-*.md", "release-readiness-plan.md",
     "*-plan.md", "WORKLOG*", "CLAUDE.md", "live-consent-legal-brief.md",
+    "first-run-token-flow-design.md",
     # developer-machine leftovers
     "unused.txt", "gui_pyside/harness.py", "gui_pyside/logic_check.py",
     "gui_pyside/logic_check_task.py",

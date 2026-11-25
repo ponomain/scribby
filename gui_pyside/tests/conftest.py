@@ -195,6 +195,85 @@ def _no_real_hf_token_file(monkeypatch, tmp_path):
     monkeypatch.setattr(hf_token, "token_file_path", lambda: missing)
 
 
+_REAL_HF_TOKEN_FILES = None
+
+
+def _hf_file_stamp(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_hf_token_paths(monkeypatch, tmp_path):
+    """Guard (QA, 2026-11-25): huggingface_hub's own token-file locations
+    (HF_TOKEN_PATH, the one hf_access.save_token()/login() writes and
+    huggingface_hub.get_token() -- called by the access-check worker for a
+    file token -- reads; HF_STORED_TOKENS_PATH) point into tmp_path for
+    every test, and the test FAILS if the developer's real files changed
+    anyway (stat stamp only; their content is never read). Without this,
+    _no_real_hf_token_file above hides the real file from hf_token only,
+    not from huggingface_hub itself."""
+    global _REAL_HF_TOKEN_FILES
+    try:
+        import huggingface_hub.constants as hf_constants
+    except Exception:  # noqa: BLE001 -- no hub, nothing to guard
+        yield
+        return
+    if _REAL_HF_TOKEN_FILES is None:
+        _REAL_HF_TOKEN_FILES = tuple(p for p in (getattr(hf_constants, "HF_TOKEN_PATH", None),
+                                                 getattr(hf_constants, "HF_STORED_TOKENS_PATH", None)) if p)
+    before = {p: _hf_file_stamp(p) for p in _REAL_HF_TOKEN_FILES}
+    fake_home = tmp_path / "hf_home_guard"
+    monkeypatch.setattr(hf_constants, "HF_TOKEN_PATH", str(fake_home / "token"), raising=False)
+    monkeypatch.setattr(hf_constants, "HF_STORED_TOKENS_PATH", str(fake_home / "stored_tokens"), raising=False)
+    yield
+    after = {p: _hf_file_stamp(p) for p in _REAL_HF_TOKEN_FILES}
+    assert after == before, "a test created, changed or deleted the real Hugging Face token file"
+
+
+FAKE_HF_TOKEN = "hf_suiteFakeTokenNeverSent0000000000"
+
+
+@pytest.fixture(autouse=True)
+def _hf_access_never_networks(monkeypatch):
+    """The first-run token flow (hf_access, HfAccessDialog) must never reach
+    Hugging Face or write the real token file from a test, and the suite must
+    not depend on whether the developer has HF_TOKEN set:
+
+    - HF_TOKEN is a fixed fake (a test that wants "no token" delenv()s it;
+      the token file is already hidden by _no_real_hf_token_file);
+    - the speaker pipeline counts as cached, so Start on a diarizing run
+      takes the no-request path exactly as before the Start-time check
+      existed (tests of that check patch pipeline_cached back to False);
+    - hf_access._auth_check / _hub_login (the only network/file-writing
+      seams) record and raise instead;
+    - HfAccessDialog.exec() returns Rejected (a real modal blocks forever
+      offscreen), like ConsentDialog.exec above."""
+    import hf_access
+    import hf_access_dialog
+    from PySide6.QtWidgets import QDialog
+
+    monkeypatch.setenv("HF_TOKEN", FAKE_HF_TOKEN)
+    monkeypatch.setattr(hf_access, "pipeline_cached", lambda: True)
+    calls = {"auth_check": 0, "login": 0}
+
+    def no_auth_check(token):
+        calls["auth_check"] += 1
+        raise RuntimeError("network access in a test")
+
+    def no_login(token):
+        calls["login"] += 1
+        raise RuntimeError("token file write in a test")
+
+    monkeypatch.setattr(hf_access, "_auth_check", no_auth_check)
+    monkeypatch.setattr(hf_access, "_hub_login", no_login)
+    monkeypatch.setattr(hf_access_dialog.HfAccessDialog, "exec", lambda self: int(QDialog.DialogCode.Rejected))
+    return calls
+
+
 @pytest.fixture(autouse=True)
 def _no_real_summary_hash_stamps(monkeypatch, tmp_path):
     """summarize.download_model() records verified GGUF parts in

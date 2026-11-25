@@ -867,6 +867,89 @@ class SummarizeWorker(QThread):
         self._cancel_event.set()
 
 
+class HfAccessCheckWorker(QThread):
+    """ONE Hugging Face access check (hf_access.check_remote) off the UI
+    thread, in-process like SummarizeWorker (no child process). Started only
+    by a user action: the dialog's «Check my setup» / «Save and check», or
+    Start on a diarizing run whose token is unchecked (user decision D1,
+    2026-11-24). Same QThread ownership rule as every batch worker: TaskTab
+    keeps it in `_access_check_worker`, retires it through `_retire_thread`
+    and releases it on QThread.finished.
+
+    `token=None`: the token is resolved HERE, through
+    hf_token.get_hf_token_for_request() (the only call that may refresh an
+    OAuth token over the network). `token=<str>`: the pasted token (D2); with
+    `save=True` it is written with hf_access.save_token() only if Hugging Face
+    accepted it and the check was not cancelled. The reference is dropped
+    as soon as run() is done with it.
+
+    Emits `result_ready(hf_access.AccessResult)` once (never a token, never
+    an exception). `checked_fingerprint` (in memory only) is the SHA-256 of
+    the LOCAL token the check stands for, for TaskTab's session memory."""
+
+    result_ready = Signal(object)
+
+    def __init__(self, *, offline, token=None, save=False, parent=None):
+        super().__init__(parent)
+        self._offline = bool(offline)
+        self._token = token
+        self._save = bool(save) and token is not None
+        self._cancel_event = threading.Event()
+        self.checked_fingerprint = None
+
+    def __repr__(self):  # never show the token, even in a debugger/log
+        return f"<HfAccessCheckWorker save={self._save}>"
+
+    def run(self):
+        import hf_access
+        import hf_token
+        token, self._token = self._token, None
+        if self._offline:
+            # Offline mode: no network path at all (the dialog's button is
+            # disabled too; this is the second gate).
+            if not self._cancel_event.is_set():
+                self.result_ready.emit(hf_access.AccessResult(hf_access.AccessState.UNREACHABLE))
+            return
+        if token is None:
+            local_token, source = hf_token.resolve_hf_token()
+            self.checked_fingerprint = hf_access.token_fingerprint(local_token)
+            token = hf_token.get_hf_token_for_request() if local_token else None
+        else:
+            source = None
+            self.checked_fingerprint = hf_access.token_fingerprint(token)
+        if not token:
+            if not self._cancel_event.is_set():
+                self.result_ready.emit(hf_access.AccessResult(hf_access.AccessState.NO_TOKEN))
+            return
+        result = hf_access.check_remote(token)
+        result = hf_access.AccessResult(result.state, source=source, http_status=result.http_status)
+        if self._save and result.state in hf_access.TOKEN_ACCEPTED_STATES and not self._cancel_event.is_set():
+            before = hf_access.snapshot_token_files()
+            saved = hf_access.save_token(token)
+            if self._cancel_event.is_set():
+                # Closed while login() was writing (it can't be stopped):
+                # the user cancelled, so the files go back as they were.
+                # A login() still running past save_token's timeout is not
+                # covered (it restricts its own late write).
+                hf_access.undo_token_save(before, token)
+                saved = False
+            before.clear()   # the previous token's bytes: released here
+            del before
+            # Which source the app will now use: HF_TOKEN still wins over
+            # the file just written.
+            result = hf_access.AccessResult(result.state, source=hf_token.resolve_hf_token()[1] if saved else None,
+                                            http_status=result.http_status,
+                                            saved=saved, save_failed=not saved)
+        del token
+        if not self._cancel_event.is_set():
+            self.result_ready.emit(result)
+
+    def stop(self):
+        """Cancel: no save after this, no result emitted. A request already
+        in flight finishes (or times out) on its own thread."""
+        self._cancel_event.set()
+
+
 class RedactionWorker(QThread):
     """Runs pii_redaction.export_redacted_txt() (built-in PII patterns plus
     any user-added custom ones) in a genuine child OS process with a hard

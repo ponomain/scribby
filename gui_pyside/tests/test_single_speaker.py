@@ -217,16 +217,17 @@ def test_missing_token_does_not_block_an_exact_one_run(main_window, tmp_path, mo
     assert started == [True]
 
 
-def test_missing_token_still_asks_before_a_diarized_run(main_window, tmp_path, monkeypatch):
-    """The "Run anyway?" gate quotes every critical (⛔) banner warning;
-    declining it starts nothing."""
+def test_missing_token_still_gates_a_diarized_run(main_window, tmp_path, monkeypatch):
+    """Since the first-run token flow (2026-11-24) a missing token opens the
+    setup dialog (conftest: exec() -> Rejected) instead of the "Run anyway?"
+    box, which no longer quotes the token line; closing it starts nothing."""
     tt = main_window.task_tab
     started, asked = _prepare_run(tt, tmp_path, monkeypatch)
     tt.speakers_control.set_state("exact", 2)
     tt._revalidate()
     (warning,) = _hf_warnings(tt)
     tt._on_run_clicked()
-    assert len(asked) == 1 and warning in asked[0]
+    assert not any(warning in text for text in asked)
     assert started == []
 
 

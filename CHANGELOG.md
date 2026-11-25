@@ -72,31 +72,34 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
 
 ### Accessibility
 
+Keyboard operation and accessible names were added to the interface. This
+covers the items below only. Screen-reader behaviour was checked through Qt's
+accessibility interfaces, not with Narrator, NVDA or another real screen
+reader, so Scribby does not claim to work with screen readers; see Known
+issues for the gaps.
+
 - Settings switches (Translate to English, VAD filter, Recognize speakers across
   recordings, Mask PII, Generate summary, Offline mode) can now be reached with
   Tab and flipped with Space or Enter, with a visible focus ring in both
-  themes and in right-to-left layouts. Screen readers announce each one as a
-  checkbox with its label, description and on/off state, in the interface
-  language you chose.
+  themes and in right-to-left layouts. Each has an accessible name (its
+  label) with a description and an on/off state, in the interface language you
+  chose.
 - The Live and Settings buttons in the main window, the Appearance (day/night)
   switch, the segmented controls (including the Settings page tabs) and the
   "?" help icons can now be reached with Tab and used from the keyboard
   (Space or Enter; arrow keys, Home and End inside a segmented control, which
   is a single Tab stop). Each shows a visible focus ring or underline in both
-  themes and in right-to-left layouts. A help icon shows its explanation when
-  it gets keyboard focus (Esc dismisses it). Screen readers announce them as
-  buttons, radio buttons or tabs with their label and selected state.
+  themes and in right-to-left layouts and has an accessible name, role and
+  selected state. A help icon shows its explanation when it gets keyboard
+  focus (Esc dismisses it).
 - Every button in the app windows (Done, Browse, Start/Stop, the export
   buttons, the speaker-count stepper, dialog buttons) now shows a keyboard
   focus ring in both themes and in right-to-left layouts; it is not shown
   after a mouse click. Sliders, drop-down lists and their popup lists, text
   fields, list boxes, the log, the live transcript and the scroll areas have
-  names for screen readers taken from the label next to them, and the speaker
-  count buttons are announced as "Decrease" and "Increase" with the current
-  value. Not covered yet: validation errors in dialogs are not announced
-  automatically.
-  Screen-reader behaviour was checked through Qt's accessibility interfaces,
-  not with Narrator.
+  accessible names taken from the label next to them, and the speaker
+  count buttons are named "Decrease" and "Increase" with the current
+  value.
 
 ### Security
 
@@ -125,8 +128,7 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
 - Deletion of Live recordings and temporary files is limited to exact,
   app-generated names, checked by file type immediately before deleting;
   symbolic links and junctions are never followed or removed.
-- `certifi` is pinned to 2026.10.18 (fixes PYSEC-2026-4320, the emSign root
-  certificates).
+- `certifi` (the CA certificate bundle) is pinned to 2026.10.18.
 - `urllib3` 2.8.0, `Mako` 1.4.2, `multidict` 6.9.1,
   `setuptools` 84.1.0 (engine environment) and `pypdf` 6.21.4 (GUI
   environment) are pinned to releases that fix published advisories. Larger or
@@ -135,22 +137,6 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
 - Packages that are sensitive to the GPU/CUDA setup, and `av` (because its
   bundled FFmpeg changes with the wheel), are pinned to exact versions in the
   requirements files, which say why.
-
-### Removed
-
-- The in-app security check ("Security & Updates" in Settings, General) was
-  removed before this release; it is planned as a separate program. Gone with
-  it: the dependency audit (`pip-audit` via osv.dev), the outdated-package,
-  pinned-version-drift and FFmpeg CVE checks, the Hugging Face token-role and
-  gated-access checks, its Offline mode and `SCRIBBY_OFFLINE`, the "fix"
-  buttons that ran `pip`, the automatic check at GUI start, and the
-  pre-run environment checks it fed into the "Run anyway?" prompt.
-  `security_check.py`, `pinned-packages.lock.json` and the `pip-audit`
-  dependency chain in `requirements-engine.txt` are deleted. Starting the GUI
-  no longer goes online. Settings saved by a development build keep loading;
-  the old `security_*` keys are dropped on the next save. The Live-mode
-  consent text changed accordingly (the network sentence), so it is shown
-  once more.
 
 ### Fixed
 
@@ -193,6 +179,15 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
 - Windows 11 and NVIDIA GPUs only. Tested on a single GPU model (RTX 5070 Ti
   Laptop, 12 GB, Blackwell). Other GPUs and CPU-only use are untested.
 - Setup on a clean machine has not been verified.
+- Only Python 3.12.0 has been verified; `setup.ps1` accepts any 3.12.x, and a
+  later 3.12 patch release is expected to work but was not tested.
+- Accessibility gaps. Screen-reader use has not been verified with Narrator,
+  NVDA or any other screen reader, and these are known: all "?" help icons are
+  named just "Help" (not by topic); validation errors in dialogs are not
+  announced; the outline contrast of disabled controls and of the day/night
+  toggle is only about 1.5:1; transcript rows are plain labels without
+  list or row semantics; the speaker filter chips are not exposed as a radio
+  group.
 - Media from untrusted sources is an accepted risk: the bundled FFmpeg
   (8.1.2, in PyAV 18.1.0) has open CVEs, and no PyAV release with a patched
   FFmpeg exists yet.
@@ -213,7 +208,10 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   load, only summaries are unavailable.
 - Running out of GPU memory in the summary runtime can abort the GUI process.
 - No first-run setup screen for the Hugging Face token; it is configured by hand.
-- The GUI's first-run defaults are the `medium` Whisper model and a spoken
-  language that follows the interface language; check the language in Settings
+- On the first run the GUI picks the Whisper model from the first hardware
+  scan (`large-v3` with 7 GB of GPU memory or more, `medium` with 5 to 7 GB,
+  `small` with 3.5 to 5 GB, `base` below that; without a working CUDA GPU,
+  `small` with 16 GB of RAM or more, otherwise `base`), and the spoken language
+  follows the interface language; check the language in Settings
   before transcribing. The command-line engine still defaults to `--language ru`
   and `--model large-v3`.

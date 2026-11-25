@@ -42,11 +42,12 @@ TRANSLATIONS_DIR = os.path.join(GUI_PYSIDE_DIR, "translations")
 # call. workers.py, glossaries.py, pii_patterns.py and speaker_profiles.py
 # joined on 2026-11-23 (their user-visible error messages are translated);
 # summary_errors.py (summarize.py's error messages, context SummarizeErrors)
-# on 2026-11-24.
+# on 2026-11-24; hf_access_dialog.py (the first-run token dialog, context
+# HfAccessDialog) also on 2026-11-24.
 SOURCE_FILES = [
     "main.py", "settings_tab.py", "task_tab.py", "params.py",
     "workers.py", "glossaries.py", "pii_patterns.py", "speaker_profiles.py",
-    "summary_errors.py",
+    "summary_errors.py", "hf_access_dialog.py",
 ]
 
 # The real lupdate binary this task's own extraction pass used (see

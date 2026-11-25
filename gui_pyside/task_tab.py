@@ -25,7 +25,9 @@ import wave
 from dataclasses import dataclass
 
 from PySide6.QtCore import QCoreApplication, QEvent, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QTextCharFormat, QTextCursor, QTextDocument
+from PySide6.QtGui import (
+    QColor, QFont, QFontDatabase, QTextCharFormat, QTextCursor, QTextDocument, QTextLayout, QTextOption,
+)
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -43,7 +45,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from qfluentwidgets import FlowLayout, ProgressBar
+from qfluentwidgets import FlowLayout, IndeterminateProgressBar, ProgressBar
 
 import glossaries
 import i18n
@@ -57,6 +59,7 @@ import summary_errors
 import theme as th
 import transcript_export
 from consent_dialog import ConsentDialog
+from hf_access_dialog import HfAccessDialog
 from widgets import (
     Card, ClickableFrame, FocusRingButton, LinkButton, SegmentedControl, TrailingFlowLayout, row_divider,
     set_focus_ring_tokens,
@@ -70,10 +73,12 @@ from workers import (
     LiveTranscribeWorker,
     RedactionWorker,
     SummarizeWorker,
+    HfAccessCheckWorker,
     TranscribeWorker,
     build_live_session_args,
 )
 
+import hf_access  # project root, on sys.path via workers (BASE_DIR)
 import hf_token  # project root, on sys.path via workers (BASE_DIR)
 
 logger = logging.getLogger(__name__)
@@ -556,6 +561,66 @@ class ElidingLabel(QLabel):
                 self._full_text, self._elide_mode, max(self.contentsRect().width(), 10))
         if QLabel.text(self) != elided:
             super().setText(elided)
+
+
+class WrappingStatusLabel(ElidingLabel):
+    """The TaskTab status line (UX review L5, 2026-11-25): word-wraps onto at
+    most MAX_LINES lines instead of eliding, so a long translated message
+    keeps its meaning -- middle elision turned the ru «Batch paused: ...
+    isn't set up» into «определение гов…настроено», dropping the negation.
+
+    Two lines (2 x 17 px at the 12.5 px status font) fit inside the 37 px
+    action row the Start button already sets, so a message that wraps does
+    not move anything; the third line is only reached near the window's
+    minimum width (ru/de/fr), where it costs one line of page height --
+    the page scrolls -- rather than a dropped word. Width behaviour is
+    ElidingLabel's (sizeHint = full single-line text, minimum = an
+    ellipsis), so the status line still never raises the window minimum.
+    Text that does not fit in MAX_LINES even word-wrapped (a long exported
+    filename is one unbreakable word) falls back to ElidingLabel's
+    single-line middle elision; the tooltip/accessible name always hold the
+    full text."""
+
+    MAX_LINES = 3
+
+    def __init__(self, parent=None):
+        super().__init__(parent, elide_mode=Qt.TextElideMode.ElideMiddle)
+        # The wrap is done here with explicit newlines; rich-text detection
+        # would ignore them (and a status message is never markup).
+        self.setTextFormat(Qt.TextFormat.PlainText)
+
+    def wrapped_lines(self, width):
+        """The full text broken into lines at `width` px, or None when it
+        needs more than MAX_LINES or a single word is wider than `width`."""
+        text = self._full_text
+        layout = QTextLayout(text, self.font())
+        option = QTextOption()
+        option.setWrapMode(QTextOption.WrapMode.WordWrap)
+        layout.setTextOption(option)
+        lines = []
+        layout.beginLayout()
+        try:
+            while True:
+                line = layout.createLine()
+                if not line.isValid():
+                    break
+                line.setLineWidth(width)
+                if line.naturalTextWidth() > width or len(lines) == self.MAX_LINES:
+                    return None
+                lines.append(text[line.textStart():line.textStart() + line.textLength()].rstrip(" "))
+        finally:
+            layout.endLayout()
+        return lines
+
+    def _reelide(self):
+        width = max(self.contentsRect().width(), 10)
+        lines = self.wrapped_lines(width) if self._full_text else None
+        if lines is None:
+            super()._reelide()
+            return
+        shown = "\n".join(lines)
+        if QLabel.text(self) != shown:
+            QLabel.setText(self, shown)
 
 
 class Stepper(QWidget):
@@ -2390,6 +2455,31 @@ class TaskTab(QWidget):
         # though they won't realistically run concurrently -- see
         # _on_live_summary_requested.
         self._live_summarize_worker = None
+        # First-run / missing-token flow (release step 7, user decisions
+        # D1-D3 of 2026-11-24). _access_check_worker: the one
+        # HfAccessCheckWorker in flight (Start-time check or the dialog's),
+        # same ownership rule as the batch workers. _hf_verified_fp: SHA-256
+        # of the local token Hugging Face last accepted with access to the
+        # speaker model, IN MEMORY ONLY (never persisted or logged); cleared
+        # when a diarizing run fails. _token_state: the LOCAL
+        # hf_access.AccessResult behind the banner's token line.
+        # _single_speaker_once: D3, «Transcribe without speaker labels» --
+        # set only around one _start_transcription_worker() call.
+        self._access_check_worker = None
+        self._hf_verified_fp = None
+        self._token_state = None
+        self._token_warning = None
+        # _hf_gate_failure: the AccessState of the last Start gate that
+        # failed (no/invalid token, terms not accepted, unreachable) while
+        # it still applies -- keeps the banner's «Set up speaker
+        # identification…» action reachable after «Fix it, then press
+        # Start» (UX review L7). None once the gate passes or speakers no
+        # longer need a token. _start_check_busy: the page's busy bar is up
+        # for the Start-time check (L6).
+        self._hf_gate_failure = None
+        self._start_check_busy = False
+        self._single_speaker_once = False
+        self._run_diarized = False
         self._summary_enabled_this_run = False
         self._summary_state = "idle"    # "idle" | "running" | "ready" | "error" | "cancelled"
         self._summary_text = ""
@@ -2583,6 +2673,14 @@ class TaskTab(QWidget):
         self.warning_label = QLabel()
         self.warning_label.setWordWrap(True)
         wl.addWidget(self.warning_label)
+        # Shown only while no Hugging Face token is found (the banner's
+        # unchanged token line); opens the setup dialog. Local only: the
+        # banner never reaches the network.
+        self.hf_setup_link = LinkButton(self.tr("Set up speaker identification…"))
+        self.hf_setup_link.setAccessibleName(self.hf_setup_link.text())
+        self.hf_setup_link.clicked.connect(lambda: self._open_hf_access_dialog())
+        self.hf_setup_link.setVisible(False)
+        wl.addWidget(self.hf_setup_link, 0, Qt.AlignmentFlag.AlignLeading)
         self.warning_frame.setVisible(False)
         outer.addWidget(self.warning_frame)
 
@@ -2601,9 +2699,11 @@ class TaskTab(QWidget):
         # Eliding: status text is content-driven ("Exported <filename>",
         # error codes, long translated stage names) -- as a plain QLabel a
         # long message would raise the window's minimum width mid-run and
-        # Qt would grow the window under the user. Middle elision keeps both
-        # the stage and its trailing percent/file extension visible.
-        self.status_label = ElidingLabel()
+        # Qt would grow the window under the user. It word-wraps (up to 3
+        # lines, see WrappingStatusLabel) so a long translated message is
+        # never cut mid-sentence; only an unbreakable one (a long filename)
+        # still elides in the middle, keeping its trailing extension.
+        self.status_label = WrappingStatusLabel()
         action_row.addWidget(self.status_label)
         outer.addLayout(action_row)
 
@@ -2623,6 +2723,15 @@ class TaskTab(QWidget):
         self.progress_bar.setTextVisible(False)
         self.progress_bar.setFixedHeight(4)
         outer.addWidget(self.progress_bar)
+        # Busy signal for the Start-time access check (UX review L6): the
+        # same IndeterminateProgressBar the setup dialog shows while it
+        # checks, swapped in for the (idle) determinate bar at the same
+        # height so nothing moves. Shown only by _set_start_check_busy().
+        self.check_busy_bar = IndeterminateProgressBar(start=False)
+        self.check_busy_bar.setFixedHeight(4)
+        self.check_busy_bar.setAccessibleName(self.tr("Checking access to the speaker model…"))
+        self.check_busy_bar.setVisible(False)
+        outer.addWidget(self.check_busy_bar)
 
         overall_row = QHBoxLayout()
         overall_row.setSpacing(6)
@@ -3490,6 +3599,30 @@ class TaskTab(QWidget):
             self._update_queue_ui()
         self.audio_path = session_wav_path
         self.dropzone.set_file(session_wav_path)
+        # Tier 1 local check only (no network here): with no token nothing
+        # starts and the recording is kept (retention rules unchanged).
+        local = hf_access.local_state(self.settings_tab.offline_mode(), self.speakers_control.single_speaker())
+        if local.state is hf_access.AccessState.NO_TOKEN:
+            self._update_run_button_state()
+            code = self._exec_hf_access_dialog(gate=True, initial=local, live=True)
+            if code == HfAccessDialog.RESULT_NO_SPEAKERS:
+                self._single_speaker_once = True
+                try:
+                    self._start_transcription_worker()
+                finally:
+                    self._single_speaker_once = False
+            elif code in (int(QDialog.DialogCode.Accepted), HfAccessDialog.RESULT_TRY_ANYWAY):
+                # Verified in the dialog, or «Try anyway» (a token was found
+                # after the recording stopped and the model is cached, but
+                # Hugging Face couldn't be reached).
+                self._start_transcription_worker()
+            else:
+                self.status_label.setText(self.tr(
+                    "Stopped. Your live recording is kept in {folder} (deleted automatically after "
+                    "%n hour(s)) — press Start to transcribe it, or ✕ to discard it.",
+                    "", live_capture.LIVE_FAILED_RETENTION_HOURS).format(
+                        folder=os.path.dirname(session_wav_path)))
+            return
         self._start_transcription_worker()
 
     @staticmethod
@@ -4031,11 +4164,23 @@ class TaskTab(QWidget):
         # pyannote pipeline; a cached one loads without it (the engine skips
         # its own token requirement offline too). An uncached pipeline is
         # reported by the engine as a missing model, not a token problem.
-        if (not offline and not hf_token.hf_token_available()
-                and not self.speakers_control.single_speaker()):
-            warnings.append(self.tr(
+        # Structured state (hf_access.local_state, local only -- this runs on
+        # every settings change and must never reach the network): Start
+        # gates on it, not on this text, and the "Run anyway?" box no
+        # longer quotes it (_continue_run_after_gate).
+        self._token_state = hf_access.local_state(offline, self.speakers_control.single_speaker())
+        self._token_warning = None
+        if self._token_state.state is hf_access.AccessState.NO_TOKEN:
+            self._token_warning = self.tr(
                 "⛔ No Hugging Face token found — diarization won't be able to download its "
-                "model. Set the HF_TOKEN environment variable or sign in with “hf auth login”."))
+                "model. Set the HF_TOKEN environment variable or sign in with “hf auth login”.")
+            warnings.append(self._token_warning)
+        # A failed Start gate stops applying once speakers no longer need a
+        # token (Exact = 1 / Offline) or the current token was verified
+        # (e.g. in the setup dialog). Local only, like the rest of this.
+        if self._hf_gate_failure is not None and (
+                self._token_state.state is hf_access.AccessState.NOT_NEEDED or self._hf_session_verified()):
+            self._hf_gate_failure = None
 
         self._hw_warnings = warnings
         self._render_warning_banner()
@@ -4046,10 +4191,15 @@ class TaskTab(QWidget):
 
     def _render_warning_banner(self):
         tok = th.tokens(self.dark)
-        if not self._hw_warnings:
+        # The setup action: while no token is found (the ⛔ token line), and
+        # after any failed Start gate until it passes (L7) -- the batch-pause
+        # line says «Fix it», so the fix must be on the page. With no
+        # warning text to show, the frame carries the action alone.
+        needs_setup = self._token_warning is not None or self._hf_gate_failure is not None
+        if not self._hw_warnings and not needs_setup:
             self.warning_frame.setVisible(False)
             return
-        has_critical = any(w.startswith("⛔") for w in self._hw_warnings)
+        has_critical = needs_setup or any(w.startswith("⛔") for w in self._hw_warnings)
         if has_critical:
             border, bg = th.rgba(tok["stop"], 0.4), th.rgba(tok["stop"], 0.08)
         else:
@@ -4059,6 +4209,8 @@ class TaskTab(QWidget):
         )
         self.warning_label.setText("\n".join(self._hw_warnings))
         self.warning_label.setStyleSheet(f"color: {tok['fg']}; font-size: 12.5px; border: none; background: transparent;")
+        self.warning_label.setVisible(bool(self._hw_warnings))
+        self.hf_setup_link.setVisible(needs_setup)
         self.warning_frame.setVisible(True)
 
     # -------------------------------------------------------------- run / stop
@@ -4069,7 +4221,8 @@ class TaskTab(QWidget):
         Stop button and its "running" styling correct across both stages,
         since a new transcription must not start while summarization is
         still using the GPU (see summarize.py's VRAM-sequencing contract)."""
-        return self._worker is not None or self._summarize_worker is not None
+        return (self._worker is not None or self._summarize_worker is not None
+                or self._access_check_worker is not None)
 
     def _update_run_button_state(self):
         enabled = bool(self.audio_path)
@@ -4236,8 +4389,10 @@ class TaskTab(QWidget):
                     "and is writable, then try again.").format(error=e),
             )
             return
-        self.status_label.setText(self.tr("Exported {filename}").format(filename=os.path.basename(docx_path)))
-        self._append_log_line(f"✓ Exported DOCX to {docx_path}")
+        # Display-time bidi stripping of the user-chosen path (strip_bidi_controls).
+        self.status_label.setText(self.tr("Exported {filename}").format(
+            filename=transcript_export.strip_bidi_controls(os.path.basename(docx_path))))
+        self._append_log_line(f"✓ Exported DOCX to {transcript_export.strip_bidi_controls(docx_path)}")
 
     def _export_pdf(self):
         """Handler for "Export as PDF". Identical shape to _export_docx()
@@ -4270,8 +4425,9 @@ class TaskTab(QWidget):
                     "and is writable, then try again.").format(error=e),
             )
             return
-        self.status_label.setText(self.tr("Exported {filename}").format(filename=os.path.basename(pdf_path)))
-        self._append_log_line(f"✓ Exported PDF to {pdf_path}")
+        self.status_label.setText(self.tr("Exported {filename}").format(
+            filename=transcript_export.strip_bidi_controls(os.path.basename(pdf_path))))
+        self._append_log_line(f"✓ Exported PDF to {transcript_export.strip_bidi_controls(pdf_path)}")
 
     def _export_redacted(self):
         """Handler for "Export redacted" (PII masking). Similar
@@ -4325,8 +4481,10 @@ class TaskTab(QWidget):
     def _on_redaction_finished_ok(self, redacted_path):
         self._redaction_worker = self._retire_thread(self._redaction_worker)
         self._set_export_redacted_button_enabled(True)
-        self.status_label.setText(self.tr("Exported {filename}").format(filename=os.path.basename(redacted_path)))
-        self._append_log_line(f"✓ Exported redacted transcript to {redacted_path}")
+        self.status_label.setText(self.tr("Exported {filename}").format(
+            filename=transcript_export.strip_bidi_controls(os.path.basename(redacted_path))))
+        self._append_log_line(
+            f"✓ Exported redacted transcript to {transcript_export.strip_bidi_controls(redacted_path)}")
 
     def _on_redaction_timeout(self):
         self._redaction_worker = self._retire_thread(self._redaction_worker)
@@ -4383,6 +4541,10 @@ class TaskTab(QWidget):
             self._transcript_window.set_summary_progress(self._summary_percent)
 
     def _speaker_args(self):
+        if self._single_speaker_once:
+            # D3: «Transcribe without speaker labels» for THIS run only; the
+            # Speakers control (and settings.json) keep their value.
+            return ["--speakers", "1"]
         mode = self.speakers_control.mode()
         v = self.speakers_control.value()
         if mode == "auto":
@@ -4456,6 +4618,14 @@ class TaskTab(QWidget):
         return args
 
     def _on_run_clicked(self):
+        if self._access_check_worker is not None:
+            # Stop during the Start-time access check: cancel it, nothing
+            # starts, a staged queue snapshot is dropped (no leak).
+            self._cancel_access_check()
+            self._active_run_settings = None
+            self._update_run_button_state()
+            self.status_label.setText(self.tr("Check cancelled. Nothing was started."))
+            return
         if self._worker is not None:
             self._worker.stop()
             # Stop cancels the whole batch, not just the in-flight file
@@ -4473,14 +4643,36 @@ class TaskTab(QWidget):
             self._clear_batch_queue()
             return
 
-        if not self.audio_path or not os.path.isfile(self.audio_path):
-            self.status_label.setText(self.tr("Choose an existing audio or video file"))
-            # A queued file deleted before its turn: skip it, same as a
-            # declined one below.
-            self._skip_auto_advanced_run()
+        if self._input_missing():
             return
 
-        blocking = [w for w in self._hw_warnings if w.startswith("⛔")]
+        if not self._passes_hf_access_gate():
+            return
+        self._continue_run_after_gate()
+
+    def _input_missing(self):
+        """True (and Start is abandoned) when the selected file is gone."""
+        if self.audio_path and os.path.isfile(self.audio_path):
+            return False
+        self.status_label.setText(self.tr("Choose an existing audio or video file"))
+        # A queued file deleted before its turn: skip it, same as a
+        # declined one below.
+        self._skip_auto_advanced_run()
+        return True
+
+    def _continue_run_after_gate(self, single_speaker_once=False):
+        """The rest of a Start once speaker identification is settled
+        (directly, after the Start-time access check, or after the setup
+        dialog): the GPU/CUDA "Run anyway?" box, the renamed-result check,
+        then the run. `single_speaker_once` (D3) applies to this one run."""
+        # Re-checked here: the access check and the setup dialog both give
+        # the user time to delete/move the file after Start's first check.
+        if self._input_missing():
+            return
+        # The token line is not part of this box any more:
+        # _passes_hf_access_gate handled it (a "Run anyway" for a missing
+        # token could only end in a failed run).
+        blocking = [w for w in self._hw_warnings if w.startswith("⛔") and w != self._token_warning]
         if blocking:
             reply = QMessageBox.question(
                 self, self.tr("Possible problems"),
@@ -4501,7 +4693,169 @@ class TaskTab(QWidget):
                 self._maybe_advance_queue()
             return
 
-        self._start_transcription_worker()
+        self._single_speaker_once = bool(single_speaker_once)
+        try:
+            self._start_transcription_worker()
+        finally:
+            self._single_speaker_once = False
+
+    # -------------------------------------------------------------- HF access gate
+
+    def _run_single_speaker(self):
+        return self._single_speaker_once or self.speakers_control.single_speaker()
+
+    def _hf_session_verified(self):
+        """The local token is the one Hugging Face accepted earlier in this
+        session (in-memory SHA-256 match; local, no network)."""
+        fp = hf_access.token_fingerprint(hf_token.resolve_hf_token()[0])
+        return fp is not None and fp == self._hf_verified_fp
+
+    def _passes_hf_access_gate(self):
+        """True: Start may go on now. False: it was handed to the setup
+        dialog or to the Start-time access check (D1), or the batch was
+        paused. Speakers come from the live control (a queue snapshot holds
+        no speaker setting), Offline mode from live Settings."""
+        auto = self._active_run_settings is not None
+        local = hf_access.local_state(self.settings_tab.offline_mode(), self._run_single_speaker())
+        if local.state is hf_access.AccessState.NOT_NEEDED:
+            self._set_hf_gate_failure(None)
+            return True
+        if local.state is hf_access.AccessState.NO_TOKEN:
+            self._handle_hf_gate_failure(local, auto)
+            return False
+        # Found locally. No request when the pinned pipeline is already in
+        # the cache (the user obviously had access) or was verified this
+        # session; otherwise ONE auth_check, on this Start (D1).
+        if self._hf_session_verified() or hf_access.pipeline_cached():
+            self._set_hf_gate_failure(None)
+            return True
+        self.status_label.setText(self.tr("Checking access to the speaker model…"))
+        self._start_access_check(lambda result, a=auto: self._on_start_access_result(result, a))
+        # After the start: it cancels any earlier check (clearing the bar),
+        # and an Offline answer arrives synchronously with no worker left.
+        self._set_start_check_busy(self._access_check_worker is not None)
+        self._update_run_button_state()
+        return False
+
+    def _set_start_check_busy(self, busy):
+        """The page's indeterminate busy bar for the Start-time check (L6),
+        in place of the idle determinate bar. Cleared on every way the
+        check ends: its result, Stop, the window closing
+        (_cancel_access_check) -- the worker reports errors as a result."""
+        busy = bool(busy)
+        if busy == self._start_check_busy:
+            return
+        self._start_check_busy = busy
+        self.progress_bar.setVisible(not busy)
+        self.check_busy_bar.setVisible(busy)
+        if busy:
+            self.check_busy_bar.start()
+        else:
+            self.check_busy_bar.stop()
+
+    def _set_hf_gate_failure(self, state):
+        if state is self._hf_gate_failure:
+            return
+        self._hf_gate_failure = state
+        self._render_warning_banner()
+
+    def _on_start_access_result(self, result, auto):
+        self._update_run_button_state()
+        if self.app_closing:
+            return
+        # Never leave «Checking access…» on screen once the check is over
+        # (the batch pause below sets its own line).
+        self._refresh_status_idle()
+        if result.state is hf_access.AccessState.VERIFIED:
+            self._set_hf_gate_failure(None)
+            self._continue_run_after_gate()
+            return
+        self._handle_hf_gate_failure(result, auto)
+
+    def _handle_hf_gate_failure(self, result, auto):
+        self._set_hf_gate_failure(result.state)
+        if auto:
+            # Never a modal in the middle of an unattended batch: pause it.
+            # The current file stays selected, the rest stays queued, the
+            # staged snapshot is dropped (a later manual Start reads live
+            # Settings, like every manual Start).
+            self._active_run_settings = None
+            self.status_label.setText(self.tr(
+                "Batch paused: speaker identification isn't set up. Fix it, then press Start."))
+            self._update_run_button_state()
+            return
+        code = self._exec_hf_access_dialog(gate=True, initial=result)
+        if code == HfAccessDialog.RESULT_NO_SPEAKERS:
+            self._continue_run_after_gate(single_speaker_once=True)
+        elif code in (int(QDialog.DialogCode.Accepted), HfAccessDialog.RESULT_TRY_ANYWAY):
+            self._continue_run_after_gate()
+
+    def _exec_hf_access_dialog(self, gate, initial=None, live=False):
+        offline = self.settings_tab.offline_mode()
+        if initial is None:
+            initial = hf_access.local_state(False, False)
+        dlg = HfAccessDialog(
+            self.dark, gate=gate, offline=offline, initial=initial,
+            cached=hf_access.pipeline_cached(),
+            live_hours=live_capture.LIVE_FAILED_RETENTION_HOURS if live else None,
+            start_check=self._dialog_start_check, cancel_check=self._cancel_access_check,
+            parent=self)
+        try:
+            code = int(dlg.exec())
+        finally:
+            # Parented to TaskTab (for modality/centring) it would stay alive
+            # for the session. Unparenting hands ownership back to Python, so
+            # it is freed once the last reference (this local) goes -- not
+            # deleteLater, which would also kill it under a caller still
+            # holding it. done() has already cancelled any in-flight check,
+            # so no result reaches it later. Already hidden: no flash.
+            dlg.setParent(None)
+        # A token may have been saved or found meanwhile (local re-scan only).
+        self._revalidate()
+        return code
+
+    def _open_hf_access_dialog(self):
+        """Setup mode, from the banner action. Starts nothing."""
+        if self._access_check_worker is not None:
+            return
+        self._exec_hf_access_dialog(gate=False)
+
+    def _dialog_start_check(self, on_result, token=None, save=False):
+        self._start_access_check(on_result, token=token, save=save)
+
+    def _start_access_check(self, on_result, token=None, save=False):
+        """Starts the ONE HfAccessCheckWorker (user action only: Start, or a
+        dialog button). Never with Offline mode on."""
+        if self.settings_tab.offline_mode():
+            on_result(hf_access.AccessResult(hf_access.AccessState.UNREACHABLE))
+            return
+        self._cancel_access_check()
+        worker = HfAccessCheckWorker(offline=False, token=token, save=save)
+        del token
+        self._access_check_worker = worker
+        worker.result_ready.connect(lambda result, w=worker: self._on_access_check_result(w, result, on_result))
+        worker.finished.connect(self._reap_finished_threads)
+        worker.start()
+
+    def _on_access_check_result(self, worker, result, on_result):
+        if worker is not self._access_check_worker:
+            return  # cancelled or superseded: the result is discarded
+        self._access_check_worker = self._retire_thread(worker)
+        self._set_start_check_busy(False)
+        if result.state is hf_access.AccessState.VERIFIED:
+            self._hf_verified_fp = worker.checked_fingerprint
+        elif result.state in (hf_access.AccessState.INVALID_TOKEN, hf_access.AccessState.NEEDS_ACCEPT,
+                              hf_access.AccessState.NO_TOKEN):
+            self._hf_verified_fp = None
+        on_result(result)
+
+    def _cancel_access_check(self):
+        self._set_start_check_busy(False)
+        worker = self._access_check_worker
+        if worker is None:
+            return
+        worker.stop()
+        self._access_check_worker = self._retire_thread(worker)
 
     def _skip_auto_advanced_run(self):
         """Start was declined (or impossible) before anything started. Same
@@ -4577,7 +4931,7 @@ class TaskTab(QWidget):
             remaining = len(self._batch_queue)
             more = self.tr("%n more file(s) queued", "", remaining) if remaining else self.tr("last file in this batch")
             self._append_log_line(self.tr("▶ Batch: {filename} — {more}").format(
-                filename=os.path.basename(self.audio_path), more=more))
+                filename=transcript_export.strip_bidi_controls(os.path.basename(self.audio_path)), more=more))
 
         # Reset summarization state for the new run -- whether it will even
         # run this time is decided in _on_finished, once the setting can be
@@ -4592,6 +4946,7 @@ class TaskTab(QWidget):
         # queue snapshot or live Settings, plus the output-dir field) -- see
         # RunSnapshot.
         self._run_snapshot = self._current_inputs_snapshot()
+        self._run_diarized = not self.settings_tab.offline_mode() and not self._run_single_speaker()
         self._hold_queue_after_stop = False
         # Offline mode is read live here, not from a queued file's settings
         # snapshot: switching it on must apply at once (see
@@ -4639,7 +4994,9 @@ class TaskTab(QWidget):
             except Exception:
                 pass
             return
-        self._append_log_line(line.rstrip("\n"))
+        # Engine output quotes user-chosen paths/names: strip bidi controls at
+        # display time (engine lines are English, so no translator isolates).
+        self._append_log_line(transcript_export.strip_bidi_controls(line.rstrip("\n")))
 
     def _stage_title(self, base_stage):
         """Translated display title for a STAGE_WEIGHTS/STAGE_TITLES key.
@@ -4843,7 +5200,7 @@ class TaskTab(QWidget):
             self.timing_label.setText(self.tr("Took: {time}").format(time=self._fmt_time(total)))
             self._log_done = True
             folder, txt_path, srt_path = self._expected_output_paths()
-            self._append_log_line(f"✓ Done. Saved to {folder or ''}")
+            self._append_log_line(f"✓ Done. Saved to {transcript_export.strip_bidi_controls(folder or '')}")
             # JSON-primary, SRT-fallback -- see load_transcript_rows()'s own
             # docstring; this is what makes a later speaker rename (which
             # rewrites the JSON, see _open_rename_dialog) keep working
@@ -4906,6 +5263,10 @@ class TaskTab(QWidget):
                     sc.get("summary_model"), sc.get("summary_template"),
                     glossaries.get_glossary_text(sc.get("prompt_preset")))
         else:
+            if self._run_diarized:
+                # Session memory is a convenience, not a guarantee: a failed
+                # diarizing run may be a revoked token, so check again next time.
+                self._hf_verified_fp = None
             run_audio_path = self._run_snapshot.audio_path if self._run_snapshot else self.audio_path
             if self._is_kept_live_recording(run_audio_path):
                 # Option C (user decision 2026-11-07): the raw WAV stays for
@@ -5178,6 +5539,7 @@ class TaskTab(QWidget):
 
         self.profile_label.setStyleSheet(f"color: {tok['fg2']}; font-size: 12px;")
         self.change_settings_link.apply_theme(tok)
+        self.hf_setup_link.apply_theme(tok)
 
         self._style_run_button()
         self.open_result_btn.setStyleSheet(f"""
@@ -5196,6 +5558,7 @@ class TaskTab(QWidget):
         self.progress_bar.setCustomBarColor(tok["acc"], tok["acc"])
         overlay_color = QColor(tok["seg"])
         self.progress_bar.setCustomBackgroundColor(overlay_color, overlay_color)
+        self.check_busy_bar.setCustomBarColor(tok["acc"], tok["acc"])
 
         self.result_card.apply_theme(tok)
         self._result_head_sep.setStyleSheet(f"background-color: {tok['sep']}; border: none;")
@@ -5272,6 +5635,9 @@ class TaskTab(QWidget):
 
         self.profile_label.setText(self.tr("Profile"))
         self.change_settings_link.setText(self.tr("Change…"))
+        self.hf_setup_link.setText(self.tr("Set up speaker identification…"))
+        self.hf_setup_link.setAccessibleName(self.hf_setup_link.text())
+        self.check_busy_bar.setAccessibleName(self.tr("Checking access to the speaker model…"))
 
         self._style_run_button()
         self.open_result_btn.setText(self.tr("Open result"))

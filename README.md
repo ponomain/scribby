@@ -48,7 +48,7 @@ audio and transcripts are not sent anywhere.
 | What | Where | When |
 |---|---|---|
 | Model downloads (Whisper, pyannote pipeline, summary models) | `huggingface.co` | First use of each model; later runs use the local cache |
-| Hugging Face token, access and model-hash checks | `huggingface.co` | Diarizing runs and model loads (a hash that was already verified is not re-checked online) |
+| Hugging Face token, access and model-hash checks | `huggingface.co` | Diarizing runs and model loads (a hash that was already verified is not re-checked online). In the GUI also: one access check when you press Start with speaker labels on and a token that has not been checked yet (skipped once the speaker model is downloaded), and the check (plus, for a pasted token, Hugging Face's own token validation) when you click "Check my setup" or "Save and check" in the speaker-identification dialog |
 | Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (PyTorch), `github.com` (the llama-cpp-python wheel) | Installation (`setup.ps1`) only |
 
 - **Offline mode** (Settings, General; off by default) stops all network use
@@ -64,9 +64,13 @@ audio and transcripts are not sent anywhere.
   note in the log, until the next run with Offline mode off. On the command
   line the same switch is the `HF_HUB_OFFLINE=1` environment variable.
 
-- Your Hugging Face token is sent only to Hugging Face for the gated
-  pyannote pipeline. The Whisper and summary models are public and are
-  downloaded without a token.
+- Your Hugging Face token is sent only to Hugging Face, for the gated
+  pyannote pipeline and the access check above. The Whisper and summary
+  models are public and are downloaded without a token.
+- The speaker-identification dialog has three link buttons (sign up, the
+  model page, your token settings). They open those `huggingface.co` pages in
+  your own web browser, only when you click them; that is your browser's
+  traffic, not Scribby's.
 - Downloaded model files are pinned to specific revisions and their SHA256
   is verified against what Hugging Face reports. Exception: the Whisper
   `base` and `large-v2` sizes are not pinned yet (they follow the repository's
@@ -146,13 +150,26 @@ downloaded. Scribby never ships a token; every user supplies their own.
    case; read it before submitting.
 3. Create an access token with the **Read** role at
    <https://huggingface.co/settings/tokens>.
-4. Make the token available in one of two ways. Scribby reads the `HF_TOKEN`
+4. Make the token available. Scribby reads the `HF_TOKEN`
    environment variable first and, if it is not set, the standard Hugging Face
    token file (`%HF_TOKEN_PATH%` if set, else `%HF_HOME%\token`, else
-   `~\.cache\huggingface\token`):
+   `~\.cache\huggingface\token`).
+
+In the app (easiest): when you press Start with speaker labels on and no
+working token is found, Scribby opens a "Set up speaker identification"
+dialog (you can also open it from the banner on the Task tab). It walks
+through steps 1-3 with link buttons and has a masked field: paste the token
+there and click "Save and check". Scribby first asks Hugging Face whether
+the token works; only if Hugging Face accepts it is it saved, through
+Hugging Face's own login code, to the same standard token file
+`hf auth login` uses (plus Hugging Face's list of saved tokens in the same
+folder). On Windows Scribby then limits both files to your user account. If
+`HF_TOKEN` is set, it still takes priority over the saved file.
+
+Or from PowerShell:
 
 ```powershell
-# Option A (recommended): sign in once from the project folder. It asks for
+# Option A: sign in once from the project folder. It asks for
 # the token at a prompt; paste it there. It is saved to the standard Hugging
 # Face token file and picked up on the next run, no restart needed.
 venv312\Scripts\hf.exe auth login
@@ -188,8 +205,12 @@ Shortcut, and set the target to the full path of `venv_gui\Scripts\pythonw.exe`
 followed by the full path of `gui_pyside\main.py`; set "Start in" to the project
 folder. The icon is `assets\icon\scribby.ico`.
 
-Things worth knowing about the GUI defaults on a first run: the Whisper model
-is `medium`, and no terminology preset is selected. The spoken language is
+Things worth knowing about the GUI defaults on a first run: after the first
+hardware scan, the Whisper model is chosen from your GPU's memory (`large-v3`
+with 7 GB or more, `medium` with 5 to 7 GB, `small` with 3.5 to 5 GB, `base`
+below that; without a working CUDA GPU, `small` with 16 GB of RAM or more and
+`base` otherwise), and no terminology preset is selected. You can change the
+model in Settings, Parameters. The spoken language is
 "automatic": it follows the interface language (for example a German
 interface starts with German speech; an interface language with no matching
 Whisper language falls back to English) and keeps following it if you change
@@ -350,12 +371,50 @@ What happens to the data (as implemented in this version):
 - Setup, the diarization/Exact = 1 paths, Live mode and summaries have been
   exercised on the development machine only. Setup on a clean machine is the
   least-tested part **[unverified]**.
-- No first-run wizard: the Hugging Face token steps above are manual.
+- The Hugging Face account, the model's terms and the token itself are
+  still done by you on the Hugging Face website; the in-app dialog only
+  links to those pages, checks the token and saves it.
+
+## How to uninstall
+
+Scribby has no installer and changes nothing outside your user account: no
+registry entries, no startup items, no services, no administrator rights.
+
+1. Close Scribby.
+2. Delete the Scribby folder. This removes the program and both environments
+   (about 7.5 GB).
+3. If you ran `setup.ps1` with `-CreateShortcut`, delete the two `Scribby.lnk`
+   files, one in your Start menu Programs folder and one on your Desktop.
+4. Delete `%APPDATA%\Scribby`. It holds your settings, terminology presets,
+   custom redaction patterns, summary templates and any saved voice profiles
+   (voice data).
+5. Delete `%TEMP%\Scribby` and `%TEMP%\scribby-setup-*.log`. If you used Live
+   mode without a "Save to" folder, copy any transcripts out of
+   `%TEMP%\Scribby\live_recordings` first.
+
+Optional, shared with other programs, so delete only what you know came from
+Scribby: Hugging Face models in `%USERPROFILE%\.cache\huggingface\hub`
+(folders `models--Systran--faster-whisper-*`, `models--pyannote--*`,
+`models--Qwen--*`, `models--Vikhrmodels--*`, 0.1 to 4.4 GB each) and pip's
+download cache (`pip cache purge`).
+
+Left on purpose: your Hugging Face login (`HF_TOKEN`, or the token file
+`~\.cache\huggingface\token` and its neighbour `stored_tokens`, also when the
+token was saved from Scribby's dialog; revoke it at
+<https://huggingface.co/settings/tokens> if you like), Python, the NVIDIA
+driver and your own transcripts.
 
 ## Security
 
 Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md). Do not
 attach recordings or tokens to public issues.
+
+## Contributing
+
+Bug reports, fixes and translation corrections are welcome. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first (commits are signed off under the
+Developer Certificate of Origin, and the dependency pins are deliberate), and
+note the [Code of Conduct](CODE_OF_CONDUCT.md). Please use the issue templates.
 
 ## Running the tests
 
@@ -365,7 +424,9 @@ to the system Python, which has none of the dependencies. The test tools
 (`pytest`) must be present in the respective environment.
 
 ```powershell
-# GUI suite (venv_gui)
+# GUI suite (venv_gui); takes about 6 minutes, and the offscreen setting
+# lets it run without opening real windows
+$env:QT_QPA_PLATFORM = "offscreen"
 cd gui_pyside
 ..\venv_gui\Scripts\python.exe -m pytest
 

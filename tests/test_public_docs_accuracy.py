@@ -213,13 +213,36 @@ def test_docs_name_every_unpinned_whisper_size(name):
 
 def test_security_md_names_every_use_of_the_token():
     """The engine sends the token to Hugging Face for the gated diarization
-    pipeline: the download and the hash/integrity check (model_info). Nothing
-    shipped calls whoami any more (that was the removed security check's role
-    check), so SECURITY.md must not claim a role check either."""
+    pipeline: the download and the hash/integrity check (model_info). Since
+    2026-11-25 the GUI also sends it for the first-run access check
+    (hf_access.py: HfApi.auth_check) and, when a pasted token is saved,
+    through huggingface_hub.login(), whose own `whoami` request validates the
+    token before writing it. Scribby itself still makes no role check (the
+    removed security check's whoami role check is not back; login() does not
+    enforce a role), so SECURITY.md must never claim one. That assertion used
+    to be skipped whenever "whoami" appeared in the sources; hf_access.py now
+    names it, so it is unconditional -- the guard's intent is unchanged."""
     sources = "\n".join(p.read_text(encoding="utf-8") for p in _shipped_python_sources())
     flat = _flat((REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8"))
     assert "used only to download the gated diarization pipeline" not in flat
     if "model_info(" in sources:
         assert "integrity check" in flat
-    if "whoami" not in sources:
-        assert "token's role" not in flat
+    if ".auth_check(" in sources:
+        assert "access check" in flat
+    assert "token's role" not in flat
+
+
+def test_readme_describes_the_start_time_access_check_and_the_browser_links():
+    """Design first-run-token-flow-design.md §13 item 16: the README carries
+    the sentence about the one access check on Start (and when it is
+    skipped) and says the dialog's link buttons open the user's own browser
+    only on a click. Guarded only while the code still makes the check."""
+    sources = "\n".join(p.read_text(encoding="utf-8") for p in _shipped_python_sources())
+    if ".auth_check(" not in sources:
+        pytest.skip("no access check in the shipped code")
+    flat = _flat((REPO_ROOT / "README.md").read_text(encoding="utf-8"))
+    assert "one access check when you press Start with speaker labels on" in flat
+    assert "skipped once the speaker model is downloaded" in flat
+    assert "in your own web browser, only when you click them" in flat
+    rows = _flat(" ".join(_network_table_rows()))
+    assert "one access check when you press Start" in rows, "the check must be a row of the network table"

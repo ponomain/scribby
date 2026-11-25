@@ -411,6 +411,10 @@ class MainWindow(QMainWindow):
         redaction_worker = self.task_tab._redaction_worker
         if redaction_worker is not None and redaction_worker.isRunning():
             redaction_worker.stop()
+        # The Hugging Face access check (one bounded request, no child
+        # process): cancel it, nothing starts after it. Its thread is waited
+        # for below like the others (it returns within CHECK_TIMEOUT_SECONDS).
+        self.task_tab._cancel_access_check()
 
         # C6 Phase 1 -- the same best-effort stop() calls already made above
         # for _worker/_summarize_worker/_redaction_worker, plus a bounded
@@ -499,6 +503,7 @@ class MainWindow(QMainWindow):
         candidates = [
             tt._worker, tt._summarize_worker, tt._redaction_worker,
             tt._live_transcribe_worker, tt._live_capture_worker, tt._live_summarize_worker,
+            tt._access_check_worker,
         ]
         # Batch workers whose result already arrived (no longer busy, so no
         # "still running, stop it?" prompt above) but whose thread is still

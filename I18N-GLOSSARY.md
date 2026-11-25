@@ -1432,3 +1432,77 @@ passes). Points to check:
   `hi` "अंतर्निहित" for built-in, "दूषित" for corrupted, "रनटाइम"; `es` «…» here but straight
   "…" in the older `TranscriptWindow` message (both exist in the catalog; this context follows
   the quote rule above); `fr` "gabarit de résumé" / "préréglage" reuse.
+
+### First-run / Hugging Face access dialog terms (recorded 2026-11-25)
+
+Terms coined while translating the first-run / Hugging Face access dialog (context
+`HfAccessDialog`, plus the `TaskTab` strings that point to it). This section documents what the
+catalogs already contain; it changes no translation. Each rendering below was copied from
+`scribby_<locale>.ts`.
+
+**Kept verbatim (Latin, in every locale).** The Hugging Face site is English-only, so the labels a
+user has to find there stay as written on the site:
+
+- `New token` and `Read` (the token role). `New token` is quoted in the locale's own quote marks,
+  `Read` is not (`ru` «New token», `de` „New token“, `es`/`pt_BR`/`ar` "New token", `fr` « New token »,
+  `zh_CN` “New token”, `hi` “New token”). The source comment tells translators not to translate
+  `Read`.
+- `gated` is kept verbatim in quotes the first time it is explained, followed by a gloss in
+  parentheses. Later mentions (fine-grained token sentence) use the bare word `gated` after the
+  localized phrase. `fine-grained` is also kept as written; where the catalog adds a gloss it is
+  `ru` с детальными правами, `fr` à granularité fine, `zh_CN` 细粒度令牌, `ar` الرمز الدقيق الصلاحيات
+  (`de`, `es`, `pt_BR`, `hi` keep it unglossed).
+
+| English term | ru | de | es | fr | pt_BR | zh_CN | hi | ar |
+|---|---|---|---|---|---|---|---|---|
+| speaker identification (the feature that tells who spoke; distinct from `Voice identification` = voice profiles and `Recognize speakers across recordings`) | определение говорящих | Sprecherzuordnung | identificación de hablantes | identification des intervenants | identificação de falantes | 说话人识别 | बोलने वालों की पहचान | تحديد المتحدثين |
+| speaker model (the pyannote model it downloads) | модель для определения говорящих | Sprechermodell | modelo de hablantes | modèle d’identification des intervenants | modelo de falantes | 说话人模型 | बोलने वालों की पहचान के मॉडल | نموذج المتحدثين |
+| Hugging Face token file (the file `hf auth login` writes) | файл токена Hugging Face | Hugging-Face-Tokendatei | archivo de token de Hugging Face | fichier de jeton Hugging Face | arquivo de token do Hugging Face | Hugging Face 令牌文件 | Hugging Face टोकन फ़ाइल | ملف رمز Hugging Face |
+| gloss after "gated" | с ограниченным доступом | zugangsbeschränkt | de acceso restringido | à accès restreint | de acesso restrito | 受限访问 | सीमित पहुंच वाला | مقيَّد الوصول |
+| step state: Done | Выполнено | Erledigt | Hecho | Fait | Concluído | 已完成 | हो गया | تم |
+| step state: To do | Нужно сделать | Offen | Pendiente | À faire | A fazer | 待完成 | करना बाकी | مطلوب |
+| step state: Not checked | Не проверено | Nicht geprüft | Sin comprobar | Non vérifié | Não verificado | 未检查 | जांचा नहीं गया | لم يُتحقَّق منه |
+| button/label `Done` (for comparison, not the step state) | Готово | Fertig | Listo | Terminé | Concluído | 完成 | हो गया | اكتمل |
+
+Notes:
+
+- **Why "speaker identification" is its own row.** The three nearby features are different things
+  and must not share a word by accident: `Voice identification` (matching a voice to a saved
+  profile, `ru` Идентификация голоса, `de` Stimmerkennung), `Recognize speakers across recordings`
+  (existing label), and "speaker identification" (the diarization feature set up by this dialog).
+  `ru` "определение говорящих" and `ar` "تحديد المتحدثين" deliberately avoid the stem used for voice
+  identification.
+- **`de` Sprecherzuordnung** ("assignment") is the weakest rendering; it reads as "attributing
+  speech to speakers" but is not a standard term. `[VERIFY]` native review.
+- **Status words are statuses, not the `Done` button.** The step list shows a state per step
+  (`Done` / `To do` / `Not checked`), read aloud by screen readers in
+  `Step {n} of {total}, {title}, {state}`. They are translated as states ("completed / pending /
+  not verified"), so `ru` uses Выполнено (state) but Готово (button), `de` Erledigt vs. Fertig, `ar` تم
+  vs. اكتمل, `zh_CN` 已完成 vs. 完成, `es` Hecho vs. Listo, `fr` Fait vs. Terminé, `pt_BR` and `hi`
+  reuse one word for both. Do not unify the two groups.
+- **`ar` token vs. code.** `رمز` means "token" in the catalog (`رمز Hugging Face`, `ملف رمز Hugging
+  Face`). The HTTP status code in `Hugging Face answered with an unexpected error (code {code})` is
+  `رمز الخطأ`, never a bare `رمز`, so it cannot be read as the token. Existing older strings
+  (`Stopped (code {code})`, `Stopped with an error (code {code})`) still use `الرمز {code}`; they
+  sit next to "تم الإيقاف"/"توقّف مع خطأ", which gives enough context, but a native reviewer may
+  prefer `رمز الخطأ` there too (see the `[VERIFY]` note on the token/code overlap in the
+  summarization-errors section).
+- **`fr` jeton** (not "token") for an access token, consistent with the rest of the catalog.
+- **Step 4C (environment variable).** The step tells the user which Windows UI labels to click:
+  "Start", "Edit environment variables for your account", "User variables", "New". Those labels are
+  rendered per locale as a best guess of the Windows UI language (`ru` «Пуск» / «Изменение переменных
+  среды текущего пользователя» / «Переменные среды пользователя» / «Создать»; `de` „Start“ / „Umgebungsvariablen
+  für dieses Konto bearbeiten“ / „Benutzervariablen“ / „Neu“; `es` Inicio / "Editar las
+  variables de entorno de esta cuenta" / "Variables de usuario" / "Nueva"; `fr` Démarrer / « Modifier les
+  variables d’environnement pour votre compte » / « Variables utilisateur » / « Nouvelle »; `pt_BR`
+  Iniciar / "Editar as variáveis de ambiente para sua conta" / "Variáveis de usuário" / "Novo";
+  `zh_CN` 开始 / 编辑账户的环境变量 / 用户变量 / 新建; `ar` ابدأ / تحرير متغيرات البيئة لحسابك / متغيرات
+  المستخدم / جديد). `hi` keeps the English Windows labels (Start, Edit environment variables for your
+  account, User variables, New), on the assumption that the Windows UI is in English for these users. These labels
+  are exact only when the user's Windows display language matches the locale; with another Windows
+  language the user will see different words. `[VERIFY]` each against a real Windows install in that
+  language.
+
+`[VERIFY]` native-speaker review is pending for all 8 locales (written without a native reviewer);
+`hi` and `ar` need it most (टोकन/رمز, the gloss phrases for "gated", the Windows labels in step 4C,
+and bidi rendering of the Latin terms in `ar`).

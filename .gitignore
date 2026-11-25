@@ -4,7 +4,7 @@
 # user data, or internal working material that is NOT published.
 
 # --- Python environments and caches --------------------------------------
-# venv312 (~5.6 GB) and venv_gui (~1.2 GB): not portable (pyvenv.cfg holds the
+# venv312 (~5.6 GB) and venv_gui (~1.8 GB): not portable (pyvenv.cfg holds the
 # creating machine's paths). Recreate them from the install instructions.
 venv*/
 .venv/
@@ -106,6 +106,9 @@ design_handoff_*/
 
 # Internal legal brief for counsel (Live consent text); not published.
 /live-consent-legal-brief.md
+
+# Internal design spec (contains a developer-machine path); not published.
+/first-run-token-flow-design.md
 
 # Crash dumps from Windows-side Unix tools (e.g. grep.exe.stackdump)
 *.stackdump
