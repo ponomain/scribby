@@ -886,6 +886,86 @@ def test_closing_the_dialog_during_the_save_writes_no_token(main_window, monkeyp
     assert not os.path.exists(c.HF_TOKEN_PATH), "a cancelled save must not leave the token on disk"
 
 
+ROLLBACK_NOTICE = "Check cancelled, but the pasted token stayed in the Hugging Face token file."
+
+
+def _cancel_save_after_close(tt, monkeypatch, script, qapp, token, undo_ok):
+    """Paste + save, close the dialog while login() writes, and let the
+    worker finish only AFTER the dialog is gone (as in the real app).
+    `undo_ok=False` makes hf_access.undo_token_save() report a failure.
+    Returns the list of texts set on the status line after the close."""
+    import huggingface_hub.constants as c
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.setattr(hf_access, "_auth_check", OUTCOMES[AccessState.VERIFIED])
+    monkeypatch.setattr(hf_access, "restrict_to_current_user", lambda p: True)
+    if not undo_ok:
+        monkeypatch.setattr(hf_access, "undo_token_save", lambda snapshot, token=None: False)
+    entered, release = threading.Event(), threading.Event()
+
+    def slow_login(tok):
+        entered.set()
+        release.wait(10)
+        os.makedirs(os.path.dirname(c.HF_TOKEN_PATH), exist_ok=True)
+        with open(c.HF_TOKEN_PATH, "w", encoding="utf-8") as f:
+            f.write(tok)
+
+    monkeypatch.setattr(hf_access, "_hub_login", slow_login)
+    state = {}
+
+    def paste_save_then_close(dlg):
+        dlg.token_edit.setText(token)
+        dlg.save_btn.click()
+        assert entered.wait(5)
+        state["worker"] = tt._access_check_worker
+        dlg.reject()
+
+    script.steps = [paste_save_then_close]
+    tt._open_hf_access_dialog()
+    texts = []
+    original = tt.status_label.setText
+    monkeypatch.setattr(tt.status_label, "setText", lambda t: texts.append(t) or original(t))
+    release.set()
+    assert state["worker"].wait(5000)
+    _settle(qapp, tt)
+    assert tt._finishing_threads == [], "the retired worker is released on finished"
+    return texts
+
+
+def test_failed_rollback_of_a_cancelled_save_is_shown_once_in_the_status_line(main_window, monkeypatch,
+                                                                              script, qapp):
+    tt = main_window.task_tab
+    token = "hf_pastedRollbackFails12345"
+    texts = _cancel_save_after_close(tt, monkeypatch, script, qapp, token, undo_ok=False)
+    assert texts.count(ROLLBACK_NOTICE) == 1
+    label = tt.status_label
+    assert label.text() == ROLLBACK_NOTICE
+    assert label.toolTip() == ROLLBACK_NOTICE and label.accessibleName() == ROLLBACK_NOTICE
+    assert all(token not in t for t in texts) and token not in label.toolTip()
+
+
+def test_successful_rollback_of_a_cancelled_save_shows_no_notice(main_window, monkeypatch, script, qapp):
+    import huggingface_hub.constants as c
+    tt = main_window.task_tab
+    texts = _cancel_save_after_close(tt, monkeypatch, script, qapp, "hf_pastedRollbackOk12345", undo_ok=True)
+    assert ROLLBACK_NOTICE not in texts and tt.status_label.text() != ROLLBACK_NOTICE
+    assert tt._token_rollback_notice is None
+    assert not os.path.exists(c.HF_TOKEN_PATH)
+
+
+def test_next_start_clears_the_rollback_notice(main_window, monkeypatch, script, qapp, tmp_path):
+    tt = main_window.task_tab
+    _cancel_save_after_close(tt, monkeypatch, script, qapp, "hf_pastedRollbackClear12345", undo_ok=False)
+    assert tt.status_label.text() == ROLLBACK_NOTICE
+    _ready(tt, tmp_path, monkeypatch)
+    tt.status_label.setText(ROLLBACK_NOTICE)       # _on_file_chosen set its own line; put it back
+    tt._token_rollback_notice = ROLLBACK_NOTICE
+    monkeypatch.setattr(tt, "_passes_hf_access_gate", lambda: False)   # a Start that sets no line itself
+    tt._on_run_clicked()
+    assert tt.status_label.text() == "Ready to start"
+    assert tt._token_rollback_notice is None
+    assert tt.status_label.toolTip() != ROLLBACK_NOTICE
+
+
 # ------------------------------------------------------------------ resource / leak
 
 def _dialogs_alive():

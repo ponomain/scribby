@@ -66,6 +66,12 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   message, GUI warning) does not ask you to type the token into a
   command line (`setx`, `$env:HF_TOKEN = ...`): use `hf auth login` at its
   prompt, or the Windows environment-variable dialog.
+- A "Set up speaker identification" dialog that checks Hugging Face access when
+  you press Start with speaker labels on, and can save a pasted token to the
+  standard Hugging Face token file (readable only by your user account). A
+  one-run "Transcribe without speaker labels" option is available if access is
+  not set up. README and SECURITY.md describe the new requests and how to
+  revoke the token.
 - Automated tests that keep the public docs accurate (network-use, pinning and
   token claims) and guard against token-on-command-line advice.
 - Licence (GPL-3.0-or-later), `NOTICE.md`, `SECURITY.md`.

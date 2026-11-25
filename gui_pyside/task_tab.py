@@ -2466,6 +2466,9 @@ class TaskTab(QWidget):
         # _single_speaker_once: D3, «Transcribe without speaker labels» --
         # set only around one _start_transcription_worker() call.
         self._access_check_worker = None
+        # The status-line text set by _on_token_save_rollback_failed, until
+        # the next Start clears it (None: no such notice on screen).
+        self._token_rollback_notice = None
         self._hf_verified_fp = None
         self._token_state = None
         self._token_warning = None
@@ -4643,6 +4646,7 @@ class TaskTab(QWidget):
             self._clear_batch_queue()
             return
 
+        self._clear_token_rollback_notice()
         if self._input_missing():
             return
 
@@ -4834,8 +4838,32 @@ class TaskTab(QWidget):
         del token
         self._access_check_worker = worker
         worker.result_ready.connect(lambda result, w=worker: self._on_access_check_result(w, result, on_result))
+        # Unlike result_ready, delivered even after this worker was cancelled
+        # and retired (still alive in _finishing_threads until `finished`).
+        worker.save_rollback_failed.connect(self._on_token_save_rollback_failed)
         worker.finished.connect(self._reap_finished_threads)
         worker.start()
+
+    def _on_token_save_rollback_failed(self):
+        """A pasted token's save was cancelled (dialog closed / check
+        cancelled while login() was writing) and undoing it failed: the
+        token may still be in the token file. Non-modal: the dialog is gone
+        by now. No token or path in the text; hf_access logged the cause."""
+        if self.app_closing:
+            return
+        #: TaskTab status line, shown after the user closed the speaker
+        #: setup dialog while a pasted token was being saved and putting the
+        #: token file back failed. "Hugging Face token file" as elsewhere.
+        self._token_rollback_notice = self.tr(
+            "Check cancelled, but the pasted token stayed in the Hugging Face token file.")
+        self.status_label.setText(self._token_rollback_notice)
+
+    def _clear_token_rollback_notice(self):
+        """On the next Start: the notice goes back to the idle line, unless
+        something else has replaced it meanwhile."""
+        notice, self._token_rollback_notice = self._token_rollback_notice, None
+        if notice is not None and self.status_label.text() == notice:
+            self._refresh_status_idle()
 
     def _on_access_check_result(self, worker, result, on_result):
         if worker is not self._access_check_worker:

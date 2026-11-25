@@ -67,6 +67,7 @@ class FakeCheckWorker:
     def __init__(self, *, offline, token=None, save=False, parent=None):
         self.offline, self.token, self.save = offline, token, save
         self.result_ready = _Signal()
+        self.save_rollback_failed = _Signal()
         self.finished = _Signal()
         self.started = False
         self.stopped = False

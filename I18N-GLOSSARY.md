@@ -1487,6 +1487,7 @@ Notes:
   sit next to "تم الإيقاف"/"توقّف مع خطأ", which gives enough context, but a native reviewer may
   prefer `رمز الخطأ` there too (see the `[VERIFY]` note on the token/code overlap in the
   summarization-errors section).
+  Update 2026-11-25: both strings now use `رمز الخطأ {code}` (aligned with the rule above; the "still use" sentence is historical).
 - **`fr` jeton** (not "token") for an access token, consistent with the rest of the catalog.
 - **Step 4C (environment variable).** The step tells the user which Windows UI labels to click:
   "Start", "Edit environment variables for your account", "User variables", "New". Those labels are

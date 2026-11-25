@@ -235,6 +235,26 @@ def test_cancelled_worker_neither_saves_nor_emits(monkeypatch):
     assert saved == [] and got == []
 
 
+@pytest.mark.parametrize("undo_ok", [True, False])
+def test_cancel_during_save_reports_only_a_failed_rollback(monkeypatch, undo_ok):
+    worker = HfAccessCheckWorker(offline=False, token=CANARY, save=True)
+    got, failed, undone = [], [], []
+    worker.result_ready.connect(got.append)
+    worker.save_rollback_failed.connect(lambda *a: failed.append(a))
+    monkeypatch.setattr(hf_access, "_auth_check", lambda token: None)
+    monkeypatch.setattr(hf_access, "snapshot_token_files", lambda: hf_access.TokenFilesSnapshot())
+
+    def save_then_cancel(token):   # the dialog closes while login() writes
+        worker.stop()
+        return True
+
+    monkeypatch.setattr(hf_access, "save_token", save_then_cancel)
+    monkeypatch.setattr(hf_access, "undo_token_save", lambda snap, token=None: undone.append(token) or undo_ok)
+    worker.run()
+    assert undone == [CANARY] and got == []
+    assert failed == ([] if undo_ok else [()]), "no payload: never a token or path"
+
+
 def test_worker_drops_the_token_reference():
     worker = HfAccessCheckWorker(offline=True, token=CANARY, save=True)
     worker.run()

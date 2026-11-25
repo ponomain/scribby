@@ -155,7 +155,7 @@ downloaded. Scribby never ships a token; every user supplies their own.
    token file (`%HF_TOKEN_PATH%` if set, else `%HF_HOME%\token`, else
    `~\.cache\huggingface\token`).
 
-In the app (easiest): when you press Start with speaker labels on and no
+Option A, in the app (easiest): when you press Start with speaker labels on and no
 working token is found, Scribby opens a "Set up speaker identification"
 dialog (you can also open it from the banner on the Task tab). It walks
 through steps 1-3 with link buttons and has a masked field: paste the token
@@ -166,16 +166,16 @@ Hugging Face's own login code, to the same standard token file
 folder). On Windows Scribby then limits both files to your user account. If
 `HF_TOKEN` is set, it still takes priority over the saved file.
 
-Or from PowerShell:
+Option B, from PowerShell:
 
 ```powershell
-# Option A: sign in once from the project folder. It asks for
+# Sign in once from the project folder. It asks for
 # the token at a prompt; paste it there. It is saved to the standard Hugging
 # Face token file and picked up on the next run, no restart needed.
 venv312\Scripts\hf.exe auth login
 ```
 
-Option B: set the `HF_TOKEN` environment variable in Windows instead of in a
+Option C: set the `HF_TOKEN` environment variable in Windows instead of in a
 command. Press Start, type "Edit environment variables for your account",
 open it, click New under "User variables", enter `HF_TOKEN` as the name and
 paste your token as the value, then restart the GUI (and any open terminals).

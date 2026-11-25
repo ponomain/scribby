@@ -885,9 +885,17 @@ class HfAccessCheckWorker(QThread):
 
     Emits `result_ready(hf_access.AccessResult)` once (never a token, never
     an exception). `checked_fingerprint` (in memory only) is the SHA-256 of
-    the LOCAL token the check stands for, for TaskTab's session memory."""
+    the LOCAL token the check stands for, for TaskTab's session memory.
+
+    `save_rollback_failed()` (no payload: no token, no path) is the one
+    signal emitted AFTER a cancel: the save was cancelled while login() was
+    writing and hf_access.undo_token_save() could not put every token file
+    back, so the pasted token may still be on disk and the user is told
+    (TaskTab's status line; the dialog is already gone). A write landing
+    after save_token()'s timeout is invisible to the undo and not reported."""
 
     result_ready = Signal(object)
+    save_rollback_failed = Signal()
 
     def __init__(self, *, offline, token=None, save=False, parent=None):
         super().__init__(parent)
@@ -931,7 +939,10 @@ class HfAccessCheckWorker(QThread):
                 # the user cancelled, so the files go back as they were.
                 # A login() still running past save_token's timeout is not
                 # covered (it restricts its own late write).
-                hf_access.undo_token_save(before, token)
+                if not hf_access.undo_token_save(before, token):
+                    # Delivered despite the cancel: the only thing the user
+                    # still needs to know about this check.
+                    self.save_rollback_failed.emit()
                 saved = False
             before.clear()   # the previous token's bytes: released here
             del before
@@ -945,7 +956,8 @@ class HfAccessCheckWorker(QThread):
             self.result_ready.emit(result)
 
     def stop(self):
-        """Cancel: no save after this, no result emitted. A request already
+        """Cancel: no save after this, no result emitted (only
+        save_rollback_failed, see the class docstring). A request already
         in flight finishes (or times out) on its own thread."""
         self._cancel_event.set()
 
