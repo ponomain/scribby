@@ -90,11 +90,17 @@ def _raising(exc):
 @pytest.mark.parametrize("exc,state,status", [
     (_http(hf_errors.GatedRepoError, 403), AccessState.NEEDS_ACCEPT, 403),
     (_http(hf_errors.HfHubHTTPError, 401), AccessState.INVALID_TOKEN, 401),
-    (_http(hf_errors.RepositoryNotFoundError, 401), AccessState.OTHER_HTTP, 401),
+    # Live 2026-11-26 (huggingface_hub 1.30.0): no token or a fake token on
+    # the gated repo is a 401 GatedRepoError -- the token itself was refused.
+    (_http(hf_errors.GatedRepoError, 401), AccessState.INVALID_TOKEN, 401),
+    (_http(hf_errors.RepositoryNotFoundError, 401), AccessState.INVALID_TOKEN, 401),
     (_http(hf_errors.RepositoryNotFoundError, 404), AccessState.OTHER_HTTP, 404),
     (_http(hf_errors.HfHubHTTPError, 429), AccessState.OTHER_HTTP, 429),
     (_http(hf_errors.HfHubHTTPError, 500), AccessState.OTHER_HTTP, 500),
-    (_http(hf_errors.HfHubHTTPError, 403), AccessState.OTHER_HTTP, 403),
+    # Live: a fine-grained token without the gated-repos permission is a
+    # plain 403 (no X-Error-Code); a filtering proxy could send one too.
+    (_http(hf_errors.HfHubHTTPError, 403), AccessState.FORBIDDEN, 403),
+    (_http(hf_errors.RepositoryNotFoundError, 403), AccessState.FORBIDDEN, 403),
     (httpx.ConnectError("no route"), AccessState.UNREACHABLE, None),
     (httpx.ReadTimeout("slow"), AccessState.UNREACHABLE, None),
     (ConnectionError("down"), AccessState.UNREACHABLE, None),
@@ -206,7 +212,9 @@ def test_worker_saves_a_pasted_token_only_after_hugging_face_accepted_it(monkeyp
     _w, got = _run_worker(offline=False, token=CANARY, save=True)
     assert saved == [CANARY] and got[0].state is AccessState.NEEDS_ACCEPT, "a valid token without access is saved"
 
-    for exc in (_http(hf_errors.HfHubHTTPError, 401), httpx.ConnectError("x"), _http(hf_errors.HfHubHTTPError, 500)):
+    for exc in (_http(hf_errors.HfHubHTTPError, 401), _http(hf_errors.GatedRepoError, 401),
+                _http(hf_errors.HfHubHTTPError, 403), httpx.ConnectError("x"),
+                _http(hf_errors.HfHubHTTPError, 500)):
         saved.clear()
         monkeypatch.setattr(hf_access, "_auth_check", _raising(exc))
         _w, got = _run_worker(offline=False, token=CANARY, save=True)

@@ -40,7 +40,7 @@ FIRST_RUN_MESSAGES = (
     "Checking access to the speaker model…",
 )
 FAILED_STATES = (AccessState.INVALID_TOKEN, AccessState.NEEDS_ACCEPT,
-                 AccessState.UNREACHABLE, AccessState.OTHER_HTTP)
+                 AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN)
 
 
 @pytest.fixture

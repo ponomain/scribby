@@ -68,6 +68,11 @@ STATES = {
                        lambda d: (d.token_edit.setText("not a token"), d.save_btn.click())),
     "save_failed": (AccessResult(AccessState.NO_TOKEN), False, _paste_result(False, True, None)),
     "saved_env": (AccessResult(AccessState.NO_TOKEN), False, _paste_result(True, False, "env")),
+    # Plain 403: the found-token text (cached, so "Try anyway" shows too) and the pasted-token text.
+    "forbidden_found": (AccessResult(AccessState.FORBIDDEN, source="env", http_status=403), True, None),
+    "forbidden_paste": (AccessResult(AccessState.NO_TOKEN), False,
+                        lambda d: (setattr(d, "_last_check_was_paste", True),
+                                   d._on_check_result(AccessResult(AccessState.FORBIDDEN, http_status=403)))),
 }
 
 

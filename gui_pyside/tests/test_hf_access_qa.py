@@ -102,6 +102,7 @@ OUTCOMES = {
     AccessState.NEEDS_ACCEPT: _raiser(_http(hf_errors.GatedRepoError, 403)),
     AccessState.UNREACHABLE: _raiser(httpx.ConnectError("no route")),
     AccessState.OTHER_HTTP: _raiser(_http(hf_errors.HfHubHTTPError, 503)),
+    AccessState.FORBIDDEN: _raiser(_http(hf_errors.HfHubHTTPError, 403)),
 }
 
 
@@ -1104,7 +1105,7 @@ def test_try_anyway_needs_a_local_token_and_starts_exactly_one_run(main_window, 
 
 def test_try_anyway_never_offered_without_a_local_token(make, monkeypatch):
     monkeypatch.delenv("HF_TOKEN", raising=False)
-    for state in (AccessState.UNREACHABLE, AccessState.OTHER_HTTP):
+    for state in (AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN):
         dlg = make(state=state, cached=True)
         assert not dlg.try_anyway_btn.isVisibleTo(dlg)
 

@@ -120,376 +120,391 @@
 <context>
     <name>HfAccessDialog</name>
     <message>
-        <location filename="../hf_access_dialog.py" line="442"/>
+        <location filename="../hf_access_dialog.py" line="447"/>
         <source>Set up speaker identification</source>
         <translation>设置说话人识别</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="443"/>
+        <location filename="../hf_access_dialog.py" line="448"/>
         <source>What to do</source>
         <translation>需要做什么</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="444"/>
+        <location filename="../hf_access_dialog.py" line="449"/>
         <source>About the models</source>
         <translation>关于模型</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="446"/>
+        <location filename="../hf_access_dialog.py" line="451"/>
         <source>Create a free Hugging Face account</source>
         <translation>创建免费的 Hugging Face 账户</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="447"/>
+        <location filename="../hf_access_dialog.py" line="452"/>
         <source>Accept the model&apos;s conditions</source>
         <translation>接受模型的条件</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="448"/>
+        <location filename="../hf_access_dialog.py" line="453"/>
         <source>Create a Read token</source>
         <translation>创建 Read 类型的令牌</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="449"/>
+        <location filename="../hf_access_dialog.py" line="454"/>
         <source>Make the token available to Scribby</source>
         <translation>让 Scribby 能使用该令牌</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="452"/>
+        <location filename="../hf_access_dialog.py" line="457"/>
         <source>Skip this if you already have one.</source>
         <translation>如果你已有账户，请跳过此步。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="453"/>
+        <location filename="../hf_access_dialog.py" line="458"/>
         <source>Open the model page while signed in and fill in the form. It asks for some details about you and how you plan to use the model; read it before you submit. Only you can accept it: Scribby can&apos;t do it for you.</source>
         <translation>在已登录状态下打开模型页面并填写表单。表单会询问一些关于你以及你打算如何使用该模型的信息；提交前请先阅读。只有你本人才能接受：Scribby 无法代你完成。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="457"/>
+        <location filename="../hf_access_dialog.py" line="462"/>
         <source>On the tokens page choose New token, set its type to Read, give it any name and create it. Copy it when it is shown: Hugging Face shows it only once.</source>
         <extracomment>&quot;New token&quot; and &quot;Read&quot; are the labels on the Hugging Face tokens page. Do not translate &quot;Read&quot;.</extracomment>
         <translation>在令牌页面选择“New token”，将类型设为 Read，随意命名并创建。令牌显示时请立即复制：Hugging Face 只会显示一次。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="459"/>
+        <location filename="../hf_access_dialog.py" line="464"/>
         <source>Pick one of the options below.</source>
         <translation>请从下面的选项中选择一种。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="462"/>
+        <location filename="../hf_access_dialog.py" line="467"/>
         <source>Open the sign-up page</source>
         <translation>打开注册页面</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="463"/>
+        <location filename="../hf_access_dialog.py" line="468"/>
         <source>Open the model page</source>
         <translation>打开模型页面</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="464"/>
+        <location filename="../hf_access_dialog.py" line="469"/>
         <source>Open the tokens page</source>
         <translation>打开令牌页面</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="475"/>
+        <location filename="../hf_access_dialog.py" line="480"/>
         <source>Option A (recommended): paste it here</source>
         <translation>选项 A（推荐）：粘贴到这里</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="478"/>
+        <location filename="../hf_access_dialog.py" line="483"/>
         <source>Paste the token into the field and press Save and check. Scribby first checks it with Hugging Face, then saves it in the Hugging Face token file, the same file “hf auth login” writes. It isn&apos;t stored anywhere else and is never shown.</source>
         <extracomment>“hf auth login” is a command name. Do not translate it.</extracomment>
         <translation>将令牌粘贴到输入框中，然后点击“保存并检查”。Scribby 会先向 Hugging Face 检查它，然后将其保存到 Hugging Face 令牌文件中，也就是“hf auth login”写入的同一个文件。它不会存储在其他任何地方，也永远不会显示。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="481"/>
-        <location filename="../hf_access_dialog.py" line="482"/>
+        <location filename="../hf_access_dialog.py" line="486"/>
+        <location filename="../hf_access_dialog.py" line="487"/>
         <source>Hugging Face token</source>
         <translation>Hugging Face 令牌</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="483"/>
+        <location filename="../hf_access_dialog.py" line="488"/>
         <source>Save and check</source>
         <translation>保存并检查</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="486"/>
+        <location filename="../hf_access_dialog.py" line="491"/>
         <source>A Hugging Face token file already exists on this PC. Replace the token in it with the one you pasted?</source>
         <translation>此电脑上已有 Hugging Face 令牌文件。要用你粘贴的令牌替换其中的令牌吗？</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="488"/>
+        <location filename="../hf_access_dialog.py" line="493"/>
         <source>Replace it</source>
         <translation>替换</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="490"/>
+        <location filename="../hf_access_dialog.py" line="495"/>
         <source>Keep the existing token</source>
         <translation>保留现有令牌</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="493"/>
+        <location filename="../hf_access_dialog.py" line="498"/>
         <source>Option B: sign in from PowerShell</source>
         <translation>选项 B：通过 PowerShell 登录</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="497"/>
+        <location filename="../hf_access_dialog.py" line="502"/>
         <source>Open PowerShell, paste the command below and press Enter. When it asks for the token, paste it and press Enter; nothing is shown while you paste. If it asks about git credentials, answer n. Never type the token into the command itself.</source>
         <extracomment>“n” is the answer the hf command expects. Do not translate it.</extracomment>
         <translation>打开 PowerShell，粘贴下面的命令并按 Enter 键。当它要求输入令牌时，粘贴令牌并按 Enter 键；粘贴时不会显示任何内容。如果它询问 git 凭据（git credentials），请回答 n。切勿把令牌直接写进命令本身。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="503"/>
+        <location filename="../hf_access_dialog.py" line="508"/>
         <source>Sign in with the “hf auth login” command of Scribby&apos;s engine environment, as described in the README. Never type the token into the command itself.</source>
         <extracomment>“hf auth login” is a command name. Do not translate it.</extracomment>
         <translation>使用 Scribby 引擎环境中的“hf auth login”命令登录，具体见 README。切勿把令牌直接写进命令本身。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="505"/>
-        <location filename="../hf_access_dialog.py" line="506"/>
+        <location filename="../hf_access_dialog.py" line="510"/>
+        <location filename="../hf_access_dialog.py" line="511"/>
         <source>Copy command</source>
         <translation>复制命令</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="508"/>
+        <location filename="../hf_access_dialog.py" line="513"/>
         <source>Command copied</source>
         <translation>命令已复制</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="510"/>
+        <location filename="../hf_access_dialog.py" line="515"/>
         <source>Option C: an environment variable</source>
         <translation>选项 C：环境变量</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="513"/>
+        <location filename="../hf_access_dialog.py" line="518"/>
         <source>Press Start, type “Edit environment variables for your account”, open it, choose New under User variables, enter HF_TOKEN as the name and paste the token as the value. Then close and reopen Scribby: a running program doesn&apos;t see new variables.</source>
         <extracomment>HF_TOKEN is a variable name. Do not translate it. The quoted text is the Windows Start-menu search entry.</extracomment>
         <translation>点击“开始”，输入“编辑账户的环境变量”并打开，在“用户变量”下选择“新建”，名称填写 HF_TOKEN，值粘贴令牌。然后关闭并重新打开 Scribby：正在运行的程序看不到新变量。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="519"/>
+        <location filename="../hf_access_dialog.py" line="524"/>
         <source>Speaker identification uses pyannote&apos;s speaker-diarization-community-1 model, released by pyannote under the CC-BY-4.0 licence. Hugging Face lists it as “gated”: you accept its conditions with your own account and Scribby downloads it from Hugging Face to your PC. Scribby doesn&apos;t include or redistribute it.</source>
         <extracomment>Model, licence and format names (pyannote, speaker-diarization-community-1, CC-BY-4.0) stay as they are.</extracomment>
         <translation>说话人识别使用 pyannote 的 speaker-diarization-community-1 模型，该模型由 pyannote 以 CC-BY-4.0 许可证发布。Hugging Face 将其标为“gated”（受限访问）：你需要用自己的账户接受其条件，Scribby 会从 Hugging Face 将其下载到你的电脑。Scribby 不包含也不再分发该模型。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="525"/>
+        <location filename="../hf_access_dialog.py" line="530"/>
         <source>Speech recognition uses Whisper models (MIT licence) in the faster-whisper format. The optional summaries use Qwen2.5-7B-Instruct or Vikhr-Qwen-2.5-1.5B-Instruct model files (Apache-2.0 licence). These download without any token.</source>
         <extracomment>Model, licence and format names (Whisper, MIT, faster-whisper, Qwen2.5-7B-Instruct, Vikhr-Qwen-2.5-1.5B-Instruct, Apache-2.0) stay as they are.</extracomment>
         <translation>语音识别使用 faster-whisper 格式的 Whisper 模型（MIT 许可证）。可选的摘要功能使用 Qwen2.5-7B-Instruct 或 Vikhr-Qwen-2.5-1.5B-Instruct 模型文件（Apache-2.0 许可证）。这些模型无需任何令牌即可下载。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="529"/>
+        <location filename="../hf_access_dialog.py" line="534"/>
         <source>Your audio and transcripts stay on this PC. The only thing Scribby sends to Hugging Face for this setup is your token: when you press Check my setup or Save and check, when you press Start on a run that identifies speakers while the model isn&apos;t downloaded yet, and when a run downloads the gated model.</source>
         <translation>你的音频和转录文本都保留在此电脑上。在此设置中，Scribby 发送给 Hugging Face 的唯一内容是你的令牌：在你点击“检查我的设置”或“保存并检查”时；在模型尚未下载、而你对一次需要识别说话人的运行点击“开始”时；以及某次运行下载该受限模型时。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="534"/>
+        <location filename="../hf_access_dialog.py" line="539"/>
         <source>Checking contacts huggingface.co and sends your token to Hugging Face only. No audio and no file names are sent.</source>
         <translation>检查会连接 huggingface.co，且只把你的令牌发送给 Hugging Face。不会发送任何音频或文件名。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="536"/>
+        <location filename="../hf_access_dialog.py" line="541"/>
         <source>Transcribe without speaker labels</source>
         <translation>不标注说话人直接转录</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="538"/>
+        <location filename="../hf_access_dialog.py" line="543"/>
         <source>Runs this file once without identifying speakers, the same as setting Speakers to Exact = 1. Your Speakers setting isn&apos;t changed.</source>
         <translation>对此文件进行一次不识别说话人的处理，效果等同于将“说话人”设为“精确”= 1。你的“说话人”设置不会更改。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="542"/>
+        <location filename="../hf_access_dialog.py" line="547"/>
         <source>Try anyway</source>
         <translation>仍然尝试</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="544"/>
+        <location filename="../hf_access_dialog.py" line="549"/>
         <source>Close</source>
         <translation>关闭</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="546"/>
+        <location filename="../hf_access_dialog.py" line="551"/>
         <source>Checking with Hugging Face</source>
         <translation>正在向 Hugging Face 检查</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="551"/>
-        <location filename="../hf_access_dialog.py" line="560"/>
-        <location filename="../hf_access_dialog.py" line="750"/>
+        <location filename="../hf_access_dialog.py" line="556"/>
+        <location filename="../hf_access_dialog.py" line="565"/>
+        <location filename="../hf_access_dialog.py" line="768"/>
         <source>Done</source>
         <translation>已完成</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="556"/>
-        <location filename="../hf_access_dialog.py" line="560"/>
+        <location filename="../hf_access_dialog.py" line="561"/>
+        <location filename="../hf_access_dialog.py" line="565"/>
         <source>To do</source>
         <translation>待完成</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="557"/>
-        <location filename="../hf_access_dialog.py" line="560"/>
+        <location filename="../hf_access_dialog.py" line="562"/>
+        <location filename="../hf_access_dialog.py" line="565"/>
         <source>Not checked</source>
         <translation>未检查</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="569"/>
+        <location filename="../hf_access_dialog.py" line="574"/>
         <source>Offline mode is on</source>
         <translation>离线模式已开启</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="570"/>
+        <location filename="../hf_access_dialog.py" line="575"/>
         <source>Scribby can&apos;t check your access while Offline mode is on. Turn it off in Settings → General to check.</source>
         <translation>离线模式开启时，Scribby 无法检查你的访问权限。请在设置 → 常规中将其关闭，然后再检查。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="573"/>
+        <location filename="../hf_access_dialog.py" line="578"/>
         <source>Checking with Hugging Face…</source>
         <translation>正在向 Hugging Face 检查…</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="573"/>
+        <location filename="../hf_access_dialog.py" line="578"/>
         <source>This takes a few seconds.</source>
         <translation>这需要几秒钟。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="577"/>
+        <location filename="../hf_access_dialog.py" line="582"/>
         <source>Speaker identification uses a model that Hugging Face gives only to signed-in users who accepted its conditions. Scribby looked for a token in the HF_TOKEN environment variable and in the Hugging Face token file, and found neither. It takes about five minutes and is free.</source>
         <extracomment>HF_TOKEN is a variable name. Do not translate it.</extracomment>
         <translation>说话人识别使用的模型，Hugging Face 只提供给已登录并接受其条件的用户。Scribby 在环境变量 HF_TOKEN 和 Hugging Face 令牌文件中查找令牌，但两处都没有找到。整个过程约需五分钟，且免费。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="583"/>
-        <location filename="../hf_access_dialog.py" line="597"/>
+        <location filename="../hf_access_dialog.py" line="588"/>
+        <location filename="../hf_access_dialog.py" line="602"/>
         <source>What you pasted doesn&apos;t look like a Hugging Face token, so nothing was sent or saved. Copy it again from the tokens page.</source>
         <translation>你粘贴的内容看起来不像 Hugging Face 令牌，因此没有发送或保存任何内容。请从令牌页面重新复制。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="586"/>
+        <location filename="../hf_access_dialog.py" line="591"/>
         <source>Nothing was started and no audio was processed.</source>
         <translation>没有启动任何操作，也没有处理任何音频。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="587"/>
+        <location filename="../hf_access_dialog.py" line="592"/>
         <source>No Hugging Face token found</source>
         <translation>未找到 Hugging Face 令牌</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="590"/>
+        <location filename="../hf_access_dialog.py" line="595"/>
         <source>It is in the HF_TOKEN environment variable. Scribby hasn&apos;t checked it with Hugging Face yet.</source>
         <extracomment>HF_TOKEN is a variable name. Do not translate it.</extracomment>
         <translation>令牌位于环境变量 HF_TOKEN 中。Scribby 尚未向 Hugging Face 检查它。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="592"/>
+        <location filename="../hf_access_dialog.py" line="597"/>
         <source>It is in the Hugging Face token file. Scribby hasn&apos;t checked it with Hugging Face yet.</source>
         <translation>令牌位于 Hugging Face 令牌文件中。Scribby 尚未向 Hugging Face 检查它。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="599"/>
+        <location filename="../hf_access_dialog.py" line="604"/>
         <source>A token was found</source>
         <translation>已找到令牌</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="603"/>
+        <location filename="../hf_access_dialog.py" line="608"/>
         <source>Hugging Face rejected the token you pasted, so it wasn&apos;t saved. It may be mistyped, expired or deleted, or it may not be a Read token.</source>
         <translation>Hugging Face 拒绝了你粘贴的令牌，因此未保存。令牌可能输错、已过期或已被删除，也可能不是 Read 类型的令牌。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="608"/>
+        <location filename="../hf_access_dialog.py" line="613"/>
         <source>The token in the HF_TOKEN environment variable was rejected. It may be mistyped, expired or deleted, or it may not be a Read token. This variable takes priority over the Hugging Face token file.</source>
         <extracomment>HF_TOKEN is a variable name. Do not translate it.</extracomment>
         <translation>环境变量 HF_TOKEN 中的令牌被拒绝。令牌可能输错、已过期或已被删除，也可能不是 Read 类型的令牌。此变量优先于 Hugging Face 令牌文件。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="613"/>
+        <location filename="../hf_access_dialog.py" line="618"/>
         <source>The token in the Hugging Face token file was rejected. It may be mistyped, expired or deleted, or it may not be a Read token.</source>
         <translation>Hugging Face 令牌文件中的令牌被拒绝。令牌可能输错、已过期或已被删除，也可能不是 Read 类型的令牌。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="615"/>
+        <location filename="../hf_access_dialog.py" line="620"/>
         <source>Hugging Face didn&apos;t accept the token</source>
         <translation>Hugging Face 未接受该令牌</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="618"/>
+        <location filename="../hf_access_dialog.py" line="623"/>
         <source>Your token works, but its Hugging Face account hasn&apos;t accepted the conditions for the speaker model yet. Accept them on the model page while signed in to that same account, then check again. A fine-grained token must also be allowed to read gated repositories.</source>
         <translation>你的令牌有效，但其 Hugging Face 账户尚未接受说话人模型的条件。请在登录同一账户的状态下，在模型页面接受条件，然后重新检查。细粒度令牌（fine-grained）还必须获得读取受限（gated）仓库的权限。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="622"/>
+        <location filename="../hf_access_dialog.py" line="627"/>
         <source>One step left: accept the model&apos;s conditions</source>
         <translation>还差一步：接受模型的条件</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="624"/>
+        <location filename="../hf_access_dialog.py" line="629"/>
         <source>Scribby couldn&apos;t check your access, but the speaker model is already on this PC, so a run may still work.</source>
         <translation>Scribby 无法检查你的访问权限，但说话人模型已在此电脑上，因此运行仍可能成功。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="626"/>
+        <location filename="../hf_access_dialog.py" line="631"/>
         <source>Scribby couldn&apos;t check your access. Check your internet connection and try again. The first speaker-identification run needs the internet to download the model.</source>
         <translation>Scribby 无法检查你的访问权限。请检查网络连接后重试。首次进行说话人识别的运行需要联网下载模型。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="629"/>
+        <location filename="../hf_access_dialog.py" line="634"/>
         <source>Couldn&apos;t reach Hugging Face</source>
         <translation>无法连接 Hugging Face</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="633"/>
+        <location filename="../hf_access_dialog.py" line="638"/>
         <source>Hugging Face answered with an unexpected error (code {code}). Try again in a few minutes.</source>
         <extracomment>{code} is an HTTP status number, e.g. 429 or 503.</extracomment>
         <translation>Hugging Face 返回了意外错误（代码 {code}）。请几分钟后重试。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="636"/>
+        <location filename="../hf_access_dialog.py" line="641"/>
         <source>Hugging Face answered with an unexpected error. Try again in a few minutes.</source>
         <translation>Hugging Face 返回了意外错误。请几分钟后重试。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="637"/>
+        <location filename="../hf_access_dialog.py" line="642"/>
         <source>Hugging Face returned an error</source>
         <translation>Hugging Face 返回了错误</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="640"/>
+        <location filename="../hf_access_dialog.py" line="647"/>
+        <source>Hugging Face refused the token you pasted (code 403), so it wasn&apos;t saved. A fine-grained token may not be allowed to read gated repositories: allow that in the token&apos;s settings, or use a Read token, then paste it again.</source>
+        <translation>Hugging Face 拒绝了你粘贴的令牌（代码 403），因此未保存。细粒度令牌（fine-grained）可能没有读取受限（gated）仓库的权限：请在令牌设置中允许此权限，或使用 Read 类型的令牌，然后重新粘贴。</translation>
+    </message>
+    <message>
+        <location filename="../hf_access_dialog.py" line="652"/>
+        <source>Hugging Face refused the request (code 403). A fine-grained token may not be allowed to read gated repositories: allow that in the token&apos;s settings, or use a Read token, then check again.</source>
+        <translation>Hugging Face 拒绝了该请求（代码 403）。细粒度令牌（fine-grained）可能没有读取受限（gated）仓库的权限：请在令牌设置中允许此权限，或使用 Read 类型的令牌，然后重新检查。</translation>
+    </message>
+    <message>
+        <location filename="../hf_access_dialog.py" line="655"/>
+        <source>This token can&apos;t read the speaker model</source>
+        <translation>此令牌无法读取说话人模型</translation>
+    </message>
+    <message>
+        <location filename="../hf_access_dialog.py" line="658"/>
         <source>Your token works and its account can download the speaker model. Checked just now with Hugging Face.</source>
         <translation>你的令牌有效，其账户可以下载说话人模型。刚刚已向 Hugging Face 检查。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="643"/>
+        <location filename="../hf_access_dialog.py" line="661"/>
         <source>Your token works and its account was able to download the speaker model when Scribby last checked.</source>
         <translation>你的令牌有效，在 Scribby 上次检查时，其账户能够下载说话人模型。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="648"/>
+        <location filename="../hf_access_dialog.py" line="666"/>
         <source>The token you pasted works</source>
         <translation>你粘贴的令牌有效</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="649"/>
+        <location filename="../hf_access_dialog.py" line="667"/>
         <source>Speaker identification is ready</source>
         <translation>说话人识别已就绪</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="655"/>
+        <location filename="../hf_access_dialog.py" line="673"/>
         <source>The token was saved in the Hugging Face token file.</source>
         <translation>令牌已保存到 Hugging Face 令牌文件中。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="659"/>
+        <location filename="../hf_access_dialog.py" line="677"/>
         <source>The HF_TOKEN environment variable is also set and takes priority over the file, so Scribby keeps using the variable&apos;s token.</source>
         <extracomment>HF_TOKEN is a variable name. Do not translate it.</extracomment>
         <translation>环境变量 HF_TOKEN 也已设置，且优先于该文件，因此 Scribby 会继续使用该变量中的令牌。</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="663"/>
+        <location filename="../hf_access_dialog.py" line="681"/>
         <source>Hugging Face accepted the token, but Scribby couldn&apos;t save it. Try again, or use option B or C.</source>
         <translation>Hugging Face 已接受该令牌，但 Scribby 无法保存它。请重试，或使用选项 B 或 C。</translation>
     </message>
     <message numerus="yes">
-        <location filename="../hf_access_dialog.py" line="671"/>
+        <location filename="../hf_access_dialog.py" line="689"/>
         <source>Your recording was saved and is kept for %n hour(s), so you can start the transcription as soon as this is set up.</source>
         <extracomment>%n is live_capture.LIVE_FAILED_RETENTION_HOURS.</extracomment>
         <translation>
@@ -497,23 +512,23 @@
         </translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="737"/>
+        <location filename="../hf_access_dialog.py" line="755"/>
         <source>Step {n} of {total}, {title}, {state}</source>
         <extracomment>{n} is the step number, {total} the number of steps, {title} the step title, {state} Done/To do/Not checked.</extracomment>
         <translation>第 {n} 步，共 {total} 步，{title}，{state}</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="748"/>
+        <location filename="../hf_access_dialog.py" line="766"/>
         <source>Checking…</source>
         <translation>正在检查…</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="750"/>
+        <location filename="../hf_access_dialog.py" line="768"/>
         <source>Start transcription</source>
         <translation>开始转录</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="752"/>
+        <location filename="../hf_access_dialog.py" line="770"/>
         <source>Check my setup</source>
         <translation>检查我的设置</translation>
     </message>

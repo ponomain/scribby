@@ -62,7 +62,12 @@ WHISPER_LICENCE = "MIT"
 SUMMARY_LICENCE = "Apache-2.0"
 
 _FAILURE_STATES = (AccessState.INVALID_TOKEN, AccessState.NEEDS_ACCEPT,
-                   AccessState.UNREACHABLE, AccessState.OTHER_HTTP)
+                   AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN)
+
+# Failed checks that say nothing certain about the steps: they keep the
+# previous step labels (6.2) and, with the model cached, offer «Try anyway».
+# FORBIDDEN is here too: a 403 may come from a proxy, not from the token.
+_INCONCLUSIVE_STATES = (AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN)
 
 # Step states (6.2 of the design): "done", "todo", "unknown".
 _STEP_TABLE = {
@@ -172,10 +177,10 @@ class HfAccessDialog(QDialog):
             initial = hf_access.local_state(False, False)
         self._result = initial
         self._checking = False
-        # UNREACHABLE/OTHER_HTTP keep the previous labels (6.2); opened in one
+        # The inconclusive states keep the previous labels (6.2); opened in one
         # of them (a failed Start-time check), the previous state was "a token
         # was found locally", not "no token".
-        if initial.state in (AccessState.UNREACHABLE, AccessState.OTHER_HTTP):
+        if initial.state in _INCONCLUSIVE_STATES:
             self._steps = _STEP_TABLE[AccessState.TOKEN_UNCHECKED]
         else:
             self._steps = _STEP_TABLE.get(initial.state, _STEP_TABLE[AccessState.NO_TOKEN])
@@ -635,6 +640,19 @@ class HfAccessDialog(QDialog):
             else:
                 detail = self.tr("Hugging Face answered with an unexpected error. Try again in a few minutes.")
             return self.tr("Hugging Face returned an error"), [detail]
+        if s is AccessState.FORBIDDEN:
+            # "may": a filtering proxy can send a plain 403 too.
+            if self._last_check_was_paste:
+                detail = self.tr(
+                    "Hugging Face refused the token you pasted (code 403), so it wasn't saved. A fine-grained "
+                    "token may not be allowed to read gated repositories: allow that in the token's settings, "
+                    "or use a Read token, then paste it again.")
+            else:
+                detail = self.tr(
+                    "Hugging Face refused the request (code 403). A fine-grained token may not be allowed to "
+                    "read gated repositories: allow that in the token's settings, or use a Read token, then "
+                    "check again.")
+            return self.tr("This token can't read the speaker model"), [detail]
         # VERIFIED
         if self._checked_now:
             detail = self.tr("Your token works and its account can download the speaker model. Checked just "
@@ -763,7 +781,7 @@ class HfAccessDialog(QDialog):
         # at once for the missing token.
         self.try_anyway_btn.setVisible(
             self._gate and self._cached and not self._checking
-            and state in (AccessState.UNREACHABLE, AccessState.OTHER_HTTP)
+            and state in _INCONCLUSIVE_STATES
             and self._local_token_found())
         self.paste_note.setVisible(False)
         self._style_emphasis()
@@ -1028,7 +1046,7 @@ class HfAccessDialog(QDialog):
             return tok["card"], tok["line"]
         if state in (AccessState.NO_TOKEN, AccessState.INVALID_TOKEN):
             return th.rgba(tok["stop"], 0.08), th.rgba(tok["stop"], 0.4)
-        if state in (AccessState.NEEDS_ACCEPT, AccessState.UNREACHABLE, AccessState.OTHER_HTTP):
+        if state is AccessState.NEEDS_ACCEPT or state in _INCONCLUSIVE_STATES:
             return tok["warnBg"], tok["warnLine"]
         return tok["card"], tok["line"]
 

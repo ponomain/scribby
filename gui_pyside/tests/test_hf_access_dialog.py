@@ -90,6 +90,7 @@ def _all_strings(root):
     (AccessState.VERIFIED, "env", "Speaker identification is ready", ("done", "done", "done", "done")),
     (AccessState.UNREACHABLE, "env", "Couldn't reach Hugging Face", None),
     (AccessState.OTHER_HTTP, "env", "Hugging Face returned an error", None),
+    (AccessState.FORBIDDEN, "env", "This token can't read the speaker model", None),
 ])
 def test_headline_and_step_states(make, state, source, headline, steps):
     dlg = make(state, source=source, status=429 if state is AccessState.OTHER_HTTP else None)
@@ -118,6 +119,12 @@ def test_other_http_names_the_code(make):
     assert "(code 503)" in _text(make(AccessState.OTHER_HTTP, status=503))
 
 
+def test_forbidden_names_the_gated_permission_cautiously(make):
+    text = _text(make(AccessState.FORBIDDEN, source="env", status=403))
+    assert "(code 403)" in text and "may not be allowed to read gated repositories" in text
+    assert "Try again in a few minutes" not in text
+
+
 def test_gate_mode_says_nothing_started_and_offers_the_no_speakers_exit(make):
     gate = make(AccessState.NO_TOKEN, gate=True)
     assert "Nothing was started and no audio was processed." in _text(gate)
@@ -141,7 +148,7 @@ def test_no_speakers_and_try_anyway_return_their_codes(make):
 def test_try_anyway_only_when_unreachable_and_cached(make, state):
     for cached in (False, True):
         dlg = make(state, source="env", cached=cached)
-        expected = cached and state in (AccessState.UNREACHABLE, AccessState.OTHER_HTTP)
+        expected = cached and state in (AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN)
         assert dlg.try_anyway_btn.isVisibleTo(dlg) is expected, (state, cached)
     assert not make(AccessState.UNREACHABLE, source="env", cached=True, gate=False).try_anyway_btn.isVisibleTo(
         make(AccessState.UNREACHABLE, source="env", cached=True, gate=False))
@@ -383,10 +390,10 @@ def test_try_anyway_needs_a_local_token(make, checks, monkeypatch):
     assert dlg.try_anyway_btn.isVisibleTo(dlg)
 
 
-@pytest.mark.parametrize("state", [AccessState.UNREACHABLE, AccessState.OTHER_HTTP])
+@pytest.mark.parametrize("state", [AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN])
 def test_opened_after_an_unreachable_start_check_step_four_is_done(make, state):
     """Opened from a failed Start-time check, a token was found locally."""
-    dlg = make(state, source="env", status=503 if state is AccessState.OTHER_HTTP else None)
+    dlg = make(state, source="env", status=None if state is AccessState.UNREACHABLE else 403)
     assert [r["state"].text() for r in dlg.step_rows][3] == "✓ Done"
 
 
@@ -396,6 +403,17 @@ def test_rejected_paste_says_it_was_not_saved(make, checks):
     dlg.save_btn.click()
     checks.calls[0]["cb"](AccessResult(AccessState.INVALID_TOKEN, http_status=401))
     assert "rejected the token you pasted, so it wasn't saved" in _text(dlg)
+
+
+def test_forbidden_paste_says_it_was_not_saved(make, checks):
+    dlg = make()
+    dlg.token_edit.setText(PASTED)
+    dlg.save_btn.click()
+    checks.calls[0]["cb"](AccessResult(AccessState.FORBIDDEN, http_status=403))
+    text = _text(dlg)
+    assert text.splitlines()[0] == "This token can't read the speaker model"
+    assert "the token you pasted (code 403), so it wasn't saved" in text
+    assert "may not be allowed to read gated repositories" in text
 
 
 def test_existing_token_file_asks_before_overwriting(make, checks, monkeypatch):

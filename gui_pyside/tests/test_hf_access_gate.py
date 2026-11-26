@@ -308,7 +308,7 @@ def test_a_different_token_is_checked_again(main_window, tmp_path, monkeypatch, 
 
 
 @pytest.mark.parametrize("state", [AccessState.NEEDS_ACCEPT, AccessState.INVALID_TOKEN,
-                                   AccessState.UNREACHABLE, AccessState.OTHER_HTTP])
+                                   AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN])
 def test_failed_check_opens_the_dialog_in_that_state(main_window, tmp_path, monkeypatch, dialogs, uncached, state):
     tt = main_window.task_tab
     _ready(tt, tmp_path, monkeypatch)

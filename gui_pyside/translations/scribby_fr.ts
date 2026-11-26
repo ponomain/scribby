@@ -120,376 +120,391 @@
 <context>
     <name>HfAccessDialog</name>
     <message>
-        <location filename="../hf_access_dialog.py" line="442"/>
+        <location filename="../hf_access_dialog.py" line="447"/>
         <source>Set up speaker identification</source>
         <translation>Configurer l’identification des intervenants</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="443"/>
+        <location filename="../hf_access_dialog.py" line="448"/>
         <source>What to do</source>
         <translation>Ce qu’il faut faire</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="444"/>
+        <location filename="../hf_access_dialog.py" line="449"/>
         <source>About the models</source>
         <translation>À propos des modèles</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="446"/>
+        <location filename="../hf_access_dialog.py" line="451"/>
         <source>Create a free Hugging Face account</source>
         <translation>Créez un compte Hugging Face gratuit</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="447"/>
+        <location filename="../hf_access_dialog.py" line="452"/>
         <source>Accept the model&apos;s conditions</source>
         <translation>Acceptez les conditions du modèle</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="448"/>
+        <location filename="../hf_access_dialog.py" line="453"/>
         <source>Create a Read token</source>
         <translation>Créez un jeton de type Read</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="449"/>
+        <location filename="../hf_access_dialog.py" line="454"/>
         <source>Make the token available to Scribby</source>
         <translation>Rendez le jeton accessible à Scribby</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="452"/>
+        <location filename="../hf_access_dialog.py" line="457"/>
         <source>Skip this if you already have one.</source>
         <translation>Ignorez cette étape si vous en avez déjà un.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="453"/>
+        <location filename="../hf_access_dialog.py" line="458"/>
         <source>Open the model page while signed in and fill in the form. It asks for some details about you and how you plan to use the model; read it before you submit. Only you can accept it: Scribby can&apos;t do it for you.</source>
         <translation>Ouvrez la page du modèle en étant connecté et remplissez le formulaire. Il demande quelques informations sur vous et sur l’usage que vous comptez faire du modèle&#xa0;; lisez-le avant de l’envoyer. Vous seul pouvez l’accepter&#xa0;: Scribby ne peut pas le faire à votre place.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="457"/>
+        <location filename="../hf_access_dialog.py" line="462"/>
         <source>On the tokens page choose New token, set its type to Read, give it any name and create it. Copy it when it is shown: Hugging Face shows it only once.</source>
         <extracomment>&quot;New token&quot; and &quot;Read&quot; are the labels on the Hugging Face tokens page. Do not translate &quot;Read&quot;.</extracomment>
         <translation>Sur la page des jetons, choisissez «&#xa0;New token&#xa0;», définissez son type sur Read, donnez-lui un nom quelconque et créez-le. Copiez-le dès qu’il s’affiche&#xa0;: Hugging Face ne l’affiche qu’une seule fois.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="459"/>
+        <location filename="../hf_access_dialog.py" line="464"/>
         <source>Pick one of the options below.</source>
         <translation>Choisissez l’une des options ci-dessous.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="462"/>
+        <location filename="../hf_access_dialog.py" line="467"/>
         <source>Open the sign-up page</source>
         <translation>Ouvrir la page d’inscription</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="463"/>
+        <location filename="../hf_access_dialog.py" line="468"/>
         <source>Open the model page</source>
         <translation>Ouvrir la page du modèle</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="464"/>
+        <location filename="../hf_access_dialog.py" line="469"/>
         <source>Open the tokens page</source>
         <translation>Ouvrir la page des jetons</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="475"/>
+        <location filename="../hf_access_dialog.py" line="480"/>
         <source>Option A (recommended): paste it here</source>
         <translation>Option A (recommandée)&#xa0;: collez-le ici</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="478"/>
+        <location filename="../hf_access_dialog.py" line="483"/>
         <source>Paste the token into the field and press Save and check. Scribby first checks it with Hugging Face, then saves it in the Hugging Face token file, the same file “hf auth login” writes. It isn&apos;t stored anywhere else and is never shown.</source>
         <extracomment>“hf auth login” is a command name. Do not translate it.</extracomment>
         <translation>Collez le jeton dans le champ et cliquez sur «&#xa0;Enregistrer et vérifier&#xa0;». Scribby le vérifie d’abord auprès de Hugging Face, puis l’enregistre dans le fichier de jeton Hugging Face, le même fichier que celui qu’écrit «&#xa0;hf auth login&#xa0;». Il n’est stocké nulle part ailleurs et n’est jamais affiché.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="481"/>
-        <location filename="../hf_access_dialog.py" line="482"/>
+        <location filename="../hf_access_dialog.py" line="486"/>
+        <location filename="../hf_access_dialog.py" line="487"/>
         <source>Hugging Face token</source>
         <translation>Jeton Hugging Face</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="483"/>
+        <location filename="../hf_access_dialog.py" line="488"/>
         <source>Save and check</source>
         <translation>Enregistrer et vérifier</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="486"/>
+        <location filename="../hf_access_dialog.py" line="491"/>
         <source>A Hugging Face token file already exists on this PC. Replace the token in it with the one you pasted?</source>
         <translation>Un fichier de jeton Hugging Face existe déjà sur ce PC. Remplacer le jeton qu’il contient par celui que vous avez collé&#xa0;?</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="488"/>
+        <location filename="../hf_access_dialog.py" line="493"/>
         <source>Replace it</source>
         <translation>Le remplacer</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="490"/>
+        <location filename="../hf_access_dialog.py" line="495"/>
         <source>Keep the existing token</source>
         <translation>Conserver le jeton existant</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="493"/>
+        <location filename="../hf_access_dialog.py" line="498"/>
         <source>Option B: sign in from PowerShell</source>
         <translation>Option B&#xa0;: se connecter depuis PowerShell</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="497"/>
+        <location filename="../hf_access_dialog.py" line="502"/>
         <source>Open PowerShell, paste the command below and press Enter. When it asks for the token, paste it and press Enter; nothing is shown while you paste. If it asks about git credentials, answer n. Never type the token into the command itself.</source>
         <extracomment>“n” is the answer the hf command expects. Do not translate it.</extracomment>
         <translation>Ouvrez PowerShell, collez la commande ci-dessous et appuyez sur Entrée. Quand le jeton est demandé, collez-le et appuyez sur Entrée&#xa0;; rien ne s’affiche pendant le collage. Si une question porte sur les identifiants git (git credentials), répondez n. Ne saisissez jamais le jeton dans la commande elle-même.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="503"/>
+        <location filename="../hf_access_dialog.py" line="508"/>
         <source>Sign in with the “hf auth login” command of Scribby&apos;s engine environment, as described in the README. Never type the token into the command itself.</source>
         <extracomment>“hf auth login” is a command name. Do not translate it.</extracomment>
         <translation>Connectez-vous avec la commande «&#xa0;hf auth login&#xa0;» de l’environnement du moteur de Scribby, comme décrit dans le README. Ne saisissez jamais le jeton dans la commande elle-même.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="505"/>
-        <location filename="../hf_access_dialog.py" line="506"/>
+        <location filename="../hf_access_dialog.py" line="510"/>
+        <location filename="../hf_access_dialog.py" line="511"/>
         <source>Copy command</source>
         <translation>Copier la commande</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="508"/>
+        <location filename="../hf_access_dialog.py" line="513"/>
         <source>Command copied</source>
         <translation>Commande copiée</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="510"/>
+        <location filename="../hf_access_dialog.py" line="515"/>
         <source>Option C: an environment variable</source>
         <translation>Option C&#xa0;: une variable d’environnement</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="513"/>
+        <location filename="../hf_access_dialog.py" line="518"/>
         <source>Press Start, type “Edit environment variables for your account”, open it, choose New under User variables, enter HF_TOKEN as the name and paste the token as the value. Then close and reopen Scribby: a running program doesn&apos;t see new variables.</source>
         <extracomment>HF_TOKEN is a variable name. Do not translate it. The quoted text is the Windows Start-menu search entry.</extracomment>
         <translation>Cliquez sur Démarrer, tapez «&#xa0;Modifier les variables d’environnement pour votre compte&#xa0;», ouvrez cette entrée, choisissez «&#xa0;Nouvelle&#xa0;» sous «&#xa0;Variables utilisateur&#xa0;», saisissez HF_TOKEN comme nom et collez le jeton comme valeur. Fermez ensuite Scribby et rouvrez-le&#xa0;: un programme en cours d’exécution ne voit pas les nouvelles variables.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="519"/>
+        <location filename="../hf_access_dialog.py" line="524"/>
         <source>Speaker identification uses pyannote&apos;s speaker-diarization-community-1 model, released by pyannote under the CC-BY-4.0 licence. Hugging Face lists it as “gated”: you accept its conditions with your own account and Scribby downloads it from Hugging Face to your PC. Scribby doesn&apos;t include or redistribute it.</source>
         <extracomment>Model, licence and format names (pyannote, speaker-diarization-community-1, CC-BY-4.0) stay as they are.</extracomment>
         <translation>L’identification des intervenants utilise le modèle speaker-diarization-community-1 de pyannote, publié par pyannote sous la licence CC-BY-4.0. Hugging Face le classe comme «&#xa0;gated&#xa0;» (à accès restreint)&#xa0;: vous acceptez ses conditions avec votre propre compte et Scribby le télécharge depuis Hugging Face sur votre PC. Scribby ne l’inclut pas et ne le redistribue pas.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="525"/>
+        <location filename="../hf_access_dialog.py" line="530"/>
         <source>Speech recognition uses Whisper models (MIT licence) in the faster-whisper format. The optional summaries use Qwen2.5-7B-Instruct or Vikhr-Qwen-2.5-1.5B-Instruct model files (Apache-2.0 licence). These download without any token.</source>
         <extracomment>Model, licence and format names (Whisper, MIT, faster-whisper, Qwen2.5-7B-Instruct, Vikhr-Qwen-2.5-1.5B-Instruct, Apache-2.0) stay as they are.</extracomment>
         <translation>La reconnaissance vocale utilise des modèles Whisper (licence MIT) au format faster-whisper. Les résumés facultatifs utilisent les fichiers de modèle Qwen2.5-7B-Instruct ou Vikhr-Qwen-2.5-1.5B-Instruct (licence Apache-2.0). Ceux-ci se téléchargent sans aucun jeton.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="529"/>
+        <location filename="../hf_access_dialog.py" line="534"/>
         <source>Your audio and transcripts stay on this PC. The only thing Scribby sends to Hugging Face for this setup is your token: when you press Check my setup or Save and check, when you press Start on a run that identifies speakers while the model isn&apos;t downloaded yet, and when a run downloads the gated model.</source>
         <translation>Vos fichiers audio et vos transcriptions restent sur ce PC. La seule chose que Scribby envoie à Hugging Face pour cette configuration est votre jeton&#xa0;: quand vous cliquez sur «&#xa0;Vérifier ma configuration&#xa0;» ou «&#xa0;Enregistrer et vérifier&#xa0;», quand vous cliquez sur «&#xa0;Démarrer&#xa0;» pour une exécution qui identifie les intervenants alors que le modèle n’est pas encore téléchargé, et quand une exécution télécharge le modèle à accès restreint.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="534"/>
+        <location filename="../hf_access_dialog.py" line="539"/>
         <source>Checking contacts huggingface.co and sends your token to Hugging Face only. No audio and no file names are sent.</source>
         <translation>La vérification contacte huggingface.co et envoie votre jeton uniquement à Hugging Face. Aucun audio ni aucun nom de fichier n’est envoyé.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="536"/>
+        <location filename="../hf_access_dialog.py" line="541"/>
         <source>Transcribe without speaker labels</source>
         <translation>Transcrire sans étiquettes d’intervenants</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="538"/>
+        <location filename="../hf_access_dialog.py" line="543"/>
         <source>Runs this file once without identifying speakers, the same as setting Speakers to Exact = 1. Your Speakers setting isn&apos;t changed.</source>
         <translation>Traite ce fichier une seule fois sans identifier les intervenants, comme si «&#xa0;Intervenants&#xa0;» était réglé sur «&#xa0;Exact&#xa0;» = 1. Votre réglage «&#xa0;Intervenants&#xa0;» n’est pas modifié.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="542"/>
+        <location filename="../hf_access_dialog.py" line="547"/>
         <source>Try anyway</source>
         <translation>Essayer quand même</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="544"/>
+        <location filename="../hf_access_dialog.py" line="549"/>
         <source>Close</source>
         <translation>Fermer</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="546"/>
+        <location filename="../hf_access_dialog.py" line="551"/>
         <source>Checking with Hugging Face</source>
         <translation>Vérification auprès de Hugging Face</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="551"/>
-        <location filename="../hf_access_dialog.py" line="560"/>
-        <location filename="../hf_access_dialog.py" line="750"/>
+        <location filename="../hf_access_dialog.py" line="556"/>
+        <location filename="../hf_access_dialog.py" line="565"/>
+        <location filename="../hf_access_dialog.py" line="768"/>
         <source>Done</source>
         <translation>Fait</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="556"/>
-        <location filename="../hf_access_dialog.py" line="560"/>
+        <location filename="../hf_access_dialog.py" line="561"/>
+        <location filename="../hf_access_dialog.py" line="565"/>
         <source>To do</source>
         <translation>À faire</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="557"/>
-        <location filename="../hf_access_dialog.py" line="560"/>
+        <location filename="../hf_access_dialog.py" line="562"/>
+        <location filename="../hf_access_dialog.py" line="565"/>
         <source>Not checked</source>
         <translation>Non vérifié</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="569"/>
+        <location filename="../hf_access_dialog.py" line="574"/>
         <source>Offline mode is on</source>
         <translation>Le mode hors ligne est activé</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="570"/>
+        <location filename="../hf_access_dialog.py" line="575"/>
         <source>Scribby can&apos;t check your access while Offline mode is on. Turn it off in Settings → General to check.</source>
         <translation>Scribby ne peut pas vérifier votre accès tant que le mode hors ligne est activé. Désactivez-le dans Paramètres → Général pour lancer la vérification.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="573"/>
+        <location filename="../hf_access_dialog.py" line="578"/>
         <source>Checking with Hugging Face…</source>
         <translation>Vérification auprès de Hugging Face…</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="573"/>
+        <location filename="../hf_access_dialog.py" line="578"/>
         <source>This takes a few seconds.</source>
         <translation>Cela prend quelques secondes.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="577"/>
+        <location filename="../hf_access_dialog.py" line="582"/>
         <source>Speaker identification uses a model that Hugging Face gives only to signed-in users who accepted its conditions. Scribby looked for a token in the HF_TOKEN environment variable and in the Hugging Face token file, and found neither. It takes about five minutes and is free.</source>
         <extracomment>HF_TOKEN is a variable name. Do not translate it.</extracomment>
         <translation>L’identification des intervenants utilise un modèle que Hugging Face ne fournit qu’aux utilisateurs connectés qui ont accepté ses conditions. Scribby a cherché un jeton dans la variable d’environnement HF_TOKEN et dans le fichier de jeton Hugging Face, et n’en a trouvé aucun. Cela prend environ cinq minutes et c’est gratuit.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="583"/>
-        <location filename="../hf_access_dialog.py" line="597"/>
+        <location filename="../hf_access_dialog.py" line="588"/>
+        <location filename="../hf_access_dialog.py" line="602"/>
         <source>What you pasted doesn&apos;t look like a Hugging Face token, so nothing was sent or saved. Copy it again from the tokens page.</source>
         <translation>Ce que vous avez collé ne ressemble pas à un jeton Hugging Face, donc rien n’a été envoyé ni enregistré. Copiez-le à nouveau depuis la page des jetons.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="586"/>
+        <location filename="../hf_access_dialog.py" line="591"/>
         <source>Nothing was started and no audio was processed.</source>
         <translation>Rien n’a été lancé et aucun audio n’a été traité.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="587"/>
+        <location filename="../hf_access_dialog.py" line="592"/>
         <source>No Hugging Face token found</source>
         <translation>Aucun jeton Hugging Face trouvé</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="590"/>
+        <location filename="../hf_access_dialog.py" line="595"/>
         <source>It is in the HF_TOKEN environment variable. Scribby hasn&apos;t checked it with Hugging Face yet.</source>
         <extracomment>HF_TOKEN is a variable name. Do not translate it.</extracomment>
         <translation>Il se trouve dans la variable d’environnement HF_TOKEN. Scribby ne l’a pas encore vérifié auprès de Hugging Face.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="592"/>
+        <location filename="../hf_access_dialog.py" line="597"/>
         <source>It is in the Hugging Face token file. Scribby hasn&apos;t checked it with Hugging Face yet.</source>
         <translation>Il se trouve dans le fichier de jeton Hugging Face. Scribby ne l’a pas encore vérifié auprès de Hugging Face.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="599"/>
+        <location filename="../hf_access_dialog.py" line="604"/>
         <source>A token was found</source>
         <translation>Un jeton a été trouvé</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="603"/>
+        <location filename="../hf_access_dialog.py" line="608"/>
         <source>Hugging Face rejected the token you pasted, so it wasn&apos;t saved. It may be mistyped, expired or deleted, or it may not be a Read token.</source>
         <translation>Hugging Face a refusé le jeton que vous avez collé, il n’a donc pas été enregistré. Il est peut-être mal saisi, expiré ou supprimé, ou ce n’est peut-être pas un jeton de type Read.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="608"/>
+        <location filename="../hf_access_dialog.py" line="613"/>
         <source>The token in the HF_TOKEN environment variable was rejected. It may be mistyped, expired or deleted, or it may not be a Read token. This variable takes priority over the Hugging Face token file.</source>
         <extracomment>HF_TOKEN is a variable name. Do not translate it.</extracomment>
         <translation>Le jeton de la variable d’environnement HF_TOKEN a été refusé. Il est peut-être mal saisi, expiré ou supprimé, ou ce n’est peut-être pas un jeton de type Read. Cette variable est prioritaire sur le fichier de jeton Hugging Face.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="613"/>
+        <location filename="../hf_access_dialog.py" line="618"/>
         <source>The token in the Hugging Face token file was rejected. It may be mistyped, expired or deleted, or it may not be a Read token.</source>
         <translation>Le jeton du fichier de jeton Hugging Face a été refusé. Il est peut-être mal saisi, expiré ou supprimé, ou ce n’est peut-être pas un jeton de type Read.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="615"/>
+        <location filename="../hf_access_dialog.py" line="620"/>
         <source>Hugging Face didn&apos;t accept the token</source>
         <translation>Hugging Face n’a pas accepté le jeton</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="618"/>
+        <location filename="../hf_access_dialog.py" line="623"/>
         <source>Your token works, but its Hugging Face account hasn&apos;t accepted the conditions for the speaker model yet. Accept them on the model page while signed in to that same account, then check again. A fine-grained token must also be allowed to read gated repositories.</source>
         <translation>Votre jeton fonctionne, mais son compte Hugging Face n’a pas encore accepté les conditions du modèle d’identification des intervenants. Acceptez-les sur la page du modèle en étant connecté à ce même compte, puis vérifiez à nouveau. Un jeton à granularité fine (fine-grained) doit aussi être autorisé à lire les dépôts à accès restreint (gated).</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="622"/>
+        <location filename="../hf_access_dialog.py" line="627"/>
         <source>One step left: accept the model&apos;s conditions</source>
         <translation>Plus qu’une étape&#xa0;: accepter les conditions du modèle</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="624"/>
+        <location filename="../hf_access_dialog.py" line="629"/>
         <source>Scribby couldn&apos;t check your access, but the speaker model is already on this PC, so a run may still work.</source>
         <translation>Scribby n’a pas pu vérifier votre accès, mais le modèle d’identification des intervenants est déjà sur ce PC, une exécution peut donc quand même fonctionner.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="626"/>
+        <location filename="../hf_access_dialog.py" line="631"/>
         <source>Scribby couldn&apos;t check your access. Check your internet connection and try again. The first speaker-identification run needs the internet to download the model.</source>
         <translation>Scribby n’a pas pu vérifier votre accès. Vérifiez votre connexion Internet et réessayez. La première exécution avec identification des intervenants a besoin d’Internet pour télécharger le modèle.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="629"/>
+        <location filename="../hf_access_dialog.py" line="634"/>
         <source>Couldn&apos;t reach Hugging Face</source>
         <translation>Impossible de joindre Hugging Face</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="633"/>
+        <location filename="../hf_access_dialog.py" line="638"/>
         <source>Hugging Face answered with an unexpected error (code {code}). Try again in a few minutes.</source>
         <extracomment>{code} is an HTTP status number, e.g. 429 or 503.</extracomment>
         <translation>Hugging Face a répondu par une erreur inattendue (code {code}). Réessayez dans quelques minutes.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="636"/>
+        <location filename="../hf_access_dialog.py" line="641"/>
         <source>Hugging Face answered with an unexpected error. Try again in a few minutes.</source>
         <translation>Hugging Face a répondu par une erreur inattendue. Réessayez dans quelques minutes.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="637"/>
+        <location filename="../hf_access_dialog.py" line="642"/>
         <source>Hugging Face returned an error</source>
         <translation>Hugging Face a renvoyé une erreur</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="640"/>
+        <location filename="../hf_access_dialog.py" line="647"/>
+        <source>Hugging Face refused the token you pasted (code 403), so it wasn&apos;t saved. A fine-grained token may not be allowed to read gated repositories: allow that in the token&apos;s settings, or use a Read token, then paste it again.</source>
+        <translation>Hugging Face a refusé le jeton que vous avez collé (code 403), il n’a donc pas été enregistré. Un jeton à granularité fine (fine-grained) n’est peut-être pas autorisé à lire les dépôts à accès restreint (gated)&#xa0;: activez cette autorisation dans les paramètres du jeton ou utilisez un jeton de type Read, puis collez-le à nouveau.</translation>
+    </message>
+    <message>
+        <location filename="../hf_access_dialog.py" line="652"/>
+        <source>Hugging Face refused the request (code 403). A fine-grained token may not be allowed to read gated repositories: allow that in the token&apos;s settings, or use a Read token, then check again.</source>
+        <translation>Hugging Face a refusé la requête (code 403). Un jeton à granularité fine (fine-grained) n’est peut-être pas autorisé à lire les dépôts à accès restreint (gated)&#xa0;: activez cette autorisation dans les paramètres du jeton ou utilisez un jeton de type Read, puis vérifiez à nouveau.</translation>
+    </message>
+    <message>
+        <location filename="../hf_access_dialog.py" line="655"/>
+        <source>This token can&apos;t read the speaker model</source>
+        <translation>Ce jeton ne peut pas lire le modèle d’identification des intervenants</translation>
+    </message>
+    <message>
+        <location filename="../hf_access_dialog.py" line="658"/>
         <source>Your token works and its account can download the speaker model. Checked just now with Hugging Face.</source>
         <translation>Votre jeton fonctionne et son compte peut télécharger le modèle d’identification des intervenants. Vérifié à l’instant auprès de Hugging Face.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="643"/>
+        <location filename="../hf_access_dialog.py" line="661"/>
         <source>Your token works and its account was able to download the speaker model when Scribby last checked.</source>
         <translation>Votre jeton fonctionne et son compte pouvait télécharger le modèle d’identification des intervenants lors de la dernière vérification de Scribby.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="648"/>
+        <location filename="../hf_access_dialog.py" line="666"/>
         <source>The token you pasted works</source>
         <translation>Le jeton que vous avez collé fonctionne</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="649"/>
+        <location filename="../hf_access_dialog.py" line="667"/>
         <source>Speaker identification is ready</source>
         <translation>L’identification des intervenants est prête</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="655"/>
+        <location filename="../hf_access_dialog.py" line="673"/>
         <source>The token was saved in the Hugging Face token file.</source>
         <translation>Le jeton a été enregistré dans le fichier de jeton Hugging Face.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="659"/>
+        <location filename="../hf_access_dialog.py" line="677"/>
         <source>The HF_TOKEN environment variable is also set and takes priority over the file, so Scribby keeps using the variable&apos;s token.</source>
         <extracomment>HF_TOKEN is a variable name. Do not translate it.</extracomment>
         <translation>La variable d’environnement HF_TOKEN est également définie et est prioritaire sur le fichier, Scribby continue donc d’utiliser le jeton de la variable.</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="663"/>
+        <location filename="../hf_access_dialog.py" line="681"/>
         <source>Hugging Face accepted the token, but Scribby couldn&apos;t save it. Try again, or use option B or C.</source>
         <translation>Hugging Face a accepté le jeton, mais Scribby n’a pas pu l’enregistrer. Réessayez ou utilisez l’option B ou C.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../hf_access_dialog.py" line="671"/>
+        <location filename="../hf_access_dialog.py" line="689"/>
         <source>Your recording was saved and is kept for %n hour(s), so you can start the transcription as soon as this is set up.</source>
         <extracomment>%n is live_capture.LIVE_FAILED_RETENTION_HOURS.</extracomment>
         <translation>
@@ -498,23 +513,23 @@
         </translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="737"/>
+        <location filename="../hf_access_dialog.py" line="755"/>
         <source>Step {n} of {total}, {title}, {state}</source>
         <extracomment>{n} is the step number, {total} the number of steps, {title} the step title, {state} Done/To do/Not checked.</extracomment>
         <translation>Étape {n} sur {total}, {title}, {state}</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="748"/>
+        <location filename="../hf_access_dialog.py" line="766"/>
         <source>Checking…</source>
         <translation>Vérification…</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="750"/>
+        <location filename="../hf_access_dialog.py" line="768"/>
         <source>Start transcription</source>
         <translation>Lancer la transcription</translation>
     </message>
     <message>
-        <location filename="../hf_access_dialog.py" line="752"/>
+        <location filename="../hf_access_dialog.py" line="770"/>
         <source>Check my setup</source>
         <translation>Vérifier ma configuration</translation>
     </message>

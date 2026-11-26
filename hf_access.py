@@ -66,8 +66,10 @@ class AccessState(enum.Enum):
     NO_TOKEN = "no_token"              # nothing found locally
     TOKEN_UNCHECKED = "token_unchecked"  # found locally, not checked with Hugging Face
     CHECKING = "checking"
-    INVALID_TOKEN = "invalid_token"    # HTTP 401 "invalid credentials"
-    NEEDS_ACCEPT = "needs_accept"      # GatedRepoError: conditions not accepted
+    INVALID_TOKEN = "invalid_token"    # any HTTP 401: the token itself was refused
+    NEEDS_ACCEPT = "needs_accept"      # 403 GatedRepoError: conditions not accepted
+    FORBIDDEN = "forbidden"            # any other 403: e.g. a fine-grained token
+                                       # not allowed to read gated repos (or a proxy)
     UNREACHABLE = "unreachable"        # no connection, timeout, offline flag
     OTHER_HTTP = "other_http"          # any other HTTP error (429, 5xx, 404)
     VERIFIED = "verified"              # auth_check succeeded
@@ -141,13 +143,19 @@ def classify_exception(exc: BaseException) -> tuple[AccessState, Optional[int]]:
         response = getattr(exc, "response", None)
         status = getattr(response, "status_code", None)
         status = status if isinstance(status, int) else None
+        # The status decides before the class: on the gated repo, no token or
+        # a fake one comes back as a 401 GatedRepoError (measured 2026-11-26,
+        # huggingface_hub 1.30.0), and GatedRepoError subclasses
+        # RepositoryNotFoundError -- so any 401 means the token was refused.
+        if status == 401:
+            return AccessState.INVALID_TOKEN, status
         if isinstance(exc, hf_errors.GatedRepoError):
             return AccessState.NEEDS_ACCEPT, status
-        # A plain 401 is "Invalid credentials in Authorization header";
-        # huggingface_hub turns every other 401 on a repo URL into
-        # RepositoryNotFoundError (utils/_http.py, hf_raise_for_status).
-        if status == 401 and not isinstance(exc, hf_errors.RepositoryNotFoundError):
-            return AccessState.INVALID_TOKEN, status
+        # A 403 without the GatedRepo error code: the token was accepted but
+        # not allowed (a fine-grained token without the gated-repos
+        # permission), or something in between (a proxy) refused it.
+        if status == 403:
+            return AccessState.FORBIDDEN, status
         return AccessState.OTHER_HTTP, status
     # httpx transport errors (connect/read/timeout), OSError, anything else:
     # Scribby couldn't find out, which is what UNREACHABLE says.
