@@ -326,8 +326,91 @@ def test_failed_check_closed_dialog_leaves_no_checking_status(main_window, tmp_p
     assert tt.status_label.text() == "Checking access to the speaker model…"
     FakeCheckWorker.instances[0].finish(AccessResult(AccessState.INVALID_TOKEN, source="env", http_status=401))
     assert len(dialogs.opened) == 1  # closed: Rejected
-    assert tt.status_label.text() == "Ready to start"
+    assert tt.status_label.text() == NOT_STARTED
     assert FakeTranscribeWorker.instances == []
+
+
+NOT_STARTED = "Not started: speaker identification isn't ready."
+
+
+@pytest.mark.parametrize("state", [AccessState.NEEDS_ACCEPT, AccessState.INVALID_TOKEN,
+                                   AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN])
+def test_failed_check_closed_dialog_says_not_started(main_window, tmp_path, monkeypatch, dialogs, uncached, state):
+    tt = main_window.task_tab
+    _ready(tt, tmp_path, monkeypatch)
+    tt._on_run_clicked()
+    FakeCheckWorker.instances[0].finish(AccessResult(state, source="env", http_status=500))
+    assert tt.status_label.text() == NOT_STARTED
+    tt._refresh_status_idle()  # any later idle refresh (e.g. a settings change) keeps it
+    assert tt.status_label.text() == NOT_STARTED
+
+
+def test_no_token_closed_dialog_says_not_started(main_window, tmp_path, monkeypatch, dialogs):
+    tt = main_window.task_tab
+    _ready(tt, tmp_path, monkeypatch)
+    _no_token(monkeypatch, tt)
+    tt._on_run_clicked()
+    assert len(dialogs.opened) == 1 and FakeTranscribeWorker.instances == []
+    assert tt.status_label.text() == NOT_STARTED
+
+
+def test_failed_rerun_after_done_does_not_say_done(main_window, tmp_path, monkeypatch, dialogs, uncached):
+    tt = main_window.task_tab
+    _ready(tt, tmp_path, monkeypatch)
+    monkeypatch.setattr(tt, "_log_done", True)
+    monkeypatch.setattr(tt, "_run_snapshot", type("S", (), {"audio_path": tt.audio_path})())
+    tt._refresh_status_idle()
+    assert tt.status_label.text() == "Done"
+    tt._on_run_clicked()
+    FakeCheckWorker.instances[0].finish(AccessResult(AccessState.INVALID_TOKEN, source="env", http_status=401))
+    assert tt.status_label.text() == NOT_STARTED
+
+
+def test_not_started_clears_when_speakers_no_longer_need_a_token(main_window, tmp_path, monkeypatch, dialogs,
+                                                                 uncached):
+    tt = main_window.task_tab
+    _ready(tt, tmp_path, monkeypatch)
+    tt._on_run_clicked()
+    FakeCheckWorker.instances[0].finish(AccessResult(AccessState.NEEDS_ACCEPT, source="env", http_status=403))
+    assert tt.status_label.text() == NOT_STARTED
+    tt.speakers_control.set_state("exact", 1)
+    tt._on_speakers_changed()
+    assert tt._hf_gate_failure is None
+    assert tt.status_label.text() == "Ready to start"
+
+
+def test_not_started_clears_when_the_setup_dialog_verifies(main_window, tmp_path, monkeypatch, dialogs, uncached):
+    tt = main_window.task_tab
+    _ready(tt, tmp_path, monkeypatch)
+    tt._on_run_clicked()
+    FakeCheckWorker.instances[0].finish(AccessResult(AccessState.INVALID_TOKEN, source="env", http_status=401))
+    assert tt.status_label.text() == NOT_STARTED
+
+    def verify_in_dialog(dlg):
+        tt._hf_verified_fp = hf_access.token_fingerprint(FAKE_HF_TOKEN)
+        return int(QDialog.DialogCode.Rejected)
+
+    monkeypatch.setattr(HfAccessDialog, "exec", verify_in_dialog)
+    tt.hf_setup_link.click()
+    assert tt._hf_gate_failure is None
+    assert tt.status_label.text() == "Ready to start"
+
+
+def test_gate_verified_dialog_closed_reads_ready(main_window, tmp_path, monkeypatch, dialogs, uncached):
+    """Verified inside the gate dialog, then closed without Start: the
+    failure is cleared, so the ordinary idle line."""
+    tt = main_window.task_tab
+    _ready(tt, tmp_path, monkeypatch)
+
+    def verify_in_dialog(dlg):
+        tt._hf_verified_fp = hf_access.token_fingerprint(FAKE_HF_TOKEN)
+        return int(QDialog.DialogCode.Rejected)
+
+    monkeypatch.setattr(HfAccessDialog, "exec", verify_in_dialog)
+    tt._on_run_clicked()
+    FakeCheckWorker.instances[0].finish(AccessResult(AccessState.INVALID_TOKEN, source="env", http_status=401))
+    assert tt._hf_gate_failure is None and FakeTranscribeWorker.instances == []
+    assert tt.status_label.text() == "Ready to start"
 
 
 def test_cached_pipeline_skips_the_check_entirely(main_window, tmp_path, monkeypatch, _hf_access_never_networks):

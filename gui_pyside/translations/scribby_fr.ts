@@ -2105,133 +2105,133 @@ Cela signifie que le téléchargement est corrompu ou qu’un fichier du cache d
     <name>TaskTab</name>
     <message>
         <location filename="../task_tab.py" line="2517"/>
-        <location filename="../task_tab.py" line="5646"/>
+        <location filename="../task_tab.py" line="5675"/>
         <source>Transcription</source>
         <translation>Transcription</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2526"/>
-        <location filename="../task_tab.py" line="5647"/>
+        <location filename="../task_tab.py" line="5676"/>
         <source>Fully offline, with speaker diarization</source>
         <translation>Entièrement hors ligne, avec diarisation des intervenants</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2540"/>
-        <location filename="../task_tab.py" line="5649"/>
+        <location filename="../task_tab.py" line="5678"/>
         <source>Live</source>
         <translation>En temps réel</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2551"/>
-        <location filename="../task_tab.py" line="5648"/>
+        <location filename="../task_tab.py" line="5677"/>
         <source>Settings</source>
         <translation>Paramètres</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2607"/>
-        <location filename="../task_tab.py" line="5656"/>
+        <location filename="../task_tab.py" line="5685"/>
         <source>Save to</source>
         <translation>Enregistrer dans</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2608"/>
-        <location filename="../task_tab.py" line="5657"/>
+        <location filename="../task_tab.py" line="5686"/>
         <source>Next to the source file by default</source>
         <translation>À côté du fichier source par défaut</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2614"/>
-        <location filename="../task_tab.py" line="5658"/>
+        <location filename="../task_tab.py" line="5687"/>
         <source>Not selected</source>
         <translation>Non sélectionné</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2619"/>
-        <location filename="../task_tab.py" line="5659"/>
+        <location filename="../task_tab.py" line="5688"/>
         <source>Browse…</source>
         <translation>Parcourir…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2631"/>
-        <location filename="../task_tab.py" line="5660"/>
+        <location filename="../task_tab.py" line="5689"/>
         <source>Speakers</source>
         <translation>Intervenants</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2659"/>
-        <location filename="../task_tab.py" line="5664"/>
+        <location filename="../task_tab.py" line="5693"/>
         <source>Profile</source>
         <translation>Profil</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2667"/>
-        <location filename="../task_tab.py" line="5665"/>
+        <location filename="../task_tab.py" line="5694"/>
         <source>Change…</source>
         <translation>Changer…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2682"/>
-        <location filename="../task_tab.py" line="5666"/>
+        <location filename="../task_tab.py" line="5695"/>
         <source>Set up speaker identification…</source>
         <translation>Configurer l’identification des intervenants…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2693"/>
-        <location filename="../task_tab.py" line="4243"/>
+        <location filename="../task_tab.py" line="4244"/>
         <source>▶  Start</source>
         <translation>▶  Démarrer</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2697"/>
-        <location filename="../task_tab.py" line="5671"/>
+        <location filename="../task_tab.py" line="5700"/>
         <source>Open result</source>
         <translation>Ouvrir le résultat</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2741"/>
-        <location filename="../task_tab.py" line="5673"/>
+        <location filename="../task_tab.py" line="5702"/>
         <source>Overall progress</source>
         <translation>Progression globale</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2766"/>
-        <location filename="../task_tab.py" line="5675"/>
+        <location filename="../task_tab.py" line="5704"/>
         <source>Log</source>
         <translation>Journal</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2778"/>
-        <location filename="../task_tab.py" line="5676"/>
+        <location filename="../task_tab.py" line="5705"/>
         <source>Rename speakers…</source>
         <translation>Renommer les intervenants…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2782"/>
-        <location filename="../task_tab.py" line="5677"/>
+        <location filename="../task_tab.py" line="5706"/>
         <source>Export as DOCX</source>
         <translation>Exporter en DOCX</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2786"/>
-        <location filename="../task_tab.py" line="5678"/>
+        <location filename="../task_tab.py" line="5707"/>
         <source>Export as PDF</source>
         <translation>Exporter en PDF</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2796"/>
-        <location filename="../task_tab.py" line="5679"/>
+        <location filename="../task_tab.py" line="5708"/>
         <source>Export redacted</source>
         <translation>Exporter en masqué</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2800"/>
-        <location filename="../task_tab.py" line="5680"/>
+        <location filename="../task_tab.py" line="5709"/>
         <source>Open transcript ↗</source>
         <translation>Ouvrir la transcription ↗</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2814"/>
-        <location filename="../task_tab.py" line="5689"/>
+        <location filename="../task_tab.py" line="5718"/>
         <source>No output yet</source>
         <translation>Pas encore de résultat</translation>
     </message>
@@ -2377,7 +2377,7 @@ L’enregistrement est arrêté. Aucun son n’a été enregistré, il n’y a d
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="3724"/>
-        <location filename="../task_tab.py" line="4960"/>
+        <location filename="../task_tab.py" line="4985"/>
         <source>%n more file(s) queued</source>
         <translation>
             <numerusform>%n fichier de plus en file d’attente</numerusform>
@@ -2488,19 +2488,19 @@ L’enregistrement est arrêté. Aucun son n’a été enregistré, il n’y a d
         <translation>⛔ Aucun jeton Hugging Face trouvé — la diarisation des intervenants ne pourra pas télécharger son modèle. Définissez la variable d’environnement HF_TOKEN ou connectez-vous avec «&#xa0;hf auth login&#xa0;».</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5115"/>
+        <location filename="../task_tab.py" line="5140"/>
         <source>Elapsed: {time}</source>
         <extracomment>Progress timer. {time} is the elapsed time, H:MM:SS or M:SS (Latin digits).</extracomment>
         <translation>Écoulé&#xa0;: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5119"/>
+        <location filename="../task_tab.py" line="5144"/>
         <source>Elapsed: {elapsed}   |   Remaining (approx.): {remaining}</source>
         <extracomment>Progress timer with an estimate. {elapsed} and {remaining} are times, H:MM:SS or M:SS (Latin digits); the &quot;|&quot; only separates the two parts.</extracomment>
         <translation>Écoulé&#xa0;: {elapsed}   |   Restant (env.)&#xa0;: {remaining}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="5305"/>
+        <location filename="../task_tab.py" line="5330"/>
         <source>Stopped (code {code}). Your live recording is kept in {folder} (deleted automatically after %n hour(s)) — press Start to retry, or ✕ to discard it.</source>
         <translation>
             <numerusform>Arrêté (code {code}). Votre enregistrement en temps réel est conservé dans {folder} (supprimé automatiquement après %n heure) — appuyez sur Démarrer pour réessayer, ou sur ✕ pour le supprimer.</numerusform>
@@ -2508,7 +2508,7 @@ L’enregistrement est arrêté. Aucun son n’a été enregistré, il n’y a d
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4243"/>
+        <location filename="../task_tab.py" line="4244"/>
         <source>❚❚  Stop</source>
         <translation>❚❚  Arrêter</translation>
     </message>
@@ -2522,41 +2522,41 @@ L’enregistrement est arrêté. Aucun son n’a été enregistré, il n’y a d
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4273"/>
-        <location filename="../task_tab.py" line="4288"/>
-        <location filename="../task_tab.py" line="4296"/>
-        <location filename="../task_tab.py" line="4303"/>
-        <location filename="../task_tab.py" line="4310"/>
+        <location filename="../task_tab.py" line="4274"/>
+        <location filename="../task_tab.py" line="4289"/>
+        <location filename="../task_tab.py" line="4297"/>
+        <location filename="../task_tab.py" line="4304"/>
+        <location filename="../task_tab.py" line="4311"/>
         <source>No transcript available yet — finish a run first.</source>
         <translation>Aucune transcription disponible pour l’instant — terminez d’abord une exécution.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4286"/>
+        <location filename="../task_tab.py" line="4287"/>
         <source>This transcript has no speaker labels — there are no speakers to rename.</source>
         <translation>Cette transcription n’a pas d’étiquettes d’intervenant — il n’y a aucun intervenant à renommer.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4376"/>
-        <location filename="../task_tab.py" line="4412"/>
-        <location filename="../task_tab.py" line="4462"/>
+        <location filename="../task_tab.py" line="4377"/>
+        <location filename="../task_tab.py" line="4413"/>
+        <location filename="../task_tab.py" line="4463"/>
         <source>Nothing to export</source>
         <translation>Rien à exporter</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4378"/>
-        <location filename="../task_tab.py" line="4414"/>
-        <location filename="../task_tab.py" line="4464"/>
+        <location filename="../task_tab.py" line="4379"/>
+        <location filename="../task_tab.py" line="4415"/>
+        <location filename="../task_tab.py" line="4465"/>
         <source>No transcript result available to export — run a transcription first (or check that its _result.json file still exists).</source>
         <translation>Aucun résultat de transcription disponible pour l&apos;exportation — lancez d&apos;abord une transcription (ou vérifiez que son fichier _result.json existe toujours).</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4388"/>
+        <location filename="../task_tab.py" line="4389"/>
         <source>Couldn&apos;t export DOCX</source>
         <translation>Impossible d&apos;exporter en DOCX</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4390"/>
-        <location filename="../task_tab.py" line="4426"/>
+        <location filename="../task_tab.py" line="4391"/>
+        <location filename="../task_tab.py" line="4427"/>
         <source>Export failed while writing to disk: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
@@ -2565,44 +2565,44 @@ Check that the destination isn&apos;t open in another program and is writable, t
 Vérifiez que la destination n&apos;est pas ouverte dans un autre programme et est accessible en écriture, puis réessayez.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4396"/>
-        <location filename="../task_tab.py" line="4431"/>
-        <location filename="../task_tab.py" line="4487"/>
+        <location filename="../task_tab.py" line="4397"/>
+        <location filename="../task_tab.py" line="4432"/>
+        <location filename="../task_tab.py" line="4488"/>
         <source>Exported {filename}</source>
         <translation>{filename} exporté</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4424"/>
+        <location filename="../task_tab.py" line="4425"/>
         <source>Couldn&apos;t export PDF</source>
         <translation>Impossible d&apos;exporter en PDF</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4474"/>
+        <location filename="../task_tab.py" line="4475"/>
         <source>Redacting…</source>
         <translation>Masquage en cours…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4495"/>
+        <location filename="../task_tab.py" line="4496"/>
         <source>Redaction timed out — nothing exported</source>
         <translation>Délai de masquage dépassé — rien n’a été exporté</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4502"/>
+        <location filename="../task_tab.py" line="4503"/>
         <source>Redaction timed out</source>
         <translation>Délai de masquage dépassé</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4514"/>
+        <location filename="../task_tab.py" line="4515"/>
         <source>Redaction failed — see message</source>
         <translation>Échec du masquage — voir le message</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4516"/>
+        <location filename="../task_tab.py" line="4517"/>
         <source>Couldn&apos;t export redacted transcript</source>
         <translation>Impossible d&apos;exporter la transcription masquée</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4518"/>
+        <location filename="../task_tab.py" line="4519"/>
         <source>Export failed: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
@@ -2611,19 +2611,19 @@ Check that the destination isn&apos;t open in another program and is writable, t
 Vérifiez que la destination n&apos;est pas ouverte dans un autre programme et est accessible en écriture, puis réessayez.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4645"/>
+        <location filename="../task_tab.py" line="4646"/>
         <source>Stopping summary…</source>
         <translation>Arrêt du résumé…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2817"/>
-        <location filename="../task_tab.py" line="5690"/>
+        <location filename="../task_tab.py" line="5719"/>
         <source>Pick an audio or video file and press Start — the run&apos;s log will appear here.</source>
         <translation>Choisissez un fichier audio ou vidéo et appuyez sur Démarrer — le journal du lancement apparaîtra ici.</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2640"/>
-        <location filename="../task_tab.py" line="5661"/>
+        <location filename="../task_tab.py" line="5690"/>
         <source>Detect automatically or set the count; 1 = no speaker labels</source>
         <translation>Détecter automatiquement ou définir le nombre&#xa0;; 1 = sans étiquettes d’intervenant</translation>
     </message>
@@ -2663,7 +2663,7 @@ Vérifiez que la destination n&apos;est pas ouverte dans un autre programme et e
         <translation>ℹ Le modèle de résumé {old} n’est plus inclus, pour des raisons de licence. Les résumés utilisent désormais {new}&#xa0;; vous pouvez choisir un autre modèle dans Paramètres → Génération de résumé.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="4504"/>
+        <location filename="../task_tab.py" line="4505"/>
         <source>Redaction took longer than %n second(s) and was stopped before finishing, so nothing was exported. This usually means one of the custom PII patterns in Settings → Privacy → &quot;PII masking&quot; is pathologically slow on this transcript&apos;s text — try removing or simplifying the most recently added one and export again.</source>
         <translation>
             <numerusform>Le masquage a pris plus de %n seconde et a été arrêté avant la fin, donc rien n’a été exporté. Cela signifie généralement que l’un de vos motifs PII personnalisés dans Paramètres → Confidentialité → «&#xa0;Masquage des données personnelles&#xa0;» est extrêmement lent sur le texte de cette transcription — essayez de supprimer ou de simplifier le dernier motif ajouté, puis exportez à nouveau.</numerusform>
@@ -2671,22 +2671,22 @@ Vérifiez que la destination n&apos;est pas ouverte dans un autre programme et e
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4630"/>
+        <location filename="../task_tab.py" line="4631"/>
         <source>Check cancelled. Nothing was started.</source>
         <translation>Vérification annulée. Rien n’a été lancé.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4661"/>
+        <location filename="../task_tab.py" line="4662"/>
         <source>Choose an existing audio or video file</source>
         <translation>Choisissez un fichier audio ou vidéo existant</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4682"/>
+        <location filename="../task_tab.py" line="4683"/>
         <source>Possible problems</source>
         <translation>Problèmes possibles</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4683"/>
+        <location filename="../task_tab.py" line="4684"/>
         <source>Serious warnings were found:
 
 {warnings}
@@ -2700,29 +2700,35 @@ Lancer quand même&#xa0;?</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2735"/>
-        <location filename="../task_tab.py" line="4736"/>
-        <location filename="../task_tab.py" line="5668"/>
+        <location filename="../task_tab.py" line="4737"/>
+        <location filename="../task_tab.py" line="5697"/>
         <source>Checking access to the speaker model…</source>
         <translation>Vérification de l’accès au modèle d’identification des intervenants…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4788"/>
+        <location filename="../task_tab.py" line="4797"/>
         <source>Batch paused: speaker identification isn&apos;t set up. Fix it, then press Start.</source>
         <translation>Lot en pause&#xa0;: l’identification des intervenants n’est pas configurée. Corrigez cela, puis cliquez sur «&#xa0;Démarrer&#xa0;».</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4858"/>
+        <location filename="../task_tab.py" line="4820"/>
+        <source>Not started: speaker identification isn&apos;t ready.</source>
+        <extracomment>TaskTab status line after Start with speaker labels failed the Hugging Face access check (no token, invalid token, no access, or Hugging Face unreachable) and the user closed the setup dialog without starting. &quot;isn&apos;t ready&quot; covers all of these causes, not only &quot;not configured&quot;; keep it that general.</extracomment>
+        <translation>Non lancé&#xa0;: l’identification des intervenants n’est pas prête.</translation>
+    </message>
+    <message>
+        <location filename="../task_tab.py" line="4883"/>
         <source>Check cancelled, but the pasted token stayed in the Hugging Face token file.</source>
         <extracomment>TaskTab status line, shown after the user closed the speaker setup dialog while a pasted token was being saved and putting the token file back failed. &quot;Hugging Face token file&quot; as elsewhere.</extracomment>
         <translation>Vérification annulée, mais le jeton que vous avez collé est resté dans le fichier de jeton Hugging Face.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4923"/>
+        <location filename="../task_tab.py" line="4948"/>
         <source>Replace edited transcript?</source>
         <translation>Remplacer la transcription modifiée&#xa0;?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4925"/>
+        <location filename="../task_tab.py" line="4950"/>
         <source>A transcript of &quot;{filename}&quot; with renamed speakers already exists in:
 {folder}
 
@@ -2733,118 +2739,118 @@ Running it again replaces that transcript, and the speaker names you entered wil
 Une nouvelle exécution remplacera cette transcription, et les noms d’intervenants que vous avez saisis seront perdus. La remplacer&#xa0;?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4950"/>
+        <location filename="../task_tab.py" line="4975"/>
         <source>Starting (loading the model may take a while)…</source>
         <translation>Démarrage (le chargement du modèle peut prendre un moment)…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4960"/>
+        <location filename="../task_tab.py" line="4985"/>
         <source>last file in this batch</source>
         <translation>dernier fichier de ce lot</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4961"/>
+        <location filename="../task_tab.py" line="4986"/>
         <source>▶ Batch: {filename} — {more}</source>
         <translation>▶ Lot&#xa0;: {filename} — {more}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5038"/>
+        <location filename="../task_tab.py" line="5063"/>
         <source>Speech recognition</source>
         <translation>Reconnaissance vocale</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5040"/>
+        <location filename="../task_tab.py" line="5065"/>
         <source>Speaker detection</source>
         <translation>Détection des intervenants</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5042"/>
+        <location filename="../task_tab.py" line="5067"/>
         <source>Assembling result</source>
         <translation>Assemblage du résultat</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5056"/>
+        <location filename="../task_tab.py" line="5081"/>
         <source>{title}{sub_suffix}: {percent:.0f}%</source>
         <translation>{title}{sub_suffix}&#xa0;: {percent:.0f}%</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5227"/>
-        <location filename="../task_tab.py" line="5497"/>
+        <location filename="../task_tab.py" line="5252"/>
+        <location filename="../task_tab.py" line="5522"/>
         <source>Done</source>
         <translation>Terminé</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5228"/>
+        <location filename="../task_tab.py" line="5253"/>
         <source>Took: {time}</source>
         <translation>Durée&#xa0;: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5311"/>
+        <location filename="../task_tab.py" line="5336"/>
         <source>Stopped with an error (code {code}) — see the log below</source>
         <translation>Arrêté avec une erreur (code {code}) — voir le journal ci-dessous</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5312"/>
+        <location filename="../task_tab.py" line="5337"/>
         <source>Stopped after: {time}</source>
         <translation>Arrêté après&#xa0;: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5332"/>
+        <location filename="../task_tab.py" line="5357"/>
         <source>Summarizing — starting…</source>
         <translation>Génération du résumé — démarrage…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5357"/>
+        <location filename="../task_tab.py" line="5382"/>
         <source>Downloading model</source>
         <translation>Téléchargement du modèle</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5359"/>
+        <location filename="../task_tab.py" line="5384"/>
         <source>Loading model</source>
         <translation>Chargement du modèle</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5361"/>
+        <location filename="../task_tab.py" line="5386"/>
         <source>Generating summary</source>
         <translation>Génération du résumé</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5368"/>
+        <location filename="../task_tab.py" line="5393"/>
         <source>Summarizing — {title}: {percent:.0f}%</source>
         <translation>Génération du résumé — {title}&#xa0;: {percent:.0f}%</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5377"/>
+        <location filename="../task_tab.py" line="5402"/>
         <source>one-time download of ~{gb} GB</source>
         <translation>téléchargement unique d’environ {gb} Go</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5387"/>
+        <location filename="../task_tab.py" line="5412"/>
         <source>the first summary after Scribby starts can take up to a minute while the graphics card gets ready; later ones are much faster.</source>
         <translation>le premier résumé après le démarrage de Scribby peut prendre jusqu’à une minute, le temps que la carte graphique soit prête&#xa0;; les suivants sont beaucoup plus rapides.</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5397"/>
+        <location filename="../task_tab.py" line="5422"/>
         <source>Done — summary ready</source>
         <translation>Terminé — résumé prêt</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5411"/>
+        <location filename="../task_tab.py" line="5436"/>
         <source>Done (summary failed — see the log below)</source>
         <translation>Terminé (échec de la génération du résumé — voir le journal ci-dessous)</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5427"/>
+        <location filename="../task_tab.py" line="5452"/>
         <source>Done (summary cancelled)</source>
         <translation>Terminé (génération du résumé annulée)</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5499"/>
+        <location filename="../task_tab.py" line="5528"/>
         <source>Ready to start</source>
         <translation>Prêt à démarrer</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5501"/>
+        <location filename="../task_tab.py" line="5530"/>
         <source>No file selected</source>
         <translation>Aucun fichier sélectionné</translation>
     </message>

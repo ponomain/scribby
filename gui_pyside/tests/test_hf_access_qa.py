@@ -288,9 +288,10 @@ def test_start_entry_every_outcome(main_window, tmp_path, monkeypatch, uncached,
     assert dlg.access_result().source == hf_token.SOURCE_ENV
     assert dlg.primary_btn.isEnabled() and dlg.primary_btn.text() == "Check my setup"
     assert dlg.close_btn.isEnabled() and dlg.no_speakers_btn.isVisibleTo(dlg)
-    # The run was handed to the dialog and the dialog closed: idle again.
+    # The run was handed to the dialog and the dialog closed: idle again,
+    # and the status line says the run did not start (not «Ready to start»).
     assert not tt._is_busy() and tt.run_btn.text() == "▶  Start"
-    assert tt.status_label.text() == "Ready to start"
+    assert tt.status_label.text() == "Not started: speaker identification isn't ready."
 
 
 @pytest.mark.parametrize("state", list(OUTCOMES) + [AccessState.NO_TOKEN])

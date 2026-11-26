@@ -4184,6 +4184,7 @@ class TaskTab(QWidget):
         if self._hf_gate_failure is not None and (
                 self._token_state.state is hf_access.AccessState.NOT_NEEDED or self._hf_session_verified()):
             self._hf_gate_failure = None
+            self._clear_hf_gate_status()
 
         self._hw_warnings = warnings
         self._render_warning_banner()
@@ -4761,7 +4762,15 @@ class TaskTab(QWidget):
         if state is self._hf_gate_failure:
             return
         self._hf_gate_failure = state
+        if state is None:
+            self._clear_hf_gate_status()
         self._render_warning_banner()
+
+    def _clear_hf_gate_status(self):
+        """The gate failure no longer applies: its «Not started» line goes
+        back to the idle line, unless something else replaced it."""
+        if self.status_label.text() == self._hf_gate_status_text():
+            self._refresh_status_idle()
 
     def _on_start_access_result(self, result, auto):
         self._update_run_button_state()
@@ -4793,6 +4802,22 @@ class TaskTab(QWidget):
             self._continue_run_after_gate(single_speaker_once=True)
         elif code in (int(QDialog.DialogCode.Accepted), HfAccessDialog.RESULT_TRY_ANYWAY):
             self._continue_run_after_gate()
+        elif self._hf_gate_failure is not None and self.audio_path:
+            # Closed without a run: say so (not «Ready to start», nor an
+            # earlier run's «Done»), matching the banner's setup action.
+            self.status_label.setText(self._hf_gate_status_text())
+        else:
+            # The dialog verified a token meanwhile (_revalidate cleared
+            # the failure) or there is no file: the ordinary idle line.
+            self._refresh_status_idle()
+
+    def _hf_gate_status_text(self):
+        #: TaskTab status line after Start with speaker labels failed the
+        #: Hugging Face access check (no token, invalid token, no access,
+        #: or Hugging Face unreachable) and the user closed the setup dialog
+        #: without starting. "isn't ready" covers all of these causes, not
+        #: only "not configured"; keep it that general.
+        return self.tr("Not started: speaker identification isn't ready.")
 
     def _exec_hf_access_dialog(self, gate, initial=None, live=False):
         offline = self.settings_tab.offline_mode()
@@ -5495,6 +5520,10 @@ class TaskTab(QWidget):
         run_audio = self._run_snapshot.audio_path if self._run_snapshot else None
         if self._log_done and self.audio_path and run_audio == self.audio_path:
             self.status_label.setText(self.tr("Done"))
+        elif self.audio_path and self._hf_gate_failure is not None:
+            # A failed Start gate still applies (banner shows the setup
+            # action): Start with speakers would not run yet.
+            self.status_label.setText(self._hf_gate_status_text())
         elif self.audio_path:
             self.status_label.setText(self.tr("Ready to start"))
         else:

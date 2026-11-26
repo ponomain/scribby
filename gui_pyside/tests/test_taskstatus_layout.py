@@ -38,6 +38,7 @@ FIRST_RUN_MESSAGES = (
     "Batch paused: speaker identification isn't set up. Fix it, then press Start.",
     "Check cancelled. Nothing was started.",
     "Checking access to the speaker model…",
+    "Not started: speaker identification isn't ready.",
 )
 FAILED_STATES = (AccessState.INVALID_TOKEN, AccessState.NEEDS_ACCEPT,
                  AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN)
