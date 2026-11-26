@@ -1,0 +1,1579 @@
+# Scribby uninstaller.
+#
+# Usage (from the Scribby folder, or double-click "Uninstall Scribby"):
+#   powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 [-DryRun] [-Yes]
+#
+#   -DryRun  show what would be deleted and exit without changing anything
+#   -Yes     answer the first question with yes (never the question about git)
+#
+# Safety rules (see the uninstall design):
+# - only things Scribby created are deleted; anything else is kept and listed;
+# - a custom walker never follows links: a junction or symlink is unlinked,
+#   never entered; a link at the top of a removed tree is skipped;
+# - every path must lie strictly inside its own base folder;
+# - exactly one function, Remove-OwnedEntry, deletes anything.
+#
+# Exit codes: 0 done; 1 cancelled; 2 Scribby is running; 3 refused
+# (unsafe folder, sandbox or parameters); 4 something could not be deleted.
+#
+# The hidden parameters below exist for the automated tests only. They are
+# accepted only with SCRIBBY_UNINSTALL_TEST=1, and then every one of them must
+# lie inside the folder named by SCRIBBY_UNINSTALL_SANDBOX, which must hold the
+# sandbox marker file. ShortcutDirs values may hold several folders separated
+# by "|" (powershell -File cannot pass an array).
+#
+# There is no param() block on purpose: PowerShell rejects a malformed
+# argument (for example "-DryRun:maybe") before the script runs, with exit
+# code 1, which would look like "cancelled". The arguments are read from
+# $args instead, and anything unexpected is refused with exit code 3.
+
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+
+$DryRun = $false
+$Yes = $false
+$ProgramRoot = $null
+$AppDataRoot = $null
+$TempRoot = $null
+$HubCache = $null
+$DocumentsRoot = $null
+$UserProfileRoot = $null
+$ShortcutDirs = $null
+$RegistryValuesJson = $null
+$GitAnswer = $null
+
+$script:HiddenParameterNames = @(
+    'ProgramRoot', 'AppDataRoot', 'TempRoot', 'HubCache', 'DocumentsRoot',
+    'UserProfileRoot', 'ShortcutDirs', 'RegistryValuesJson', 'GitAnswer'
+)
+$script:BoundHidden = New-Object System.Collections.Generic.List[string]
+$script:ArgumentError = ''
+$script:DeletionStarted = $false
+$script:LiveMoveFailed = $false
+
+$argList = @($args)
+$argIndex = 0
+while ($argIndex -lt $argList.Count -and -not $script:ArgumentError) {
+    $token = [string]$argList[$argIndex]
+    $argIndex++
+    if ($token -notmatch '^-([A-Za-z]+)$') {
+        $script:ArgumentError = "unexpected argument '$token'"
+        break
+    }
+    $given = $Matches[1]
+    if ($given -eq 'DryRun') { $DryRun = $true; continue }
+    if ($given -eq 'Yes') { $Yes = $true; continue }
+    $hidden = @($script:HiddenParameterNames | Where-Object { $_ -eq $given })
+    if ($hidden.Count -ne 1) {
+        $script:ArgumentError = "unknown parameter '$token' (use -DryRun or -Yes)"
+        break
+    }
+    $name = $hidden[0]
+    if ($script:BoundHidden.Contains($name)) { $script:ArgumentError = "-$name was given twice"; break }
+    if ($argIndex -ge $argList.Count) { $script:ArgumentError = "-$name needs a value"; break }
+    Set-Variable -Name $name -Value ([string]$argList[$argIndex])
+    $argIndex++
+    $script:BoundHidden.Add($name)
+}
+Remove-Variable -Name argList, argIndex, token, given, hidden, name -ErrorAction SilentlyContinue
+
+$script:SandboxMarker = '.scribby-uninstall-sandbox'
+$script:RootMarkers = @('setup.ps1', 'scribby_version.py', 'gui_pyside\main.py')
+$script:CouldNotDelete = New-Object System.Collections.Generic.List[string]
+$script:SkippedLinks = New-Object System.Collections.Generic.List[string]
+$script:ManifestName = 'uninstall-manifest.txt'
+
+# ---------------------------------------------------------------------------
+# Tables (kept in sync with the app by the automated tests)
+# ---------------------------------------------------------------------------
+
+# Hugging Face repos Scribby downloads (or downloaded in earlier versions).
+# Whole models--<org>--<name> folders of these are removed from the cache.
+# BEGIN MODEL REPOS
+$ScribbyModelRepos = @(
+    'Systran/faster-whisper-tiny'
+    'Systran/faster-whisper-base'
+    'Systran/faster-whisper-small'
+    'Systran/faster-whisper-medium'
+    'Systran/faster-whisper-large-v2'
+    'Systran/faster-whisper-large-v3'
+    'pyannote/speaker-diarization-community-1'
+    'Qwen/Qwen2.5-7B-Instruct-GGUF'
+    'Vikhrmodels/Vikhr-Qwen-2.5-1.5B-Instruct-GGUF'
+    'Qwen/Qwen2.5-3B-Instruct-GGUF'
+    'pyannote/speaker-diarization-3.1'
+    'pyannote/segmentation-3.0'
+)
+# END MODEL REPOS
+
+# Names Scribby writes in %APPDATA%\Scribby, relative to that folder, as -like
+# patterns (fixed text only: no user input ever goes into a pattern).
+# Anything else found there is kept and listed.
+# BEGIN KNOWN APPDATA
+$KnownAppDataFiles = @(
+    'settings.json'
+    '.settings-*.tmp'
+    'verified_model_hashes.json'
+    'verified_summary_models.json'
+    'glossaries\*.json'
+    'glossaries\.*-*.json.tmp'
+    'pii_patterns\*.json'
+    'pii_patterns\.*-*.json.tmp'
+    'speaker_profiles\*.json'
+    'speaker_profiles\.*-*.json.tmp'
+    'speaker_profiles\.profiles.lock'
+    'summary_templates\*.md'
+)
+$KnownAppDataDirs = @(
+    'glossaries'
+    'pii_patterns'
+    'speaker_profiles'
+    'summary_templates'
+)
+# END KNOWN APPDATA
+
+# Live capture chunk folders in %TEMP% (same rule as the app's own cleanup)
+# and setup logs.
+$LiveChunkDirPrefix = 'scribby_live_chunks_'
+$LiveChunkFilePattern = '^chunk_[0-9]+\.wav$'
+$SetupLogPattern = 'scribby-setup-*.log'
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+
+function Test-IsAbsolutePath([string]$Path) {
+    # Drive-absolute (C:\...) or UNC (\\server\...). "C:x" and "\x" are not.
+    return ($Path -match '^[A-Za-z]:\\' -or $Path -match '^\\\\')
+}
+
+function Get-CanonicalPath([string]$Path) {
+    # Full path, no trailing separator (except a drive root), no \\?\ prefix.
+    # Lexical only: links are not resolved.
+    if ([string]::IsNullOrEmpty($Path)) { throw 'empty path' }
+    $p = $Path
+    if ($p.StartsWith('\\?\UNC\', [StringComparison]::OrdinalIgnoreCase)) {
+        $p = '\\' + $p.Substring(8)
+    } elseif ($p.StartsWith('\\?\')) {
+        $p = $p.Substring(4)
+    }
+    $p = [IO.Path]::GetFullPath($p)
+    if ($p.Length -gt 3 -and $p.EndsWith('\')) { $p = $p.TrimEnd('\') }
+    return $p
+}
+
+function Test-StrictlyInside([string]$Path, [string]$Base) {
+    # True when $Path lies below $Base (case-insensitive, boundary at "\").
+    # Equal paths are not inside.
+    try {
+        $p = Get-CanonicalPath $Path
+        $b = Get-CanonicalPath $Base
+    } catch {
+        return $false
+    }
+    $prefix = $b
+    if (-not $prefix.EndsWith('\')) { $prefix = $prefix + '\' }
+    return ($p.Length -gt $prefix.Length -and
+            $p.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase))
+}
+
+function Test-SamePath([string]$A, [string]$B) {
+    try {
+        return [string]::Equals((Get-CanonicalPath $A), (Get-CanonicalPath $B),
+                                [StringComparison]::OrdinalIgnoreCase)
+    } catch {
+        return $false
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Walker (never follows links) and the single delete primitive
+# ---------------------------------------------------------------------------
+
+function ConvertTo-LongPath([string]$Path) {
+    # \\?\ form, so paths longer than MAX_PATH work: C:\x -> \\?\C:\x,
+    # \\server\share\x -> \\?\UNC\server\share\x.
+    if ($Path.StartsWith('\\?\')) { return $Path }
+    if ($Path.StartsWith('\\')) { return '\\?\UNC\' + $Path.Substring(2) }
+    return '\\?\' + $Path
+}
+
+function Get-EntryAttributes([string]$Path) {
+    # Attributes of the entry itself (a link is not followed); $null if missing.
+    try {
+        return [IO.File]::GetAttributes((ConvertTo-LongPath (Get-CanonicalPath $Path)))
+    } catch {
+        return $null
+    }
+}
+
+function Test-IsReparsePoint([string]$Path) {
+    $attrs = Get-EntryAttributes $Path
+    if ($null -eq $attrs) { return $false }
+    return (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0)
+}
+
+function Get-TreeEntries([string]$Dir) {
+    # Everything below $Dir (not $Dir itself), children before their parent.
+    # A link (junction, symlink, cloud placeholder) is listed, never entered.
+    $root = Get-CanonicalPath $Dir
+    $preOrder = New-Object System.Collections.Generic.List[object]
+    $pending = New-Object System.Collections.Generic.Stack[string]
+    $pending.Push($root)
+    while ($pending.Count -gt 0) {
+        $folder = $pending.Pop()
+        foreach ($long in [IO.Directory]::EnumerateFileSystemEntries((ConvertTo-LongPath $folder))) {
+            $path = Get-CanonicalPath $long
+            $attrs = [IO.File]::GetAttributes($long)
+            $isDir = (($attrs -band [IO.FileAttributes]::Directory) -ne 0)
+            $isReparse = (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0)
+            $length = [long]0
+            if (-not $isDir -and -not $isReparse) { $length = (New-Object IO.FileInfo($long)).Length }
+            $preOrder.Add([pscustomobject]@{ Path = $path; IsDir = $isDir; IsReparse = $isReparse; Length = $length })
+            if ($isDir -and -not $isReparse) { $pending.Push($path) }
+        }
+    }
+    # Reversed pre-order: every entry comes after everything below it.
+    $preOrder.Reverse()
+    return $preOrder.ToArray()
+}
+
+function Remove-OwnedEntry([string]$Path, [string]$Base) {
+    # The ONLY place in this script that deletes. One entry at a time:
+    # a link is unlinked (its target is untouched), a folder must already be
+    # empty. $true = gone (or was never there); $false = kept and recorded.
+    if ($DryRun) { throw 'Remove-OwnedEntry must never run in -DryRun' }
+    if (-not (Test-StrictlyInside $Path $Base)) {
+        $script:CouldNotDelete.Add($Path)
+        return $false
+    }
+    $canonical = Get-CanonicalPath $Path
+    $long = ConvertTo-LongPath $canonical
+    $attrs = Get-EntryAttributes $canonical
+    if ($null -eq $attrs) {
+        if ([IO.File]::Exists($long) -or [IO.Directory]::Exists($long)) {
+            $script:CouldNotDelete.Add($canonical)
+            return $false
+        }
+        return $true
+    }
+    $isDir = (($attrs -band [IO.FileAttributes]::Directory) -ne 0)
+    $isReparse = (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0)
+    $readOnly = (($attrs -band [IO.FileAttributes]::ReadOnly) -ne 0)
+    $script:DeletionStarted = $true
+    try {
+        if ($isDir) {
+            # Not recursive: a junction loses only itself, a real folder must be empty.
+            # A read-only real folder is cleared first (only this one folder) and
+            # set back if it still cannot go.
+            if (-not $isReparse -and $readOnly) {
+                [IO.File]::SetAttributes($long, ($attrs -band (-bnot [IO.FileAttributes]::ReadOnly)))
+                try {
+                    [IO.Directory]::Delete($long, $false)
+                } catch {
+                    try { [IO.File]::SetAttributes($long, $attrs) } catch { }
+                    throw
+                }
+            } else {
+                [IO.Directory]::Delete($long, $false)
+            }
+        } else {
+            if (-not $isReparse -and ($attrs -band [IO.FileAttributes]::ReadOnly)) {
+                [IO.File]::SetAttributes($long, ($attrs -band (-bnot [IO.FileAttributes]::ReadOnly)))
+            }
+            [IO.File]::Delete($long)
+        }
+    } catch {
+        $script:CouldNotDelete.Add($canonical)
+        return $false
+    }
+    return $true
+}
+
+function Remove-OwnedTree([string]$Dir, [string]$Base) {
+    # Delete $Dir and everything below it, entry by entry, without following
+    # links. A link at the top is skipped and recorded, not unlinked.
+    if (-not (Test-StrictlyInside $Dir $Base)) {
+        $script:CouldNotDelete.Add($Dir)
+        return $false
+    }
+    $canonical = Get-CanonicalPath $Dir
+    $attrs = Get-EntryAttributes $canonical
+    if ($null -eq $attrs) { return (Remove-OwnedEntry $canonical $Base) }
+    if (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        $script:SkippedLinks.Add($canonical)
+        return $false
+    }
+    if (($attrs -band [IO.FileAttributes]::Directory) -eq 0) { return (Remove-OwnedEntry $canonical $Base) }
+    try {
+        $entries = @(Get-TreeEntries $canonical)
+    } catch {
+        # Nothing was deleted yet: the listing comes first.
+        $script:CouldNotDelete.Add($canonical)
+        return $false
+    }
+    $ok = $true
+    foreach ($entry in $entries) {
+        if (-not (Remove-OwnedEntry $entry.Path $Base)) { $ok = $false }
+    }
+    if (-not (Remove-OwnedEntry $canonical $Base)) { $ok = $false }
+    return $ok
+}
+
+# ---------------------------------------------------------------------------
+# Classifiers (decide only; nothing here deletes)
+# ---------------------------------------------------------------------------
+
+function Test-OwnChunkDir([string]$Dir) {
+    # A Live chunk folder is Scribby's only if everything in it is a plain
+    # file named chunk_<n>.wav. A link, a sub-folder or any other name -> no.
+    try {
+        $attrs = Get-EntryAttributes $Dir
+        if ($null -eq $attrs) { return $false }
+        if (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $false }
+        if (($attrs -band [IO.FileAttributes]::Directory) -eq 0) { return $false }
+        $long = ConvertTo-LongPath (Get-CanonicalPath $Dir)
+        $notPlain = [IO.FileAttributes]::Directory -bor [IO.FileAttributes]::ReparsePoint
+        foreach ($entry in [IO.Directory]::EnumerateFileSystemEntries($long)) {
+            if (([IO.File]::GetAttributes($entry) -band $notPlain) -ne 0) { return $false }
+            if ([IO.Path]::GetFileName($entry) -cnotmatch $LiveChunkFilePattern) { return $false }
+        }
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Test-PathArgInside([string]$Text, [string]$Root) {
+    # One path, maybe in double quotes; $true if it lies strictly inside $Root.
+    if ($null -eq $Text) { return $false }
+    $candidate = $Text.Trim()
+    if ($candidate.Length -ge 2 -and $candidate.StartsWith('"') -and $candidate.EndsWith('"')) {
+        $candidate = $candidate.Substring(1, $candidate.Length - 2)
+    }
+    if (-not (Test-IsAbsolutePath $candidate)) { return $false }
+    return (Test-StrictlyInside $candidate $Root)
+}
+
+function Get-FirstArgument([string]$Arguments) {
+    # The first argument of a command line: a "quoted" run, or up to a space.
+    if ($null -eq $Arguments) { return '' }
+    $text = $Arguments.TrimStart()
+    if ($text.StartsWith('"')) {
+        $close = $text.IndexOf('"', 1)
+        if ($close -lt 0) { return $text }
+        return $text.Substring(0, $close + 1)
+    }
+    $space = $text.IndexOfAny([char[]]" `t")
+    if ($space -lt 0) { return $text }
+    return $text.Substring(0, $space)
+}
+
+function Test-ShortcutPointsInside([string]$LnkPath, [string]$Root) {
+    # Read-only look at a .lnk: its target, or its first argument, lies
+    # inside $Root. The shortcut is never saved.
+    if (-not [IO.File]::Exists($LnkPath) -or (Test-IsReparsePoint $LnkPath)) { return $false }
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        $lnk = $shell.CreateShortcut($LnkPath)
+        if (Test-PathArgInside $lnk.TargetPath $Root) { return $true }
+        return (Test-PathArgInside (Get-FirstArgument $lnk.Arguments) $Root)
+    } catch {
+        return $false
+    }
+}
+
+function Select-ScribbyRegistryValues([string[]]$Names, [string]$Root) {
+    # Value names that start exactly with <root>\venv312\ or <root>\venv_gui\
+    # (plain prefix test, case-insensitive, no wildcards).
+    $base = Get-CanonicalPath $Root
+    if (-not $base.EndsWith('\')) { $base = $base + '\' }
+    $prefixes = @(($base + 'venv312\'), ($base + 'venv_gui\'))
+    $picked = New-Object System.Collections.Generic.List[string]
+    foreach ($name in @($Names)) {
+        if ([string]::IsNullOrEmpty($name)) { continue }
+        foreach ($prefix in $prefixes) {
+            if ($name.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $picked.Add($name); break }
+        }
+    }
+    return $picked.ToArray()
+}
+
+function Test-IsScribbyProcess($Process, [string]$Root, [string]$ScriptPattern) {
+    $name = [string]$Process.Name
+    $exe = [string]$Process.ExecutablePath
+    if ($name -match '^pythonw?\.exe$' -and $exe) {
+        $folder = [IO.Path]::GetDirectoryName($exe)
+        foreach ($venv in @('venv312', 'venv_gui')) {
+            if (Test-SamePath $folder (Join-Path (Join-Path $Root $venv) 'Scripts')) { return $true }
+        }
+    }
+    $commandLine = [string]$Process.CommandLine
+    if ($name -match '^python.*\.exe$' -and $commandLine) {
+        if ([regex]::IsMatch($commandLine, $ScriptPattern, 'IgnoreCase')) { return $true }
+    }
+    return $false
+}
+
+function Select-ScribbyProcesses([object[]]$Processes, [string]$Root, [int]$SelfPid) {
+    # Scribby's processes: python(w).exe from the two venvs, any python*.exe
+    # whose command line names a .py file under the root, and every
+    # descendant of those. This script's own chain (itself and its
+    # ancestors) never counts. PID cycles are cut by the visited sets.
+    $rootPath = Get-CanonicalPath $Root
+    $scriptPattern = [regex]::Escape($rootPath.TrimEnd('\') + '\') + '[^"]*?\.pyw?(?=$|["\s])'
+    $byPid = @{}
+    $children = @{}
+    foreach ($p in @($Processes)) {
+        if ($null -eq $p) { continue }
+        $id = [int]$p.ProcessId
+        $byPid[$id] = $p
+        $parent = [int]$p.ParentProcessId
+        if (-not $children.ContainsKey($parent)) { $children[$parent] = New-Object System.Collections.Generic.List[int] }
+        $children[$parent].Add($id)
+    }
+    $own = @{}
+    $own[$SelfPid] = $true
+    $cursor = $SelfPid
+    while ($byPid.ContainsKey($cursor)) {
+        $cursor = [int]$byPid[$cursor].ParentProcessId
+        if ($own.ContainsKey($cursor)) { break }
+        $own[$cursor] = $true
+    }
+    $hits = @{}
+    $queue = New-Object System.Collections.Generic.Queue[int]
+    foreach ($id in @($byPid.Keys)) {
+        if (Test-IsScribbyProcess $byPid[$id] $rootPath $scriptPattern) { $queue.Enqueue($id) }
+    }
+    while ($queue.Count -gt 0) {
+        $id = $queue.Dequeue()
+        if ($hits.ContainsKey($id)) { continue }
+        $hits[$id] = $true
+        if ($children.ContainsKey($id)) { foreach ($child in $children[$id]) { $queue.Enqueue($child) } }
+    }
+    $result = New-Object System.Collections.Generic.List[object]
+    foreach ($id in @($hits.Keys | Sort-Object)) {
+        if (-not $own.ContainsKey($id)) { $result.Add($byPid[$id]) }
+    }
+    return $result.ToArray()
+}
+
+function Get-ScribbyProcesses([string]$Root) {
+    $all = @(Get-CimInstance -ClassName Win32_Process |
+             Select-Object ProcessId, ParentProcessId, Name, ExecutablePath, CommandLine)
+    return (Select-ScribbyProcesses $all $Root $PID)
+}
+
+function Test-PathsOverlap([string]$A, [string]$B) {
+    return ((Test-SamePath $A $B) -or (Test-StrictlyInside $A $B) -or (Test-StrictlyInside $B $A))
+}
+
+function Get-LiveDestination([string]$Documents, [string]$UserProfile, [string[]]$Protected) {
+    # Where Live recordings are moved: Documents\Scribby Live transcripts,
+    # else %USERPROFILE%\Scribby-saved\Live transcripts. A candidate that
+    # overlaps any protected folder (either way, or equal) is not used.
+    # $null when neither works.
+    $candidates = @()
+    if ($Documents -and (Test-IsAbsolutePath $Documents)) {
+        $candidates += (Join-Path $Documents 'Scribby Live transcripts')
+    }
+    if ($UserProfile -and (Test-IsAbsolutePath $UserProfile)) {
+        $candidates += (Join-Path (Join-Path $UserProfile 'Scribby-saved') 'Live transcripts')
+    }
+    foreach ($candidate in $candidates) {
+        $clash = $false
+        foreach ($p in @($Protected)) {
+            if ($p -and (Test-PathsOverlap $candidate $p)) { $clash = $true; break }
+        }
+        if (-not $clash) { return (Get-CanonicalPath $candidate) }
+    }
+    return $null
+}
+
+function Get-FreeName([string]$Dir, [string]$Name) {
+    # $Name if nothing of that name is in $Dir, else "name (2).ext",
+    # "name (3).ext", ... Nothing is ever overwritten.
+    $stem = [IO.Path]::GetFileNameWithoutExtension($Name)
+    $ext = [IO.Path]::GetExtension($Name)
+    $candidate = $Name
+    $n = 1
+    while ($true) {
+        $long = ConvertTo-LongPath (Get-CanonicalPath (Join-Path $Dir $candidate))
+        if (-not ([IO.File]::Exists($long) -or [IO.Directory]::Exists($long))) { return $candidate }
+        $n++
+        $candidate = "$stem ($n)$ext"
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Roots and refusal checks
+# ---------------------------------------------------------------------------
+
+function Get-EnvValue([string]$Name) {
+    # $null when unset, '' when set to an empty value (GetEnvironmentVariable
+    # cannot tell those apart; Python can, and an empty value matters there).
+    $item = Get-Item -LiteralPath "env:$Name" -ErrorAction SilentlyContinue
+    if ($null -eq $item) { return $null }
+    return [string]$item.Value
+}
+
+function Join-NtPath([string]$A, [string]$B) {
+    # The cases of Python's ntpath.join that the cache lookup can meet.
+    if ($B -match '^[A-Za-z]:') { return $B }
+    if ($B -match '^[\\/]') {
+        if ($A -match '^([A-Za-z]:)') { return $Matches[1] + $B }
+        return $B
+    }
+    if ($A -eq '' -or $A -match '[\\/:]$') { return $A + $B }
+    return $A + '\' + $B
+}
+
+function Expand-HfUser([string]$Value) {
+    # Python's ntpath.expanduser for "~" and "~\...": USERPROFILE, else
+    # HOMEDRIVE + HOMEPATH. "~name" is left as it is (then not absolute,
+    # so no models are touched).
+    if ($Value -ne '~' -and -not ($Value -match '^~[\\/]')) { return $Value }
+    $userHome = Get-EnvValue 'USERPROFILE'
+    if ($null -eq $userHome) {
+        $homePath = Get-EnvValue 'HOMEPATH'
+        if ($null -eq $homePath) { return $Value }
+        $drive = Get-EnvValue 'HOMEDRIVE'
+        if ($null -eq $drive) { $drive = '' }
+        $userHome = Join-NtPath $drive $homePath
+    }
+    return $userHome + $Value.Substring(1)
+}
+
+function Expand-HfVars([string]$Value) {
+    # Python's ntpath.expandvars: %V%, $V, ${V}; unknown variables stay as
+    # written; nothing inside single quotes is expanded; $$ -> $, %% -> %.
+    $varChars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-'
+    $out = New-Object System.Text.StringBuilder
+    $path = $Value
+    $i = 0
+    while ($i -lt $path.Length) {
+        $c = $path[$i]
+        if ($c -eq "'") {
+            $rest = $path.Substring($i + 1)
+            $close = $rest.IndexOf("'")
+            if ($close -lt 0) { [void]$out.Append("'" + $rest); break }
+            [void]$out.Append("'" + $rest.Substring(0, $close + 1))
+            $path = $rest
+            $i = $close + 1
+        } elseif ($c -eq '%') {
+            if ($i + 1 -lt $path.Length -and $path[$i + 1] -eq '%') {
+                [void]$out.Append('%')
+                $i += 2
+            } else {
+                $rest = $path.Substring($i + 1)
+                $close = $rest.IndexOf('%')
+                if ($close -lt 0) { [void]$out.Append('%' + $rest); break }
+                $name = $rest.Substring(0, $close)
+                $found = $null
+                if ($name -ne '') { $found = Get-EnvValue $name }
+                if ($null -eq $found) { $found = '%' + $name + '%' }
+                [void]$out.Append($found)
+                $path = $rest
+                $i = $close + 1
+            }
+        } elseif ($c -eq '$') {
+            if ($i + 1 -lt $path.Length -and $path[$i + 1] -eq '$') {
+                [void]$out.Append('$')
+                $i += 2
+            } elseif ($i + 1 -lt $path.Length -and $path[$i + 1] -eq '{') {
+                $rest = $path.Substring($i + 2)
+                $close = $rest.IndexOf('}')
+                if ($close -lt 0) { [void]$out.Append('${' + $rest); break }
+                $name = $rest.Substring(0, $close)
+                $found = $null
+                if ($name -ne '') { $found = Get-EnvValue $name }
+                if ($null -eq $found) { $found = '${' + $name + '}' }
+                [void]$out.Append($found)
+                $path = $rest
+                $i = $close + 1
+            } else {
+                $j = $i + 1
+                while ($j -lt $path.Length -and $varChars.IndexOf($path[$j]) -ge 0) { $j++ }
+                $name = $path.Substring($i + 1, $j - $i - 1)
+                $found = $null
+                if ($name -ne '') { $found = Get-EnvValue $name }
+                if ($null -eq $found) { $found = '$' + $name }
+                [void]$out.Append($found)
+                $i = $j
+            }
+        } else {
+            [void]$out.Append($c)
+            $i++
+        }
+    }
+    return $out.ToString()
+}
+
+function Expand-HfPath([string]$Value) {
+    # Same order as huggingface_hub: expanduser first, then expandvars.
+    return (Expand-HfVars (Expand-HfUser $Value))
+}
+
+function Get-HubCachePath {
+    # The Hugging Face hub cache, chosen as huggingface_hub chooses it:
+    # HF_HUB_CACHE, HUGGINGFACE_HUB_CACHE, HF_HOME\hub,
+    # XDG_CACHE_HOME\huggingface\hub, ~\.cache\huggingface\hub.
+    # $null when the result is empty or not absolute: models are then not
+    # touched (a relative value would point at whatever folder is current).
+    if ($env:SCRIBBY_UNINSTALL_TEST -eq '1' -and $HubCache) {
+        if (-not (Test-IsAbsolutePath $HubCache)) { return $null }
+        return (Get-CanonicalPath $HubCache)
+    }
+    $hfHome = Get-EnvValue 'HF_HOME'
+    if ($null -eq $hfHome) {
+        $xdg = Get-EnvValue 'XDG_CACHE_HOME'
+        if ($null -eq $xdg) { $xdg = Join-NtPath (Expand-HfUser '~') '.cache' }
+        $hfHome = Join-NtPath $xdg 'huggingface'
+    }
+    $hfHome = Expand-HfPath $hfHome
+    $value = Get-EnvValue 'HF_HUB_CACHE'
+    if ($null -eq $value) { $value = Get-EnvValue 'HUGGINGFACE_HUB_CACHE' }
+    if ($null -eq $value) { $value = Join-NtPath $hfHome 'hub' }
+    $value = Expand-HfPath $value
+    if (-not $value -or -not (Test-IsAbsolutePath $value)) { return $null }
+    try {
+        return (Get-CanonicalPath $value)
+    } catch {
+        return $null
+    }
+}
+
+function Read-UninstallManifest([string]$Root) {
+    # Relative paths of Scribby's own files ("\" separators). Any unsafe line
+    # rejects the whole list: it decides what is deleted. No list -> none.
+    $path = Join-Path $Root $script:ManifestName
+    if (-not [IO.File]::Exists($path)) { return @() }
+    $entries = New-Object System.Collections.Generic.List[string]
+    $number = 0
+    foreach ($raw in [IO.File]::ReadAllLines($path)) {
+        $number++
+        $line = $raw.Trim()
+        if ($line -eq '' -or $line.StartsWith('#')) { continue }
+        $rel = $line.Replace('/', '\')
+        $unsafe = ($rel.Contains('..') -or $rel.Contains(':') -or $rel.StartsWith('\') -or
+                   $rel.IndexOfAny([char[]]'*?"<>|') -ge 0)
+        if (-not $unsafe) { $unsafe = -not (Test-StrictlyInside (Join-Path $Root $rel) $Root) }
+        if ($unsafe) { throw "$($script:ManifestName) line $number is not a plain path inside the Scribby folder" }
+        $entries.Add($rel)
+    }
+    return $entries.ToArray()
+}
+
+function Get-UninstallRoots {
+    if ($env:SCRIBBY_UNINSTALL_TEST -eq '1') {
+        $dirs = @()
+        foreach ($item in @($ShortcutDirs)) {
+            if ($null -ne $item) { $dirs += @($item -split '\|' | Where-Object { $_ -ne '' }) }
+        }
+        $appData = $null
+        if ($AppDataRoot) { $appData = Join-Path $AppDataRoot 'Scribby' }
+        return [pscustomobject]@{
+            Program      = $ProgramRoot
+            AppData      = $appData
+            AppDataBase  = $AppDataRoot
+            Temp         = $TempRoot
+            Hub          = $HubCache
+            Documents    = $DocumentsRoot
+            UserProfile  = $UserProfileRoot
+            ShortcutDirs = $dirs
+            RegistryJson = $RegistryValuesJson
+            TestMode     = $true
+        }
+    }
+    $appData = $null
+    if ($env:APPDATA) { $appData = Join-Path $env:APPDATA 'Scribby' }
+    return [pscustomobject]@{
+        Program      = $PSScriptRoot
+        AppData      = $appData
+        AppDataBase  = $env:APPDATA
+        Temp         = $env:TEMP
+        Hub          = Get-HubCachePath
+        Documents    = [Environment]::GetFolderPath('MyDocuments')
+        UserProfile  = $env:USERPROFILE
+        ShortcutDirs = @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))
+        RegistryJson = $null
+        TestMode     = $false
+    }
+}
+
+function Test-UninstallSandbox($Roots) {
+    # '' = fine. Outside test mode there is no sandbox to check.
+    if (-not $Roots.TestMode) { return '' }
+    $sandbox = $env:SCRIBBY_UNINSTALL_SANDBOX
+    if (-not $sandbox -or -not (Test-IsAbsolutePath $sandbox)) {
+        return 'test mode needs an absolute SCRIBBY_UNINSTALL_SANDBOX'
+    }
+    $marker = Join-Path $sandbox $script:SandboxMarker
+    if (-not [IO.File]::Exists($marker)) { return 'the sandbox folder has no marker file' }
+    if (-not (Test-StrictlyInside $PSCommandPath $sandbox)) {
+        return 'test mode runs only a copy of the script inside the sandbox'
+    }
+    $named = [ordered]@{
+        ProgramRoot        = $Roots.Program
+        AppDataRoot        = $Roots.AppDataBase
+        TempRoot           = $Roots.Temp
+        HubCache           = $Roots.Hub
+        DocumentsRoot      = $Roots.Documents
+        UserProfileRoot    = $Roots.UserProfile
+        RegistryValuesJson = $Roots.RegistryJson
+    }
+    foreach ($name in $named.Keys) {
+        $value = $named[$name]
+        if (-not $value) { return "test mode needs -$name" }
+        if (-not (Test-IsAbsolutePath $value)) { return "-$name is not an absolute path" }
+        if (-not (Test-StrictlyInside $value $sandbox)) { return "-$name is outside the sandbox" }
+    }
+    if (@($Roots.ShortcutDirs).Count -eq 0) { return 'test mode needs -ShortcutDirs' }
+    foreach ($dir in $Roots.ShortcutDirs) {
+        if (-not (Test-IsAbsolutePath $dir)) { return '-ShortcutDirs holds a path that is not absolute' }
+        if (-not (Test-StrictlyInside $dir $sandbox)) { return '-ShortcutDirs holds a path outside the sandbox' }
+    }
+    return ''
+}
+
+function Test-ProgramRoot($Roots) {
+    # '' = the program folder is safe to work on.
+    $root = $Roots.Program
+    if (-not $root -or -not (Test-IsAbsolutePath $root)) { return 'the Scribby folder is not an absolute path' }
+    $canonical = Get-CanonicalPath $root
+    if ($canonical -match '^[A-Za-z]:\\?$' -or $canonical -match '^\\\\[^\\]+\\[^\\]+$') {
+        return "$canonical is the root of a drive"
+    }
+    $forbidden = @()
+    if ($Roots.UserProfile) {
+        $forbidden += $Roots.UserProfile
+        $forbidden += (Join-Path $Roots.UserProfile 'Downloads')
+    }
+    foreach ($p in @($Roots.Documents, $Roots.Temp)) { if ($p) { $forbidden += $p } }
+    foreach ($p in @($Roots.ShortcutDirs)) { if ($p) { $forbidden += $p } }
+    foreach ($p in $forbidden) {
+        if (Test-SamePath $canonical $p) { return "$canonical is a personal or system folder, not a Scribby folder" }
+    }
+    foreach ($marker in $script:RootMarkers) {
+        if (-not [IO.File]::Exists((Join-Path $canonical $marker))) {
+            return "$canonical does not look like a Scribby folder ($marker is missing)"
+        }
+    }
+    return ''
+}
+
+# ---------------------------------------------------------------------------
+# Plan (reads only; nothing here deletes)
+# ---------------------------------------------------------------------------
+
+$script:CacheDirNames = @('__pycache__', '.pytest_cache')
+$script:VenvNames = @('venv312', 'venv_gui')
+$script:ScriptName = 'uninstall.ps1'
+$script:UninstallShortcutName = 'Uninstall Scribby.lnk'
+$script:RootShortcutNames = @('Uninstall Scribby.lnk', 'Transcribe (drag audio here).lnk')
+$script:OutsideShortcutName = 'Scribby.lnk'
+$script:ModelsNotTouched = 'Hugging Face cache location is not an absolute path; models were not touched.'
+
+function New-PathSet {
+    # Case-insensitive set of canonical paths. The comma keeps PowerShell
+    # from unrolling the (empty) set into nothing.
+    return ,(New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase))
+}
+
+function Test-IsPlainDir([string]$Path) {
+    $attrs = Get-EntryAttributes $Path
+    if ($null -eq $attrs) { return $false }
+    return ((($attrs -band [IO.FileAttributes]::Directory) -ne 0) -and
+            (($attrs -band [IO.FileAttributes]::ReparsePoint) -eq 0))
+}
+
+function Test-IsPlainFile([string]$Path) {
+    $attrs = Get-EntryAttributes $Path
+    if ($null -eq $attrs) { return $false }
+    $notPlain = [IO.FileAttributes]::Directory -bor [IO.FileAttributes]::ReparsePoint
+    return (($attrs -band $notPlain) -eq 0)
+}
+
+function Test-DirIsEmpty([string]$Dir) {
+    try {
+        foreach ($entry in [IO.Directory]::EnumerateFileSystemEntries((ConvertTo-LongPath (Get-CanonicalPath $Dir)))) {
+            return $false
+        }
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Get-ChildEntries([string]$Dir) {
+    # The entries directly in $Dir: {Path; Name; IsDir; IsReparse; Length}.
+    $result = New-Object System.Collections.Generic.List[object]
+    foreach ($long in [IO.Directory]::EnumerateFileSystemEntries((ConvertTo-LongPath (Get-CanonicalPath $Dir)))) {
+        $attrs = [IO.File]::GetAttributes($long)
+        $isDir = (($attrs -band [IO.FileAttributes]::Directory) -ne 0)
+        $isReparse = (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0)
+        $length = [long]0
+        if (-not $isDir -and -not $isReparse) { $length = (New-Object IO.FileInfo($long)).Length }
+        $result.Add([pscustomobject]@{
+            Path = (Get-CanonicalPath $long); Name = [IO.Path]::GetFileName($long)
+            IsDir = $isDir; IsReparse = $isReparse; Length = $length
+        })
+    }
+    return $result.ToArray()
+}
+
+function Get-TreeSize([string]$Path) {
+    # Bytes of a file, or of everything below a folder (links count 0).
+    $attrs = Get-EntryAttributes $Path
+    if ($null -eq $attrs -or ($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return [long]0 }
+    $long = ConvertTo-LongPath (Get-CanonicalPath $Path)
+    if (($attrs -band [IO.FileAttributes]::Directory) -eq 0) { return [long](New-Object IO.FileInfo($long)).Length }
+    $total = [long]0
+    foreach ($entry in @(Get-TreeEntries $Path)) { $total += $entry.Length }
+    return $total
+}
+
+function Get-FileCount([string]$Dir) {
+    $count = 0
+    foreach ($entry in @(Get-TreeEntries $Dir)) { if (-not $entry.IsDir -or $entry.IsReparse) { $count++ } }
+    return $count
+}
+
+function Format-Size([double]$Bytes) {
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    if ($Bytes -ge 1GB) { return ($Bytes / 1GB).ToString('0.0', $inv) + ' GB' }
+    if ($Bytes -ge 1MB) { return ($Bytes / 1MB).ToString('0', $inv) + ' MB' }
+    return ([math]::Ceiling($Bytes / 1KB)).ToString('0', $inv) + ' KB'
+}
+
+function Get-KeptScan([string]$Dir, $OwnedFiles, $OwnedDirs, $Skip, $Found, $Caches, [bool]$ListEmpty) {
+    # Walk $Dir without entering links. Owned files that are reached go to
+    # $Found (only what the walk reaches is ever deleted, so nothing is
+    # reached through a link). Cache folders go to $Caches when it is a list.
+    # Everything else is kept: a folder holding nothing owned is one line
+    # "<path>\ (N files)", not one line per file.
+    $kept = New-Object System.Collections.Generic.List[string]
+    $owned = 0
+    $files = 0
+    foreach ($child in @(Get-ChildEntries $Dir)) {
+        if ($Skip.Contains($child.Path)) { $owned++; continue }
+        if ($child.IsReparse) { $kept.Add($child.Path); $files++; continue }
+        if (-not $child.IsDir) {
+            if ($OwnedFiles.Contains($child.Path)) { $owned++; $Found.Add($child.Path) } else { $kept.Add($child.Path) }
+            $files++
+            continue
+        }
+        if ($null -ne $Caches -and $script:CacheDirNames -contains $child.Name) { $Caches.Add($child.Path); continue }
+        $dirOwned = $OwnedDirs.Contains($child.Path)
+        $sub = Get-KeptScan $child.Path $OwnedFiles $OwnedDirs $Skip $Found $Caches $ListEmpty
+        $files += $sub.Files
+        if ($dirOwned -or $sub.Owned -gt 0) {
+            $kept.AddRange($sub.Kept)
+            $owned += $sub.Owned
+            if ($dirOwned) { $owned++ }
+        } elseif ($sub.Files -gt 0 -or $ListEmpty) {
+            $kept.Add($child.Path + '\ (' + $sub.Files + ' files)')
+        }
+    }
+    return [pscustomobject]@{ Kept = $kept; Owned = $owned; Files = $files }
+}
+
+function New-ProgramPlan([string]$Root, $Kept) {
+    # Venvs (Remove-Venv rules of setup.ps1: exact name, a real folder,
+    # pyvenv.cfg inside), caches, root shortcuts, manifest files. The files
+    # a second run needs (the "kit": this script, its manifest, the folder
+    # markers, the Uninstall shortcut) are kept apart so they go last.
+    $skip = New-PathSet
+    $venvs = New-Object System.Collections.Generic.List[string]
+    foreach ($name in $script:VenvNames) {
+        $venv = Get-CanonicalPath (Join-Path $Root $name)
+        if ((Test-IsPlainDir $venv) -and (Test-IsPlainFile (Join-Path $venv 'pyvenv.cfg'))) {
+            $venvs.Add($venv)
+            [void]$skip.Add($venv)
+        }
+    }
+    $git = Get-CanonicalPath (Join-Path $Root '.git')
+    if ($null -ne (Get-EntryAttributes $git)) { [void]$skip.Add($git) } else { $git = $null }
+
+    $ownedFiles = New-PathSet
+    $ownedDirs = New-PathSet
+    $names = @(Read-UninstallManifest $Root) + @($script:ScriptName, $script:ManifestName) + $script:RootShortcutNames
+    foreach ($rel in $names) {
+        $full = Get-CanonicalPath (Join-Path $Root $rel)
+        [void]$ownedFiles.Add($full)
+        $parent = [IO.Path]::GetDirectoryName($full)
+        while ($parent -and (Test-StrictlyInside $parent $Root)) {
+            [void]$ownedDirs.Add($parent)
+            $parent = [IO.Path]::GetDirectoryName($parent)
+        }
+    }
+    $found = New-Object System.Collections.Generic.List[string]
+    $caches = New-Object System.Collections.Generic.List[string]
+    $scan = Get-KeptScan $Root $ownedFiles $ownedDirs $skip $found $caches $false
+    $Kept.AddRange($scan.Kept)
+
+    $kitSet = New-PathSet
+    foreach ($rel in @($script:ManifestName, $script:UninstallShortcutName) + $script:RootMarkers) {
+        [void]$kitSet.Add((Get-CanonicalPath (Join-Path $Root $rel)))
+    }
+    $scriptPath = Get-CanonicalPath (Join-Path $Root $script:ScriptName)
+    $rootShortcuts = New-PathSet
+    foreach ($rel in $script:RootShortcutNames) { [void]$rootShortcuts.Add((Get-CanonicalPath (Join-Path $Root $rel))) }
+    $shortcuts = New-Object System.Collections.Generic.List[string]
+    $source = New-Object System.Collections.Generic.List[string]
+    $kit = New-Object System.Collections.Generic.List[string]
+    $haveScript = $false
+    $nowSize = [long]0
+    $sourceSize = [long]0
+    foreach ($file in $found) {
+        $size = Get-TreeSize $file
+        if ([string]::Equals($file, $scriptPath, [StringComparison]::OrdinalIgnoreCase)) {
+            $haveScript = $true
+            $sourceSize += $size
+        } elseif ($kitSet.Contains($file)) {
+            $kit.Add($file)
+            if ($rootShortcuts.Contains($file)) { $nowSize += $size } else { $sourceSize += $size }
+        } elseif ($rootShortcuts.Contains($file)) {
+            $shortcuts.Add($file)
+            $nowSize += $size
+        } else {
+            $source.Add($file)
+            $sourceSize += $size
+        }
+    }
+    foreach ($dir in @($venvs) + @($caches)) { $nowSize += (Get-TreeSize $dir) }
+    if (-not $haveScript) { $scriptPath = $null }
+    return [pscustomobject]@{
+        Root = $Root; Venvs = $venvs.ToArray(); Caches = $caches.ToArray()
+        Shortcuts = $shortcuts.ToArray(); Source = $source.ToArray(); Kit = $kit.ToArray()
+        Script = $scriptPath; Git = $git; Size = $nowSize; SourceSize = $sourceSize
+    }
+}
+
+function Test-KnownAppDataFile([string]$Rel) {
+    # $Rel (relative to %APPDATA%\Scribby) matches a known pattern: same
+    # folder exactly, file name -like the pattern's file part.
+    $slash = $Rel.LastIndexOf('\')
+    $relDir = ''
+    $leaf = $Rel
+    if ($slash -ge 0) { $relDir = $Rel.Substring(0, $slash); $leaf = $Rel.Substring($slash + 1) }
+    foreach ($pattern in $KnownAppDataFiles) {
+        $cut = $pattern.LastIndexOf('\')
+        $patternDir = ''
+        $patternLeaf = $pattern
+        if ($cut -ge 0) { $patternDir = $pattern.Substring(0, $cut); $patternLeaf = $pattern.Substring($cut + 1) }
+        if ($relDir -eq $patternDir -and $leaf -like $patternLeaf) { return $true }
+    }
+    return $false
+}
+
+function New-AppDataPlan($Roots, $Kept) {
+    $plan = [pscustomobject]@{ Dir = $null; Base = $null; Files = @(); Dirs = @(); Size = [long]0 }
+    if (-not $Roots.AppData) { return $plan }
+    $dir = Get-CanonicalPath $Roots.AppData
+    $attrs = Get-EntryAttributes $dir
+    if ($null -eq $attrs) { return $plan }
+    if (-not (Test-IsPlainDir $dir)) { $Kept.Add($dir); return $plan }
+    $ownedFiles = New-PathSet
+    $ownedDirs = New-PathSet
+    foreach ($name in $KnownAppDataDirs) {
+        $known = Get-CanonicalPath (Join-Path $dir $name)
+        if (Test-IsPlainDir $known) { [void]$ownedDirs.Add($known) }
+    }
+    foreach ($entry in @(Get-TreeEntries $dir)) {
+        if ($entry.IsDir -or $entry.IsReparse) { continue }
+        if (Test-KnownAppDataFile ($entry.Path.Substring($dir.Length + 1))) { [void]$ownedFiles.Add($entry.Path) }
+    }
+    $found = New-Object System.Collections.Generic.List[string]
+    $scan = Get-KeptScan $dir $ownedFiles $ownedDirs (New-PathSet) $found $null $true
+    $Kept.AddRange($scan.Kept)
+    $size = [long]0
+    foreach ($file in $found) { $size += (Get-TreeSize $file) }
+    $plan.Dir = $dir
+    $plan.Base = Get-CanonicalPath $Roots.AppDataBase
+    $plan.Files = $found.ToArray()
+    $plan.Dirs = @($ownedDirs)
+    $plan.Size = $size
+    return $plan
+}
+
+function New-TempPlan($Roots, $Kept) {
+    $temp = Get-CanonicalPath $Roots.Temp
+    $scribby = Get-CanonicalPath (Join-Path $temp 'Scribby')
+    $live = Get-CanonicalPath (Join-Path $scribby 'live_recordings')
+    $plan = [pscustomobject]@{
+        Temp = $temp; Scribby = $null; Live = $live; LiveFiles = @()
+        ChunkDirs = @(); SetupLogs = @(); Size = [long]0
+    }
+    if ($null -ne (Get-EntryAttributes $scribby)) {
+        if (-not (Test-IsPlainDir $scribby)) {
+            $Kept.Add($scribby)
+        } else {
+            $plan.Scribby = $scribby
+            $ownedFiles = New-PathSet
+            $ownedDirs = New-PathSet
+            if (Test-IsPlainDir $live) {
+                [void]$ownedDirs.Add($live)
+                foreach ($child in @(Get-ChildEntries $live)) {
+                    if (-not $child.IsDir -and -not $child.IsReparse) { [void]$ownedFiles.Add($child.Path) }
+                }
+            }
+            $found = New-Object System.Collections.Generic.List[string]
+            $scan = Get-KeptScan $scribby $ownedFiles $ownedDirs (New-PathSet) $found $null $true
+            $Kept.AddRange($scan.Kept)
+            $plan.LiveFiles = @($found | Sort-Object)
+        }
+    }
+    $chunks = New-Object System.Collections.Generic.List[string]
+    $logs = New-Object System.Collections.Generic.List[string]
+    $size = [long]0
+    foreach ($child in @(Get-ChildEntries $temp)) {
+        if ($child.IsDir -and $child.Name.StartsWith($LiveChunkDirPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+            if ($child.IsReparse) {
+                $Kept.Add($child.Path)
+            } elseif (Test-OwnChunkDir $child.Path) {
+                $chunks.Add($child.Path)
+                $size += (Get-TreeSize $child.Path)
+            } else {
+                $Kept.Add($child.Path + '\ (' + (Get-FileCount $child.Path) + ' files)')
+            }
+        } elseif (-not $child.IsDir -and -not $child.IsReparse -and $child.Name -like $SetupLogPattern) {
+            $logs.Add($child.Path)
+            $size += $child.Length
+        }
+    }
+    $plan.ChunkDirs = $chunks.ToArray()
+    $plan.SetupLogs = $logs.ToArray()
+    $plan.Size = $size
+    return $plan
+}
+
+function New-ModelPlan($Roots, $Kept) {
+    # Whole models--<org>--<name> folders of the table, and their .locks
+    # folders. A link at the top of either is skipped and listed.
+    $plan = [pscustomobject]@{ Hub = $null; Items = @(); Size = [long]0 }
+    if (-not $Roots.Hub) { $Kept.Add($script:ModelsNotTouched); return $plan }
+    $hub = Get-CanonicalPath $Roots.Hub
+    $attrs = Get-EntryAttributes $hub
+    if ($null -eq $attrs -or ($attrs -band [IO.FileAttributes]::Directory) -eq 0) { return $plan }
+    $locks = Get-CanonicalPath (Join-Path $hub '.locks')
+    $locksUsable = Test-IsPlainDir $locks
+    $items = New-Object System.Collections.Generic.List[object]
+    $total = [long]0
+    foreach ($repo in $ScribbyModelRepos) {
+        $name = 'models--' + $repo.Replace('/', '--')
+        $path = Get-CanonicalPath (Join-Path $hub $name)
+        $modelPath = $null
+        $size = [long]0
+        if ($null -ne (Get-EntryAttributes $path)) {
+            if (Test-IsPlainDir $path) { $modelPath = $path; $size = Get-TreeSize $path } else { $Kept.Add($path) }
+        }
+        $lock = $null
+        if ($locksUsable) {
+            $lockPath = Get-CanonicalPath (Join-Path $locks $name)
+            if ($null -ne (Get-EntryAttributes $lockPath)) {
+                if (Test-IsPlainDir $lockPath) { $lock = $lockPath } else { $Kept.Add($lockPath) }
+            }
+        }
+        if ($modelPath -or $lock) {
+            $items.Add([pscustomobject]@{ Repo = $repo; Path = $modelPath; Lock = $lock; Size = $size })
+            $total += $size
+        }
+    }
+    $plan.Hub = $hub
+    $plan.Items = $items.ToArray()
+    $plan.Size = $total
+    return $plan
+}
+
+function New-UninstallPlan($Roots) {
+    $kept = New-Object System.Collections.Generic.List[string]
+    $root = Get-CanonicalPath $Roots.Program
+    $git = Get-EntryAttributes (Join-Path $root '.git')
+    $hasGit = ($null -ne $git)
+    $gitIsFile = ($hasGit -and ($git -band [IO.FileAttributes]::Directory) -eq 0)
+    $program = $null
+    if (Test-IsReparsePoint $root) { $kept.Add($root) } else { $program = New-ProgramPlan $root $kept }
+    $appData = New-AppDataPlan $Roots $kept
+    $temp = New-TempPlan $Roots $kept
+    $models = New-ModelPlan $Roots $kept
+    $shortcuts = New-Object System.Collections.Generic.List[string]
+    foreach ($dir in @($Roots.ShortcutDirs)) {
+        if (-not $dir) { continue }
+        $lnk = Get-CanonicalPath (Join-Path $dir $script:OutsideShortcutName)
+        if (-not (Test-IsPlainFile $lnk)) { continue }
+        if (Test-ShortcutPointsInside $lnk $root) { $shortcuts.Add($lnk) } else { $kept.Add($lnk) }
+    }
+    $registry = @(Remove-RegistryValues $null $Roots -ListOnly)
+    $protected = @($root, $appData.Dir, $Roots.AppData, (Join-Path $temp.Temp 'Scribby'), $models.Hub, $Roots.Hub)
+    $destination = Get-LiveDestination $Roots.Documents $Roots.UserProfile $protected
+    $liveFiles = @($temp.LiveFiles)
+    if ($liveFiles.Count -gt 0 -and -not $destination) {
+        $kept.Add($temp.Live + '\ (' + $liveFiles.Count + ' files)')
+    }
+    $programSize = [long]0
+    if ($null -ne $program) {
+        $programSize = $program.Size
+        if (-not $hasGit) { $programSize += $program.SourceSize }
+    }
+    return [pscustomobject]@{
+        Program         = $program
+        Outside         = [pscustomobject]@{ AppData = $appData; Temp = $temp }
+        Models          = $models
+        Registry        = $registry
+        Shortcuts       = $shortcuts.ToArray()
+        LiveFiles       = $liveFiles
+        LiveDestination = $destination
+        Kept            = $kept
+        HasGit          = $hasGit
+        GitIsFile       = $gitIsFile
+        Sizes           = [pscustomobject]@{
+            Program = $programSize; AppData = $appData.Size; Temp = $temp.Size; Models = $models.Size
+        }
+    }
+}
+
+function Format-PlanScreen($Plan) {
+    # The first screen of the uninstall design, word for word. Lines with
+    # nothing to show are left out.
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add('Scribby uninstaller')
+    $lines.Add('The following will be deleted:')
+    if ($null -ne $Plan.Program) {
+        $where = $Plan.Program.Root + '  ' + (Format-Size $Plan.Sizes.Program)
+        if ($Plan.HasGit) {
+            $lines.Add('  Python environments and caches'.PadRight(43) + $where)
+            $lines.Add("  Scribby's source code and git history stay for now: you will be asked")
+            $lines.Add('    about them separately after this.')
+        } else {
+            $lines.Add('  Scribby program files and Python environments  ' + $where)
+            $lines.Add("    (Scribby's own files are removed even if you edited them.)")
+        }
+    }
+    if ($Plan.Outside.AppData.Dir) {
+        $lines.Add('  Your Scribby data: settings, terminology presets, redaction patterns,')
+        $lines.Add('    summary templates, voice profiles'.PadRight(43) + '%APPDATA%\Scribby  ' + (Format-Size $Plan.Sizes.AppData))
+    }
+    $temp = $Plan.Outside.Temp
+    if ($temp.Scribby -or @($temp.ChunkDirs).Count -gt 0 -or @($temp.SetupLogs).Count -gt 0) {
+        $lines.Add('  Temporary files and setup logs'.PadRight(43) + '%TEMP%   ' + (Format-Size $Plan.Sizes.Temp))
+    }
+    if (@($Plan.Shortcuts).Count -gt 0) {
+        $lines.Add('  Shortcuts'.PadRight(43) + (@($Plan.Shortcuts) -join ', '))
+    }
+    if (@($Plan.Registry).Count -gt 0) { $lines.Add('  Windows records that name the Scribby folder') }
+    $models = @($Plan.Models.Items | Where-Object { $_.Path })
+    if ($models.Count -gt 0) {
+        $gb = ($Plan.Sizes.Models / 1GB).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
+        $lines.Add("These Scribby models will be deleted from the shared Hugging Face cache ($gb GB).")
+        $lines.Add('If other tools on this computer used them, they will have to download them again.')
+        foreach ($model in $models) { $lines.Add('  ' + $model.Repo + '  ' + (Format-Size $model.Size)) }
+    }
+    if (@($Plan.LiveFiles).Count -gt 0 -and $Plan.LiveDestination) {
+        $lines.Add('Live recordings and transcripts in %TEMP%\Scribby will be moved to:')
+        $lines.Add('  ' + $Plan.LiveDestination)
+    }
+    $lines.Add('Your transcripts and exports in other folders are not touched.')
+    $lines.Add('Files Scribby did not create are kept and listed at the end.')
+    return $lines.ToArray()
+}
+
+function Read-Answer([string]$Prompt) {
+    # $true only for "yes" (trimmed, any case). No input at all is not yes.
+    Write-Host ($Prompt + ' ') -NoNewline
+    $line = [Console]::In.ReadLine()
+    if ([Console]::IsInputRedirected) { Write-Host '' }
+    if ($null -eq $line) { return $false }
+    return ($line.Trim() -eq 'yes')
+}
+
+# ---------------------------------------------------------------------------
+# Doing it (every delete goes through Remove-OwnedEntry / Remove-OwnedTree)
+# ---------------------------------------------------------------------------
+
+function Move-LiveFiles($Plan) {
+    # Plain files of %TEMP%\Scribby\live_recordings go to the destination,
+    # never overwriting ("name (2).ext"). The first failure stops the move;
+    # %TEMP%\Scribby is then left alone in this run.
+    $moved = New-Object System.Collections.Generic.List[string]
+    $failed = New-Object System.Collections.Generic.List[string]
+    $destination = $Plan.LiveDestination
+    $files = @($Plan.LiveFiles)
+    if ($files.Count -gt 0 -and $destination) {
+        if ($DryRun) { throw 'Move-LiveFiles must never run in -DryRun' }
+        $script:DeletionStarted = $true
+        try {
+            [void][IO.Directory]::CreateDirectory((ConvertTo-LongPath $destination))
+        } catch {
+            $failed.Add($Plan.Outside.Temp.Live)
+        }
+        if ($failed.Count -eq 0) {
+            foreach ($source in $files) {
+                try {
+                    $target = Get-CanonicalPath (Join-Path $destination (Get-FreeName $destination ([IO.Path]::GetFileName($source))))
+                    [IO.File]::Move((ConvertTo-LongPath $source), (ConvertTo-LongPath $target))
+                    $moved.Add($target)
+                } catch {
+                    $failed.Add($source)
+                    break
+                }
+            }
+        }
+    }
+    if ($failed.Count -gt 0) {
+        $script:LiveMoveFailed = $true
+        foreach ($path in $failed) { $script:CouldNotDelete.Add($path) }
+    }
+    return [pscustomobject]@{ Moved = $moved.ToArray(); Failed = $failed.ToArray() }
+}
+
+function Remove-OutsideItems($Plan, $Live) {
+    $appData = $Plan.Outside.AppData
+    if ($appData.Dir) {
+        foreach ($file in @($appData.Files)) { [void](Remove-OwnedEntry $file $appData.Dir) }
+        foreach ($dir in @($appData.Dirs)) {
+            if ((Test-IsPlainDir $dir) -and (Test-DirIsEmpty $dir)) { [void](Remove-OwnedEntry $dir $appData.Dir) }
+        }
+        if ((Test-IsPlainDir $appData.Dir) -and (Test-DirIsEmpty $appData.Dir)) {
+            [void](Remove-OwnedEntry $appData.Dir $appData.Base)
+        }
+    }
+    $temp = $Plan.Outside.Temp
+    if ($temp.Scribby -and @($Live.Failed).Count -eq 0) {
+        if ((Test-IsPlainDir $temp.Live) -and (Test-DirIsEmpty $temp.Live)) { [void](Remove-OwnedEntry $temp.Live $temp.Scribby) }
+        if ((Test-IsPlainDir $temp.Scribby) -and (Test-DirIsEmpty $temp.Scribby)) { [void](Remove-OwnedEntry $temp.Scribby $temp.Temp) }
+    }
+    foreach ($dir in @($temp.ChunkDirs)) {
+        # Checked again: the folder may have changed since the plan.
+        if (Test-OwnChunkDir $dir) { [void](Remove-OwnedTree $dir $temp.Temp) } else { $Plan.Kept.Add($dir) }
+    }
+    foreach ($log in @($temp.SetupLogs)) { [void](Remove-OwnedEntry $log $temp.Temp) }
+    foreach ($lnk in @($Plan.Shortcuts)) { [void](Remove-OwnedEntry $lnk ([IO.Path]::GetDirectoryName($lnk))) }
+}
+
+function Remove-ScribbyModels($Plan) {
+    $hub = $Plan.Models.Hub
+    foreach ($item in @($Plan.Models.Items)) {
+        if ($item.Path) { [void](Remove-OwnedTree $item.Path $hub) }
+        if ($item.Lock) { [void](Remove-OwnedTree $item.Lock $hub) }
+    }
+}
+
+function Remove-RegistryValues($Plan, $Roots, [switch]$ListOnly) {
+    # The only place that touches Windows records. Returns {Key; Name} of the
+    # values that name the Scribby venvs; deletes them unless -ListOnly.
+    # Test mode works on the RegistryValuesJson file instead
+    # ({"<key>": ["name", ...]}) and returns before the registry code.
+    $found = New-Object System.Collections.Generic.List[object]
+    if ($Roots.TestMode) {
+        $path = $Roots.RegistryJson
+        if (-not $path -or -not [IO.File]::Exists($path)) { return $found.ToArray() }
+        $data = [IO.File]::ReadAllText($path) | ConvertFrom-Json
+        $out = [ordered]@{}
+        foreach ($property in @($data.PSObject.Properties)) {
+            $names = @(@($property.Value) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ })
+            $picked = @(Select-ScribbyRegistryValues $names $Roots.Program)
+            foreach ($name in $picked) { $found.Add([pscustomobject]@{ Key = $property.Name; Name = $name }) }
+            $out[$property.Name] = [object[]]@($names | Where-Object { $picked -notcontains $_ })
+        }
+        if (-not $ListOnly -and $found.Count -gt 0) {
+            if ($DryRun) { throw 'Remove-RegistryValues must never change anything in -DryRun' }
+            $script:DeletionStarted = $true
+            [IO.File]::WriteAllText($path, (ConvertTo-Json -InputObject $out -Depth 4 -Compress))
+        }
+        return $found.ToArray()
+    }
+    $subKeys = @(
+        'Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache'
+        'Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store'
+    )
+    foreach ($subKey in $subKeys) {
+        $key = $null
+        try {
+            $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($subKey, (-not $ListOnly))
+            if ($null -eq $key) { continue }
+            foreach ($name in @(Select-ScribbyRegistryValues @($key.GetValueNames()) $Roots.Program)) {
+                $found.Add([pscustomobject]@{ Key = $subKey; Name = $name })
+                if ($ListOnly) { continue }
+                if ($DryRun) { throw 'Remove-RegistryValues must never change anything in -DryRun' }
+                $script:DeletionStarted = $true
+                # Exact value name (DeleteValue takes no wildcards).
+                try { $key.DeleteValue($name, $false) } catch { $script:CouldNotDelete.Add("HKCU\$subKey\$name") }
+            }
+        } catch {
+            if (-not $ListOnly) { $script:CouldNotDelete.Add("HKCU\$subKey") }
+        } finally {
+            if ($null -ne $key) { $key.Close() }
+        }
+    }
+    return $found.ToArray()
+}
+
+function Remove-VenvTree([string]$Venv, [string]$Root) {
+    # Like Remove-OwnedTree, but pyvenv.cfg goes last: a venv that could not
+    # be deleted completely is still recognised as a venv by a second run.
+    if (Test-IsReparsePoint $Venv) { $script:SkippedLinks.Add($Venv); return }
+    $cfg = Get-CanonicalPath (Join-Path $Venv 'pyvenv.cfg')
+    try {
+        $entries = @(Get-TreeEntries $Venv)
+    } catch {
+        $script:CouldNotDelete.Add($Venv)
+        return
+    }
+    $ok = $true
+    foreach ($entry in $entries) {
+        if ([string]::Equals($entry.Path, $cfg, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        if (-not (Remove-OwnedEntry $entry.Path $Root)) { $ok = $false }
+    }
+    if (-not $ok) { $script:CouldNotDelete.Add($Venv); return }
+    if (Remove-OwnedEntry $cfg $Root) { [void](Remove-OwnedEntry $Venv $Root) }
+}
+
+function Remove-EmptyDirs([string]$Root) {
+    # Empty real folders below $Root, deepest first.
+    try { $entries = @(Get-TreeEntries $Root) } catch { return }
+    foreach ($entry in $entries) {
+        if ($entry.IsDir -and -not $entry.IsReparse -and (Test-DirIsEmpty $entry.Path)) {
+            [void](Remove-OwnedEntry $entry.Path $Root)
+        }
+    }
+}
+
+function Remove-ProgramFiles($Plan, [bool]$IncludeSource) {
+    # Step 1: venvs, caches, the drag-and-drop shortcut. Without git (or
+    # with the source included): manifest files and .git, empty folders,
+    # then, only if nothing failed so far, the kit a second run needs
+    # (markers, manifest, the Uninstall shortcut), this script last, and the
+    # folder itself if it is empty. When something failed, the kit stays so
+    # "run the uninstaller again" works.
+    $program = $Plan.Program
+    if ($null -eq $program) { return }
+    $root = $program.Root
+    foreach ($venv in @($program.Venvs)) {
+        if (Test-IsPlainFile (Join-Path $venv 'pyvenv.cfg')) { Remove-VenvTree $venv $root }
+    }
+    foreach ($cache in @($program.Caches)) { [void](Remove-OwnedTree $cache $root) }
+    foreach ($lnk in @($program.Shortcuts)) { [void](Remove-OwnedEntry $lnk $root) }
+    $uninstallLnk = @($program.Kit | Where-Object { [IO.Path]::GetFileName($_) -eq $script:UninstallShortcutName })
+    if ($Plan.HasGit -and -not $IncludeSource) {
+        if (-not (Test-RetryNeeded)) { foreach ($lnk in $uninstallLnk) { [void](Remove-OwnedEntry $lnk $root) } }
+        return
+    }
+    foreach ($file in @($program.Source)) { [void](Remove-OwnedEntry $file $root) }
+    if ($program.Git) {
+        $attrs = Get-EntryAttributes $program.Git
+        if ($null -ne $attrs) {
+            if (($attrs -band [IO.FileAttributes]::Directory) -ne 0) {
+                [void](Remove-OwnedTree $program.Git $root)
+            } else {
+                # A worktree/submodule .git file: only the file; gitdir: is never read.
+                [void](Remove-OwnedEntry $program.Git $root)
+            }
+        }
+    }
+    Remove-EmptyDirs $root
+    if (Test-RetryNeeded) { return }
+    foreach ($file in @($program.Kit)) { [void](Remove-OwnedEntry $file $root) }
+    Remove-EmptyDirs $root
+    if ($program.Script) { [void](Remove-OwnedEntry $program.Script $root) }
+    if ((Test-IsPlainDir $root) -and (Test-DirIsEmpty $root)) {
+        [void](Remove-OwnedEntry $root ([IO.Path]::GetDirectoryName($root)))
+    }
+}
+
+function Get-GitAnswer {
+    # -Yes never answers this question; -GitAnswer exists in test mode only.
+    if ($env:SCRIBBY_UNINSTALL_TEST -eq '1' -and $GitAnswer) { return ($GitAnswer -eq 'yes') }
+    if ($Yes) { return $false }
+    Write-Host "This folder is a git checkout. Delete Scribby's source code and git history too?"
+    Write-Host 'Uncommitted changes, unpushed commits, stashes and local branches will be lost for good.'
+    Write-Host 'Files that are not part of Scribby stay either way.'
+    return (Read-Answer 'Type yes to delete them, anything else to keep them [default: keep]:')
+}
+
+function Get-CollapsedPaths($Paths) {
+    # Unique paths; one inside another listed path is dropped (a folder that
+    # could not go because a file in it could not go is the useful line).
+    $seen = New-PathSet
+    $unique = New-Object System.Collections.Generic.List[string]
+    foreach ($path in @($Paths)) { if ($seen.Add($path)) { $unique.Add($path) } }
+    $result = New-Object System.Collections.Generic.List[string]
+    foreach ($path in @($unique | Sort-Object { $_.Length })) {
+        $inner = $false
+        foreach ($outer in $result) {
+            if ($path.StartsWith($outer.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { $inner = $true; break }
+        }
+        if (-not $inner) { $result.Add($path) }
+    }
+    return $result.ToArray()
+}
+
+function Format-Summary($State) {
+    # The summary of the uninstall design, word for word. Lines with nothing
+    # to show are left out.
+    $plan = $State.Plan
+    $lines = New-Object System.Collections.Generic.List[string]
+    if ($State.SourceKept) {
+        $lines.Add("Scribby has been uninstalled. Its source code and git history were kept in $($State.Root).")
+    } else {
+        $lines.Add('Scribby has been removed.')
+    }
+    $moved = @($State.Live.Moved)
+    if ($moved.Count -gt 0) {
+        $lines.Add("Moved $($moved.Count) Live files to $($plan.LiveDestination)")
+        if (@($State.Live.Failed).Count -gt 0) {
+            foreach ($path in $moved) { $lines.Add('  ' + [IO.Path]::GetFileName($path)) }
+        }
+    }
+    $lines.Add('Left on purpose:')
+    $lines.Add('  Your Hugging Face login (HF_TOKEN or the token file). Revoke it at https://huggingface.co/settings/tokens if you no longer need it.')
+    $lines.Add("  Python 3.12, pip's download cache and the NVIDIA driver's cache: shared with other programs.")
+    $lines.Add('  Windows microphone permission for Python (Settings > Privacy > Microphone).')
+    $kept = New-Object System.Collections.Generic.List[string]
+    $seen = New-PathSet
+    foreach ($item in @($plan.Kept) + @($script:SkippedLinks)) { if ($seen.Add($item)) { $kept.Add($item) } }
+    if ($kept.Count -gt 0) {
+        $lines.Add('Kept because Scribby did not create them:')
+        foreach ($item in $kept) { $lines.Add('  ' + $item) }
+    }
+    if ($State.GitFileRemoved) {
+        $lines.Add('This was a git worktree: run "git worktree prune" in the main repository.')
+    }
+    $failed = @(Get-CollapsedPaths $script:CouldNotDelete)
+    if ($failed.Count -gt 0) {
+        $lines.Add('Could not delete (in use or access denied): ' + ($failed -join ', ') +
+                   ' Close the program using it and run the uninstaller again.')
+    }
+    return $lines.ToArray()
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+function Test-RetryNeeded {
+    # Something was left that a second run could finish.
+    return ($script:CouldNotDelete.Count -gt 0 -or $script:LiveMoveFailed)
+}
+
+function Write-Refusal([string]$Reason) {
+    # Write-Host, not Write-Output: a function's output is its return value.
+    Write-Host "Refusing to uninstall: $Reason"
+}
+
+function Invoke-Uninstall {
+    if ($script:ArgumentError) {
+        Write-Refusal $script:ArgumentError
+        return 3
+    }
+    # Leave the program folder first, so this process does not hold it open.
+    $tempDir = $env:TEMP
+    if ($env:SCRIBBY_UNINSTALL_TEST -eq '1') { $tempDir = $TempRoot }
+    if (-not $tempDir -or -not (Test-IsAbsolutePath $tempDir) -or -not [IO.Directory]::Exists($tempDir)) {
+        Write-Refusal 'the temporary folder is missing'
+        return 3
+    }
+    Set-Location -LiteralPath $tempDir
+    [Environment]::CurrentDirectory = $tempDir
+
+    if ($script:BoundHidden.Count -gt 0 -and $env:SCRIBBY_UNINSTALL_TEST -ne '1') {
+        Write-Refusal 'test-only parameters were given outside test mode'
+        return 3
+    }
+    if ($GitAnswer -and @('yes', 'no') -notcontains $GitAnswer) {
+        Write-Refusal '-GitAnswer must be yes or no'
+        return 3
+    }
+    $roots = Get-UninstallRoots
+    $reason = Test-UninstallSandbox $roots
+    if ($reason) { Write-Refusal $reason; return 3 }
+    foreach ($name in @('AppDataBase', 'Temp', 'UserProfile')) {
+        $value = $roots.$name
+        if (-not $value -or -not (Test-IsAbsolutePath $value)) {
+            Write-Refusal "the $name folder is not an absolute path"
+            return 3
+        }
+    }
+    $reason = Test-ProgramRoot $roots
+    if ($reason) { Write-Refusal $reason; return 3 }
+    try {
+        $null = @(Read-UninstallManifest $roots.Program)
+    } catch {
+        Write-Refusal $_.Exception.Message
+        return 3
+    }
+
+    $running = @(Get-ScribbyProcesses $roots.Program)
+    if ($running.Count -gt 0) {
+        Write-Host "Scribby is still running (process $($running[0].Name), PID $($running[0].ProcessId))."
+        Write-Host 'Close Scribby and run the uninstaller again. Nothing was deleted.'
+        return 2
+    }
+
+    $plan = New-UninstallPlan $roots
+    foreach ($line in @(Format-PlanScreen $plan)) { Write-Host $line }
+    if ($DryRun) { return 0 }
+    if (-not $Yes -and -not (Read-Answer 'Type yes to delete, anything else to cancel:')) {
+        Write-Host 'Cancelled. Nothing was deleted.'
+        return 1
+    }
+
+    # The order of the uninstall design: Live files first (so nothing of
+    # them is lost), then everything outside the program folder, then the
+    # program folder itself, the git question, and the summary.
+    $live = Move-LiveFiles $plan
+    Remove-OutsideItems $plan $live
+    Remove-ScribbyModels $plan
+    $null = @(Remove-RegistryValues $plan $roots)
+    Remove-ProgramFiles $plan $false
+    $sourceKept = $false
+    $gitFileRemoved = $false
+    if ($plan.HasGit -and $null -ne $plan.Program) {
+        if (Get-GitAnswer) {
+            Remove-ProgramFiles $plan $true
+            $gitFileRemoved = ($plan.GitIsFile -and $null -eq (Get-EntryAttributes $plan.Program.Git))
+        } else {
+            $sourceKept = $true
+        }
+    }
+    $state = [pscustomobject]@{
+        Plan           = $plan
+        Root           = (Get-CanonicalPath $roots.Program)
+        Live           = $live
+        SourceKept     = $sourceKept
+        GitFileRemoved = $gitFileRemoved
+    }
+    foreach ($line in @(Format-Summary $state)) { Write-Host $line }
+    if (-not $Yes -and -not [Console]::IsInputRedirected) {
+        Write-Host 'Press Enter to close.'
+        $null = [Console]::In.ReadLine()
+    }
+    if (Test-RetryNeeded) { return 4 }
+    return 0
+}
+
+function Write-UnexpectedError([string]$Message) {
+    # Exit 3 while nothing was deleted yet, 4 once deleting has begun:
+    # an error must never look like "cancelled" (1).
+    $text = ($Message -replace '\s+', ' ').Trim()
+    if ($script:DeletionStarted) {
+        Write-Host "Uninstall stopped by an unexpected error: $text Some items may already be deleted; run the uninstaller again."
+        return 4
+    }
+    Write-Refusal "unexpected error: $text Nothing was deleted."
+    return 3
+}
+
+function Invoke-UninstallSafely {
+    try {
+        $out = @(Invoke-Uninstall)
+    } catch {
+        return (Write-UnexpectedError $_.Exception.Message)
+    }
+    if ($out.Count -ne 1 -or $out[0] -isnot [int]) {
+        return (Write-UnexpectedError 'internal error: the uninstaller produced unexpected output.')
+    }
+    return $out[0]
+}
+
+if ($MyInvocation.InvocationName -ne '.') { exit (Invoke-UninstallSafely) }

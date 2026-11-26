@@ -30,6 +30,18 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__)))  # for fixtures/audi
 def pytest_configure(config):
     config.addinivalue_line("markers", "hardware: needs a real GPU (skipped by default)")
     config.addinivalue_line("markers", "slow: pays the ~10s heavy-import or subprocess cost")
+    config.addinivalue_line("markers", "release: pre-release gate, runs only with -m release")
+
+
+def pytest_collection_modifyitems(config, items):
+    # A release gate fails on purpose until release work is finished, so it is
+    # deselected unless the -m expression names it.
+    if "release" in (config.option.markexpr or ""):
+        return
+    keep = [item for item in items if item.get_closest_marker("release") is None]
+    if len(keep) != len(items):
+        config.hook.pytest_deselected(items=[i for i in items if i not in keep])
+        items[:] = keep
 
 
 @pytest.fixture(autouse=True)
@@ -42,6 +54,132 @@ def _no_real_hf_token_file(monkeypatch, tmp_path):
 
     missing = str(tmp_path / "no_hf_token_file")
     monkeypatch.setattr(hf_token, "token_file_path", lambda: missing)
+
+
+def _real_hub_cache():
+    """The real Hugging Face hub cache, computed in a child interpreter so
+    this session never imports huggingface_hub early (the engine sets env
+    vars before its own import) and tests that patch the constant do not
+    change it."""
+    import subprocess
+    try:
+        out = subprocess.run(
+            [sys.executable, "-I", "-c",
+             "import huggingface_hub.constants as c; print(c.HF_HUB_CACHE)"],
+            capture_output=True, text=True, timeout=60, check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out or None
+
+
+def _known_folder(csidl):
+    import ctypes
+    buf = ctypes.create_unicode_buffer(260)
+    if ctypes.windll.shell32.SHGetFolderPathW(None, csidl, None, 0, buf) != 0:
+        return None
+    return buf.value
+
+
+@pytest.fixture(scope="session")
+def _real_uninstall_targets():
+    """Real places the uninstall script would act on, fixed at session start."""
+    if not sys.platform.startswith("win"):
+        return None
+    appdata, temp = os.environ.get("APPDATA"), os.environ.get("TEMP")
+    return {
+        "appdata": os.path.join(appdata, "Scribby") if appdata else None,
+        "temp": temp,
+        "hub": _real_hub_cache(),
+        "shortcut_dirs": [d for d in (_known_folder(0x02), _known_folder(0x10)) if d],
+    }
+
+
+# The guard keeps its own references: tests monkeypatch os.path.isdir and
+# friends, and pytest undoes those patches only after this guard's check.
+_REAL_LSTAT, _REAL_STAT, _REAL_SCANDIR, _REAL_LISTDIR, _REAL_JOIN = (
+    os.lstat, os.stat, os.scandir, os.listdir, os.path.join)
+
+
+def _stat_key(path):
+    try:
+        st = _REAL_LSTAT(path)
+    except OSError:
+        return None
+    return (st.st_mode, st.st_size, st.st_mtime_ns)
+
+
+def _is_dir(path):
+    import stat
+    try:
+        return stat.S_ISDIR(_REAL_STAT(path).st_mode)
+    except OSError:
+        return False
+
+
+def _tree_state(folder, depth):
+    """Names and stat of `folder` down to `depth` levels (no content read)."""
+    state = {}
+    if not folder or not _is_dir(folder):
+        return state
+    try:
+        with _REAL_SCANDIR(folder) as it:
+            entries = list(it)
+    except OSError:
+        return state
+    for entry in entries:
+        is_dir = entry.is_dir(follow_symlinks=False)
+        # A folder's own timestamp drifts lazily on NTFS; its children count.
+        state[entry.path] = "dir" if is_dir else _stat_key(entry.path)
+        if is_dir and depth > 1:
+            state.update(_tree_state(entry.path, depth - 1))
+    return state
+
+
+def _uninstall_target_state(targets):
+    state = {}
+    state.update(_tree_state(targets["appdata"], 2))
+    temp = targets["temp"]
+    if temp:
+        state.update(_tree_state(_REAL_JOIN(temp, "Scribby"), 2))
+        try:
+            state["chunk dirs"] = sorted(n for n in _REAL_LISTDIR(temp)
+                                         if n.lower().startswith("scribby_live_chunks_"))
+        except OSError:
+            pass
+    hub = targets["hub"]
+    if hub and _is_dir(hub):
+        state["hub models"] = sorted(n for n in _REAL_LISTDIR(hub) if n.startswith("models--"))
+    for folder in targets["shortcut_dirs"]:
+        lnk = _REAL_JOIN(folder, "Scribby.lnk")
+        state[lnk] = _stat_key(lnk)
+    for name in ("uninstall.ps1", "setup.ps1"):
+        path = _REAL_JOIN(PROJECT_ROOT, name)
+        state[path] = _stat_key(path)
+    git = _REAL_JOIN(PROJECT_ROOT, ".git")
+    state[git] = (_is_dir(git),
+                  tuple(_stat_key(_REAL_JOIN(git, n)) is not None
+                        for n in ("HEAD", "config", "objects", "refs")))
+    return state
+
+
+@pytest.fixture(autouse=True)
+def _no_real_uninstall_targets(_real_uninstall_targets):
+    """Third safety layer for the uninstall tests: fail any test after which
+    the real Scribby data folders, the real Hugging Face models, the real
+    Scribby shortcuts, or this checkout's uninstall.ps1 / setup.ps1 / .git
+    look different. Only names and stat are compared, never content.
+    A real Scribby GUI running at the same time (writing settings or Live
+    files) can trip this falsely: close it before running the suite."""
+    if _real_uninstall_targets is None:
+        yield
+        return
+    before = _uninstall_target_state(_real_uninstall_targets)
+    yield
+    after = _uninstall_target_state(_real_uninstall_targets)
+    changed = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+    if changed:
+        pytest.fail(f"a real uninstall target changed during this test: {changed}")
 
 
 @pytest.fixture(scope="session")

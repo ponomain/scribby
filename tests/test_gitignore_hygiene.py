@@ -337,6 +337,7 @@ MUST_BE_PUBLIC = [
     "scribby_version.py",
     "pytest.ini", "gui_pyside/pytest.ini",
     "run_transcribe.ps1",
+    "uninstall.ps1", "uninstall-manifest.txt", "make_uninstall_manifest.py",
     "hf_token.py",  # the G1 victim, named explicitly
     "gui_pyside/translations/*.ts", "gui_pyside/translations/*.qm",
     "assets/icon/*",

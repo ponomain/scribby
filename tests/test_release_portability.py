@@ -88,6 +88,8 @@ _PUBLIC_TEXT_FILES = (
     # (glob relative to the project folder, ascii_only)
     ("setup.ps1", True),
     ("run_transcribe.ps1", True),
+    ("uninstall.ps1", True),
+    ("uninstall-manifest.txt", False),
     ("requirements-engine.txt", False),
     ("requirements-gui.txt", False),
     ("README.md", False),
