@@ -29,6 +29,15 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   Toolkit is not needed. `-DryRun`, `-SkipEngine`, `-SkipGui`, `-Recreate`,
   `-CreateShortcut` and `-PythonExe` options. `run_transcribe.ps1` is a small
   command-line launcher for the engine.
+- `uninstall.ps1` and an "Uninstall Scribby" shortcut in the Scribby folder
+  (created by `setup.ps1` before the install steps, so a failed setup still
+  leaves it): removes Scribby's files and environments, its data in
+  `%APPDATA%\Scribby`, temporary files, its shortcuts and its models in the
+  shared Hugging Face cache, after showing the list and asking for `yes`.
+  Leftover Live files are moved to Documents; saved transcripts in other
+  folders and the Hugging Face login are kept. A git checkout is asked about
+  separately before its source and history are deleted. `-DryRun` and `-Yes`
+  options; see "How to uninstall" in the README.
 - Spoken language "automatic" by default in the GUI: it follows the interface
   language until you choose one. No terminology preset by default.
 - Input from audio files (wav, mp3, m4a, flac, ogg, aac, wma) and video

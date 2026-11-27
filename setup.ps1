@@ -13,8 +13,9 @@
     Runs as a normal user and NEVER needs administrator rights. It does not
     change the PowerShell execution policy, the registry, PATH or any
     system-wide setting, and it never executes downloaded text as code. It only
-    creates files inside this folder (plus a log in %TEMP%, and the shortcuts if
-    you pass -CreateShortcut).
+    creates files inside this folder (including the "Uninstall Scribby"
+    shortcut), plus a log in %TEMP% and, if you pass -CreateShortcut, the
+    Start menu and desktop shortcuts.
 
     Network access (nothing else is contacted):
       pypi.org / files.pythonhosted.org          Python packages (pip)
@@ -55,8 +56,9 @@
     Do not set up venv_gui (the window; summarization).
 .PARAMETER CreateShortcut
     Also create a "Scribby" shortcut in the Start menu and on the desktop. Off by
-    default. Delete the two .lnk files to undo it; nothing else lives outside
-    this folder.
+    default. An existing "Scribby" shortcut that belongs to something else is
+    kept, not replaced. To remove Scribby with its shortcuts, double-click
+    "Uninstall Scribby" in this folder.
 .PARAMETER Recreate
     Delete the selected environment folder(s) and build them again from scratch.
     Without it an existing environment is kept and only brought up to the pinned
@@ -82,7 +84,14 @@ param(
     [string]$PythonExe,
     # Test hook: create the environments and stop (no package installs).
     [Parameter(DontShow)]
-    [switch]$VenvOnly
+    [switch]$VenvOnly,
+    # Test hook: create only the shortcuts and stop. Needs -ShortcutDirs (the
+    # folders that stand for the Start menu and the desktop; values may hold
+    # several folders separated by "|"), so a test never touches the real ones.
+    [Parameter(DontShow)]
+    [switch]$ShortcutsOnly,
+    [Parameter(DontShow)]
+    [string[]]$ShortcutDirs
 )
 
 Set-StrictMode -Version 2.0
@@ -736,43 +745,182 @@ function Stop-PipFailed {
 }
 
 # --------------------------------------------------------------------------
-# Shortcuts (only with -CreateShortcut)
+# Shortcuts: "Uninstall Scribby" in this folder always; Start menu and desktop
+# only with -CreateShortcut. An existing .lnk is replaced only when it is
+# Scribby's own: it points inside this folder (the same read-only test as in
+# uninstall.ps1, copied here because the two scripts do not import each other)
+# or it has the exact shape setup.ps1 writes (a copy of this folder that was
+# moved). Another program's shortcut with the same name is never overwritten.
 # --------------------------------------------------------------------------
-function New-ScribbyShortcuts {
-    Say-Step 'Shortcuts'
-    $target = Join-Path (Join-Path $Root $GuiVenvName) 'Scripts\pythonw.exe'
-    $main   = Join-Path $Root 'gui_pyside\main.py'
-    $icon   = Join-Path $Root 'assets\icon\scribby.ico'
-    $places = @(
-        (Join-Path ([Environment]::GetFolderPath('Programs')) 'Scribby.lnk'),
-        (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Scribby.lnk')
-    )
-    if ($DryRun) {
-        foreach ($p in $places) { Say-Dry ('would create shortcut ' + $p + ' -> ' + $target + ' "' + $main + '" (start in ' + $Root + ')') }
+$UninstallLnkName = 'Uninstall Scribby.lnk'
+
+function Test-IsAbsolutePath([string]$Path) {
+    # Drive-absolute (C:\...) or UNC (\\server\...). "C:x" and "\x" are not.
+    return ($Path -match '^[A-Za-z]:\\' -or $Path -match '^\\\\')
+}
+
+function Get-CanonicalPath([string]$Path) {
+    # Full path, no trailing separator (except a drive root). Lexical only.
+    if ([string]::IsNullOrEmpty($Path)) { throw 'empty path' }
+    $p = [IO.Path]::GetFullPath($Path)
+    if ($p.Length -gt 3 -and $p.EndsWith('\')) { $p = $p.TrimEnd('\') }
+    return $p
+}
+
+function Test-StrictlyInside([string]$Path, [string]$Base) {
+    # True when $Path lies below $Base (case-insensitive, boundary at "\").
+    try {
+        $p = Get-CanonicalPath $Path
+        $b = Get-CanonicalPath $Base
+    } catch {
+        return $false
+    }
+    $prefix = $b
+    if (-not $prefix.EndsWith('\')) { $prefix = $prefix + '\' }
+    return ($p.Length -gt $prefix.Length -and
+            $p.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase))
+}
+
+function Get-Unquoted([string]$Text) {
+    if ($null -eq $Text) { return '' }
+    $t = $Text.Trim()
+    if ($t.Length -ge 2 -and $t.StartsWith('"') -and $t.EndsWith('"')) { $t = $t.Substring(1, $t.Length - 2) }
+    return $t
+}
+
+function Test-PathArgInside([string]$Text, [string]$Base) {
+    # One path, maybe in double quotes; $true if it lies strictly inside $Base.
+    $candidate = Get-Unquoted $Text
+    if (-not (Test-IsAbsolutePath $candidate)) { return $false }
+    return (Test-StrictlyInside $candidate $Base)
+}
+
+function Get-FirstArgument([string]$Arguments) {
+    # The first argument of a command line: a "quoted" run, or up to a space.
+    if ($null -eq $Arguments) { return '' }
+    $text = $Arguments.TrimStart()
+    if ($text.StartsWith('"')) {
+        $close = $text.IndexOf('"', 1)
+        if ($close -lt 0) { return $text }
+        return $text.Substring(0, $close + 1)
+    }
+    $space = $text.IndexOfAny([char[]]" `t")
+    if ($space -lt 0) { return $text }
+    return $text.Substring(0, $space)
+}
+
+function Test-EndsWithPath([string]$Path, [string]$Tail) {
+    return ((Test-IsAbsolutePath $Path) -and $Path.EndsWith($Tail, [StringComparison]::OrdinalIgnoreCase))
+}
+
+function Get-ShortcutState([string]$LnkPath, [string]$Kind) {
+    # 'missing', 'own' (safe to rewrite) or 'foreign' (keep). Read-only: the
+    # shortcut is never saved here. A folder or a link with that name is foreign.
+    $attrs = $null
+    try { $attrs = [IO.File]::GetAttributes($LnkPath) } catch { $attrs = $null }
+    if ($null -eq $attrs) { return 'missing' }
+    $bad = [IO.FileAttributes]::Directory -bor [IO.FileAttributes]::ReparsePoint
+    if (($attrs -band $bad) -ne 0) { return 'foreign' }
+    try {
+        $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($LnkPath)
+        $target = [string]$lnk.TargetPath
+        $arguments = [string]$lnk.Arguments
+    } catch {
+        return 'foreign'
+    }
+    if ($Kind -eq 'Uninstall') {
+        if ((Test-EndsWithPath $target '\WindowsPowerShell\v1.0\powershell.exe') -and
+            $arguments -match '^-NoProfile -ExecutionPolicy Bypass -File "[^"]+\\uninstall\.ps1"$') { return 'own' }
+        return 'foreign'
+    }
+    if ((Test-PathArgInside $target $Root) -or (Test-PathArgInside (Get-FirstArgument $arguments) $Root)) { return 'own' }
+    if ((Test-EndsWithPath $target ('\' + $GuiVenvName + '\Scripts\pythonw.exe')) -and
+        (Test-EndsWithPath (Get-Unquoted (Get-FirstArgument $arguments)) '\gui_pyside\main.py')) { return 'own' }
+    return 'foreign'
+}
+
+# Creates or refreshes one shortcut; keeps (and warns about) a foreign one.
+function Set-OwnShortcut {
+    param([string]$Path, [string]$Kind, [string]$Target, [string]$Arguments, [string]$WorkDir, [string]$Description)
+    if ((Get-ShortcutState $Path $Kind) -eq 'foreign') {
+        Say-Warn ('Not replaced: ' + $Path + ' already exists and is not a Scribby shortcut. Move it away and run setup.ps1 again to create it.')
         return
     }
-    foreach ($f in @($target, $main)) {
-        if (-not (Test-Path -LiteralPath $f -PathType Leaf)) {
-            Say-Warn ('No shortcut created: ' + $f + ' does not exist.')
-            return
+    if ($DryRun) {
+        Say-Dry ('would create shortcut ' + $Path + ' -> ' + $Target + ' ' + $Arguments + ' (start in ' + $WorkDir + ')')
+        return
+    }
+    $icon = Join-Path $Root 'assets\icon\scribby.ico'
+    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($Path)
+    $lnk.TargetPath       = $Target
+    $lnk.Arguments        = $Arguments
+    $lnk.WorkingDirectory = $WorkDir
+    if ([IO.File]::Exists($icon)) { $lnk.IconLocation = $icon + ',0' }
+    $lnk.Description      = $Description
+    $lnk.Save()
+    Say-Ok ('Created ' + $Path)
+}
+
+# Start menu and desktop, or the -ShortcutDirs folders of the test hook.
+function Get-ShortcutFolders {
+    $dirs = @(foreach ($v in @($ShortcutDirs)) { foreach ($d in ([string]$v).Split('|')) { if ($d) { $d } } })
+    if ($dirs.Count -gt 0) { return $dirs }
+    return @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))
+}
+
+function Test-ShortcutHook {
+    # -ShortcutsOnly and -ShortcutDirs come together, or not at all.
+    $dirs = @(foreach ($v in @($ShortcutDirs)) { foreach ($d in ([string]$v).Split('|')) { if ($d) { $d } } })
+    if ($dirs.Count -gt 0 -and -not $ShortcutsOnly) { Stop-Setup 6 '-ShortcutDirs is accepted only together with -ShortcutsOnly.' }
+    if ($ShortcutsOnly -and $dirs.Count -eq 0) { Stop-Setup 6 '-ShortcutsOnly needs -ShortcutDirs.' }
+    foreach ($d in $dirs) {
+        if (-not (Test-IsAbsolutePath $d) -or -not [IO.Directory]::Exists($d)) {
+            Stop-Setup 6 ('-ShortcutDirs holds a folder that is not an existing absolute path: ' + $d)
+        }
+    }
+}
+
+function New-UninstallShortcut {
+    $uninstaller = Join-Path $Root 'uninstall.ps1'
+    if (-not $DryRun -and -not [IO.File]::Exists($uninstaller)) {
+        Say-Warn ('No uninstall shortcut created: ' + $uninstaller + ' does not exist.')
+        return
+    }
+    $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    try {
+        Set-OwnShortcut (Join-Path $Root $UninstallLnkName) 'Uninstall' $ps ('-NoProfile -ExecutionPolicy Bypass -File "' + $uninstaller + '"') $env:USERPROFILE 'Uninstall Scribby'
+    } catch {
+        Say-Warn ('Could not create the uninstall shortcut: ' + $_.Exception.Message + ' (you can run uninstall.ps1 in this folder instead).')
+    }
+}
+
+function New-ScribbyShortcuts {
+    $target = Join-Path (Join-Path $Root $GuiVenvName) 'Scripts\pythonw.exe'
+    $main   = Join-Path $Root 'gui_pyside\main.py'
+    $places = @(foreach ($dir in @(Get-ShortcutFolders)) { Join-Path $dir 'Scribby.lnk' })
+    if (-not $DryRun) {
+        foreach ($f in @($target, $main)) {
+            if (-not (Test-Path -LiteralPath $f -PathType Leaf)) {
+                Say-Warn ('No shortcut created: ' + $f + ' does not exist.')
+                return
+            }
         }
     }
     try {
-        $shell = New-Object -ComObject WScript.Shell
         foreach ($p in $places) {
-            $lnk = $shell.CreateShortcut($p)
-            $lnk.TargetPath       = $target
-            $lnk.Arguments        = '"' + $main + '"'
-            $lnk.WorkingDirectory = $Root
-            if (Test-Path -LiteralPath $icon -PathType Leaf) { $lnk.IconLocation = $icon + ',0' }
-            $lnk.Description      = 'Scribby - local transcription with speaker labels'
-            $lnk.Save()
-            Say-Ok ('Created ' + $p)
+            Set-OwnShortcut $p 'Scribby' $target ('"' + $main + '"') $Root 'Scribby - local transcription with speaker labels'
         }
-        Say-Info 'To remove the shortcuts, just delete those .lnk files. Nothing else is installed outside this folder.'
+        Say-Info 'To remove Scribby and these shortcuts, double-click "Uninstall Scribby" in this folder.'
     } catch {
         Say-Warn ('Could not create the shortcuts: ' + $_.Exception.Message + ' (not important: launch Scribby with the command shown below).')
     }
+}
+
+function Install-Shortcuts {
+    # The Start menu / desktop shortcuts, after the GUI is installed (the
+    # uninstall shortcut is made earlier, before the install steps).
+    Say-Step 'Shortcuts'
+    New-ScribbyShortcuts
 }
 
 # --------------------------------------------------------------------------
@@ -833,8 +981,9 @@ try {
     if ($SkipEngine -and $SkipGui) {
         Stop-Setup 6 'Nothing to do: both -SkipEngine and -SkipGui were given.'
     }
+    Test-ShortcutHook
 
-    if (-not $DryRun) {
+    if (-not $DryRun -and -not $ShortcutsOnly) {
         $script:LogFile = Join-Path $env:TEMP ('scribby-setup-' + (Get-Date).ToString('yyyyMMdd-HHmmss') + '.log')
         try { Set-Content -LiteralPath $script:LogFile -Value ('Scribby setup log, started ' + (Get-Date).ToString('s')) -Encoding UTF8 }
         catch { $script:LogFile = $null }
@@ -845,27 +994,41 @@ try {
     if ($DryRun) { Say 'DRY RUN: nothing will be created, installed or deleted.' 'DarkCyan' }
     if ($script:LogFile) { Say ('Log: ' + $script:LogFile) }
 
-    Say-Step 'Checking this computer'
-    Test-Windows
-    Test-InterferingEnvironment
-    $python = Find-Python312
-    Test-NvidiaDriver
-    $need = 0
-    if (-not $SkipEngine -and ($Recreate -or -not (Test-Path -LiteralPath (Join-Path $Root $EngineVenvName)))) { $need += $MinFreeGbEngine }
-    if (-not $SkipGui    -and ($Recreate -or -not (Test-Path -LiteralPath (Join-Path $Root $GuiVenvName))))    { $need += $MinFreeGbGui }
-    if ($need -gt 0) { Test-DiskSpace $need } else { Say-Ok 'Environments already exist; no extra disk space check needed' }
-    if (-not $SkipGui) {
-        Say-Info 'The GUI environment includes NVIDIA''s cuBLAS 13 libraries for summaries (pip packages nvidia-cublas and nvidia-cuda-nvrtc from PyPI, NVIDIA proprietary licence): an extra download of about 430 MB, about 586 MB on disk. No CUDA Toolkit is needed.'
+    if (-not $ShortcutsOnly) {
+        Say-Step 'Checking this computer'
+        Test-Windows
+        Test-InterferingEnvironment
+        $python = Find-Python312
+        Test-NvidiaDriver
+        $need = 0
+        if (-not $SkipEngine -and ($Recreate -or -not (Test-Path -LiteralPath (Join-Path $Root $EngineVenvName)))) { $need += $MinFreeGbEngine }
+        if (-not $SkipGui    -and ($Recreate -or -not (Test-Path -LiteralPath (Join-Path $Root $GuiVenvName))))    { $need += $MinFreeGbGui }
+        if ($need -gt 0) { Test-DiskSpace $need } else { Say-Ok 'Environments already exist; no extra disk space check needed' }
+        if (-not $SkipGui) {
+            Say-Info 'The GUI environment includes NVIDIA''s cuBLAS 13 libraries for summaries (pip packages nvidia-cublas and nvidia-cuda-nvrtc from PyPI, NVIDIA proprietary licence): an extra download of about 430 MB, about 586 MB on disk. No CUDA Toolkit is needed.'
+        }
+        Test-PathLength
+        Test-ProjectFiles
+        Test-Connectivity
     }
-    Test-PathLength
-    Test-ProjectFiles
-    Test-Connectivity
 
-    if (-not $SkipEngine) { Install-Engine $python }
-    if (-not $SkipGui)    { Install-Gui $python }
+    # The uninstall shortcut is always created (also without -CreateShortcut),
+    # and before the install steps, so a setup that fails later leaves it.
+    if (-not $VenvOnly) {
+        Say-Step 'Shortcuts'
+        New-UninstallShortcut
+    }
 
-    if ($CreateShortcut -and -not $VenvOnly -and -not $SkipGui) { New-ScribbyShortcuts }
-    elseif ($CreateShortcut -and $SkipGui) { Say-Warn '-CreateShortcut needs the GUI environment; no shortcut created because of -SkipGui.' }
+    if (-not $ShortcutsOnly) {
+        if (-not $SkipEngine) { Install-Engine $python }
+        if (-not $SkipGui)    { Install-Gui $python }
+    }
+
+    if (-not $VenvOnly -and $CreateShortcut -and -not $SkipGui) {
+        # -ShortcutsOnly installs nothing: no second step header.
+        if ($ShortcutsOnly) { New-ScribbyShortcuts } else { Install-Shortcuts }
+    }
+    if ($CreateShortcut -and $SkipGui) { Say-Warn '-CreateShortcut needs the GUI environment; no shortcut created because of -SkipGui.' }
 
     Say-Step 'Summary'
     foreach ($r in $script:Results) { Say-Ok $r }
@@ -874,6 +1037,8 @@ try {
     }
     if ($DryRun) {
         Say 'Dry run finished. Nothing was changed. Run .\setup.ps1 (without -DryRun) to install.' 'DarkCyan'
+    } elseif ($ShortcutsOnly) {
+        Say 'Shortcut-only run finished.' 'Gray'
     } elseif ($VenvOnly) {
         Say 'Environment-only run finished (no packages installed).' 'Gray'
     } else {

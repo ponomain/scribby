@@ -21,6 +21,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -95,6 +96,12 @@ def is_strictly_inside(path: os.PathLike | str, base: os.PathLike | str) -> bool
         return False
 
 
+def is_really_inside(path: os.PathLike | str, base: os.PathLike | str) -> bool:
+    """is_strictly_inside on the real paths: a junction or symlink on the way
+    is resolved first, so a link inside the sandbox cannot lead out of it."""
+    return is_strictly_inside(os.path.realpath(path), os.path.realpath(base))
+
+
 def write_root_markers(folder: Path) -> None:
     """The three files the script requires in a program folder."""
     for rel in ROOT_MARKERS:
@@ -156,7 +163,7 @@ def registry_values(sb: Sandbox) -> dict[str, list[str]]:
 
 def make_shortcut(sb: Sandbox, lnk: Path, target: os.PathLike | str, arguments: str = "") -> None:
     """A real .lnk (WScript.Shell), only ever inside the sandbox."""
-    assert is_strictly_inside(lnk, sb.base), lnk
+    assert is_strictly_inside(lnk, sb.base) and is_really_inside(lnk, sb.base), lnk
     command = ("$s = New-Object -ComObject WScript.Shell; "
                f"$l = $s.CreateShortcut({ps_quote(lnk)}); $l.TargetPath = {ps_quote(target)}; "
                f"$l.Arguments = {ps_quote(arguments)}; $l.Save()")
@@ -228,6 +235,7 @@ def sandbox_env(sb: Sandbox, test_mode: bool = True) -> dict[str, str]:
         "LOCALAPPDATA": str(fake / "AppData" / "Local"),
         "TEMP": str(fake / "Temp"),
         "TMP": str(fake / "Temp"),
+        "TMPDIR": str(fake / "Temp"),  # first in tempfile.gettempdir(): never the real one
         "USERPROFILE": user,
         "HOMEDRIVE": drive,
         "HOMEPATH": rest,
@@ -247,7 +255,10 @@ def _assert_safe_script(sb: Sandbox) -> None:
         f"the sandbox must not contain the project folder: {sb.base}"
     assert is_strictly_inside(sb.base, tempfile.gettempdir()), \
         f"the sandbox must be a temporary folder: {sb.base}"
-    assert is_strictly_inside(script, sb.base), f"script outside the sandbox: {script}"
+    assert is_really_inside(sb.base, tempfile.gettempdir()), f"the sandbox is reached through a link: {sb.base}"
+    assert not is_really_inside(script, PROJECT_ROOT), f"refusing the project's own copy: {script}"
+    assert is_strictly_inside(script, sb.base) and is_really_inside(script, sb.base), \
+        f"script outside the sandbox: {script}"
 
 
 def _root_args(sb: Sandbox, overrides: dict[str, Any] | None,
@@ -268,9 +279,12 @@ def _root_args(sb: Sandbox, overrides: dict[str, Any] | None,
             continue
         items = value if isinstance(value, list) else [value]
         for item in items:
-            if name in exempt and (not os.path.isabs(item) or is_strictly_inside(item, sb.base.parent)):
+            if name in exempt and (not os.path.isabs(item) or (is_strictly_inside(item, sb.base.parent)
+                                                                and is_really_inside(item, sb.base.parent))):
                 continue  # deliberately outside: still within this test's tmp_path
-            assert is_strictly_inside(item, sb.base), f"{name} outside the sandbox: {item}"
+            # Lexically AND on the real path (no junction inside the sandbox leading out).
+            assert is_strictly_inside(item, sb.base) and is_really_inside(item, sb.base), \
+                f"{name} outside the sandbox: {item}"
         args += [f"-{name}", LIST_SEPARATOR.join(str(i) for i in items)]
     return args
 
@@ -287,6 +301,116 @@ def run_uninstall(sb: Sandbox, *args: str, stdin: str | None = None, timeout: in
     return subprocess.run(cmd, capture_output=True, encoding="oem", errors="replace",
                           env=sandbox_env(sb, test_mode), cwd=str(sb.base), timeout=timeout,
                           **kwargs)
+
+
+# Runs inside its own hidden console (CREATE_NO_WINDOW), so the child's stdin
+# is that console and [Console]::IsInputRedirected is false, exactly as for a
+# double-clicked shortcut. stdout goes to a file. Keys are typed into the
+# console input buffer (WriteConsoleInputW) only after the awaited text
+# appeared, and the host records whether the child was still running after
+# `hold` seconds: that is how a test sees "Press Enter to close." actually wait.
+_CONSOLE_HOST = r'''
+import ctypes, json, subprocess, sys, time
+from ctypes import wintypes
+
+k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+u32 = ctypes.WinDLL("user32")
+k32.CreateFileW.restype = wintypes.HANDLE
+k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                            wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+u32.VkKeyScanW.argtypes = [wintypes.WCHAR]
+u32.VkKeyScanW.restype = ctypes.c_short
+
+
+class KEY_EVENT_RECORD(ctypes.Structure):
+    _fields_ = [("bKeyDown", wintypes.BOOL), ("wRepeatCount", wintypes.WORD),
+                ("wVirtualKeyCode", wintypes.WORD), ("wVirtualScanCode", wintypes.WORD),
+                ("UnicodeChar", wintypes.WCHAR), ("dwControlKeyState", wintypes.DWORD)]
+
+
+class EVENT(ctypes.Union):
+    _fields_ = [("KeyEvent", KEY_EVENT_RECORD)]
+
+
+class INPUT_RECORD(ctypes.Structure):
+    _fields_ = [("EventType", wintypes.WORD), ("Event", EVENT)]
+
+
+def type_keys(text):
+    h = k32.CreateFileW("CONIN$", 0xC0000000, 3, None, 3, 0, None)
+    if h in (None, wintypes.HANDLE(-1).value):
+        raise OSError(ctypes.get_last_error(), "CONIN$")
+    recs = (INPUT_RECORD * (2 * len(text)))()
+    for i, ch in enumerate(text):
+        vk = 0x0D if ch == "\r" else (u32.VkKeyScanW(ch) & 0xFF)
+        for j, down in enumerate((True, False)):
+            rec = recs[2 * i + j]
+            rec.EventType = 1  # KEY_EVENT
+            key = rec.Event.KeyEvent
+            key.bKeyDown, key.wRepeatCount, key.wVirtualKeyCode, key.UnicodeChar = down, 1, vk, ch
+    done = wintypes.DWORD()
+    ok = k32.WriteConsoleInputW(wintypes.HANDLE(h), recs, len(recs), ctypes.byref(done))
+    k32.CloseHandle(wintypes.HANDLE(h))
+    if not ok or done.value != len(recs):
+        raise OSError(ctypes.get_last_error(), "WriteConsoleInputW")
+
+
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+held, error, code = [], None, None
+conin = open("CONIN$", "r")
+with open(cfg["out"], "wb") as out:
+    proc = subprocess.Popen(cfg["cmd"], stdin=conin, stdout=out, stderr=subprocess.STDOUT,
+                            env=cfg["env"], cwd=cfg["cwd"])
+    try:
+        for wait_for, hold, keys in cfg["steps"]:
+            deadline = time.monotonic() + cfg["timeout"]
+            while wait_for.encode("ascii") not in open(cfg["out"], "rb").read():
+                if proc.poll() is not None or time.monotonic() > deadline:
+                    raise RuntimeError("never printed: " + wait_for)
+                time.sleep(0.1)
+            time.sleep(hold)
+            held.append(proc.poll() is None)
+            type_keys(keys)
+        code = proc.wait(timeout=cfg["timeout"])
+    except Exception as exc:
+        error = repr(exc)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=30)
+json.dump({"returncode": code, "held": held, "error": error}, open(cfg["result"], "w", encoding="utf-8"))
+'''
+
+
+def run_in_console(work: Path, cmd: list[str], env: dict[str, str], cwd: Path,
+                   steps: Iterable[tuple[str, float, str]] = (), timeout: int = 60) -> dict[str, Any]:
+    """Run cmd with a real console as stdin (see _CONSOLE_HOST). steps:
+    (text to wait for, seconds to wait after it, keys to type; "\\r" = Enter).
+    Returns returncode (None if it had to be killed), held (per step: still
+    running after the wait), error and stdout."""
+    work.mkdir(parents=True, exist_ok=True)
+    host, cfg_path = work / "console_host.py", work / "console_host.json"
+    out, result = work / "console_out.txt", work / "console_result.json"
+    steps = [list(s) for s in steps]
+    host.write_text(_CONSOLE_HOST, encoding="utf-8")
+    cfg_path.write_text(json.dumps({"cmd": cmd, "env": env, "cwd": str(cwd), "steps": steps,
+                                    "timeout": timeout, "out": str(out), "result": str(result)}),
+                        encoding="utf-8")
+    subprocess.run([sys.executable, "-I", str(host), str(cfg_path)], check=True,
+                   creationflags=subprocess.CREATE_NO_WINDOW, stdin=subprocess.DEVNULL,
+                   capture_output=True, timeout=timeout * (len(steps) + 1) + 60)
+    data = json.loads(result.read_text(encoding="utf-8"))
+    data["stdout"] = out.read_bytes().decode("oem", errors="replace")
+    return data
+
+
+def run_uninstall_in_console(sb: Sandbox, *args: str, steps: Iterable[tuple[str, float, str]] = (),
+                             timeout: int = 60) -> dict[str, Any]:
+    """run_uninstall, but with stdin a real console (not redirected), as when
+    the shortcut is double-clicked. Host files live next to the sandbox."""
+    _assert_safe_script(sb)
+    cmd = POWERSHELL + ["-File", str(sb.script)] + _root_args(sb, None, ()) + list(args)
+    return run_in_console(sb.base.parent / "console", cmd, sandbox_env(sb), sb.base, steps, timeout)
 
 
 def ps_quote(value: os.PathLike | str) -> str:

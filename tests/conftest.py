@@ -81,6 +81,13 @@ def _known_folder(csidl):
     return buf.value
 
 
+def _taskbar_folder(appdata):
+    """Where Windows keeps the shortcuts pinned to the taskbar."""
+    if not appdata:
+        return None
+    return os.path.join(appdata, "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar")
+
+
 @pytest.fixture(scope="session")
 def _real_uninstall_targets():
     """Real places the uninstall script would act on, fixed at session start."""
@@ -91,7 +98,7 @@ def _real_uninstall_targets():
         "appdata": os.path.join(appdata, "Scribby") if appdata else None,
         "temp": temp,
         "hub": _real_hub_cache(),
-        "shortcut_dirs": [d for d in (_known_folder(0x02), _known_folder(0x10)) if d],
+        "shortcut_dirs": [d for d in (_known_folder(0x02), _known_folder(0x10), _taskbar_folder(appdata)) if d],
     }
 
 
@@ -153,7 +160,7 @@ def _uninstall_target_state(targets):
     for folder in targets["shortcut_dirs"]:
         lnk = _REAL_JOIN(folder, "Scribby.lnk")
         state[lnk] = _stat_key(lnk)
-    for name in ("uninstall.ps1", "setup.ps1"):
+    for name in ("uninstall.ps1", "setup.ps1", "Uninstall Scribby.lnk"):
         path = _REAL_JOIN(PROJECT_ROOT, name)
         state[path] = _stat_key(path)
     git = _REAL_JOIN(PROJECT_ROOT, ".git")

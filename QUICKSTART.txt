@@ -100,6 +100,9 @@ The main window title also shows it.
     Setup changes nothing outside the Scribby folder, apart from a log file in
     %TEMP% (scribby-setup-<date>-<time>.log) and the optional shortcuts.
     It does not touch the registry or PATH.
+    Setup also puts an "Uninstall Scribby" shortcut in the Scribby folder,
+    with or without -CreateShortcut (section 12). It is created before the
+    install steps, so it is there even if one of them fails.
 
  5. At the end you should see "Setup finished." Warnings in yellow do not
     mean setup failed; read them (section 11 explains the common ones).
@@ -393,32 +396,74 @@ Reporting a problem
 12. UNINSTALL
 -------------------------------------------------------------------------
 
-Scribby has no installer and changes nothing outside your user account:
-no registry entries, no startup items, no services, no administrator
-rights.
+ 1. Close Scribby (also one started from another copy of Scribby).
+ 2. Double-click "Uninstall Scribby" in the Scribby folder. Or open
+    PowerShell in that folder and run:
+        powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
+ 3. Read the list it shows, then type yes. Any other answer cancels.
 
-1. Close Scribby.
-2. Delete the Scribby folder. This removes the program and both
-   environments (about 7.5 GB).
-3. If you ran setup.ps1 with -CreateShortcut, delete the two Scribby.lnk
-   files, one in your Start menu Programs folder and one on your Desktop.
-4. Delete %APPDATA%\Scribby. It holds your settings, terminology presets,
-   custom redaction patterns, summary templates and any saved voice
-   profiles (voice data).
-5. Delete %TEMP%\Scribby and %TEMP%\scribby-setup-*.log. If you used Live
-   mode without a "Save to" folder, copy any transcripts out of
-   %TEMP%\Scribby\live_recordings first.
+No administrator rights are needed. Add -DryRun to the command to see the
+list and change nothing. If Scribby is still running, nothing is deleted.
+If you start it by double-click, the window waits for Enter before it
+closes.
 
-Optional, shared with other programs, so delete only what you know came
-from Scribby: Hugging Face models in %USERPROFILE%\.cache\huggingface\hub
-(folders models--Systran--faster-whisper-*, models--pyannote--*,
-models--Qwen--*, models--Vikhrmodels--*, 0.1 to 4.4 GB each) and pip's
-download cache ("pip cache purge").
+WHAT IS DELETED
+ - Scribby's own files (even if you edited them; in a git checkout only if
+   you say so, see below) and the two environments venv312 and venv_gui.
+   The environments and the __pycache__ and .pytest_cache folders are
+   removed whole, so do not keep files of your own in them.
+ - %APPDATA%\Scribby: settings, terminology presets, redaction patterns,
+   summary templates, saved voice profiles (voice data) and model check
+   records.
+ - Temporary files: setup logs, setup's leftover requirement lists
+   (scribby-gui-requirements-*.txt, scribby-llama-requirement-*.txt) and
+   Live temporary files. They are looked for in %TEMP% and in the temporary
+   folder Scribby itself would use (the first of TMPDIR, TEMP, TMP that is
+   an existing folder); usually these are the same place.
+ - The shortcuts "Uninstall Scribby" and "Transcribe (drag audio here)" in
+   the Scribby folder, and Scribby.lnk in the Start menu, on the Desktop
+   and pinned to the taskbar if it points into this folder. If an icon stays
+   on the taskbar, unpin it yourself. A shortcut you made under another
+   name stays.
+ - Scribby's models (faster-whisper, pyannote, Qwen and Vikhr, including
+   ones earlier versions used) in the shared Hugging Face cache. If other
+   tools on this computer used them, they will have to download them again.
+   The first screen lists the ones found. To keep them, cancel.
+ - Windows records: Scribby itself writes no registry entries. Windows
+   keeps a few records about programs you run; the uninstaller removes
+   those, in two of these per-user lists, that name a program inside
+   Scribby's two environments.
 
-Left on purpose: your Hugging Face login (HF_TOKEN or
-~\.cache\huggingface\token; revoke it at
-https://huggingface.co/settings/tokens if you like), Python, the NVIDIA
-driver and your own transcripts.
+WHAT IS MOVED, NOT DELETED
+Live recordings, transcripts and summaries that are still in
+%TEMP%\Scribby\live_recordings (also in the other temporary folder named
+above, if it differs) go to "Documents\Scribby Live transcripts".
+If that place overlaps Scribby's own folders or the model cache, they go to
+%USERPROFILE%\Scribby-saved\Live transcripts instead; if that overlaps too,
+they stay where they are. Nothing is overwritten. If your Documents folder
+is synced to a cloud service (for example OneDrive), they are synced too.
+
+Left on purpose:
+ - Your transcripts and exports in other folders.
+ - Files Scribby did not create (apart from the cases above). The summary
+   at the end lists the ones found in the places it cleans.
+ - Your Hugging Face login (HF_TOKEN or ~\.cache\huggingface\token, with
+   stored_tokens next to it). Revoke it at
+   https://huggingface.co/settings/tokens if you no longer need it.
+ - The other contents of the Hugging Face cache.
+ - Python 3.12, pip's download cache and the NVIDIA driver's cache: they
+   are shared with other programs.
+ - Windows microphone permission for Python
+   (Settings > Privacy > Microphone).
+
+GIT CHECKOUT (the folder has .git): a second question asks whether to delete
+Scribby's source code and git history too. The default is to keep them.
+Deleting them loses uncommitted changes, unpushed commits, stashes and local
+branches for good. If .git is a file (a linked worktree), only that file is
+removed; then run "git worktree prune" in the main repository.
+
+If something could not be deleted, close the program that is using it and
+run the command above again.
 
 
 -------------------------------------------------------------------------

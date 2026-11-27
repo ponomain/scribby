@@ -20,7 +20,7 @@ import pytest
 from uninstall_harness import (
     FAKE_APPDATA_FILES, FAKE_CHUNK_DIR, FAKE_LIVE_FILES, FAKE_MODEL, FAKE_SETUP_LOG, POWERSHELL,
     PROJECT_ROOT, call_ps, fake_install, make_junction, make_sandbox, make_shortcut, ps_quote,
-    registry_values, run_uninstall, snapshot, write_root_markers,
+    registry_values, run_uninstall, run_uninstall_in_console, snapshot, write_root_markers,
 )
 
 pytestmark = [
@@ -581,3 +581,72 @@ def test_forbidden_root_exit_3_end_to_end(sb):  # spec case 12
     r = run_uninstall(sb, "-Yes", overrides={"ProgramRoot": sb.userprofile})
     assert r.returncode == 3, _out(r)
     assert snapshot(sb.base) == before
+
+
+# ---------------------------------------------------------------------------
+# Double-click window: every message waits for Enter. These runs get a real
+# console as stdin (run_uninstall_in_console), as a double-clicked shortcut
+# does; "held" proves the script was still waiting 2 s after printing
+# "Press Enter to close.", and the exit code arrives only after Enter.
+# ---------------------------------------------------------------------------
+
+PAUSE = "Press Enter to close."
+ENTER_AT_PAUSE = (PAUSE, 2.0, "\r")
+
+
+def _assert_paused_after(run, message, code):
+    assert run["error"] is None, run
+    assert run["returncode"] == code, run
+    assert run["held"][-1] is True, run
+    out = run["stdout"]
+    assert message in out and PAUSE in out, out
+    assert out.index(message) < out.index(PAUSE), out
+    assert out.count(PAUSE) == 1, out
+
+
+def test_refusal_waits_for_enter(sb):
+    before = snapshot(sb.base)
+    run = run_uninstall_in_console(sb, "-Bogus", steps=[ENTER_AT_PAUSE])
+    _assert_paused_after(run, "Refusing to uninstall: unknown parameter '-Bogus'", 3)
+    assert snapshot(sb.base) == before
+
+
+def test_cancel_waits_for_enter(sb):
+    before = snapshot(sb.base)
+    run = run_uninstall_in_console(sb, steps=[("Type yes to delete", 0, "no\r"), ENTER_AT_PAUSE])
+    _assert_paused_after(run, "Cancelled. Nothing was deleted.", 1)
+    assert snapshot(sb.base) == before
+
+
+def test_still_running_waits_for_enter(sb):
+    fake = sb.root / "venv_gui" / "Scripts" / "python.exe"
+    shutil.copyfile(PING, fake)
+    proc = _start([str(fake), "-n", "120", "127.0.0.1"])
+    try:
+        before = snapshot(sb.base)
+        run = run_uninstall_in_console(sb, steps=[ENTER_AT_PAUSE])
+        _assert_paused_after(run, "Close Scribby and run the uninstaller again. Nothing was deleted.", 2)
+        assert snapshot(sb.base) == before
+    finally:
+        _stop(proc)
+
+
+def test_unexpected_error_waits_for_enter(sb):
+    sb.registry_json.write_text("{ not json", encoding="ascii")
+    before = snapshot(sb.base)
+    run = run_uninstall_in_console(sb, steps=[ENTER_AT_PAUSE])
+    _assert_paused_after(run, "Refusing to uninstall: unexpected error:", 3)
+    assert snapshot(sb.base) == before
+
+
+def test_summary_waits_for_enter(sb):
+    run = run_uninstall_in_console(sb, steps=[("Type yes to delete", 0, "yes\r"), ENTER_AT_PAUSE])
+    _assert_paused_after(run, "Scribby has been removed.", 0)
+    assert not sb.root.exists()
+
+
+@pytest.mark.parametrize("args, code", [(["-Yes", "-Bogus"], 3), (["-DryRun"], 0)])
+def test_yes_and_dry_run_do_not_wait(sb, args, code):
+    run = run_uninstall_in_console(sb, *args)
+    assert run["error"] is None and run["returncode"] == code, run
+    assert PAUSE not in run["stdout"], run["stdout"]

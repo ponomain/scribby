@@ -111,7 +111,12 @@ before running it):
 
 - It runs as a normal user, needs no administrator rights, and does not change
   the PowerShell execution policy, the registry or `PATH`. It only creates
-  files inside the project folder, plus a log in `%TEMP%`.
+  files inside the project folder, plus a log in `%TEMP%` (and the shortcuts
+  if you pass `-CreateShortcut`).
+- It puts an **Uninstall Scribby** shortcut in the project folder, with or
+  without `-CreateShortcut` (see [How to uninstall](#how-to-uninstall)). The
+  shortcut is created before the install steps, so it is there even if one of
+  them fails.
 - It finds Python 3.12 through the `py` launcher (or the interpreter given with
   `-PythonExe`), creates `venv312` and `venv_gui` next to the script, and
   installs the exact pins from `requirements-engine.txt` and
@@ -200,10 +205,13 @@ venv_gui\Scripts\pythonw.exe gui_pyside\main.py
 (`pythonw.exe` starts it without a console window; use `python.exe` instead if
 you want to see error output.) For Start menu and desktop shortcuts, run
 `setup.ps1 -CreateShortcut` (safe to re-run; delete the two `Scribby.lnk`
-files to undo it). To make one by hand: right-click the desktop, New,
+files to undo it; [uninstalling](#how-to-uninstall) removes them too). To make
+one by hand: right-click the desktop, New,
 Shortcut, and set the target to the full path of `venv_gui\Scripts\pythonw.exe`
 followed by the full path of `gui_pyside\main.py`; set "Start in" to the project
-folder. The icon is `assets\icon\scribby.ico`.
+folder. The icon is `assets\icon\scribby.ico`. The uninstaller looks only for
+shortcuts named `Scribby.lnk` in the Start menu, on the Desktop and among the
+taskbar pins, so delete one you named differently yourself.
 
 Things worth knowing about the GUI defaults on a first run: after the first
 hardware scan, the Whisper model is chosen from your GPU's memory (`large-v3`
@@ -377,32 +385,94 @@ What happens to the data (as implemented in this version):
 
 ## How to uninstall
 
-Scribby has no installer and changes nothing outside your user account: no
-registry entries, no startup items, no services, no administrator rights.
+Double-click **Uninstall Scribby** in the Scribby folder (`setup.ps1` puts that
+shortcut there). Or, from PowerShell in the Scribby folder:
 
-1. Close Scribby.
-2. Delete the Scribby folder. This removes the program and both environments
-   (about 7.5 GB).
-3. If you ran `setup.ps1` with `-CreateShortcut`, delete the two `Scribby.lnk`
-   files, one in your Start menu Programs folder and one on your Desktop.
-4. Delete `%APPDATA%\Scribby`. It holds your settings, terminology presets,
-   custom redaction patterns, summary templates and any saved voice profiles
-   (voice data).
-5. Delete `%TEMP%\Scribby` and `%TEMP%\scribby-setup-*.log`. If you used Live
-   mode without a "Save to" folder, copy any transcripts out of
-   `%TEMP%\Scribby\live_recordings` first.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
 
-Optional, shared with other programs, so delete only what you know came from
-Scribby: Hugging Face models in `%USERPROFILE%\.cache\huggingface\hub`
-(folders `models--Systran--faster-whisper-*`, `models--pyannote--*`,
-`models--Qwen--*`, `models--Vikhrmodels--*`, 0.1 to 4.4 GB each) and pip's
-download cache (`pip cache purge`).
+Close Scribby first. While it is running (also a command-line run from this
+folder, or the Scribby window started from another copy of Scribby), the
+uninstaller stops and deletes nothing. It needs no administrator rights. It first shows what it found, with sizes, and asks you to type `yes`;
+any other answer cancels. Add `-DryRun` to see that list and change nothing.
+`-Yes` skips the first question (never the git question below). If you start it
+by double-click, the window waits for Enter before it closes.
 
-Left on purpose: your Hugging Face login (`HF_TOKEN`, or the token file
-`~\.cache\huggingface\token` and its neighbour `stored_tokens`, also when the
-token was saved from Scribby's dialog; revoke it at
-<https://huggingface.co/settings/tokens> if you like), Python, the NVIDIA
-driver and your own transcripts.
+**What is deleted**
+
+- Scribby's own files, even if you edited them (in a git checkout only if you
+  say so, see below), and the two environments `venv312` and `venv_gui` (about
+  7.5 GB). The environments and the `__pycache__` and `.pytest_cache` folders
+  are removed whole, so do not keep files of your own in them. The Scribby
+  folder itself goes only if nothing is left in it.
+- Your Scribby data in `%APPDATA%\Scribby`: settings, terminology presets,
+  redaction patterns, summary templates, saved voice profiles (voice data) and
+  model check records.
+- Temporary files: setup logs (`scribby-setup-*.log`), requirement lists that
+  an interrupted setup left behind (`scribby-gui-requirements-*.txt`,
+  `scribby-llama-requirement-*.txt`), Live preview chunk folders
+  (`scribby_live_chunks_*`) and, once it is empty, the `Scribby` temporary
+  folder. They are looked for in `%TEMP%` and in the temporary folder Scribby
+  itself would use (the first of `TMPDIR`, `TEMP`, `TMP` that is an existing
+  folder); usually these are the same place.
+- Shortcuts: `Uninstall Scribby` and `Transcribe (drag audio here)` in the
+  Scribby folder, and `Scribby.lnk` in your Start menu, on your Desktop and
+  pinned to your taskbar if it points into this folder. If an icon stays on the
+  taskbar, unpin it yourself. A shortcut you made under another name stays.
+- Scribby's models in the shared Hugging Face cache (normally
+  `~\.cache\huggingface\hub`, or where `HF_HOME` / `HF_HUB_CACHE` point), as
+  whole model folders, including models only earlier versions used:
+  `Systran/faster-whisper-` in the sizes `tiny`, `base`, `small`, `medium`,
+  `large-v2` and `large-v3`;
+  `pyannote/speaker-diarization-community-1`,
+  `pyannote/speaker-diarization-3.1`, `pyannote/segmentation-3.0`;
+  `Qwen/Qwen2.5-7B-Instruct-GGUF`, `Qwen/Qwen2.5-3B-Instruct-GGUF` and
+  `Vikhrmodels/Vikhr-Qwen-2.5-1.5B-Instruct-GGUF`.
+  **If other tools on this computer used any of these, they will have to
+  download them again.** The first screen lists the ones found. You cannot
+  uninstall and keep them; if you need them, cancel.
+- Windows records. Scribby itself writes no registry entries. Windows keeps a
+  few records about programs you run; the uninstaller removes those, in two of
+  these per-user lists, that name a program inside Scribby's two environments.
+
+**What is moved, not deleted**
+
+The files directly in `%TEMP%\Scribby\live_recordings` (raw Live recordings,
+and the Live transcripts and summaries written there when "Save to" was empty;
+also in the other temporary folder named above, if it differs) are moved to `Documents\Scribby Live transcripts`. If that place overlaps the
+Scribby folder, Scribby's data or temporary folders or the model cache, they go
+to `%USERPROFILE%\Scribby-saved\Live transcripts`; if that overlaps too, they
+stay where they are. Nothing is overwritten (a taken name gets ` (2)`). If your
+Documents folder is synced to a cloud service such as OneDrive, the moved
+recordings are synced with it.
+
+**Left on purpose**
+
+- Your transcripts and exports in other folders.
+- Files Scribby did not create (apart from the cases above). The summary at the
+  end lists the ones found in the places the uninstaller cleans.
+- Your Hugging Face login: `HF_TOKEN`, or the token file
+  `~\.cache\huggingface\token` and its neighbour `stored_tokens`, also when
+  the token was saved from Scribby's dialog. Revoke it at
+  <https://huggingface.co/settings/tokens> if you no longer need it.
+- Everything else in the Hugging Face cache, including other models and its
+  `xet` folder.
+- Python 3.12, pip's download cache and the NVIDIA driver's cache: they are
+  shared with other programs. (`pip cache purge` empties pip's cache for all
+  your Python projects.)
+- Windows microphone permission for Python (Settings > Privacy > Microphone).
+
+**A git checkout** (the folder has `.git`) gets a second question after the
+rest is done: delete Scribby's source code and git history too? The default is
+to keep them. Deleting them loses uncommitted changes, unpushed commits,
+stashes and local branches for good; files that are not part of Scribby stay
+either way. If `.git` is a file (a linked worktree), only that file is removed;
+run `git worktree prune` in the main repository afterwards.
+
+If something cannot be deleted (in use, or access denied), the summary names
+it. Close the program that uses it and run the uninstaller again with the
+command above.
 
 ## Security
 
