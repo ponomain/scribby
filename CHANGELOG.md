@@ -146,9 +146,11 @@ issues for the gaps.
 - `certifi` (the CA certificate bundle) is pinned to 2026.10.18.
 - `urllib3` 2.8.0, `Mako` 1.4.2, `multidict` 6.9.1,
   `setuptools` 84.1.0 (engine environment) and `pypdf` 6.21.4 (GUI
-  environment) are pinned to releases that fix published advisories. Larger or
-  riskier updates (`pillow` 13, `filelock` 4, `aiohttp`, `opentelemetry-*`) were
-  not made; the advisories for them concern code Scribby does not use.
+  environment) are pinned to releases that fix published advisories, and so
+  are `pillow` 13.0.0 (both environments) and `aiohttp` 3.14.4 (engine
+  environment, with `yarl` 1.25.1, which it requires). Larger or riskier
+  updates (`filelock` 4, `opentelemetry-*`) were not made; the advisories for
+  them concern code Scribby does not use.
 - Packages that are sensitive to the GPU/CUDA setup, and `av` (because its
   bundled FFmpeg changes with the wheel), are pinned to exact versions in the
   requirements files, which say why.
