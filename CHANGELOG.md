@@ -194,6 +194,9 @@ issues for the gaps.
 - Windows 11 and NVIDIA GPUs only. Tested on a single GPU model (RTX 5070 Ti
   Laptop, 12 GB, Blackwell). Other GPUs and CPU-only use are untested.
 - Setup on a clean machine has not been verified.
+- The "Uninstall Scribby" shortcut in a copied Scribby folder uninstalls the
+  original folder (its first screen shows which); in a copy, run
+  `uninstall.ps1` from PowerShell instead.
 - Only Python 3.12.0 has been verified; `setup.ps1` accepts any 3.12.x, and a
   later 3.12 patch release is expected to work but was not tested.
 - Accessibility gaps. Screen-reader use has not been verified with Narrator,

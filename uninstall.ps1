@@ -1310,12 +1310,8 @@ function New-UninstallPlan($Roots) {
         $tempSize += $temp.Size
     }
     $destination = Get-LiveDestination $Roots.Documents $Roots.UserProfile $protected
-    if (-not $destination) {
-        foreach ($temp in $temps) {
-            $count = @($temp.LiveFiles).Count
-            if ($count -gt 0) { $kept.Add($temp.Live + '\ (' + $count + ' files)') }
-        }
-    }
+    # No destination: the Live files stay, and Move-LiveFiles reports their
+    # folders as not moved (exit 4). Not "kept": Scribby created them.
     $programSize = [long]0
     if ($null -ne $program) {
         $programSize = $program.Size
@@ -1410,10 +1406,20 @@ function Move-LiveFiles($Plan) {
     # Plain files of %TEMP%\Scribby\live_recordings go to the destination,
     # never overwriting ("name (2).ext"). The first failure stops the move;
     # %TEMP%\Scribby is then left alone in this run.
+    # No safe destination: nothing is moved, and the folders that still hold
+    # Live files are "Stranded" (a partial result, exit 4; not "could not
+    # delete": nothing is in use, and they are named on their own line).
     $moved = New-Object System.Collections.Generic.List[string]
     $failed = New-Object System.Collections.Generic.List[string]
+    $stranded = New-Object System.Collections.Generic.List[string]
     $destination = $Plan.LiveDestination
     $files = @($Plan.LiveFiles)
+    if ($files.Count -gt 0 -and -not $destination) {
+        foreach ($temp in @($Plan.Outside.Temps)) {
+            if (@($temp.LiveFiles).Count -gt 0) { $stranded.Add($temp.Live) }
+        }
+        $script:LiveMoveFailed = $true
+    }
     if ($files.Count -gt 0 -and $destination) {
         if ($DryRun) { throw 'Move-LiveFiles must never run in -DryRun' }
         $script:DeletionStarted = $true
@@ -1448,7 +1454,7 @@ function Move-LiveFiles($Plan) {
         $script:LiveMoveFailed = $true
         foreach ($path in $failed) { $script:CouldNotDelete.Add($path) }
     }
-    return [pscustomobject]@{ Moved = $moved.ToArray(); Failed = $failed.ToArray() }
+    return [pscustomobject]@{ Moved = $moved.ToArray(); Failed = $failed.ToArray(); Stranded = $stranded.ToArray() }
 }
 
 function Remove-OutsideItems($Plan, $Live) {
@@ -1463,7 +1469,7 @@ function Remove-OutsideItems($Plan, $Live) {
         }
     }
     foreach ($temp in @($Plan.Outside.Temps)) {
-        if ($temp.Scribby -and @($Live.Failed).Count -eq 0) {
+        if ($temp.Scribby -and @($Live.Failed).Count -eq 0 -and @($Live.Stranded).Count -eq 0) {
             if ((Test-IsPlainDir $temp.Live) -and (Test-DirIsEmpty $temp.Live)) { [void](Remove-OwnedEntry $temp.Live $temp.Scribby) }
             if ((Test-IsPlainDir $temp.Scribby) -and (Test-DirIsEmpty $temp.Scribby)) { [void](Remove-OwnedEntry $temp.Scribby $temp.Temp) }
         }
@@ -1637,18 +1643,25 @@ function Format-Summary($State) {
     # The summary of the uninstall design, word for word. Lines with nothing
     # to show are left out.
     $plan = $State.Plan
+    # A partial result (exit 4, user decision 2026-11-27) never starts with
+    # "has been removed"; the exit-0 lines are unchanged.
     $lines = New-Object System.Collections.Generic.List[string]
-    if ($State.SourceKept) {
-        $lines.Add("Scribby has been uninstalled. Its source code and git history were kept in $($State.Root).")
-    } else {
-        $lines.Add('Scribby has been removed.')
-    }
+    $first = 'Scribby has been removed.'
+    if (Test-RetryNeeded) { $first = 'Scribby was only partly removed.' }
+    elseif ($State.SourceKept) { $first = 'Scribby has been uninstalled.' }
+    if ($State.SourceKept) { $first += " Its source code and git history were kept in $($State.Root)." }
+    $lines.Add($first)
     $moved = @($State.Live.Moved)
     if ($moved.Count -gt 0) {
         $lines.Add("Moved $($moved.Count) Live files to $($plan.LiveDestination)")
         if (@($State.Live.Failed).Count -gt 0) {
             foreach ($path in $moved) { $lines.Add('  ' + [IO.Path]::GetFileName($path)) }
         }
+    }
+    $stranded = @($State.Live.Stranded)
+    if ($stranded.Count -gt 0) {
+        $lines.Add('Live recordings and transcripts were not moved: no safe folder was found for them. They are still in ' +
+                   ($stranded -join ', '))
     }
     $lines.Add('Left on purpose:')
     $lines.Add('  Your Hugging Face login (HF_TOKEN or the token file). Revoke it at https://huggingface.co/settings/tokens if you no longer need it.')

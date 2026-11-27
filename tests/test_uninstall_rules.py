@@ -288,6 +288,23 @@ def test_live_destination(sb):
     assert _destination(sb, sb.documents, protected + [sb.userprofile]) is None
 
 
+@pytest.mark.parametrize("source_kept, partial, expected", [
+    (False, False, "Scribby has been removed."),
+    (True, False, "Scribby has been uninstalled. Its source code and git history were kept in C:\\S."),
+    # User decision (a) 2026-11-27: a partial result never starts "has been removed".
+    (False, True, "Scribby was only partly removed."),
+    (True, True, "Scribby was only partly removed. Its source code and git history were kept in C:\\S."),
+])
+def test_summary_first_line(sb, source_kept, partial, expected):
+    held = "$script:CouldNotDelete.Add('C:\\S\\venv312'); " if partial else ""
+    state = ("[pscustomobject]@{ Plan = [pscustomobject]@{ Kept = @(); LiveDestination = $null }; "
+             "Root = 'C:\\S'; Live = [pscustomobject]@{ Moved = @(); Failed = @(); Stranded = @() }; "
+             f"SourceKept = ${str(source_kept).lower()}; GitFileRemoved = $false }}")
+    lines = _array(sb, f"{held}@(Format-Summary ({state}))")
+    assert lines[0] == expected
+    assert ("Scribby has been removed." in lines) == (not partial and not source_kept)
+
+
 def test_free_name(sb):
     folder = sb.documents
     assert call_ps(sb, f"Get-FreeName {ps_quote(folder)} 'a.wav'") == "a.wav"

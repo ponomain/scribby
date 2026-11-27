@@ -314,7 +314,7 @@ def _swap_snippet(folder, moved):
 def _swapped_run(sb, folder, moved, steps):
     return call_ps(sb, _roots_snippet(sb) + "$plan = New-UninstallPlan (Get-UninstallRoots); "
                    + _swap_snippet(folder, moved)
-                   + "$live = [pscustomobject]@{ Moved = @(); Failed = @() }; "
+                   + "$live = [pscustomobject]@{ Moved = @(); Failed = @(); Stranded = @() }; "
                    + steps + "; @($script:CouldNotDelete)")
 
 

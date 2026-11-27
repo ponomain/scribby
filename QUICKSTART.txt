@@ -402,6 +402,9 @@ Reporting a problem
         powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
  3. Read the list it shows, then type yes. Any other answer cancels.
 
+The shortcut in a copied Scribby folder uninstalls the original folder (the
+first screen shows which folder); in a copy, use the command in step 2.
+
 No administrator rights are needed. Add -DryRun to the command to see the
 list and change nothing. If Scribby is still running, nothing is deleted.
 If you start it by double-click, the window waits for Enter before it
@@ -440,7 +443,8 @@ Live recordings, transcripts and summaries that are still in
 above, if it differs) go to "Documents\Scribby Live transcripts".
 If that place overlaps Scribby's own folders or the model cache, they go to
 %USERPROFILE%\Scribby-saved\Live transcripts instead; if that overlaps too,
-they stay where they are. Nothing is overwritten. If your Documents folder
+they stay where they are, and the summary says Scribby was only partly
+removed and names their folder. Nothing is overwritten. If your Documents folder
 is synced to a cloud service (for example OneDrive), they are synced too.
 
 Left on purpose:

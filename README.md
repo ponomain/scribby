@@ -386,7 +386,7 @@ What happens to the data (as implemented in this version):
 ## How to uninstall
 
 Double-click **Uninstall Scribby** in the Scribby folder (`setup.ps1` puts that
-shortcut there). Or, from PowerShell in the Scribby folder:
+shortcut there). A copied Scribby folder keeps that shortcut, and it uninstalls the original folder; the first screen shows which folder it is. In a copy, use the command below. Or, from PowerShell in the Scribby folder:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
@@ -443,7 +443,8 @@ and the Live transcripts and summaries written there when "Save to" was empty;
 also in the other temporary folder named above, if it differs) are moved to `Documents\Scribby Live transcripts`. If that place overlaps the
 Scribby folder, Scribby's data or temporary folders or the model cache, they go
 to `%USERPROFILE%\Scribby-saved\Live transcripts`; if that overlaps too, they
-stay where they are. Nothing is overwritten (a taken name gets ` (2)`). If your
+stay where they are, and the summary says Scribby was only partly removed and
+names their folder. Nothing is overwritten (a taken name gets ` (2)`). If your
 Documents folder is synced to a cloud service such as OneDrive, the moved
 recordings are synced with it.
 

@@ -245,8 +245,17 @@ def test_live_both_destinations_bad_keeps_temp_scribby(sb):
     live = sb.temp / "Scribby" / "live_recordings"
     assert sorted(p.name for p in live.iterdir()) == sorted(FAKE_LIVE_FILES)
     assert "will be moved to" not in r.stdout and "Moved " not in r.stdout
-    assert f"{live}\\ (2 files)" in _kept_block(r.stdout)
-    assert r.returncode == 0, _out(r)
+    # User decision (b) 2026-11-27: the files were not saved, so this is a
+    # partial result (exit 4, decision (a) first line), with the folder named.
+    assert r.returncode == 4, _out(r)
+    lines = r.stdout.splitlines()
+    assert "Scribby was only partly removed." in lines
+    assert "Scribby has been removed." not in r.stdout
+    assert (f"Live recordings and transcripts were not moved: no safe folder was found "
+            f"for them. They are still in {live}") in lines
+    # Scribby created them, and they are not "in use": neither list names them.
+    assert str(live) not in "\n".join(_kept_block(r.stdout))
+    assert not [l for l in lines if l.startswith("Could not delete")]
 
 
 def test_live_move_failure_keeps_temp_scribby(sb):  # Review Focus 4
@@ -485,6 +494,9 @@ def test_failure_keeps_the_uninstaller_for_a_second_run(sb):
     finally:
         _stop(holder)
     assert r.returncode == 4, _out(r)
+    # User decision (a) 2026-11-27: exit 4 never claims a full removal.
+    assert "Scribby was only partly removed." in r.stdout.splitlines()
+    assert "Scribby has been removed." not in r.stdout
     failed = [l for l in r.stdout.splitlines() if l.startswith("Could not delete")]
     assert len(failed) == 1 and str(sb.root / "venv312") in failed[0]
     assert "mod.py" not in failed[0]  # collapsed to the top folder that could not go
@@ -494,6 +506,8 @@ def test_failure_keeps_the_uninstaller_for_a_second_run(sb):
         assert (sb.root / rel).is_file(), rel
     r2 = run_uninstall(sb, "-Yes")
     assert r2.returncode == 0, _out(r2)
+    assert "Scribby has been removed." in r2.stdout.splitlines()
+    assert "partly" not in r2.stdout
     assert not sb.root.exists()
 
 

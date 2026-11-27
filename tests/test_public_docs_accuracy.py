@@ -322,6 +322,9 @@ def test_uninstall_section_matches_the_uninstaller(name):
         # git checkout: second question, default keep
         "second question",
         "git worktree prune",
+        # User decision (c) 2026-11-27: a copied folder's shortcut still runs
+        # the original folder's uninstaller (the first screen names that folder).
+        "uninstalls the original",
     ):
         assert fragment in section, f"{name}: uninstall section lacks {fragment!r}"
     # The old manual procedure is gone.
