@@ -265,8 +265,9 @@ function Find-Python312 {
         $hints = @(
             'Scribby needs Python 3.12 specifically. Its pinned packages (PyTorch, CTranslate2, pyannote.audio, ...)',
             'were verified on 3.12 only; other versions, including 3.13 and 3.14, are untested and unsupported.',
-            'Install Python 3.12.x (64-bit) from https://www.python.org/downloads/windows/ and keep the',
-            '"py launcher" option ticked. It installs side by side with other Python versions; then run this script again.'
+            'Install Python 3.12.10 (64-bit Windows installer) from https://www.python.org/downloads/release/python-31210/',
+            'and keep the "py launcher" option ticked. It is the last 3.12 release with a Windows installer.',
+            'Scribby was verified with 3.12.0 only. It installs side by side with other Python versions; then run this script again.'
         )
         if ($py) {
             $list = Invoke-Capture $py.Source @('-0p')
@@ -296,7 +297,8 @@ function Find-Python312 {
         Stop-Setup 2 ('The interpreter ' + $candidate + ' is Python ' + $ver + ', not 3.12.') @(
             'Scribby needs Python 3.12 specifically: its pinned packages (PyTorch, CTranslate2, pyannote.audio, ...)',
             'were verified on 3.12 only; other versions, including 3.13 and 3.14, are untested and unsupported.',
-            'Install Python 3.12.x (64-bit) from https://www.python.org/downloads/windows/ (side by side with other versions).'
+            'Install Python 3.12.10 (64-bit Windows installer) from https://www.python.org/downloads/release/python-31210/',
+            '(side by side with other versions). Scribby was verified with 3.12.0 only.'
         )
     }
     if ($parts[3] -ne 'True') {
