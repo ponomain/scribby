@@ -288,6 +288,51 @@ def test_live_destination(sb):
     assert _destination(sb, sb.documents, protected + [sb.userprofile]) is None
 
 
+def test_live_destination_refuses_files_and_links_on_the_way(sb):  # review S1, S2
+    protected = [sb.root, sb.appdata / "Scribby", sb.temp / "Scribby", sb.hub]
+    fallback = str(sb.userprofile / "Scribby-saved" / "Live transcripts")
+    elsewhere = sb.base / "elsewhere"
+    elsewhere.mkdir()
+    # A file at the destination, and a file in place of Documents.
+    (sb.documents / "Scribby Live transcripts").write_text("x")
+    assert _destination(sb, sb.documents, protected) == fallback
+    (sb.documents / "Scribby Live transcripts").unlink()
+    (sb.base / "DocsFile").write_text("x")
+    assert _destination(sb, sb.base / "DocsFile", protected) == fallback
+    # A junction at the destination, and one above it (Documents itself).
+    make_junction(sb.documents / "Scribby Live transcripts", elsewhere)
+    assert _destination(sb, sb.documents, protected) == fallback
+    make_junction(sb.base / "LinkedDocs", elsewhere)
+    assert _destination(sb, sb.base / "LinkedDocs", protected) == fallback
+    # Both candidates unusable: the no-safe-folder path.
+    (sb.userprofile / "Scribby-saved").write_text("x")
+    assert _destination(sb, sb.documents, protected) is None
+    # A plain, not yet existing destination is still fine.
+    (sb.userprofile / "Scribby-saved").unlink()
+    assert _destination(sb, sb.base / "NewDocs", protected) == str(sb.base / "NewDocs" / "Scribby Live transcripts")
+
+
+@pytest.mark.parametrize("tag, is_link", [
+    (0xA0000003, True),   # IO_REPARSE_TAG_MOUNT_POINT (junction)
+    (0xA000000C, True),   # IO_REPARSE_TAG_SYMLINK
+    (0xA000001D, True),   # IO_REPARSE_TAG_LX_SYMLINK (name surrogate)
+    (0x9000001A, False),  # IO_REPARSE_TAG_CLOUD (OneDrive placeholder)
+    (0x9000601A, False),  # IO_REPARSE_TAG_CLOUD_6
+    (0x80000017, False),  # IO_REPARSE_TAG_WOF
+    (-1, True),           # tag could not be read: fail closed
+])
+def test_reparse_tag_is_link(sb, tag, is_link):
+    assert call_ps(sb, f"Test-ReparseTagIsLink {tag}") is is_link
+
+
+def test_reparse_tag_of_a_real_junction(sb):
+    target = sb.base / "target"
+    target.mkdir()
+    make_junction(sb.base / "j", target)
+    assert call_ps(sb, f"Get-ReparseTag {ps_quote(sb.base / 'j')}") == 0xA0000003
+    assert call_ps(sb, f"Get-ReparseTag {ps_quote(target)}") == 0
+
+
 @pytest.mark.parametrize("source_kept, partial, expected", [
     (False, False, "Scribby has been removed."),
     (True, False, "Scribby has been uninstalled. Its source code and git history were kept in C:\\S."),
@@ -298,7 +343,7 @@ def test_live_destination(sb):
 def test_summary_first_line(sb, source_kept, partial, expected):
     held = "$script:CouldNotDelete.Add('C:\\S\\venv312'); " if partial else ""
     state = ("[pscustomobject]@{ Plan = [pscustomobject]@{ Kept = @(); LiveDestination = $null }; "
-             "Root = 'C:\\S'; Live = [pscustomobject]@{ Moved = @(); Failed = @(); Stranded = @() }; "
+             "Root = 'C:\\S'; Live = [pscustomobject]@{ Moved = @(); Failed = @(); Stranded = @(); NotMoved = @() }; "
              f"SourceKept = ${str(source_kept).lower()}; GitFileRemoved = $false }}")
     lines = _array(sb, f"{held}@(Format-Summary ({state}))")
     assert lines[0] == expected

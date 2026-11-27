@@ -441,12 +441,14 @@ WHAT IS MOVED, NOT DELETED
 Live recordings, transcripts and summaries that are still in
 %TEMP%\Scribby\live_recordings (also in the other temporary folder named
 above, if it differs) go to "Documents\Scribby Live transcripts".
-If that place overlaps Scribby's own folders or the model cache, they go to
-%USERPROFILE%\Scribby-saved\Live transcripts instead; if that overlaps too,
-they stay where they are, and the summary says Scribby was only partly
+If that place overlaps Scribby's own folders or the model cache, or cannot
+be used (a file is in the way, or it or a folder above it is a junction or
+symbolic link), they go to %USERPROFILE%\Scribby-saved\Live transcripts
+instead; if that cannot be used either, they stay where they are, and the summary says Scribby was only partly
 removed and names their folder. The first screen warns about this before
 you type yes. Move the files yourself (cancel first, or do it afterwards),
-then run the uninstaller again. Nothing is overwritten. If your Documents folder
+then run the uninstaller again. If moving fails, the summary names the
+folder that still holds them; do the same. Nothing is overwritten. If your Documents folder
 is synced to a cloud service (for example OneDrive), they are synced too.
 
 Left on purpose:

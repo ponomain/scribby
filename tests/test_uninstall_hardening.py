@@ -314,8 +314,28 @@ def _swap_snippet(folder, moved):
 def _swapped_run(sb, folder, moved, steps):
     return call_ps(sb, _roots_snippet(sb) + "$plan = New-UninstallPlan (Get-UninstallRoots); "
                    + _swap_snippet(folder, moved)
-                   + "$live = [pscustomobject]@{ Moved = @(); Failed = @(); Stranded = @() }; "
+                   + "$live = [pscustomobject]@{ Moved = @(); Failed = @(); Stranded = @(); NotMoved = @() }; "
                    + steps + "; @($script:CouldNotDelete)")
+
+
+def test_live_destination_swapped_for_a_junction_after_the_plan(installed):  # review S2
+    sb = installed
+    dest = sb.documents / "Scribby Live transcripts"
+    elsewhere = sb.base / "elsewhere"
+    elsewhere.mkdir()
+    live = sb.temp / "Scribby" / "live_recordings"
+    before = sorted(p.name for p in live.iterdir())
+    lines = call_ps(sb, _roots_snippet(sb) + "$plan = New-UninstallPlan (Get-UninstallRoots); "
+                    f"$null = New-Item -ItemType Junction -Path {ps_quote(dest)} -Target {ps_quote(elsewhere)}; "
+                    "$live = Move-LiveFiles $plan; "
+                    "@(Format-Summary ([pscustomobject]@{ Plan = $plan; Root = 'C:\\S'; Live = $live; "
+                    "SourceKept = $false; GitFileRemoved = $false }))")
+    assert list(elsewhere.iterdir()) == []
+    assert sorted(p.name for p in live.iterdir()) == before
+    assert lines[0] == "Scribby was only partly removed."
+    at = lines.index(f"Live recordings and transcripts could not be moved. They are still in {live}")
+    assert lines[at + 1] == "Move them yourself, then run the uninstaller again."
+    assert not [l for l in lines if l.startswith("Could not delete")]
 
 
 def test_program_root_swapped_for_a_junction_is_not_emptied(installed):
@@ -351,11 +371,17 @@ def test_live_folder_swapped_for_a_junction_is_not_moved_from(installed):
     sb = installed
     live = sb.temp / "Scribby" / "live_recordings"
     moved = sb.base / "moved_live"
-    result = _swapped_run(sb, live, moved, "$null = Move-LiveFiles $plan")
+    # Review S1: a failed move is reported as NotMoved (the folder), not as
+    # "Could not delete"; the snippet outputs NotMoved in place of that list.
+    result = _swapped_run(sb, live, moved,
+                          "$r = Move-LiveFiles $plan; $bad = $script:CouldNotDelete.Count; "
+                          "$script:CouldNotDelete.Clear(); "
+                          "foreach ($x in @($r.NotMoved)) { $script:CouldNotDelete.Add($x) }; "
+                          "if ($bad -gt 0 -or -not $script:LiveMoveFailed) { $script:CouldNotDelete.Add('WRONG') }")
     assert (moved / "live_recording_x.wav").exists()
     assert not (sb.documents / "Scribby Live transcripts" / "live_recording_x.wav").exists()
-    failed = result if isinstance(result, list) else [result]
-    assert [p for p in failed if p.startswith(str(live) + "\\")], failed
+    not_moved = result if isinstance(result, list) else [result]
+    assert not_moved == [str(live)], not_moved
 
 
 # 12. The harness keeps TMPDIR inside the sandbox -------------------------------

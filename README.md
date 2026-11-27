@@ -441,12 +441,15 @@ by double-click, the window waits for Enter before it closes.
 The files directly in `%TEMP%\Scribby\live_recordings` (raw Live recordings,
 and the Live transcripts and summaries written there when "Save to" was empty;
 also in the other temporary folder named above, if it differs) are moved to `Documents\Scribby Live transcripts`. If that place overlaps the
-Scribby folder, Scribby's data or temporary folders or the model cache, they go
-to `%USERPROFILE%\Scribby-saved\Live transcripts`; if that overlaps too, they
-stay where they are, and the summary says Scribby was only partly removed and
+Scribby folder, Scribby's data or temporary folders or the model cache, or
+cannot be used (a file is in the way, or it or a folder above it is a junction
+or symbolic link), they go to `%USERPROFILE%\Scribby-saved\Live transcripts`;
+if that cannot be used either, they stay where they are, and the summary says Scribby was only partly removed and
 names their folder. The first screen warns about this before you type `yes`:
 cancel, move the files yourself and run the uninstaller again (or move them
-afterwards and run it again to finish). Nothing is overwritten (a taken name gets ` (2)`). If your
+afterwards and run it again to finish). If moving fails, the summary says
+which folder still holds them; move them yourself and run the uninstaller
+again. Nothing is overwritten (a taken name gets ` (2)`). If your
 Documents folder is synced to a cloud service such as OneDrive, the moved
 recordings are synced with it.
 

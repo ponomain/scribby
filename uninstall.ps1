@@ -286,6 +286,99 @@ function Test-IsReparsePoint([string]$Path) {
     return (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0)
 }
 
+$script:ReparseTagReader = $null
+
+function Get-ReparseTag([string]$Path) {
+    # The reparse tag of the entry itself: 0 when it is not a reparse point,
+    # -1 when the tag cannot be read. FindFirstFileW reports the tag without
+    # opening the entry, so a OneDrive placeholder is not downloaded.
+    if ($null -eq $script:ReparseTagReader) {
+        try {
+            if (-not ('ScribbyUninstall.ReparseTag' -as [type])) {
+                Add-Type -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace ScribbyUninstall {
+    public static class ReparseTag {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct FindData {
+            public uint Attributes;
+            public uint CreatedLow, CreatedHigh, AccessedLow, AccessedHigh, WrittenLow, WrittenHigh;
+            public uint SizeHigh, SizeLow, Reserved0, Reserved1;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string ShortName;
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr FindFirstFileW(string path, out FindData data);
+        [DllImport("kernel32.dll")]
+        private static extern bool FindClose(IntPtr handle);
+        public static long Get(string path) {
+            FindData data;
+            IntPtr handle = FindFirstFileW(path, out data);
+            if (handle == new IntPtr(-1)) { return -1; }
+            FindClose(handle);
+            if ((data.Attributes & 0x400) == 0) { return 0; }
+            return (long)data.Reserved0;
+        }
+    }
+}
+'@
+            }
+            $script:ReparseTagReader = $true
+        } catch {
+            $script:ReparseTagReader = $false
+        }
+    }
+    if (-not $script:ReparseTagReader) { return [long]-1 }
+    try {
+        return [ScribbyUninstall.ReparseTag]::Get((ConvertTo-LongPath (Get-CanonicalPath $Path)))
+    } catch {
+        return [long]-1
+    }
+}
+
+function Test-ReparseTagIsLink([long]$Tag) {
+    # A junction, symbolic link or other "name surrogate" (the tag's bit
+    # 0x20000000, IsReparseTagNameSurrogate) leads somewhere else. Cloud
+    # placeholders (OneDrive) and other tags do not. Unreadable = link.
+    if ($Tag -lt 0) { return $true }
+    return (($Tag -band 0x20000000) -ne 0)
+}
+
+function Test-MoveDestinationUsable([string]$Path) {
+    # A Live destination: every part of it that exists, from below the drive
+    # or share root, is a folder (not a file) and not a junction or symbolic
+    # link, which could lead into a folder this uninstaller deletes. Other
+    # reparse points (OneDrive) are fine. Missing parts are created at move
+    # time; a part that exists but cannot be read makes it unusable.
+    try {
+        $p = Get-CanonicalPath $Path
+        $root = [IO.Path]::GetPathRoot($p)
+    } catch {
+        return $false
+    }
+    if (-not $root) { return $false }
+    $cut = $root.TrimEnd('\').Length
+    while ($cut -lt $p.Length) {
+        $next = $p.IndexOf('\', [Math]::Min($cut + 1, $p.Length))
+        if ($next -lt 0) { $next = $p.Length }
+        $part = $p.Substring(0, $next)
+        $cut = $next
+        $attrs = $null
+        try {
+            $attrs = [IO.File]::GetAttributes((ConvertTo-LongPath $part))
+        } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] {
+            return $true
+        } catch {
+            return $false
+        }
+        if (($attrs -band [IO.FileAttributes]::Directory) -eq 0) { return $false }
+        if (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0 -and
+            (Test-ReparseTagIsLink (Get-ReparseTag $part))) { return $false }
+    }
+    return $true
+}
+
 function Get-EntryInfo([string]$Long) {
     # {Path; Name; IsDir; IsReparse; Length} of one listed entry, or $null if
     # it vanished after the listing (a busy %TEMP% or HF cache).
@@ -616,7 +709,8 @@ function Test-PathsOverlap([string]$A, [string]$B) {
 function Get-LiveDestination([string]$Documents, [string]$UserProfile, [string[]]$Protected) {
     # Where Live recordings are moved: Documents\Scribby Live transcripts,
     # else %USERPROFILE%\Scribby-saved\Live transcripts. A candidate that
-    # overlaps any protected folder (either way, or equal) is not used.
+    # overlaps any protected folder (either way, or equal) is not used, nor
+    # one with a file or a link on the way (Test-MoveDestinationUsable).
     # $null when neither works.
     $candidates = @()
     if ($Documents -and (Test-IsAbsolutePath $Documents)) {
@@ -630,7 +724,7 @@ function Get-LiveDestination([string]$Documents, [string]$UserProfile, [string[]
         foreach ($p in @($Protected)) {
             if ($p -and (Test-PathsOverlap $candidate $p)) { $clash = $true; break }
         }
-        if (-not $clash) { return (Get-CanonicalPath $candidate) }
+        if (-not $clash -and (Test-MoveDestinationUsable $candidate)) { return (Get-CanonicalPath $candidate) }
     }
     return $null
 }
@@ -1433,6 +1527,8 @@ function Move-LiveFiles($Plan) {
         if ($DryRun) { throw 'Move-LiveFiles must never run in -DryRun' }
         $script:DeletionStarted = $true
         try {
+            # Checked again: a junction may have been put there since the plan.
+            if (-not (Test-MoveDestinationUsable $destination)) { throw 'destination not usable' }
             [void][IO.Directory]::CreateDirectory((ConvertTo-LongPath $destination))
         } catch {
             foreach ($temp in @($Plan.Outside.Temps)) {
@@ -1442,9 +1538,11 @@ function Move-LiveFiles($Plan) {
         if ($failed.Count -eq 0) {
             foreach ($source in $files) {
                 # Checked again at move time: %TEMP%\Scribby or live_recordings
-                # may have been swapped for a junction while the question waited.
+                # may have been swapped for a junction while the question waited,
+                # and so may the destination.
                 $owner = @($Plan.Outside.Temps | Where-Object { $_.Scribby -and (Test-StrictlyInside $source $_.Scribby) })
-                if ($owner.Count -eq 0 -or (Test-LinkOnTheWay $source $owner[0].Temp $false $true)) {
+                if ($owner.Count -eq 0 -or (Test-LinkOnTheWay $source $owner[0].Temp $false $true) -or
+                    -not (Test-MoveDestinationUsable $destination)) {
                     $failed.Add($source)
                     break
                 }
@@ -1459,11 +1557,20 @@ function Move-LiveFiles($Plan) {
             }
         }
     }
+    # A failed move is its own summary line ("could not be moved", with the
+    # folders that still hold Live files), not "Could not delete": the cause
+    # (in use, access denied, a link at the destination) is not known here.
+    $notMoved = New-Object System.Collections.Generic.List[string]
     if ($failed.Count -gt 0) {
         $script:LiveMoveFailed = $true
-        foreach ($path in $failed) { $script:CouldNotDelete.Add($path) }
+        foreach ($temp in @($Plan.Outside.Temps)) {
+            $left = @($temp.LiveFiles | Where-Object { [IO.File]::Exists((ConvertTo-LongPath $_)) })
+            if ($left.Count -gt 0) { $notMoved.Add($temp.Live) }
+        }
     }
-    return [pscustomobject]@{ Moved = $moved.ToArray(); Failed = $failed.ToArray(); Stranded = $stranded.ToArray() }
+    return [pscustomobject]@{
+        Moved = $moved.ToArray(); Failed = $failed.ToArray(); Stranded = $stranded.ToArray(); NotMoved = $notMoved.ToArray()
+    }
 }
 
 function Remove-OutsideItems($Plan, $Live) {
@@ -1666,6 +1773,13 @@ function Format-Summary($State) {
         if (@($State.Live.Failed).Count -gt 0) {
             foreach ($path in $moved) { $lines.Add('  ' + [IO.Path]::GetFileName($path)) }
         }
+    }
+    $notMoved = @($State.Live.NotMoved)
+    if ($notMoved.Count -gt 0) {
+        $lead = 'Live recordings and transcripts could not be moved.'
+        if ($moved.Count -gt 0) { $lead = 'The other Live recordings and transcripts could not be moved.' }
+        $lines.Add($lead + ' They are still in ' + ($notMoved -join ', '))
+        $lines.Add('Move them yourself, then run the uninstaller again.')
     }
     $stranded = @($State.Live.Stranded)
     if ($stranded.Count -gt 0) {

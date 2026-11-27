@@ -309,14 +309,54 @@ def test_live_move_failure_keeps_temp_scribby(sb):  # Review Focus 4
     assert (_dest(sb) / "a_live.wav").is_file()
     assert sorted(p.name for p in live.iterdir()) == sorted(["b_live.wav", "c_live.wav", *FAKE_LIVE_FILES])
     assert f"Moved 1 Live files to {_dest(sb)}" in r.stdout
-    assert "  a_live.wav" in r.stdout.splitlines()
-    assert "Could not delete (in use or access denied):" in r.stdout and "b_live.wav" in r.stdout
+    lines = r.stdout.splitlines()
+    assert "  a_live.wav" in lines
+    # Review S1 2026-11-27: a failed move is reported as not moved, with the
+    # folder and the next step; it is not blamed on a program.
+    at = lines.index(f"The other Live recordings and transcripts could not be moved. They are still in {live}")
+    assert lines[at + 1] == "Move them yourself, then run the uninstaller again."
+    assert "Could not delete" not in r.stdout and "no safe folder" not in r.stdout
     # The rest of the uninstall still ran, but the kit for a second run stayed.
     assert not (sb.root / "venv312").exists()
     assert (sb.root / "uninstall.ps1").is_file() and (sb.root / "setup.ps1").is_file()
     r2 = run_uninstall(sb, "-Yes")  # now nothing holds the file
     assert r2.returncode == 0, _out(r2)
     assert not (sb.temp / "Scribby").exists() and not sb.root.exists()
+
+
+def _fallback(sb):
+    return sb.userprofile / "Scribby-saved" / "Live transcripts"
+
+
+@pytest.mark.parametrize("in_the_way", ["file at destination", "file above destination"])
+def test_live_destination_blocked_by_a_file_uses_the_fallback(tmp_path, in_the_way):  # review S1
+    sb = make_sandbox(tmp_path)
+    if in_the_way == "file above destination":
+        documents = sb.userprofile / "Docs"
+        documents.write_text("a file, not a folder")
+    else:
+        documents = sb.documents
+        (documents / "Scribby Live transcripts").write_text("x")
+    fake_install(sb)
+    r = run_uninstall(sb, "-Yes", overrides={"DocumentsRoot": documents})
+    assert r.returncode == 0, _out(r)
+    lines = r.stdout.splitlines()
+    assert lines[lines.index("Live recordings and transcripts in %TEMP%\\Scribby will be moved to:") + 1] \
+        == f"  {_fallback(sb)}"
+    assert sorted(p.name for p in _fallback(sb).iterdir()) == sorted(FAKE_LIVE_FILES)
+    assert "Scribby has been removed." in lines
+
+
+def test_live_destination_junction_is_refused(sb):  # review S2
+    # A junction into the model folder the uninstaller deletes: the files
+    # would be moved there and deleted with it. (A junction above the
+    # destination is a rules test: the sandbox guard refuses a linked root.)
+    make_junction(_dest(sb), sb.hub / FAKE_MODEL / "snapshots")
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert sorted(p.name for p in _fallback(sb).iterdir()) == sorted(FAKE_LIVE_FILES)
+    assert f"Moved 2 Live files to {_fallback(sb)}" in r.stdout
+    assert not (sb.hub / FAKE_MODEL).exists()
 
 
 def test_unknown_outside_files_kept_and_listed(sb):  # spec case 2
