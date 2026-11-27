@@ -256,6 +256,44 @@ def test_live_both_destinations_bad_keeps_temp_scribby(sb):
     # Scribby created them, and they are not "in use": neither list names them.
     assert str(live) not in "\n".join(_kept_block(r.stdout))
     assert not [l for l in lines if l.startswith("Could not delete")]
+    # User decision (d) 2026-11-27: the next step, on its own line right after
+    # the folder, so the path stays copyable.
+    at = lines.index(f"Live recordings and transcripts were not moved: no safe folder was found "
+                     f"for them. They are still in {live}")
+    assert lines[at + 1] == "Move them yourself, then run the uninstaller again."
+    # The uninstaller stays for that second run.
+    assert (sb.root / "uninstall.ps1").is_file() and (sb.root / "Uninstall Scribby.lnk").is_file()
+
+    # The user does as told; the second run finishes the job.
+    saved = sb.base / "saved by hand"
+    saved.mkdir()
+    for f in live.iterdir():
+        shutil.move(str(f), str(saved / f.name))
+    r2 = run_uninstall(sb, "-Yes", overrides=overrides)
+    assert r2.returncode == 0, _out(r2)
+    assert "Scribby has been removed." in r2.stdout.splitlines()
+    assert "partly" not in r2.stdout and "not moved" not in r2.stdout
+    assert not sb.root.exists() and not (sb.temp / "Scribby").exists()
+    assert sorted(p.name for p in saved.iterdir()) == sorted(FAKE_LIVE_FILES)
+
+
+def test_screen_warns_when_live_files_cannot_be_moved(sb):
+    # User decision (e) 2026-11-27: the first screen says so before the
+    # question, also in -DryRun; nothing else on the screen changes.
+    overrides = {"DocumentsRoot": sb.root / "Documents", "UserProfileRoot": sb.temp / "Scribby"}
+    live = sb.temp / "Scribby" / "live_recordings"
+    r = run_uninstall(sb, "-DryRun", overrides=overrides)
+    assert r.returncode == 0, _out(r)
+    lines = r.stdout.splitlines()
+    at = lines.index("Live recordings and transcripts will not be moved: no safe folder was found for them. They are in:")
+    assert lines[at + 1] == f"  {live}"
+    assert lines[at + 2] == "To move them yourself first, cancel now."
+    assert lines[at + 3] == "Your transcripts and exports in other folders are not touched."
+    assert "will be moved to:" not in r.stdout
+    r = run_uninstall(sb, stdin="no\n", overrides=overrides)
+    assert r.returncode == 1 and "Cancelled. Nothing was deleted." in r.stdout
+    assert "They are in:" in r.stdout
+    assert sorted(p.name for p in live.iterdir()) == sorted(FAKE_LIVE_FILES)
 
 
 def test_live_move_failure_keeps_temp_scribby(sb):  # Review Focus 4

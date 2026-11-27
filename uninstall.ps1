@@ -1384,6 +1384,15 @@ function Format-PlanScreen($Plan) {
         $lines.Add('Live recordings and transcripts in %TEMP%\Scribby will be moved to:')
         $lines.Add('  ' + $Plan.LiveDestination)
     }
+    if (@($Plan.LiveFiles).Count -gt 0 -and -not $Plan.LiveDestination) {
+        # No safe destination (user decision 2026-11-27): say so before the
+        # question, with the folders, so the user can cancel and move them.
+        $lines.Add('Live recordings and transcripts will not be moved: no safe folder was found for them. They are in:')
+        foreach ($temp in @($Plan.Outside.Temps)) {
+            if (@($temp.LiveFiles).Count -gt 0) { $lines.Add('  ' + $temp.Live) }
+        }
+        $lines.Add('To move them yourself first, cancel now.')
+    }
     $lines.Add('Your transcripts and exports in other folders are not touched.')
     $lines.Add('Files Scribby did not create are kept and listed at the end.')
     return $lines.ToArray()
@@ -1662,6 +1671,7 @@ function Format-Summary($State) {
     if ($stranded.Count -gt 0) {
         $lines.Add('Live recordings and transcripts were not moved: no safe folder was found for them. They are still in ' +
                    ($stranded -join ', '))
+        $lines.Add('Move them yourself, then run the uninstaller again.')
     }
     $lines.Add('Left on purpose:')
     $lines.Add('  Your Hugging Face login (HF_TOKEN or the token file). Revoke it at https://huggingface.co/settings/tokens if you no longer need it.')

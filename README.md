@@ -444,7 +444,9 @@ also in the other temporary folder named above, if it differs) are moved to `Doc
 Scribby folder, Scribby's data or temporary folders or the model cache, they go
 to `%USERPROFILE%\Scribby-saved\Live transcripts`; if that overlaps too, they
 stay where they are, and the summary says Scribby was only partly removed and
-names their folder. Nothing is overwritten (a taken name gets ` (2)`). If your
+names their folder. The first screen warns about this before you type `yes`:
+cancel, move the files yourself and run the uninstaller again (or move them
+afterwards and run it again to finish). Nothing is overwritten (a taken name gets ` (2)`). If your
 Documents folder is synced to a cloud service such as OneDrive, the moved
 recordings are synced with it.
 
