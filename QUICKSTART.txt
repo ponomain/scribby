@@ -32,13 +32,16 @@ The main window title also shows it.
    tested, and is very slow.
    To see your driver version, open PowerShell and run:  nvidia-smi
 
- - Python 3.12 (64-bit), installed from https://www.python.org/downloads/windows/
+ - Python 3.12 (64-bit). Get Python 3.12.10 from this page:
+       https://www.python.org/downloads/release/python-31210/
+   On that page, pick the 64-bit Windows installer. When you install it,
+   keep the "py launcher" option ticked.
+   3.12.10 is the last 3.12 release with a Windows installer; later 3.12
+   releases are security fixes published as source code only. Scribby was
+   developed and verified with 3.12.0 only: 3.12.10 is expected to work but
+   has NOT been verified.
    Only 3.12.x works: setup stops on any other version, including 3.13 and
-   3.14. Python 3.12 installs side by side with other versions. When you
-   install it, keep the "py launcher" option ticked.
-   [VERIFY: that python.org still offers a Windows installer for a 3.12.x
-   release. The program was verified with 3.12.0. If no installer is offered,
-   tell the user where to get one.]
+   3.14. Python 3.12 installs side by side with other versions.
 
  - Free disk space:
      * Setup checks for about 13 GB free on the drive where you put the
@@ -321,9 +324,9 @@ speakers, so it also uses these defaults:
 -------------------------------------------------------------------------
 
 "Python 3.12 was not found" (setup, exit code 2)
-    Install Python 3.12 (64-bit) from python.org with the "py launcher"
-    option, then run setup again. If it is installed but not found, point
-    setup at it:
+    Install Python 3.12 (64-bit) with the "py launcher" option (section 1
+    says where to get it), then run setup again. If it is installed but not
+    found, point setup at it:
         powershell -File .\setup.ps1 -PythonExe "C:\path\to\python.exe"
 
 "running scripts is disabled on this system"
