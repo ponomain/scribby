@@ -58,8 +58,8 @@ Out of scope:
   upstream project. If Scribby's use of a package makes the problem worse, or a
   pinned version needs bumping, that part is welcome here.
 - **The known, accepted FFmpeg risk.** The FFmpeg bundled in the pinned PyAV
-  wheel (FFmpeg 8.1.2) has open CVEs in some decoders, and no PyAV release with
-  a patched FFmpeg exists yet. Scribby restricts decoding to real audio/video
+  wheel (FFmpeg 8.1.3) has open CVEs in some decoders, and Scribby does not yet
+  use a PyAV release with a patched FFmpeg. Scribby restricts decoding to real audio/video
   containers and local files, but processing media from untrusted sources is
   not safe; this is documented in the README and will be revisited when a
   patched wheel is available. A new exploit path that gets around the

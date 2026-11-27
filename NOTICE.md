@@ -88,9 +88,9 @@ from the official `abetlen/llama-cpp-python` GitHub release, not from PyPI.
 ### FFmpeg (inside PyAV)
 
 Audio and video are decoded by FFmpeg libraries bundled in the `av` (PyAV)
-wheel, version 18.1.0, which contains FFmpeg 8.1.2 plus several codec
+wheel, version 18.1.1, which contains FFmpeg 8.1.3 plus several codec
 libraries (for example dav1d, libmp3lame, libopus, libvpx, libwebp, libx264,
-libx265, SVT-AV1, OpenCORE AMR). PyAV itself is BSD-3-Clause.
+libx265, SVT-AV1). PyAV itself is BSD-3-Clause.
 
 **Licence flavour of the bundled FFmpeg: [VERIFY].** What was observed in the
 installed wheel: the FFmpeg build reports its own licence as "LGPL version 3

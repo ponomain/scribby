@@ -152,6 +152,11 @@ issues for the gaps.
 - Packages that are sensitive to the GPU/CUDA setup, and `av` (because its
   bundled FFmpeg changes with the wheel), are pinned to exact versions in the
   requirements files, which say why.
+- `av` (PyAV) is pinned to 18.1.1 instead of 18.1.0, which PyPI has yanked
+  for memory corruption (a double free) when decoding audio with custom
+  channel layouts. The new wheel bundles FFmpeg 8.1.3 instead of 8.1.2 and no
+  longer includes the OpenCORE AMR libraries; AMR audio is still decoded by
+  FFmpeg's built-in decoders.
 
 ### Fixed
 
@@ -207,8 +212,8 @@ issues for the gaps.
   list or row semantics; the speaker filter chips are not exposed as a radio
   group.
 - Media from untrusted sources is an accepted risk: the bundled FFmpeg
-  (8.1.2, in PyAV 18.1.0) has open CVEs, and no PyAV release with a patched
-  FFmpeg exists yet.
+  (8.1.3, in PyAV 18.1.1) still has open CVEs, and Scribby does not yet use a
+  PyAV release with a patched FFmpeg.
 - The Live-mode consent text is a draft awaiting legal review, and its
   translations are machine-written. Live transcripts and summaries are never
   deleted automatically, and without a "Save to" folder they are written to a

@@ -351,8 +351,9 @@ What happens to the data (as implemented in this version):
   environment variable `SCRIBBY_MAX_INPUT_HOURS`, at your own risk of running
   out of memory.
 - **Do not feed it audio or video from sources you do not trust.** Media is
-  decoded by FFmpeg inside the PyAV wheel (FFmpeg 8.1.2), which has open CVEs
-  in some decoders, and no PyAV release with a patched FFmpeg exists yet. The
+  decoded by FFmpeg inside the PyAV wheel (FFmpeg 8.1.3), which has open CVEs
+  in some decoders, and Scribby does not yet use a PyAV release with a patched
+  FFmpeg. The
   engine restricts decoding to real audio/video containers and local files, but
   this is a risk that is accepted, not eliminated.
 - **Summary quality.** The small default-for-small-GPUs model (Vikhr 1.5B) was
