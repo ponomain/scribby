@@ -67,6 +67,9 @@ def main():
     engine.decode_audio = lambda path, sampling_rate=16000: np.zeros(16000, dtype="float32")
     # Never hash the real cached weights / query the Hub from this harness.
     engine.verify_download_hash_or_explain = lambda *a, **kw: None
+    # Nor read the machine's real HF cache: every model counts as cached, so
+    # no [DOWNLOAD] lines depend on what this machine has downloaded.
+    engine._file_in_cache = lambda *a: True
 
     sys.argv = [
         "transcribe_with_speakers.py", audio_path,

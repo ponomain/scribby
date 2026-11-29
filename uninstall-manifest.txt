@@ -191,6 +191,7 @@ tests/test_input_hardening.py
 tests/test_input_validation.py
 tests/test_launcher_env_leak.py
 tests/test_live_session.py
+tests/test_model_download_lines.py
 tests/test_offline_mode.py
 tests/test_public_docs_accuracy.py
 tests/test_pyannote_telemetry.py

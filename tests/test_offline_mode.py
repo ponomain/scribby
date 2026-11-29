@@ -204,7 +204,9 @@ def test_offline_cache_miss_while_loading_the_pipeline_is_explained(engine, monk
     assert "no internet connection" not in out
 
 
-def test_online_cache_miss_still_propagates(engine, monkeypatch, tmp_path, patch_engine):
+def test_online_cache_miss_still_propagates(engine, monkeypatch, tmp_path, patch_engine, everything_cached):
+    # Model cached, so no download is announced: the error propagates as
+    # before. A failed first-run download is tests/test_model_download_lines.py.
     monkeypatch.setattr(huggingface_hub.constants, "HF_HUB_OFFLINE", False)
     patch_engine(segments=[], whisper_construct_raises=LocalEntryNotFoundError("connection problem"))
     with pytest.raises(LocalEntryNotFoundError):

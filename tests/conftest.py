@@ -356,7 +356,7 @@ def reset_fakes():
 
 
 @pytest.fixture
-def patch_engine(engine, monkeypatch, reset_fakes):
+def patch_engine(engine, monkeypatch, reset_fakes, tmp_path):
     """Returns a configure(**kwargs) function that wires FakeWhisperModel /
     FakePipeline into the real `transcribe_with_speakers` module and sets a
     dummy HF_TOKEN, without touching any real model/network/GPU."""
@@ -376,6 +376,15 @@ def patch_engine(engine, monkeypatch, reset_fakes):
     # this suite stays hermetic. test_hash_verification.py tests the real
     # function directly and replaces this stub explicitly for wiring checks.
     monkeypatch.setattr(engine, "verify_download_hash_or_explain", lambda *a, **kw: None)
+    # The engine's cache lookup (_file_in_cache: offline pre-flight and the
+    # [DOWNLOAD] lines) must not read this machine's real Hugging Face cache:
+    # default to "every file is cached". Stubbed one level down
+    # (try_to_load_from_cache), so tests that patch it again -- or patch
+    # engine._file_in_cache -- still decide for themselves.
+    cached_probe = tmp_path / "cached_probe.bin"
+    cached_probe.write_bytes(b"x")
+    monkeypatch.setattr(engine.huggingface_hub, "try_to_load_from_cache",
+                        lambda *a, **k: str(cached_probe))
 
     def configure(
         segments=None,

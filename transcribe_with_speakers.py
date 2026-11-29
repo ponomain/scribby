@@ -489,6 +489,16 @@ def emit_progress(stage, percent):
     print(f"[PROGRESS]{stage}|{percent:.1f}", flush=True)
 
 
+def emit_download(event, kind, extra=None):
+    """Machine-readable first-run download line for the GUI (installer spec
+    6.7): `[DOWNLOAD]<event>|<kind>[|<extra>]`. event: start / done / failed;
+    kind: speech / speaker; extra: the size in MB for `start`, "network" for
+    a `failed` caused by the network, None = field omitted. Printed only
+    online and only for a model that is not in the local cache."""
+    fields = [event, kind] if extra is None else [event, kind, str(extra)]
+    print(f"[DOWNLOAD]{'|'.join(fields)}", flush=True)
+
+
 def emit_live_result(index, text, words):
     """[LIVE] result line for one finished live-ASR window -- parsed by
     gui_pyside/workers.py's LiveTranscribeWorker. Same "machine-readable
@@ -1382,22 +1392,98 @@ def offline_preflight_or_explain(model_choice, diarize=True):
             sys.exit(1)
 
 
+def _exception_chain(exc):
+    """exc and everything in its __cause__/__context__ chain, cycle-safe."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        yield exc
+        exc = exc.__cause__ or exc.__context__
+
+
+def _is_network_failure(exc):
+    """True if a model download failed because the Hugging Face server could
+    not be reached (online only; call it after the offline branch). Types
+    measured on this stack, installer plan task 2: a pinned Whisper download
+    raises a raw httpx.ConnectError/ConnectTimeout; an unpinned one and the
+    pyannote config.yaml raise LocalEntryNotFoundError around it (which also
+    wraps 408/429/5xx, so those count too). A 401/403/404 anywhere in the
+    chain is an access/name problem, never the network. Builtin
+    ConnectionError/TimeoutError and bare OSError are deliberately not
+    checked: OfflineModeIsEnabled, BrokenPipeError and the cache lock's own
+    timeout error are their subclasses."""
+    chain = list(_exception_chain(exc))
+    for link in chain:
+        if isinstance(link, huggingface_hub.errors.HfHubHTTPError):
+            status = getattr(getattr(link, "response", None), "status_code", None)
+            if status in (401, 403, 404):
+                return False
+    return any(
+        isinstance(link, huggingface_hub.errors.LocalEntryNotFoundError) or _is_httpx_transport_error(link)
+        for link in chain
+    )
+
+
+def _is_httpx_transport_error(exc):
+    """isinstance(exc, httpx.TransportError) without importing httpx here:
+    shipped modules import no raw HTTP client (every request goes through
+    huggingface_hub; pinned by tests/test_public_docs_accuracy.py). Matches
+    the class by name and top-level module in exc's MRO, so ConnectError,
+    ConnectTimeout, ProxyError, ReadError etc. all count."""
+    return any(
+        cls.__name__ == "TransportError" and cls.__module__.split(".")[0] == "httpx"
+        for cls in type(exc).__mro__
+    )
+
+
+def network_failure_message(label):
+    """Plain-English explanation for a first-run download that could not
+    reach the server. Promises neither a resume nor progress."""
+    return (
+        f"ERROR: couldn't download {label}: the model download server could not be reached.\n"
+        "Models are downloaded once, on first use. Please check the internet connection "
+        "and run again."
+    )
+
+
+def _download_size_mb(size_gb):
+    return None if size_gb is None else round(size_gb * 1024)
+
+
 def load_whisper_model_or_explain(model_choice, device, compute_type, revision):
     """WhisperModel(...) for a public Systran repo (no token, see
     WHISPER_HF_TOKEN). In offline mode a cache miss exits 1 with the
-    explicit message instead of a traceback; every other error propagates
-    unchanged."""
+    explicit message instead of a traceback. Online, a model that is not in
+    the cache is announced with [DOWNLOAD] lines (emit_download); if that
+    download fails for a network reason it exits 1 with
+    network_failure_message(). Every other error propagates unchanged."""
+    repo_id = f"Systran/faster-whisper-{model_choice}"
+    label = f"the '{model_choice}' speech-recognition model"
+    downloading = not hub_offline_mode() and not _file_in_cache(repo_id, "model.bin", revision)
+    if downloading:
+        emit_download("start", "speech", _download_size_mb(MODEL_DOWNLOAD_SIZE_GB.get(model_choice)))
     try:
-        return WhisperModel(
+        model = WhisperModel(
             model_choice, device=device, compute_type=compute_type,
             revision=revision, use_auth_token=WHISPER_HF_TOKEN,
         )
     except Exception as e:
         if hub_offline_mode() and _is_offline_cache_miss(e):
-            print(offline_missing_model_message(
-                f"the '{model_choice}' speech-recognition model", f"Systran/faster-whisper-{model_choice}"))
+            print(offline_missing_model_message(label, repo_id))
             sys.exit(1)
+        if downloading:
+            # A plain `failed` only means "the load did not finish" (it is
+            # also printed for e.g. a CUDA error after a finished download);
+            # only the `network` marker says it was the network.
+            if _is_network_failure(e):
+                emit_download("failed", "speech", "network")
+                print(network_failure_message(label))
+                sys.exit(1)
+            emit_download("failed", "speech")
         raise
+    if downloading:
+        emit_download("done", "speech")
+    return model
 
 
 # Record of model weight files that already verified clean, so an
@@ -2025,6 +2111,12 @@ def main():
         print("Exactly one speaker -- skipping speaker identification.")
     else:
         print("Loading speaker identification model (may take a while on first run)...")
+        # Same [DOWNLOAD] protocol as load_whisper_model_or_explain; the probe
+        # is the pinned commit's config.yaml (as offline_preflight_or_explain).
+        speaker_downloading = not offline and not _file_in_cache(
+            DIARIZATION_REPO_ID, "config.yaml", DIARIZATION_PIPELINE_REVISION)
+        if speaker_downloading:
+            emit_download("start", "speaker", _download_size_mb(DIARIZATION_DOWNLOAD_SIZE_GB))
         try:
             # False, not None, when offline without a token: None would make
             # huggingface_hub look up the implicit token (get_token(), which
@@ -2036,6 +2128,12 @@ def main():
             if offline and _is_offline_cache_miss(e):
                 print(offline_missing_model_message("the speaker-identification model", diarization_repo_id))
                 sys.exit(1)
+            if speaker_downloading:
+                if _is_network_failure(e):
+                    emit_download("failed", "speaker", "network")
+                    print(network_failure_message("the speaker-identification model"))
+                    sys.exit(1)
+                emit_download("failed", "speaker")
             print(f"\nERROR: couldn't load the speaker-identification model: {e}")
             print(
                 "This usually means either no internet connection (needed once, to reach "
@@ -2046,6 +2144,8 @@ def main():
                 "https://huggingface.co/settings/tokens, then try again."
             )
             raise
+        if speaker_downloading:
+            emit_download("done", "speaker")
         # Covers every weight file the pipeline loads (segmentation/, embedding/,
         # plda/ of the pinned commit). pyannote/segmentation-3.0 is deliberately
         # NOT verified: the pinned pipeline never loads it (see the note above
