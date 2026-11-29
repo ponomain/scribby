@@ -76,6 +76,7 @@ from workers import (
     HfAccessCheckWorker,
     TranscribeWorker,
     build_live_session_args,
+    parse_download_line,
 )
 
 import hf_access  # project root, on sys.path via workers (BASE_DIR)
@@ -1701,6 +1702,22 @@ class LiveTranscriptionWindow(QWidget):
         search_row.addWidget(self.match_count_label)
         lp_lay.addLayout(search_row)
 
+        # First-run model download (installer spec 6.7): a busy bar and one
+        # wrapped line (the 560 px window fits it in ~2 lines), hidden
+        # otherwise. Driven by TaskTab via set_model_download(); the texts
+        # come from TaskTab (download_texts), shared with the Task window.
+        self.download_texts = None
+        self._download_state = (None, None, None)  # (kind, size_mb, failure)
+        self.download_bar = IndeterminateProgressBar(start=False)
+        self.download_bar.setFixedHeight(4)
+        self.download_bar.setVisible(False)
+        lp_lay.addWidget(self.download_bar)
+        self.download_label = QLabel("")
+        self.download_label.setWordWrap(True)
+        self.download_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.download_label.setVisible(False)
+        lp_lay.addWidget(self.download_label)
+
         self.live_panel = LivePanel(tok)
         self.live_panel.startRequested.connect(self.startRequested)
         self.live_panel.stopRequested.connect(self.stopRequested)
@@ -1779,6 +1796,7 @@ class LiveTranscriptionWindow(QWidget):
         self.summary_btn.setText(self.tr("Generate summary"))
         self.live_panel.retranslate_ui()
         self._render_summary_label()
+        self._render_download()
         self._apply_search()
         self._sync_accessibility()
 
@@ -1803,6 +1821,30 @@ class LiveTranscriptionWindow(QWidget):
         self.summary_btn.setEnabled(
             bool(self.live_panel.live_text.toPlainText().strip()) and self._summary_state != "running")
 
+    def set_model_download(self, kind, size_mb, failure=None):
+        """kind "speech"/"speaker" = a model is downloading (bar running,
+        status line); None = not any more (bar stopped and hidden). failure
+        "failed"/"failed_network" (with kind None) keeps the line showing why
+        the download failed; it is cleared by the next call or clear()."""
+        self._download_state = (kind, size_mb, failure if kind is None else None)
+        self._render_download()
+
+    def _render_download(self):
+        kind, size_mb, failure = self._download_state
+        downloading = kind is not None
+        text, bar_name = ("", "")
+        if self.download_texts is not None:
+            # Idle: ("", name) -- the hidden bar keeps a name too.
+            text, bar_name = self.download_texts(kind, size_mb, failure)
+        self.download_bar.setAccessibleName(bar_name)
+        self.download_bar.setVisible(downloading)
+        if downloading and not self.download_bar.isStarted():
+            self.download_bar.start()
+        elif not downloading and self.download_bar.isStarted():
+            self.download_bar.stop()
+        self.download_label.setText(text)
+        self.download_label.setVisible(bool(text))
+
     def set_recording(self, recording):
         self.live_panel.set_recording(recording)
 
@@ -1811,6 +1853,7 @@ class LiveTranscriptionWindow(QWidget):
 
     def clear(self):
         self.live_panel.clear()
+        self.set_model_download(None, None)
         self.search_edit.clear()
         self.summary_btn.setEnabled(False)
         self.set_summary("idle")
@@ -1910,6 +1953,9 @@ class LiveTranscriptionWindow(QWidget):
         self.live_panel.apply_theme(tok)
         self.summary_scroll.setStyleSheet("background: transparent; border: none;")
         self.summary_label.setStyleSheet(f"color: {tok['fg']}; font-size: 12.5px; border: none; background: transparent;")
+        self.download_bar.setCustomBarColor(tok["acc"], tok["acc"])
+        self.download_label.setStyleSheet(
+            f"color: {tok['fg']}; font-size: 12px; border: none; background: transparent;")
         self._apply_search()
 
 
@@ -2481,6 +2527,16 @@ class TaskTab(QWidget):
         # for the Start-time check (L6).
         self._hf_gate_failure = None
         self._start_check_busy = False
+        # First-run model download (installer spec 6.7): the kind being
+        # downloaded ("speech" / "speaker" from the engine's [DOWNLOAD]
+        # lines, "summary" for the summary model) shares check_busy_bar with
+        # the Start-time check; _download_failure ("failed" /
+        # "failed_network") keeps the failure message through _on_finished.
+        self._download_kind = None
+        self._download_size_mb = None
+        self._download_failure = None
+        self._live_download_failure = None  # same, for the live engine
+        self._status_before_download = None  # see _restore_status_after_download
         self._single_speaker_once = False
         self._run_diarized = False
         self._summary_enabled_this_run = False
@@ -3176,6 +3232,8 @@ class TaskTab(QWidget):
             self._live_window.stopRequested.connect(self._on_stop_live_clicked)
             self._live_window.summaryRequested.connect(self._on_live_summary_requested)
             self._live_window.close_guard = self._confirm_close_live_window
+            self._live_window.download_texts = self._download_texts
+            self._live_window.set_model_download(None, None)
         self._live_window.show()
         self._live_window.raise_()
         self._live_window.activateWindow()
@@ -3404,8 +3462,10 @@ class TaskTab(QWidget):
         # process aborts). stop() only *asks* the thread to wind down.
         self._live_stopping = False
         self._live_capture_error_reported = False
+        self._live_download_failure = None
         self._live_transcribe_worker = LiveTranscribeWorker(live_args, offline=self.settings_tab.offline_mode())
         self._live_transcribe_worker.partial_result.connect(self._live_window.set_live_text)
+        self._live_transcribe_worker.download_event.connect(self._on_live_download_event)
         # Delivered before the thread's own finished (both queued from run(),
         # in that order), so the worker is still referenced in the handler.
         self._live_transcribe_worker.finished_with_code.connect(self._on_live_engine_finished)
@@ -3460,8 +3520,12 @@ class TaskTab(QWidget):
         the usual retention rules, chunk dir removed, microphone released,
         buttons back to idle) and says why. Exit 0, or any code after a Stop,
         a microphone error or the app closing (they all stop the worker
-        first), changes nothing."""
+        first), changes nothing -- except that a model-download bar left
+        running always stops (spec 6.7; a download-failure line stays)."""
         worker = self._live_transcribe_worker
+        download_failure, self._live_download_failure = self._live_download_failure, None
+        if self._live_window is not None:
+            self._live_window.set_model_download(None, None, failure=self._live_line_failure(download_failure))
         if (code == 0 or worker is None or self.app_closing or self._live_stopping
                 or self._live_capture_worker is None or worker.stop_requested()):
             return
@@ -3476,11 +3540,40 @@ class TaskTab(QWidget):
             text = self.tr("The live transcription engine could not be started, so recording was stopped.")
         else:
             text = self.tr("The live transcription engine stopped unexpectedly, so recording was stopped.")
+            if download_failure is not None:
+                # Why: the model download failed (string shared with the
+                # Task window); the engine's last line still follows.
+                text = f"{text}\n\n{self._download_failure_text(download_failure)}"
         if detail:
             # The engine's own (English, untranslated) last line.
             text = f"{text}\n\n{detail}"
         self.status_label.setText(title)
         QMessageBox.warning(self._live_window or self, title, text)
+
+    def _on_live_download_event(self, event, kind, size_mb):
+        """LiveTranscribeWorker.download_event (size_mb -1 = unknown): the
+        Live window's own busy bar and line, same texts as the Task window."""
+        if self._live_window is None:
+            return
+        size = None if size_mb is None or size_mb < 0 else size_mb
+        if event == "start":
+            self._live_download_failure = None
+            self._live_window.set_model_download(kind, size)
+        elif event == "done":
+            self._live_window.set_model_download(None, None)
+        elif event in ("failed", "failed_network"):
+            # Kept for the «Live transcription stopped» dialog: the engine
+            # exits 1 right after this.
+            self._live_download_failure = event
+            self._live_window.set_model_download(None, None, failure=self._live_line_failure(event))
+
+    @staticmethod
+    def _live_line_failure(failure):
+        """Which failure the Live window's own line keeps: only the network
+        one. The neutral text says "See the details below", and nothing is
+        below it in that window -- the «Live transcription stopped» dialog
+        carries it, above the engine's last line."""
+        return failure if failure == "failed_network" else None
 
     def _on_stop_live_clicked(self):
         if self._live_stopping:
@@ -4751,12 +4844,106 @@ class TaskTab(QWidget):
         if busy == self._start_check_busy:
             return
         self._start_check_busy = busy
+        self._sync_busy_bar()
+
+    def _set_download_busy(self, kind, size_mb=None):
+        """The same busy bar while a model downloads (installer spec 6.7).
+        kind: "speech" / "speaker" (the engine's [DOWNLOAD] lines; their
+        status is set here), "summary" (the summary model; its status stays
+        _on_summary_progress's own), or None = no download any more. Cleared
+        on every way a run ends: done/failed, _on_finished, the summary's
+        end -- a bar left running would look like a hang."""
+        self._download_kind = kind
+        self._download_size_mb = size_mb if kind is not None else None
+        if kind in ("speech", "speaker"):
+            text = self._download_status_text(kind, size_mb)
+            previous = self.status_label.text()
+            if self._status_before_download is not None and previous == self._status_before_download[1]:
+                previous = self._status_before_download[0]  # back-to-back downloads
+            # (status before the download, the download status) -- see
+            # _restore_status_after_download.
+            self._status_before_download = (previous, text)
+            self.status_label.setText(text)
+        self._sync_busy_bar()
+
+    def _restore_status_after_download(self):
+        """After `done`: put back the status shown before the download
+        ("Starting…" or the current stage), but only if the download text is
+        still what the label shows (a [PROGRESS] tick may have replaced it)."""
+        saved, self._status_before_download = self._status_before_download, None
+        if saved is not None and self.status_label.text() == saved[1]:
+            self.status_label.setText(saved[0])
+
+    def _sync_busy_bar(self):
+        """check_busy_bar has two owners (Start-time check, model download):
+        shown while either needs it, named after the one that does."""
+        busy = self._start_check_busy or self._download_kind is not None
         self.progress_bar.setVisible(not busy)
         self.check_busy_bar.setVisible(busy)
-        if busy:
+        self.check_busy_bar.setAccessibleName(self._busy_bar_name())
+        if busy and not self.check_busy_bar.isStarted():
             self.check_busy_bar.start()
-        else:
+        elif not busy and self.check_busy_bar.isStarted():
             self.check_busy_bar.stop()
+
+    def _busy_bar_name(self):
+        if self._download_kind is not None:
+            return self._download_bar_name()
+        return self.tr("Checking access to the speaker model…")
+
+    # The 5 download texts below are shared with the Live window
+    # (LiveTranscriptionWindow.download_texts = _download_texts): one set of
+    # TaskTab-context strings for both windows.
+
+    def _download_bar_name(self):
+        return self.tr("Downloading a model…")
+
+    def _download_status_text(self, kind, size_mb):
+        if kind == "speech" and size_mb is not None and size_mb >= 0:
+            # The engine sends MB; shown as GB with one decimal (3174 -> "3.1"),
+            # like the summary's "one-time download of ~{gb} GB".
+            return self.tr(
+                "Downloading the speech recognition model (~{gb} GB). This happens only once."
+            ).format(gb=i18n.format_decimal(round(size_mb / 1024, 1)))
+        if kind == "speaker":
+            # No size on purpose: tens of MB, gone in seconds.
+            return self.tr("Downloading the speaker identification model. This happens only once.")
+        return self._download_bar_name()
+
+    def _download_failure_text(self, failure):
+        if failure == "failed_network":
+            return self.tr(
+                "Couldn't reach the model download server. Check your internet connection and run again.")
+        # A plain `failed` is also printed after a non-network error (e.g. CUDA
+        # after a finished download): no network wording.
+        return self.tr("The model download didn't finish. See the details below.")
+
+    def _download_texts(self, kind, size_mb, failure):
+        """(line text, bar accessible name) for the Live window's download row."""
+        if failure is not None:
+            text = self._download_failure_text(failure)
+        elif kind is not None:
+            text = self._download_status_text(kind, size_mb)
+        else:
+            text = ""
+        return text, self._download_bar_name()
+
+    def _on_download_event(self, event, kind, size_mb):
+        """One parsed [DOWNLOAD] line of the batch engine (parse_download_line).
+        size_mb: None or -1 = unknown."""
+        size = None if size_mb is None or size_mb < 0 else size_mb
+        if event == "start":
+            self._download_failure = None
+            self._set_download_busy(kind, size)
+        elif event == "done":
+            self._set_download_busy(None)
+            self._restore_status_after_download()
+        elif event in ("failed", "failed_network"):
+            self._set_download_busy(None)
+            self._status_before_download = None
+            # Kept for _on_finished: the engine exits 1 right after this.
+            self._download_failure = event
+            self.status_label.setText(self._download_failure_text(event))
 
     def _set_hf_gate_failure(self, state):
         if state is self._hf_gate_failure:
@@ -4972,6 +5159,7 @@ class TaskTab(QWidget):
         self._set_percent(0)
         self.timing_label.setText(self._timing_text(0))
         self._reset_log()
+        self._download_failure = None
         self.status_label.setText(self.tr("Starting (loading the model may take a while)…"))
 
         # _reset_log() clears the log per run, so nothing from a previous
@@ -5025,6 +5213,13 @@ class TaskTab(QWidget):
             self._transcript_window.hide()
 
     def _handle_line(self, line):
+        if line.startswith("[DOWNLOAD]"):
+            # Machine protocol (spec 6.7), never shown in the log; a
+            # malformed line is dropped like a malformed [PROGRESS] one.
+            parsed = parse_download_line(line)
+            if parsed is not None:
+                self._on_download_event(*parsed)
+            return
         if line.startswith("[PROGRESS]"):
             try:
                 payload = line[len("[PROGRESS]"):].strip()
@@ -5246,6 +5441,10 @@ class TaskTab(QWidget):
     def _on_finished(self, code):
         total = time.time() - self._start_time if self._start_time else 0
         self._worker = self._retire_thread(self._worker)
+        # The engine may exit (crash, Stop) between [DOWNLOAD]start and done.
+        self._set_download_busy(None)
+        self._status_before_download = None
+        download_failure, self._download_failure = self._download_failure, None
         if code == 0:
             self._set_progress(100)
             self._set_percent(100)
@@ -5331,6 +5530,14 @@ class TaskTab(QWidget):
                     "after %n hour(s)) — press Start to retry, or ✕ to discard it.",
                     "", live_capture.LIVE_FAILED_RETENTION_HOURS).format(
                         code=code, folder=os.path.dirname(run_audio_path)))
+                if download_failure is not None:
+                    # The retention status wins the status line; why the run
+                    # failed still goes to the log.
+                    self._append_log_line(self._download_failure_text(download_failure))
+            elif download_failure is not None:
+                # One message: the download's own (already shown by
+                # _on_download_event), not the generic one on top of it.
+                self.status_label.setText(self._download_failure_text(download_failure))
             else:
                 self.status_label.setText(
                     self.tr("Stopped with an error (code {code}) — see the log below").format(code=code))
@@ -5389,6 +5596,11 @@ class TaskTab(QWidget):
     def _on_summary_progress(self, stage, percent):
         global _SUMMARY_FIRST_RUN_PENDING
         self._summary_percent = percent
+        # summarize.py reports a download only as 0% then 100%: a busy bar
+        # in between, so the page doesn't look stuck at 0%.
+        downloading = stage == "download" and percent < 100
+        if downloading != (self._download_kind == "summary"):
+            self._set_download_busy("summary" if downloading else None)
         title = self._summary_stage_title(stage)
         status = self.tr("Summarizing — {title}: {percent:.0f}%").format(title=title, percent=percent)
         if stage == "summarize":
@@ -5416,6 +5628,7 @@ class TaskTab(QWidget):
 
     def _on_summary_finished_ok(self, text):
         self._summarize_worker = self._retire_thread(self._summarize_worker)
+        self._set_download_busy(None)
         self._summary_state = "ready"
         self._summary_text = text
         self._summary_percent = 100.0
@@ -5431,6 +5644,7 @@ class TaskTab(QWidget):
 
     def _on_summary_finished_error(self, message):
         self._summarize_worker = self._retire_thread(self._summarize_worker)
+        self._set_download_busy(None)
         self._summary_state = "error"
         self._summary_error = message
         self.status_label.setText(self.tr("Done (summary failed — see the log below)"))
@@ -5448,6 +5662,7 @@ class TaskTab(QWidget):
 
     def _on_summary_cancelled(self):
         self._summarize_worker = self._retire_thread(self._summarize_worker)
+        self._set_download_busy(None)
         self._summary_state = "cancelled"
         self.status_label.setText(self.tr("Done (summary cancelled)"))
         self._append_log_line("Summary generation cancelled.")
@@ -5694,7 +5909,8 @@ class TaskTab(QWidget):
         self.change_settings_link.setText(self.tr("Change…"))
         self.hf_setup_link.setText(self.tr("Set up speaker identification…"))
         self.hf_setup_link.setAccessibleName(self.hf_setup_link.text())
-        self.check_busy_bar.setAccessibleName(self.tr("Checking access to the speaker model…"))
+        # The name of whichever owner has the bar now (check or download).
+        self.check_busy_bar.setAccessibleName(self._busy_bar_name())
 
         self._style_run_button()
         self.open_result_btn.setText(self.tr("Open result"))

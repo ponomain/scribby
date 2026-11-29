@@ -51,6 +51,7 @@ class FakeLiveTranscribeWorker:
     def __init__(self, args, parent=None, offline=False):
         self.args = args
         self.partial_result = _Sig()
+        self.download_event = _Sig()  # (event, kind, size_mb), see workers.parse_download_line
         self.finished_with_code = _Sig()
         self.finished = _Sig()
         self.running = False

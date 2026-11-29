@@ -86,6 +86,7 @@ gui_pyside/tests/test_live_window_retranslate.py
 gui_pyside/tests/test_live_workers.py
 gui_pyside/tests/test_main_window_min_width.py
 gui_pyside/tests/test_malformed_settings_startup.py
+gui_pyside/tests/test_model_download_bar.py
 gui_pyside/tests/test_offline_mode.py
 gui_pyside/tests/test_params.py
 gui_pyside/tests/test_pdf_export.py

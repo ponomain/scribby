@@ -236,6 +236,7 @@ def test_live_session_passes_the_offline_switch(main_window, monkeypatch, tmp_pa
         def __init__(self, args, parent=None, offline=False):
             self.offline = offline
             self.partial_result = _Sig()
+            self.download_event = _Sig()
             self.finished_with_code = _Sig()
             self.finished = _Sig()
             created.append(self)

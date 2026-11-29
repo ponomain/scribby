@@ -414,6 +414,45 @@ def _run_json_script(args, timeout):
         return {"error": f"Failed to run: {e}", "error_kind": "failed_to_run", "error_detail": str(e)}
 
 
+DOWNLOAD_LINE_PREFIX = "[DOWNLOAD]"
+_DOWNLOAD_KINDS = ("speech", "speaker")
+DOWNLOAD_SIZE_MB_MAX = 1_000_000  # ~1 TB; the real models are at most a few GB
+
+
+def parse_download_line(line):
+    """One engine `[DOWNLOAD]<event>|<kind>[|<extra>]` line (installer spec
+    6.7, `emit_download` in transcribe_with_speakers.py) as
+    (event, kind, size_mb), or None for anything else -- never raises: this
+    is another process's stdout.
+
+    event: "start" (extra = size in MB, optional), "done" (no extra),
+    "failed" / "failed_network". `failed|<kind>|network` becomes
+    "failed_network"; a `failed` with any other marker stays "failed" (the
+    neutral message, and the bar still comes back -- None here would leave
+    it running until the process ends). kind: "speech" / "speaker"."""
+    if not isinstance(line, str) or not line.startswith(DOWNLOAD_LINE_PREFIX):
+        return None
+    fields = line[len(DOWNLOAD_LINE_PREFIX):].strip().split("|")
+    if len(fields) not in (2, 3) or fields[1] not in _DOWNLOAD_KINDS:
+        return None
+    event, kind = fields[0], fields[1]
+    extra = fields[2] if len(fields) == 3 else None
+    if event == "start":
+        if extra is None:
+            return ("start", kind, None)
+        if not extra.isascii() or not extra.isdigit():
+            return None
+        size_mb = int(extra)
+        # A bogus huge size is shown as "unknown" (it would also overflow
+        # the int of LiveTranscribeWorker.download_event).
+        return ("start", kind, size_mb if size_mb <= DOWNLOAD_SIZE_MB_MAX else None)
+    if event == "done":
+        return ("done", kind, None) if extra is None else None
+    if event == "failed":
+        return ("failed_network" if extra == "network" else "failed", kind, None)
+    return None
+
+
 def build_live_session_args(language, device, compute_type):
     """Engine launch command for --live-session mode -- no positional
     audio path (unlike TaskTab._build_args()),
@@ -526,6 +565,9 @@ class LiveTranscribeWorker(QThread):
     a log line, and counted in `dropped_windows`."""
 
     partial_result = Signal(str)   # cumulative merged live text
+    # A [DOWNLOAD] line (parse_download_line): (event, kind, size_mb); size
+    # is -1 when the line has none (a Qt int signal carries no None).
+    download_event = Signal(str, str, int)
     finished_with_code = Signal(int)
 
     def __init__(self, args, parent=None, offline=False):
@@ -576,6 +618,14 @@ class LiveTranscribeWorker(QThread):
         writer = threading.Thread(target=self._write_windows, name="live-window-writer", daemon=True)
         writer.start()
         for line in self.process.stdout:
+            if line.startswith(DOWNLOAD_LINE_PREFIX):
+                # Machine protocol, not a log line: never in _output_tail
+                # (last_engine_message must quote the engine's own words).
+                parsed = parse_download_line(line)
+                if parsed is not None:
+                    event, kind, size_mb = parsed
+                    self.download_event.emit(event, kind, -1 if size_mb is None else size_mb)
+                continue
             if line.startswith("[LIVE]") or line.startswith("[LIVE-ERROR]"):
                 # Either one answers exactly one window command (see the
                 # engine's run_live_session) -- frees an in-flight slot.
