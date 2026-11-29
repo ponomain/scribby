@@ -4,6 +4,7 @@ gate, finalization through the already-existing batch path. Same
 main_window/no_live_workers fixtures as the rest of this GUI test package
 (gui_pyside/tests/conftest.py)."""
 import os
+import sys
 
 import store
 from workers import LiveCaptureWorker, LiveTranscribeWorker
@@ -13,13 +14,17 @@ def test_live_consent_defaults_to_not_acknowledged():
     assert store.DEFAULT_SETTINGS["live_consent_acknowledged"] is False
 
 
-def test_start_transcription_worker_is_reachable_directly_without_run_button_guards(main_window):
+def test_start_transcription_worker_is_reachable_directly_without_run_button_guards(main_window, monkeypatch):
     """_start_transcription_worker() is what live finalization (Step 16
     below) calls directly, BYPASSING _on_run_clicked()'s file-selection/
     warning guards (those guards don't apply to an already-recorded live
     buffer). First just confirm the method exists and starts a worker --
     before finalization starts using it."""
     tt = main_window.task_tab
+    # A harmless child instead of the real venv312 engine
+    # (transcribe_with_speakers.py), which this test used to launch for real
+    # (QA, 2026-11-29).
+    monkeypatch.setattr(tt, "_build_args", lambda: [sys.executable, "-c", "import time; time.sleep(30)"])
     tt.audio_path = r"C:\fake\interview.wav"
     tt._start_transcription_worker()
     assert tt._worker is not None

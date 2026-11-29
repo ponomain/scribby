@@ -1,7 +1,7 @@
 # coding: utf-8
 """Shared fixtures for gui_pyside's test suite.
 
-Two things every test in this directory relies on:
+Three things every test in this directory relies on:
 
 1. Headless Qt. QT_QPA_PLATFORM must be set to "offscreen" *before* the
    first QApplication is constructed (the platform plugin is picked at
@@ -21,11 +21,91 @@ Two things every test in this directory relies on:
    subprocess round trip use `@pytest.mark.slow` instead (see
    test_live_subprocess_checks.py) and construct things without this
    fixture.
+
+3. No writes into the developer's real Scribby app data (see the
+   "App-data isolation" block below).
 """
 import os
 import sys
+import tempfile
+import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+# --------------------------------------------------------------------------
+# App-data isolation (same pattern as the engine suite's tests/conftest.py).
+# gui_pyside modules compute their %APPDATA%\Scribby paths at IMPORT time
+# (store.SETTINGS_DIR, glossaries.GLOSSARIES_DIR, speaker_profiles.
+# SPEAKER_PROFILES_DIR, pii_patterns.PII_PATTERNS_DIR, summarize.
+# USER_TEMPLATES_DIR / SUMMARY_HASH_STAMPS_PATH), and child processes (fake
+# engines, venv312 children via workers.venv312_child_env) inherit the
+# environment, not monkeypatches. So APPDATA points at a session scratch
+# folder from here on -- this conftest is the first thing pytest imports from
+# this directory, before any app module (pytest.ini loads no plugins and there
+# is no rootdir conftest) -- and a test that forgets to isolate a writer lands
+# there, never in the developer's real folder. REAL_APPDATA keeps the real
+# value for the guard below.
+# --------------------------------------------------------------------------
+REAL_APPDATA = os.environ.get("APPDATA")
+_SCRATCH_PREFIX = "scribby_gui_tests_appdata_"
+_SCRATCH_APPDATA = tempfile.mkdtemp(prefix=_SCRATCH_PREFIX)
+os.environ["APPDATA"] = _SCRATCH_APPDATA
+
+# Second layer, in this process: any write under the real Scribby folders (or
+# the ~\Scribby fallback the modules use when APPDATA is unset) is refused
+# BEFORE it happens and fails the test. Not an OSError on purpose: store.
+# save_settings() and the other best-effort writers swallow OSError/Exception,
+# which would hide the bug again -- the autouse fixture below fails the test
+# from the recorded list even then. Writes done by Qt's C++ file APIs or by a
+# child process are not seen here; nothing in gui_pyside uses Qt file APIs
+# for app data, and children only get the scratch APPDATA above.
+_GUARDED_ROOTS = [os.path.normcase(os.path.join(base, "Scribby")) for base in
+                  (REAL_APPDATA, os.environ.get("LOCALAPPDATA"), os.path.expanduser("~")) if base]
+_BLOCKED_WRITES = []
+_PATH_WRITE_EVENTS = frozenset((
+    "os.mkdir", "os.rename", "os.replace", "os.remove", "os.rmdir", "os.truncate",
+    "os.link", "os.symlink", "os.chmod", "os.utime", "shutil.rmtree", "shutil.copyfile",
+    "shutil.move"))
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
+
+
+class RealAppDataWriteBlocked(Exception):
+    """A test tried to write into the developer's real Scribby app data."""
+
+
+def _guarded(path):
+    if not isinstance(path, (str, bytes, os.PathLike)):
+        return False
+    try:
+        p = os.path.normcase(os.path.abspath(os.fsdecode(path)))
+    except (TypeError, ValueError):
+        return False
+    return any(p == root or p.startswith(root + os.sep) for root in _GUARDED_ROOTS)
+
+
+def _real_appdata_write_guard(event, args):
+    if event == "open":
+        path, mode, flags = args
+        if mode is not None:
+            if not any(c in mode for c in "wax+"):
+                return
+        elif not (isinstance(flags, int) and flags & _WRITE_FLAGS):
+            return
+        paths = (path,)
+    elif event in _PATH_WRITE_EVENTS:
+        paths = args[:2]
+    else:
+        return
+    for path in paths:
+        if _guarded(path):
+            _BLOCKED_WRITES.append(f"{event} {os.fsdecode(path)}")
+            raise RealAppDataWriteBlocked(
+                f"test tried to write into the real Scribby app data ({event} {os.fsdecode(path)}); "
+                "stub the writer or point its path at tmp_path")
+
+
+sys.addaudithook(_real_appdata_write_guard)
 
 GUI_PYSIDE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if GUI_PYSIDE_DIR not in sys.path:
@@ -51,6 +131,34 @@ def pytest_configure(config):
         "slow: does a real subprocess call out to system_scan.py under venv312; "
         "excluded from the default run (see pytest.ini)",
     )
+
+
+def pytest_unconfigure(config):
+    """Removes this session's scratch APPDATA, and leftovers of earlier GUI
+    sessions (a killed run) once they are an hour old."""
+    import glob
+    import shutil
+
+    shutil.rmtree(_SCRATCH_APPDATA, ignore_errors=True)
+    for old in glob.glob(os.path.join(os.path.dirname(_SCRATCH_APPDATA), _SCRATCH_PREFIX + "*")):
+        try:
+            if old != _SCRATCH_APPDATA and time.time() - os.path.getmtime(old) > 3600:
+                shutil.rmtree(old, ignore_errors=True)
+        except OSError:
+            pass
+
+
+@pytest.fixture(autouse=True)
+def _no_real_appdata_writes():
+    """Fails the test if the guard above refused a write, even if the code
+    under test caught the exception. Requested first (autouse, conftest), so
+    its teardown runs last and also covers other fixtures' teardowns (e.g.
+    main_window closing the window)."""
+    _BLOCKED_WRITES.clear()
+    yield
+    blocked, _BLOCKED_WRITES[:] = list(_BLOCKED_WRITES), []
+    if blocked:
+        pytest.fail(f"write(s) into the real Scribby app data were blocked: {blocked}")
 
 
 @pytest.fixture(scope="session")
