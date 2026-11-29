@@ -351,3 +351,78 @@ def test_preflight_check_wired_end_to_end_with_real_function_blocks_when_insuffi
     assert code == 1
     out = capsys.readouterr().out
     assert "not enough free disk space" in out
+
+
+# ---------------------------------------------------------------------------
+# App-data isolation. The end-to-end test above leaves the REAL
+# verify_download_hash_or_explain in place, which rewrote the developer's real
+# %APPDATA%\Scribby\verified_model_hashes.json (seen with a redirected HF_HOME:
+# no cached files -> fingerprint-less record != stored record -> save). Engine
+# modules compute app-data paths at IMPORT time from APPDATA, and child
+# processes inherit the environment, not monkeypatches -- so conftest points
+# APPDATA at a session scratch folder before anything is imported and blocks
+# (and fails the test for) any in-process write under the real folder.
+# ---------------------------------------------------------------------------
+
+def _real_appdata():
+    import os
+    import conftest
+    # Before the fix conftest had no REAL_APPDATA and APPDATA was the real one.
+    return getattr(conftest, "REAL_APPDATA", os.environ.get("APPDATA"))
+
+
+def _under(path, root):
+    import os
+    path = os.path.normcase(os.path.abspath(path))
+    root = os.path.normcase(os.path.abspath(root)).rstrip("\\/")
+    return path == root or path.startswith(root + os.sep)
+
+
+def test_appdata_env_is_not_the_real_one():
+    import os
+    assert _real_appdata()
+    assert not _under(os.environ["APPDATA"], _real_appdata())
+
+
+def test_engine_app_data_paths_are_not_under_the_real_appdata(engine):
+    import summarize
+
+    for path in (engine.MODEL_HASH_STAMPS_PATH, summarize.SUMMARY_HASH_STAMPS_PATH,
+                 str(summarize.USER_TEMPLATES_DIR)):
+        assert not _under(path, _real_appdata()), path
+
+
+def test_child_processes_inherit_the_scratch_appdata():
+    import subprocess
+    out = subprocess.run(
+        [sys.executable, "-I", "-c", "import os; print(os.environ.get('APPDATA', ''))"],
+        capture_output=True, text=True, timeout=60, check=True,
+    ).stdout.strip()
+    assert out
+    assert not _under(out, _real_appdata())
+
+
+def test_in_process_write_under_a_guarded_folder_is_blocked_and_recorded(tmp_path):
+    """Proves the write guard against a stand-in folder, never the real one."""
+    import os
+    import conftest
+
+    fake_real = tmp_path / "fake_real_appdata" / "Scribby"
+    conftest._GUARDED_ROOTS.append(os.path.normcase(str(fake_real)))
+    try:
+        with pytest.raises(conftest.RealAppDataWriteBlocked):
+            os.makedirs(fake_real, exist_ok=True)
+        with pytest.raises(conftest.RealAppDataWriteBlocked):
+            open(fake_real / "x.json", "w", encoding="utf-8").close()
+        # A best-effort engine writer that swallows OSError can't hide it:
+        # the block is not an OSError, and it is recorded either way.
+        with pytest.raises(conftest.RealAppDataWriteBlocked):
+            try:
+                open(fake_real / "y.json", "w", encoding="utf-8").close()
+            except OSError:
+                pass
+        assert not fake_real.exists()
+        assert len(conftest._BLOCKED_WRITES) == 3
+    finally:
+        conftest._GUARDED_ROOTS.pop()
+        conftest._BLOCKED_WRITES.clear()  # expected here; must not fail this test
