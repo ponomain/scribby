@@ -42,6 +42,9 @@ import dataclasses
 
 # The single version source (project root, no imports of its own).
 from scribby_version import version_text
+# Per-recording output subfolder name, shared with the GUI's
+# _expected_output_paths (project root, stdlib only).
+from output_naming import output_folder_name
 
 # `transcribe_with_speakers.py --version` on its own answers here, before the
 # torch/faster-whisper/pyannote imports below (several seconds, and a CUDA
@@ -2208,8 +2211,11 @@ def main():
         base_name = base_name + "_en"
     if output_dir:
         # Don't dump files mixed together into the given folder — create a
-        # separate subfolder named after each recording.
-        target_dir = os.path.join(output_dir, base_name)
+        # separate subfolder named after each recording. The folder name goes
+        # through output_folder_name() (trailing dots/spaces stripped, as
+        # Windows would) -- the GUI's _expected_output_paths uses the same
+        # helper. File names below keep the exact base_name.
+        target_dir = os.path.join(output_dir, output_folder_name(base_name))
         try:
             os.makedirs(target_dir, exist_ok=True)
         except OSError as e:

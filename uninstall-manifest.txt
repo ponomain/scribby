@@ -163,6 +163,7 @@ hf_access.py
 hf_token.py
 installer/installer-helper.ps1
 make_uninstall_manifest.py
+output_naming.py
 pytest.ini
 requirements-engine.txt
 requirements-gui.txt
@@ -177,6 +178,7 @@ tests/fixtures/__init__.py
 tests/fixtures/audio.py
 tests/fixtures/kill_harness.py
 tests/fixtures/video.py
+tests/test_adversarial_input_gaps.py
 tests/test_argv_injection.py
 tests/test_bilingual.py
 tests/test_cli_validation.py

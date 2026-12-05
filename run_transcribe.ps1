@@ -35,10 +35,15 @@ if ([string]::IsNullOrEmpty($Speakers)) {
     $Speakers = Read-Host "Number of speakers (press Enter for auto-detect)"
 }
 
-$pythonArgs = @($ScriptPath, $AudioPath)
+# Options first, then "--", then the audio path (same convention as the GUI's
+# _build_args in gui_pyside\task_tab.py): a file name starting with "-" is never read as an
+# engine option. "--" is an array element here, so PowerShell passes it on
+# literally rather than treating it as its own end-of-parameters token.
+$pythonArgs = @($ScriptPath)
 if (-not [string]::IsNullOrEmpty($Speakers)) {
-    $pythonArgs += @("--speakers", $Speakers)
+    $pythonArgs += @("--speakers=$Speakers")
 }
+$pythonArgs += @("--", $AudioPath)
 
 & $PythonExe @pythonArgs
 $exitCode = $LASTEXITCODE

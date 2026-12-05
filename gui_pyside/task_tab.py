@@ -81,6 +81,7 @@ from workers import (
 
 import hf_access  # project root, on sys.path via workers (BASE_DIR)
 import hf_token  # project root, on sys.path via workers (BASE_DIR)
+import output_naming  # project root, shared with the engine's output subfolder
 
 logger = logging.getLogger(__name__)
 
@@ -3996,7 +3997,10 @@ class TaskTab(QWidget):
         if snap.translate:
             base += "_en"
         out = snap.output_dir
-        folder = os.path.join(out, base) if out else os.path.dirname(snap.audio_path)
+        # Same subfolder-name helper as the engine (trailing dots/spaces
+        # stripped); file names keep the exact base.
+        folder = (os.path.join(out, output_naming.output_folder_name(base))
+                  if out else os.path.dirname(snap.audio_path))
         txt_path = os.path.join(folder, base + "_transcript_speakers.txt")
         srt_path = os.path.join(folder, base + "_transcript_speakers.srt")
         return folder, txt_path, srt_path
