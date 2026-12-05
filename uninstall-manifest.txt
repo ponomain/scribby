@@ -161,6 +161,7 @@ gui_pyside/widgets.py
 gui_pyside/workers.py
 hf_access.py
 hf_token.py
+installer/installer-helper.ps1
 make_uninstall_manifest.py
 pytest.ini
 requirements-engine.txt
@@ -191,6 +192,7 @@ tests/test_hf_token.py
 tests/test_hf_token_scope.py
 tests/test_input_hardening.py
 tests/test_input_validation.py
+tests/test_installer_helper.py
 tests/test_launcher_env_leak.py
 tests/test_live_session.py
 tests/test_model_download_lines.py
