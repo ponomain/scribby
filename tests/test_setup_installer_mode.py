@@ -1,0 +1,229 @@
+"""setup.ps1 installer mode (-FromInstaller) and -RepairBroken.
+
+Every run is a COPY of setup.ps1 inside a sandbox under tmp_path, never the
+project folder. Runs use -DryRun or -VenvOnly only (no package installs), and
+Invoke-WebRequest is replaced by a stub that throws, so the connectivity check
+never touches the network. -VenvOnly creates real venvs from the base
+interpreter of the running venv (python -m venv; ensurepip is offline).
+"""
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from uninstall_harness import (
+    POWERSHELL, PROJECT_ROOT, is_strictly_inside, make_sandbox, ps_quote, sandbox_env,
+)
+
+pytestmark = pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows PowerShell script")
+
+BASE_PYTHON = Path(getattr(sys, "_base_executable", sys.executable))
+SETUP_SRC = (PROJECT_ROOT / "setup.ps1").read_text(encoding="utf-8")
+
+
+def _prepare(sb):
+    shutil.copyfile(PROJECT_ROOT / "setup.ps1", sb.root / "setup.ps1")
+    # Real requirements files: -DryRun parses their torch / llama / nvidia pins.
+    for name in ("requirements-engine.txt", "requirements-gui.txt"):
+        shutil.copyfile(PROJECT_ROOT / name, sb.root / name)
+    for rel in ("transcribe_with_speakers.py", "gui_pyside/main.py", "assets/icon/scribby.ico"):
+        (sb.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (sb.root / rel).write_bytes(b"x")
+
+
+@pytest.fixture
+def sb(tmp_path):
+    sandbox = make_sandbox(tmp_path)
+    _prepare(sandbox)
+    return sandbox
+
+
+def _run_setup(sb, *args, python=BASE_PYTHON, timeout=300):
+    script = sb.root / "setup.ps1"
+    assert not is_strictly_inside(script, PROJECT_ROOT) and is_strictly_inside(script, sb.base), script
+    # EAP Stop: an unknown parameter must fail the run, not end it with exit 0.
+    command = ("$ErrorActionPreference = 'Stop'; "
+               "function global:Invoke-WebRequest { throw 'offline (test stub)' }; "
+               f"& {ps_quote(script)} -PythonExe {ps_quote(python)} {' '.join(args)}; exit $LASTEXITCODE")
+    return subprocess.run(POWERSHELL + ["-Command", command], capture_output=True, encoding="oem",
+                          errors="replace", env=sandbox_env(sb, test_mode=False), cwd=str(sb.base),
+                          stdin=subprocess.DEVNULL, timeout=timeout)
+
+
+def _out(r):
+    return r.stdout + r.stderr
+
+
+def _fake_python(sb, version="3 11 9 True"):
+    """A stand-in interpreter that reports a non-3.12 version."""
+    fake = sb.base / "fakepy" / "python.cmd"
+    fake.parent.mkdir(parents=True, exist_ok=True)
+    fake.write_text(f"@echo {version}\r\n", encoding="ascii")
+    return fake
+
+
+def _venv_works(venv):
+    r = subprocess.run([str(venv / "Scripts" / "python.exe"), "-c", "import sys; print(sys.version_info[:2])"],
+                       capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    return r.returncode == 0 and "(3, 12)" in r.stdout
+
+
+def _break_venv(venv):
+    cfg = venv / "pyvenv.cfg"
+    text = cfg.read_text(encoding="utf-8")
+    text = re.sub(r"(?m)^home\s*=.*$", r"home = C:\\nonexistent-scribby-python", text)
+    cfg.write_text(text, encoding="utf-8")
+    assert not _venv_works(venv)
+
+
+def _stamp(venv):
+    return [(p, p.stat().st_mtime_ns) for p in (venv, venv / "pyvenv.cfg", venv / "Scripts" / "python.exe")]
+
+
+def test_from_installer_prints_stage_lines(sb):
+    r = _run_setup(sb, "-DryRun", "-FromInstaller")
+    out = _out(r)
+    assert r.returncode == 0, out
+    for stage in ("[STAGE] check", "[STAGE] shortcuts", "[STAGE] summary"):
+        assert stage in out, stage
+    for part in ("engine", "gui"):
+        for i in range(1, 5):
+            assert f"[STAGE] {part} {i}/4" in out, (part, i, out)
+    assert out.index("[STAGE] check") < out.index("[STAGE] engine 1/4") < out.index("[STAGE] gui 1/4") \
+        < out.index("[STAGE] summary")
+
+
+def test_stage_lines_absent_without_flag(sb):
+    r = _run_setup(sb, "-DryRun")
+    assert r.returncode == 0, _out(r)
+    assert "[STAGE]" not in _out(r)
+
+
+def test_from_installer_hides_manual_hints(sb):
+    fake = _fake_python(sb)
+    plain = _run_setup(sb, "-DryRun", python=fake)
+    assert plain.returncode == 2 and "python.org" in _out(plain), _out(plain)  # the hint exists without the flag
+    r = _run_setup(sb, "-DryRun", "-FromInstaller", python=fake)
+    out = _out(r)
+    assert r.returncode == 2, out
+    assert "python.org" not in out and ".\\setup.ps1 -CreateShortcut" not in out
+    # Show-NextSteps is not reachable without a real install: check its guard statically.
+    body = SETUP_SRC[SETUP_SRC.index("function Show-NextSteps"):]
+    body = body[:body.index("\nfunction ")] if "\nfunction " in body else body
+    hint = body.index("Run  .\\setup.ps1 -CreateShortcut")
+    assert re.search(r"if \(-not \$CreateShortcut -and -not \$FromInstaller\)", body[:hint]), body[:hint]
+
+
+def test_from_installer_disables_pip_cache():
+    body = SETUP_SRC[SETUP_SRC.index("function Test-InterferingEnvironment"):]
+    body = body[:body.index("\nfunction ")]
+    assert re.search(r"if \(\$FromInstaller\)\s*\{[^}]*Set-ProcessEnv 'PIP_NO_CACHE_DIR' '1'", body), body
+
+
+def test_repair_broken_recreates_only_the_broken_venv(sb):
+    r = _run_setup(sb, "-VenvOnly")
+    assert r.returncode == 0, _out(r)
+    eng, gui = sb.root / "venv312", sb.root / "venv_gui"
+    assert _venv_works(eng) and _venv_works(gui)
+    _break_venv(eng)
+    gui_before = _stamp(gui)
+    r = _run_setup(sb, "-VenvOnly", "-RepairBroken")
+    assert r.returncode == 0, _out(r)
+    assert _venv_works(eng)
+    assert _stamp(gui) == gui_before
+
+
+def _stages(out):
+    return [line.strip() for line in out.splitlines() if line.strip().startswith("[STAGE] ")]
+
+
+def test_stage_names_are_unique():
+    # A -CreateShortcut run reads the real Start menu / desktop .lnk files
+    # (Get-ShortcutState), so it is not run here: check the literals instead.
+    names = re.findall(r"Say-Stage '([^']+)'", SETUP_SRC)
+    assert len(names) == len(set(names)), names
+    assert "shortcuts" in names and "shortcuts-final" in names
+    # The late one belongs to Install-Shortcuts (called after the GUI install).
+    body = SETUP_SRC[SETUP_SRC.index("function Install-Shortcuts"):]
+    assert "Say-Stage 'shortcuts-final'" in body[:body.index("\n}")]
+
+
+def test_stage_lines_not_repeated_in_a_run(sb):
+    r = _run_setup(sb, "-DryRun", "-FromInstaller")
+    assert r.returncode == 0, _out(r)
+    stages = _stages(_out(r))
+    assert len(stages) == len(set(stages)), stages
+
+
+@pytest.mark.parametrize("skip, absent, present", [("-SkipGui", "gui", "engine"), ("-SkipEngine", "engine", "gui")])
+def test_skipped_part_prints_no_stage(sb, skip, absent, present):
+    r = _run_setup(sb, "-DryRun", "-FromInstaller", skip)
+    out = _out(r)
+    assert r.returncode == 0, out
+    stages = _stages(out)
+    assert not [s for s in stages if s.startswith(f"[STAGE] {absent} ")], stages
+    assert [f"[STAGE] {present} {i}/4" for i in range(1, 5)] == [s for s in stages if s.startswith(f"[STAGE] {present} ")]
+
+
+def test_repair_broken_empty_venv_folder_is_rebuilt(sb):
+    r = _run_setup(sb, "-VenvOnly")
+    assert r.returncode == 0, _out(r)
+    eng, gui = sb.root / "venv312", sb.root / "venv_gui"
+    shutil.rmtree(eng)
+    eng.mkdir()  # half-created: no pyvenv.cfg at all
+    gui_before = _stamp(gui)
+    r = _run_setup(sb, "-VenvOnly", "-RepairBroken")
+    assert r.returncode == 0, _out(r)
+    assert _venv_works(eng) and _stamp(gui) == gui_before
+
+
+def test_repair_broken_refuses_folder_with_foreign_file(sb):
+    r = _run_setup(sb, "-VenvOnly")
+    assert r.returncode == 0, _out(r)
+    eng, gui = sb.root / "venv312", sb.root / "venv_gui"
+    (eng / "pyvenv.cfg").unlink()  # broken and without pyvenv.cfg ...
+    (eng / "notes.txt").write_text("mine\n", encoding="ascii")  # ... and holding a foreign file
+    assert not _venv_works(eng)
+    gui_before = _stamp(gui)
+    r = _run_setup(sb, "-VenvOnly", "-RepairBroken")
+    assert r.returncode == 3, _out(r)
+    assert "has no pyvenv.cfg" in _out(r)
+    assert (eng / "notes.txt").read_text(encoding="ascii") == "mine\n" and (eng / "Lib").is_dir()
+    assert _stamp(gui) == gui_before
+
+
+def test_repair_broken_dry_run_deletes_nothing(sb):
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui")
+    assert r.returncode == 0, _out(r)
+    eng = sb.root / "venv312"
+    _break_venv(eng)
+    cfg = (eng / "pyvenv.cfg").read_bytes()
+    r = _run_setup(sb, "-DryRun", "-RepairBroken", "-SkipGui")
+    assert r.returncode == 0, _out(r)
+    assert f"[dry-run] would delete the folder {eng} (-RepairBroken)" in r.stdout, r.stdout
+    assert (eng / "pyvenv.cfg").read_bytes() == cfg and (eng / "Scripts" / "python.exe").is_file()
+
+
+def test_repair_broken_in_a_folder_with_spaces(tmp_path):
+    sandbox = make_sandbox(tmp_path, root_name="Scribby Test Folder")
+    _prepare(sandbox)
+    assert " " in str(sandbox.root)
+    r = _run_setup(sandbox, "-VenvOnly", "-SkipGui")
+    assert r.returncode == 0, _out(r)
+    eng = sandbox.root / "venv312"
+    _break_venv(eng)
+    r = _run_setup(sandbox, "-VenvOnly", "-SkipGui", "-RepairBroken")
+    assert r.returncode == 0, _out(r)
+    assert _venv_works(eng)
+
+
+def test_broken_venv_without_repair_still_exits_3(sb):
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui")
+    assert r.returncode == 0, _out(r)
+    _break_venv(sb.root / "venv312")
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui")
+    assert r.returncode == 3, _out(r)
+    assert "-Recreate" in _out(r)

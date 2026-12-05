@@ -91,7 +91,17 @@ param(
     [Parameter(DontShow)]
     [switch]$ShortcutsOnly,
     [Parameter(DontShow)]
-    [string[]]$ShortcutDirs
+    [string[]]$ShortcutDirs,
+    # Set by the Scribby installer: no manual hints (python.org, "run
+    # .\setup.ps1 -CreateShortcut"), no pip download cache, and machine-readable
+    # "[STAGE] ..." progress lines.
+    [Parameter(DontShow)]
+    [switch]$FromInstaller,
+    # Set by the Scribby installer's "Retry": an environment folder that exists
+    # but does not run (Test-VenvWorks) is deleted and built again instead of
+    # stopping with exit code 3. A working environment is never touched.
+    [Parameter(DontShow)]
+    [switch]$RepairBroken
 )
 
 Set-StrictMode -Version 2.0
@@ -138,6 +148,10 @@ function Say {
     Write-Log $Text
 }
 function Say-Step { param([string]$Text) Say '' ; Say ('== ' + $Text) 'Cyan' }
+# Machine-readable progress for the installer (only with -FromInstaller):
+# check, shortcuts, engine <i>/4, gui <i>/4, shortcuts-final (-CreateShortcut
+# only), summary. Each name is printed at most once per run.
+function Say-Stage { param([string]$Text) if ($FromInstaller) { Say ('[STAGE] ' + $Text) } }
 function Say-Ok   { param([string]$Text) Say ('[ok]   ' + $Text) 'Green' }
 function Say-Info { param([string]$Text) Say ('[..]   ' + $Text) 'Gray' }
 function Say-Warn {
@@ -261,7 +275,10 @@ function Find-Python312 {
         }
     }
 
+    # The installer always passes its own Python; manual install hints would only confuse.
+    $installerHints = @('The Python that comes with the Scribby installer is missing or damaged. Run the Scribby installer again.')
     if (-not $candidate) {
+        if ($FromInstaller) { Stop-Setup 2 'Python 3.12 was not found.' $installerHints }
         $hints = @(
             'Scribby needs Python 3.12 specifically. Its pinned packages (PyTorch, CTranslate2, pyannote.audio, ...)',
             'were verified on 3.12 only; other versions, including 3.13 and 3.14, are untested and unsupported.',
@@ -294,6 +311,7 @@ function Find-Python312 {
     }
     $ver = $parts[0] + '.' + $parts[1] + '.' + $parts[2]
     if (-not $ver.StartsWith('3.12.')) {
+        if ($FromInstaller) { Stop-Setup 2 ('The interpreter ' + $candidate + ' is Python ' + $ver + ', not 3.12.') $installerHints }
         Stop-Setup 2 ('The interpreter ' + $candidate + ' is Python ' + $ver + ', not 3.12.') @(
             'Scribby needs Python 3.12 specifically: its pinned packages (PyTorch, CTranslate2, pyannote.audio, ...)',
             'were verified on 3.12 only; other versions, including 3.13 and 3.14, are untested and unsupported.',
@@ -314,7 +332,7 @@ function Find-Python312 {
 function Test-NvidiaDriver {
     $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
     if (-not $smi) {
-        Say-Warn 'nvidia-smi was not found: no NVIDIA driver detected. The setup can continue, but Scribby runs its speech engine on an NVIDIA GPU (CUDA); without a working NVIDIA driver transcription will not run on this machine. Install the current driver from https://www.nvidia.com/Download/index.aspx and run this script again if needed.'
+        Say-Warn 'nvidia-smi was not found: no NVIDIA driver detected. The setup can continue, but without a working NVIDIA driver transcription falls back to the CPU (much slower). To use an NVIDIA GPU, install the current driver from https://www.nvidia.com/Download/index.aspx and run this script again if needed.'
         return
     }
     $r = Invoke-Capture $smi.Source @('--query-gpu=name,driver_version', '--format=csv,noheader')
@@ -352,7 +370,9 @@ function Test-DiskSpace {
         Say-Warn ('Could not measure free disk space for ' + $Root + ' (network path?). About ' + $NeedGb + ' GB are needed.')
     }
     # pip keeps its download cache in the user profile, which may be another drive.
-    Say-Info 'pip also caches downloads under %LOCALAPPDATA%\pip\Cache (a few GB, can be deleted later with: pip cache purge).'
+    if (-not $FromInstaller) {
+        Say-Info 'pip also caches downloads under %LOCALAPPDATA%\pip\Cache (a few GB, can be deleted later with: pip cache purge).'
+    }
 }
 
 function Test-PathLength {
@@ -450,6 +470,10 @@ function Test-InterferingEnvironment {
     Set-ProcessEnv 'PIP_NO_INPUT' '1'
     Set-ProcessEnv 'PYTHONUTF8' '1'
     Set-ProcessEnv 'PYTHONIOENCODING' 'utf-8'
+    # Installer runs keep no pip download cache (a few GB the user never sees).
+    if ($FromInstaller) {
+        Set-ProcessEnv 'PIP_NO_CACHE_DIR' '1'
+    }
 }
 
 # --------------------------------------------------------------------------
@@ -469,8 +493,10 @@ function Test-VenvWorks {
 }
 
 function Remove-Venv {
-    param([string]$VenvPath, [string]$Name)
+    param([string]$VenvPath, [string]$Name, [string]$Reason = '-Recreate', [switch]$AllowNoCfg)
     # Only ever delete exactly <project>\<name>, and only if it really is a venv.
+    # -AllowNoCfg (-RepairBroken only): a half-created venv without pyvenv.cfg
+    # may go too, but only if its top level holds nothing but venv-layout entries.
     $expected = Join-Path $Root $Name
     if ($VenvPath -ne $expected) { Stop-Setup 3 ('Refusing to delete unexpected path ' + $VenvPath) }
     if (-not (Test-Path -LiteralPath $VenvPath)) { return }
@@ -480,10 +506,16 @@ function Remove-Venv {
         Stop-Setup 3 ($VenvPath + ' is a link/junction; refusing to delete it. Remove it yourself if that is intended.')
     }
     if (-not (Test-Path -LiteralPath (Join-Path $VenvPath 'pyvenv.cfg') -PathType Leaf)) {
-        Stop-Setup 3 ($VenvPath + ' has no pyvenv.cfg, so it does not look like a Python environment; refusing to delete it.')
+        $layout = @('Scripts', 'Lib', 'Include', 'pyvenv.cfg', $MarkerName)
+        $foreign = @(Get-ChildItem -LiteralPath $VenvPath -Force | Where-Object {
+            ($layout -notcontains $_.Name) -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+        })
+        if (-not $AllowNoCfg -or $foreign.Count -gt 0) {
+            Stop-Setup 3 ($VenvPath + ' has no pyvenv.cfg, so it does not look like a Python environment; refusing to delete it.')
+        }
     }
-    if ($DryRun) { Say-Dry ('would delete the folder ' + $VenvPath + ' (-Recreate)'); return }
-    Say-Info ('Deleting ' + $VenvPath + ' (-Recreate) ...')
+    if ($DryRun) { Say-Dry ('would delete the folder ' + $VenvPath + ' (' + $Reason + ')'); return }
+    Say-Info ('Deleting ' + $VenvPath + ' (' + $Reason + ') ...')
     try {
         Remove-Item -LiteralPath $VenvPath -Recurse -Force
     } catch {
@@ -502,6 +534,16 @@ function Initialize-Venv {
 
     if ($Recreate -and (Test-Path -LiteralPath $venv)) {
         Remove-Venv $venv $Name
+        if ($DryRun) {
+            Say-Dry ('would run: ' + $BasePython + ' -m venv ' + $venv)
+            return 'install'
+        }
+    }
+
+    if ((Test-Path -LiteralPath $venv) -and $RepairBroken -and -not (Test-VenvWorks $venv)) {
+        # -RepairBroken: rebuild only an environment that does not run.
+        Say-Info ($Name + ' exists but is not a working Python 3.12 environment; rebuilding it (-RepairBroken).')
+        Remove-Venv $venv $Name '-RepairBroken' -AllowNoCfg
         if ($DryRun) {
             Say-Dry ('would run: ' + $BasePython + ' -m venv ' + $venv)
             return 'install'
@@ -577,15 +619,19 @@ function Install-Engine {
         Stop-Setup 6 'No torch==...+cuNNN pin found in requirements-engine.txt; the file is damaged.'
     }
 
+    Say-Stage 'engine 1/4'
     Say-Info ('Step 1/4: pin pip ' + $PipVersion)
     if ((Invoke-Pip $vpy @('install', ('pip==' + $PipVersion))) -ne 0) { Stop-PipFailed 'pip' }
 
+    Say-Stage 'engine 2/4'
     Say-Info ('Step 2/4: PyTorch CUDA 13.0 build from ' + $TorchIndexUrl + ' (' + ($torchPins -join ', ') + '; a download of about 2 GB)')
     if ((Invoke-Pip $vpy (@('install', '--no-deps', '--index-url', $TorchIndexUrl) + $torchPins)) -ne 0) { Stop-PipFailed 'PyTorch' }
 
+    Say-Stage 'engine 3/4'
     Say-Info 'Step 3/4: all other engine packages from PyPI (exact pins)'
     if ((Invoke-Pip $vpy @('install', '-r', $EngineReq)) -ne 0) { Stop-PipFailed 'the engine packages' }
 
+    Say-Stage 'engine 4/4'
     Say-Info 'Step 4/4: consistency check'
     if ((Invoke-Pip $vpy @('check')) -ne 0) {
         Stop-Setup 5 'pip check reported conflicting packages in the engine environment (see above).' @('The log has the details: ' + $script:LogFile)
@@ -608,7 +654,7 @@ function Test-EngineInstall {
     $tv = @($r.Text.Split(' '))
     Say-Ok ('PyTorch ' + $tv[0] + ' imports; CUDA available: ' + $tv[$tv.Count - 1])
     if ($tv[$tv.Count - 1] -eq 'False') {
-        Say-Warn 'PyTorch cannot see a CUDA GPU here (no NVIDIA driver, or a driver older than 580). Installation is complete, but transcription on the GPU will not work until the driver is fixed.'
+        Say-Warn 'PyTorch cannot see a CUDA GPU here (no NVIDIA driver, or a driver older than 580). Installation is complete, but transcription falls back to the CPU (much slower). To use an NVIDIA GPU, install the current driver from https://www.nvidia.com/Download/index.aspx'
     }
 }
 
@@ -665,14 +711,17 @@ function Install-Gui {
             Set-Content -LiteralPath $tmpRest  -Value @($restLines) -Encoding ASCII
             Set-Content -LiteralPath $tmpLlama -Value (@($llamaLine) + @($nvidiaLines)) -Encoding ASCII
         }
+        Say-Stage 'gui 1/4'
         Say-Info ('Step 1/4: pin pip ' + $PipVersion)
         if ((Invoke-Pip $vpy @('install', ('pip==' + $PipVersion))) -ne 0) { Stop-PipFailed 'pip' }
 
+        Say-Stage 'gui 2/4'
         Say-Info 'Step 2/4: GUI packages from PyPI (exact pins)'
         if ($DryRun) {
             Say-Dry 'would run: python -m pip install -r <requirements-gui.txt without the llama_cpp_python and nvidia-* lines>'
         } elseif ((Invoke-Pip $vpy @('install', '-r', $tmpRest)) -ne 0) { Stop-PipFailed 'the GUI packages' }
 
+        Say-Stage 'gui 3/4'
         Say-Info ('Step 3/4: summarization engine (optional feature): llama-cpp-python CUDA wheel from the official GitHub release (about 220 MB, sha256-checked by pip) and NVIDIA cuBLAS 13 libraries from PyPI (' + ($nvidiaLines -join ', ') + '; about 430 MB, NVIDIA proprietary licence)')
         if ($DryRun) {
             Say-Dry ('would run: python -m pip install -r <the llama_cpp_python line of requirements-gui.txt: ' + $llamaLine.Split('#')[0] + '#sha256=..., plus ' + ($nvidiaLines -join ' and ') + '>')
@@ -684,6 +733,7 @@ function Install-Gui {
             Say-Warn 'The summarization engine (llama-cpp-python and the NVIDIA cuBLAS libraries) could not be installed. Everything else works; summaries will be unavailable. Retry later by running .\setup.ps1 again (it needs github.com and pypi.org).'
         }
 
+        Say-Stage 'gui 4/4'
         Say-Info 'Step 4/4: consistency check'
         if ((Invoke-Pip $vpy @('check')) -ne 0) {
             Stop-Setup 5 'pip check reported conflicting packages in the GUI environment (see above).' @('The log has the details: ' + $script:LogFile)
@@ -922,6 +972,7 @@ function Install-Shortcuts {
     # The Start menu / desktop shortcuts, after the GUI is installed (the
     # uninstall shortcut is made earlier, before the install steps).
     Say-Step 'Shortcuts'
+    Say-Stage 'shortcuts-final'
     New-ScribbyShortcuts
 }
 
@@ -945,7 +996,7 @@ function Show-NextSteps {
         Say 'Start the app (from this folder; the window opens with no console):'
         Say ('    ' + $guiPyw + ' .\gui_pyside\main.py') 'White'
         Say ('  To see error messages while debugging, use ' + $guiPy + ' instead of pythonw.exe.')
-        if (-not $CreateShortcut) {
+        if (-not $CreateShortcut -and -not $FromInstaller) {
             Say '  Want a Start menu / desktop icon? Run  .\setup.ps1 -CreateShortcut  (safe to re-run).'
         }
         Say ''
@@ -998,13 +1049,17 @@ try {
 
     if (-not $ShortcutsOnly) {
         Say-Step 'Checking this computer'
+        Say-Stage 'check'
         Test-Windows
         Test-InterferingEnvironment
         $python = Find-Python312
         Test-NvidiaDriver
         $need = 0
-        if (-not $SkipEngine -and ($Recreate -or -not (Test-Path -LiteralPath (Join-Path $Root $EngineVenvName)))) { $need += $MinFreeGbEngine }
-        if (-not $SkipGui    -and ($Recreate -or -not (Test-Path -LiteralPath (Join-Path $Root $GuiVenvName))))    { $need += $MinFreeGbGui }
+        $engVenv = Join-Path $Root $EngineVenvName
+        $guiVenv = Join-Path $Root $GuiVenvName
+        # A venv that -RepairBroken will rebuild needs the space of a new one.
+        if (-not $SkipEngine -and ($Recreate -or -not (Test-Path -LiteralPath $engVenv) -or ($RepairBroken -and -not (Test-VenvWorks $engVenv)))) { $need += $MinFreeGbEngine }
+        if (-not $SkipGui    -and ($Recreate -or -not (Test-Path -LiteralPath $guiVenv) -or ($RepairBroken -and -not (Test-VenvWorks $guiVenv)))) { $need += $MinFreeGbGui }
         if ($need -gt 0) { Test-DiskSpace $need } else { Say-Ok 'Environments already exist; no extra disk space check needed' }
         if (-not $SkipGui) {
             Say-Info 'The GUI environment includes NVIDIA''s cuBLAS 13 libraries for summaries (pip packages nvidia-cublas and nvidia-cuda-nvrtc from PyPI, NVIDIA proprietary licence): an extra download of about 430 MB, about 586 MB on disk. No CUDA Toolkit is needed.'
@@ -1018,6 +1073,7 @@ try {
     # and before the install steps, so a setup that fails later leaves it.
     if (-not $VenvOnly) {
         Say-Step 'Shortcuts'
+        Say-Stage 'shortcuts'
         New-UninstallShortcut
     }
 
@@ -1033,6 +1089,7 @@ try {
     if ($CreateShortcut -and $SkipGui) { Say-Warn '-CreateShortcut needs the GUI environment; no shortcut created because of -SkipGui.' }
 
     Say-Step 'Summary'
+    Say-Stage 'summary'
     foreach ($r in $script:Results) { Say-Ok $r }
     if ($script:Warnings.Count -gt 0) {
         Say ($script:Warnings.Count.ToString() + ' warning(s) above need a look; none of them stopped the setup.') 'Yellow'
