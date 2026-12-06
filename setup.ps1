@@ -20,7 +20,7 @@
     Network access (nothing else is contacted):
       pypi.org / files.pythonhosted.org          Python packages (pip)
       download.pytorch.org                       the CUDA 13.0 build of PyTorch
-      github.com / objects.githubusercontent.com the llama-cpp-python CUDA wheel
+      github.com / release-assets.githubusercontent.com  the llama-cpp-python CUDA wheel
     The downloads total several GB (the PyTorch wheel alone is about 1.9 GB) and
     the two environments occupy about 7.5 GB on disk (5.6 GB + 1.8 GB measured on
     the development machine). Part of that is for the optional summarization
@@ -284,7 +284,7 @@ function Find-Python312 {
             'were verified on 3.12 only; other versions, including 3.13 and 3.14, are untested and unsupported.',
             'Install Python 3.12.10 (64-bit Windows installer) from https://www.python.org/downloads/release/python-31210/',
             'and keep the "py launcher" option ticked. It is the last 3.12 release with a Windows installer.',
-            'Scribby was verified with 3.12.0 only. It installs side by side with other Python versions; then run this script again.'
+            'Scribby was verified with 3.12.16 only. It installs side by side with other Python versions; then run this script again.'
         )
         if ($py) {
             $list = Invoke-Capture $py.Source @('-0p')
@@ -316,15 +316,15 @@ function Find-Python312 {
             'Scribby needs Python 3.12 specifically: its pinned packages (PyTorch, CTranslate2, pyannote.audio, ...)',
             'were verified on 3.12 only; other versions, including 3.13 and 3.14, are untested and unsupported.',
             'Install Python 3.12.10 (64-bit Windows installer) from https://www.python.org/downloads/release/python-31210/',
-            '(side by side with other versions). Scribby was verified with 3.12.0 only.'
+            '(side by side with other versions). Scribby was verified with 3.12.16 only.'
         )
     }
     if ($parts[3] -ne 'True') {
         Stop-Setup 2 ('The interpreter ' + $candidate + ' is a 32-bit Python; a 64-bit Python 3.12 is required.')
     }
     Say-Ok ('Python ' + $ver + ' (64-bit): ' + $candidate)
-    if ($ver -ne '3.12.0') {
-        Say-Info 'The pinned packages were verified with Python 3.12.0; a later 3.12.x patch release is expected to behave the same but was not verified.'
+    if ($ver -ne '3.12.16') {
+        Say-Info 'The pinned packages were verified with Python 3.12.16; another 3.12.x patch release is expected to behave the same but was not verified.'
     }
     return $candidate
 }

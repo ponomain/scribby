@@ -108,7 +108,7 @@ TINY_FILES = {
     "app/main.py": "print('hi')\n",
     "installer/scribby.iss": "; dummy\n",
     "installer/installer-helper.ps1": "'helper'\n",
-    "notes-plan.md": "private plan, tracked but not in the manifest\n",
+    "notes-draft.md": "private notes, tracked but not in the manifest\n",
 }
 TINY_MANIFEST = ["LICENSE", "app/main.py", "installer/installer-helper.ps1", "installer/scribby.iss",
                  "scribby_version.py", "setup.ps1", "uninstall-manifest.txt"]

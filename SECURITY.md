@@ -49,7 +49,9 @@ In scope:
   host other than Hugging Face, or bypassing the model-integrity checks.
 - Deletion of files by the app (Live recordings and temporary files) outside the
   folders and file names it is meant to touch.
-- The setup script and the launchers in this repository.
+- The setup script, the installer (the `installer` folder and the
+  `ScribbySetup-<version>.exe` built from it) and the launchers in this
+  repository.
 
 Out of scope:
 
@@ -79,9 +81,39 @@ own machine. It has no server component and no accounts.
   are processed locally and are not sent anywhere. There is no telemetry
   (pyannote.audio's usage metrics are forced off).
 - **Network use:** limited to model downloads and Hugging Face checks, plus
-  the package installs that you start yourself (`setup.ps1`). Starting the GUI
+  the installs that you start yourself (the installer or `setup.ps1`; the
+  hosts are listed in the README). Starting the GUI
   does not go online. Offline mode (Settings, General) stops all network use
   while Scribby runs; a model that is not downloaded yet then cannot be used.
+- **The installer (`ScribbySetup-<version>.exe`).** It is **not code-signed**
+  (signing is undecided), so Windows SmartScreen warns about it; that warning
+  is expected and says only that Windows has no signature to check. Compare
+  the file's SHA256 with the `.sha256` file from the same Releases page (the
+  README shows how); a matching hash does not prove who built the file, and a
+  hash taken from somewhere other than that page proves nothing. What it does
+  and does not do:
+  - It runs as a normal user and writes only to the Scribby folder, the Start
+    menu and desktop shortcuts, logs in `%TEMP%` and one registry key (the
+    Installed apps entry under
+    `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby`),
+    and refuses to run elevated ("Run as administrator"). It always installs
+    into the one fixed per-user folder and refuses a different one (for
+    example `/DIR=`).
+  - The private Python (3.12.16, a standalone build) is downloaded from GitHub
+    over HTTPS and its SHA256 is checked against a value built into the
+    installer; on a mismatch nothing is installed. The packages that
+    `setup.ps1` then installs are pinned to exact versions but are **not
+    hash-checked** yet (hash pinning is planned), except the llama-cpp-python
+    wheel, which pip checks against a SHA256.
+  - It does not install the Visual C++ Redistributable (that needs
+    administrator rights); it stops and points you to Microsoft's download.
+  - Because the Scribby folder is in your own profile, any program that runs
+    as you can change it. That is the same as for a source install, and
+    falls under "not in the threat model" below.
+  - Its log is `%TEMP%\scribby-installer-<date>-<time>-<random>.log`. It holds
+    steps, exit codes and the tail of the setup output; it is meant to hold
+    no tokens and no audio file names, but it does contain folder paths,
+    which include your Windows user name.
 - **Untrusted inputs:**
   - *Media files.* Decoded by FFmpeg through PyAV. Only real audio/video
     container formats and local files are allowed, and there is a decoded-length
@@ -132,6 +164,10 @@ own machine. It has no server component and no accounts.
   pull requests.** Redact or use synthetic examples. If you pasted a Hugging
   Face token anywhere public by accident, revoke it at
   <https://huggingface.co/settings/tokens> right away.
+- **Before you post an installer or setup log in an issue, remove your Windows
+  user name and folder paths from it** (for example replace
+  `C:\Users\<name>\...` with `C:\Users\USER\...`), and check it for anything
+  else personal.
 - Use a **Read**-role token and keep it to yourself; do not share it between
   people.
 - Do not run Scribby on media from sources you do not trust.

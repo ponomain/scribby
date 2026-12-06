@@ -49,7 +49,8 @@ audio and transcripts are not sent anywhere.
 |---|---|---|
 | Model downloads (Whisper, pyannote pipeline, summary models) | `huggingface.co` | First use of each model; later runs use the local cache |
 | Hugging Face token, access and model-hash checks | `huggingface.co` | Diarizing runs and model loads (a hash that was already verified is not re-checked online). In the GUI also: one access check when you press Start with speaker labels on and a token that has not been checked yet (skipped once the speaker model is downloaded), and the check (plus, for a pasted token, Hugging Face's own token validation) when you click "Check my setup" or "Save and check" in the speaker-identification dialog |
-| Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (PyTorch), `github.com` (the llama-cpp-python wheel) | Installation (`setup.ps1`) only |
+| Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (PyTorch), `github.com` (the llama-cpp-python wheel; GitHub redirects the download to `release-assets.githubusercontent.com`) | Installation (`setup.ps1`, which the installer runs) only |
+| Download of the private Python (installer only) | `github.com`, which redirects to `release-assets.githubusercontent.com`; before it starts, the installer also checks that `pypi.org`, `download.pytorch.org`, `github.com` and `release-assets.githubusercontent.com` answer | Installation (the installer `.exe`) only; the download is SHA256-checked |
 
 - **Offline mode** (Settings, General; off by default) stops all network use
   while Scribby runs: the two `huggingface.co` rows above no longer happen at
@@ -86,21 +87,89 @@ audio and transcripts are not sent anywhere.
 |---|---|
 | OS | Windows 11. Other systems are not supported. |
 | GPU | NVIDIA GPU with a driver that supports CUDA 13 (the PyTorch build is `cu130`); `setup.ps1` warns if the driver is older than 580. **Tested only on an RTX 5070 Ti Laptop GPU, 12 GB (Blackwell, sm_120).** Other GPUs are untested **[unverified]**. |
-| CPU-only | The engine has `--device cpu` and is documented as slow; CPU-only operation has **not** been tested, and neither has the GUI without a GPU **[unverified]**. |
-| Python | **3.12 (64-bit) only.** `setup.ps1` stops on any other version, because the pinned packages were verified on 3.12 only. Developed and verified on CPython 3.12.0; a later 3.12.x patch release is expected to work but was not verified. To install it, use [Python 3.12.10](https://www.python.org/downloads/release/python-31210/), the last 3.12 release with a Windows installer (later 3.12 security releases are source-only); 3.12.10 itself has not been verified with Scribby. |
-| Disk | About 7.5 GB for the two Python environments (measured on the development machine: about 5.6 GB engine + 1.8 GB GUI, the GUI figure including about 586 MB of NVIDIA cuBLAS libraries for summaries), plus models. `setup.ps1` checks for about 13 GB of free space (10 GB engine + 3 GB GUI, includes download scratch space). Measured model sizes in the Hugging Face cache: Whisper `large-v3` about 2.9 GB, `medium` about 1.5 GB, `small` about 0.5 GB; the diarization pipeline is small (tens of MB); summary models are listed below. |
+| CPU-only | Without an NVIDIA GPU the installer warns and lets you continue, and Scribby then runs on the processor (the GUI picks CPU settings). **This is not a supported scenario**: it is much slower and only partly tested. On a clean Windows 11 virtual machine without an NVIDIA GPU, setup finished and the GUI started with CPU settings; transcription and summaries on the CPU were **not** tested. The engine has `--device cpu`. |
+| Visual C++ Redistributable | The Microsoft Visual C++ Redistributable (x64) must already be installed (PyTorch and CTranslate2 need it; the clean Windows 11 test machine lacked it). The installer does not install it, because that needs administrator rights: it stops and shows the download link (<https://aka.ms/vs/17/release/vc_redist.x64.exe>). With `setup.ps1` from source, install it yourself first. |
+| Python | **3.12 (64-bit) only.** The installer always sets up its own private Python 3.12.16 (a standalone build) inside the Scribby folder, SHA256-checked; it never touches a Python you already have, and Scribby was verified with 3.12.16. From source, `setup.ps1` stops on any Python that is not 3.12, because the pinned packages were verified on 3.12 only; a different 3.12.x patch release is expected to work but was not verified. The last 3.12 release with a Windows installer on python.org is [3.12.10](https://www.python.org/downloads/release/python-31210/) (later 3.12 security releases are source-only), and it has not been verified with Scribby either. |
+| Disk | About 7.5 GB for the Python environments (measured on the development machine: about 5.6 GB engine + 1.8 GB GUI, the GUI figure including about 586 MB of NVIDIA cuBLAS libraries for summaries), plus the installer's private Python (a download of about 22 MB), plus models. `setup.ps1` and the installer check for about 13 GB of free space on the drive of the Scribby folder (includes download scratch space). Models are separate downloads, made when you first need each one: Whisper `large-v3` about 2.9 GB, `medium` about 1.5 GB, `small` about 0.5 GB; the speaker pipeline (pyannote) is small (tens of MB) and gated; each summary model is optional and listed below. All of them go to the Hugging Face cache, not to the Scribby folder. |
 | Network | Needed for installation and for the first download of each model (see [Privacy model](#privacy-model)). Starting the GUI does not go online. With Offline mode on, Scribby makes no network requests at all. |
 
 Why two environments: the engine runs in its own process using `venv312`, and
 the GUI runs in `venv_gui`. The code looks for exactly these folder names next
 to the source, so the setup script creates both there. The GUI environment
 contains no PyTorch; transcription and diarization run only in `venv312`, and
-only summaries run in `venv_gui`.
+only summaries run in `venv_gui`. A copy set up by the installer has a third
+folder, `python`, with its own private Python that both environments are built
+on.
 
 ## Installation
 
-Source release, no prebuilt binary. From PowerShell, in the folder you cloned
-or unpacked:
+There are two ways to install. Most people want the installer.
+
+### Option 1: the installer (`ScribbySetup-<version>.exe`)
+
+Download `ScribbySetup-<version>.exe` and its checksum file
+`ScribbySetup-<version>.exe.sha256` from the Releases page of this
+repository, then double-click the `.exe`.
+
+**The installer is not code-signed, so Windows SmartScreen will probably warn
+you** ("Windows protected your PC", with the publisher shown as unknown). That
+warning means Windows has no signature to check and does not know the file
+yet. It does not mean the file is bad, and it does not prove the file is good.
+Before you run it, compare the file with its checksum: in PowerShell, in the
+download folder,
+
+```powershell
+Get-FileHash .\ScribbySetup-<version>.exe -Algorithm SHA256
+Get-Content .\ScribbySetup-<version>.exe.sha256
+```
+
+The two hashes must be identical (letter case does not matter). This catches a
+damaged or swapped download only if you got the `.sha256` from the same trusted
+Releases page; it does not prove who built the file. If you would rather not run an
+unsigned program, use the source install below and read the scripts first.
+
+What the installer does (its first screen gives a short summary):
+
+- It installs for your Windows account only, needs no administrator rights,
+  and refuses to run elevated ("Run as administrator"). It always installs
+  into one fixed folder, `Scribby` in your per-user Programs folder (normally
+  `%LOCALAPPDATA%\Programs\Scribby`); a different folder (for example the
+  `/DIR=` option) is refused.
+- It checks the computer first. Missing Visual C++ Redistributable (x64) or too
+  little free disk space stops it and tells you what to do; no NVIDIA GPU is
+  only a warning (see [Requirements](#requirements): CPU-only).
+- It downloads a private Python 3.12.16 (a standalone build, about 22 MB) from
+  GitHub, checks its SHA256 against the value built into the installer, and
+  unpacks it into the `python` folder inside the Scribby folder. A Python you
+  already have is not used or changed.
+- It then runs `setup.ps1` with that Python, which builds `venv312` and
+  `venv_gui` and downloads several GB of packages (PyTorch alone is about
+  2 GB). The installer estimates 15 to 30 minutes. If a step fails, it shows a
+  Retry button.
+- It creates a `Scribby` shortcut in the Start menu and on the desktop and an
+  **Uninstall Scribby** shortcut in the Scribby folder. If a shortcut named
+  `Scribby.lnk` already points at a Scribby copy you set up from source, it is
+  silently redirected to the installed one (see
+  [How to uninstall](#how-to-uninstall)).
+- It writes exactly one registry key, so that Scribby appears in Windows
+  Settings, Apps, Installed apps:
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby`. Nothing
+  else in the registry and nothing in `PATH` or the PowerShell execution
+  policy is changed. Removing Scribby from Installed apps runs the
+  uninstaller described below.
+- It does **not** download any model. The speech model is downloaded the first
+  time you transcribe, the speaker and summary models when you first use them.
+- It writes a log to `%TEMP%\scribby-installer-<date>-<time>-<random>.log`.
+  **Before you post a log in an issue, remove your Windows user name and
+  folder paths from it.**
+
+Running a newer installer over an existing installation updates it; an older
+installer is refused over a newer version.
+
+### Option 2: from source
+
+From PowerShell, in the folder you cloned or unpacked (you need Python 3.12
+and the Visual C++ Redistributable; see [Requirements](#requirements)):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
@@ -110,7 +179,8 @@ What `setup.ps1` does (its header comment is the reference; read the script
 before running it):
 
 - It runs as a normal user, needs no administrator rights, and does not change
-  the PowerShell execution policy, the registry or `PATH`. It only creates
+  the PowerShell execution policy or `PATH`. Run by hand it writes no registry
+  key (the one key described above belongs to the installer). It only creates
   files inside the project folder, plus a log in `%TEMP%` (and the shortcuts
   if you pass `-CreateShortcut`).
 - It puts an **Uninstall Scribby** shortcut in the project folder, with or
@@ -203,7 +273,8 @@ venv_gui\Scripts\pythonw.exe gui_pyside\main.py
 ```
 
 (`pythonw.exe` starts it without a console window; use `python.exe` instead if
-you want to see error output.) For Start menu and desktop shortcuts, run
+you want to see error output.) A copy set up by the installer already has
+Start menu and desktop shortcuts. From source, for those shortcuts, run
 `setup.ps1 -CreateShortcut` (safe to re-run; delete the two `Scribby.lnk`
 files to undo it; [uninstalling](#how-to-uninstall) removes them too). To make
 one by hand: right-click the desktop, New,
@@ -387,7 +458,9 @@ What happens to the data (as implemented in this version):
 ## How to uninstall
 
 Double-click **Uninstall Scribby** in the Scribby folder (`setup.ps1` puts that
-shortcut there). A copied Scribby folder keeps that shortcut, and it uninstalls the original folder; the first screen shows which folder it is. In a copy, use the command below. Or, from PowerShell in the Scribby folder:
+shortcut there). For a copy set up by the installer you can instead use
+Windows Settings, Apps, Installed apps, Scribby, Uninstall: that entry runs the
+same `uninstall.ps1` of the installed folder. A copied Scribby folder keeps that shortcut, and it uninstalls the original folder; the first screen shows which folder it is. In a copy, use the command below. Or, from PowerShell in the Scribby folder:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1
@@ -403,14 +476,16 @@ by double-click, the window waits for Enter before it closes.
 **What is deleted**
 
 - Scribby's own files, even if you edited them (in a git checkout only if you
-  say so, see below), and the two environments `venv312` and `venv_gui` (about
-  7.5 GB). The environments and the `__pycache__` and `.pytest_cache` folders
-  are removed whole, so do not keep files of your own in them. The Scribby
-  folder itself goes only if nothing is left in it.
+  say so, see below), the two environments `venv312` and `venv_gui` (about
+  7.5 GB) and, for a copy set up by the installer, its private `python`
+  folder. The environments, the `python` folder and the `__pycache__` and
+  `.pytest_cache` folders are removed whole, so do not keep files of your own
+  in them. The Scribby folder itself goes only if nothing is left in it.
 - Your Scribby data in `%APPDATA%\Scribby`: settings, terminology presets,
   redaction patterns, summary templates, saved voice profiles (voice data) and
   model check records.
-- Temporary files: setup logs (`scribby-setup-*.log`), requirement lists that
+- Temporary files: setup logs (`scribby-setup-*.log`), installer logs
+  (`scribby-installer-*.log`), requirement lists that
   an interrupted setup left behind (`scribby-gui-requirements-*.txt`,
   `scribby-llama-requirement-*.txt`), Live preview chunk folders
   (`scribby_live_chunks_*`) and, once it is empty, the `Scribby` temporary
@@ -421,6 +496,13 @@ by double-click, the window waits for Enter before it closes.
   Scribby folder, and `Scribby.lnk` in your Start menu, on your Desktop and
   pinned to your taskbar if it points into this folder. If an icon stays on the
   taskbar, unpin it yourself. A shortcut you made under another name stays.
+  If you also keep a copy of Scribby you set up from source, note that the
+  installer redirects a `Scribby.lnk` that points at that copy (its
+  `venv_gui\Scripts\pythonw.exe` and `gui_pyside\main.py`) to the installed
+  copy, without asking. The source copy keeps working, but without that
+  shortcut, and its own uninstaller leaves a shortcut that points elsewhere
+  alone. A shortcut with another name or a different form is kept, with a
+  warning in the setup log.
 - Scribby's models in the shared Hugging Face cache (normally
   `~\.cache\huggingface\hub`, or where `HF_HOME` / `HF_HUB_CACHE` point), as
   whole model folders, including models only earlier versions used:
@@ -433,9 +515,13 @@ by double-click, the window waits for Enter before it closes.
   **If other tools on this computer used any of these, they will have to
   download them again.** The first screen lists the ones found. You cannot
   uninstall and keep them; if you need them, cancel.
-- Windows records. Scribby itself writes no registry entries. Windows keeps a
+- Windows records. The installer writes exactly one registry key, the
+  Installed apps entry `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby`;
+  the uninstaller deletes it when it points at this folder. `setup.ps1` itself
+  writes no registry key. Windows keeps a
   few records about programs you run; the uninstaller removes those, in two of
-  these per-user lists, that name a program inside Scribby's two environments.
+  these per-user lists, that name a program inside Scribby's environments or
+  its private `python` folder.
 
 **What is moved, not deleted**
 

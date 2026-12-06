@@ -13,7 +13,16 @@ import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ISS = PROJECT_ROOT / "installer" / "scribby.iss"
-PLAN = PROJECT_ROOT / "installer-implementation-plan.md"  # git-ignored; optional
+UX_TABLE_HEADING = "## Тексты задачи 10"
+
+
+def _ux_table_doc():
+    """The git-ignored local doc holding the installer text table, or None.
+    Found by its heading, so no private file name is written here."""
+    for p in sorted(PROJECT_ROOT.glob("*.md")):
+        if UX_TABLE_HEADING in p.read_text(encoding="utf-8", errors="replace"):
+            return p
+    return None
 
 PY_URL = (
     "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/"
@@ -288,10 +297,11 @@ def test_iss_languages_en_ru(iss):
 
 
 def test_iss_texts_match_ux_table(iss):
-    if not PLAN.exists():
-        pytest.skip("installer-implementation-plan.md is not in this checkout")
-    plan = PLAN.read_text(encoding="utf-8")
-    section = plan[plan.index("## Тексты задачи 10"):]
+    doc = _ux_table_doc()
+    if doc is None:
+        pytest.skip("the local installer text table is not in this checkout")
+    plan = doc.read_text(encoding="utf-8")
+    section = plan[plan.index(UX_TABLE_HEADING):]
     rows = re.findall(r"^\| (Msg\w+) \| (.*?) \| (.*?) \|$", section, re.M)
     assert len(rows) >= 58
     messages = _messages(iss)

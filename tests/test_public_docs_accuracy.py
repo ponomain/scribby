@@ -53,7 +53,10 @@ EXPECTED_NETWORK_HOSTS = {
     "pypi.org",                # setup.ps1: pip installs
     "files.pythonhosted.org",  # setup.ps1: pip downloads
     "download.pytorch.org",    # setup.ps1: the CUDA torch build
-    "github.com",              # setup.ps1: the llama-cpp-python CUDA wheel
+    "github.com",              # setup.ps1: the llama-cpp-python CUDA wheel; installer: the private Python
+    # installer: GitHub's redirect target for the private Python download
+    # (installer-helper.ps1 NetworkHosts and its reachability probe).
+    "release-assets.githubusercontent.com",
 }
 
 
@@ -151,6 +154,28 @@ def test_shipped_python_only_reaches_hugging_face():
 
 def test_readme_network_table_names_exactly_the_reachable_hosts():
     assert _network_table_hosts() == EXPECTED_NETWORK_HOSTS
+
+
+def test_installer_hosts_are_in_the_readme_table():
+    """installer\\installer-helper.ps1 probes (and the installer's Python
+    download reaches) exactly the hosts in its NetworkHosts list; all of them
+    must be named in the README network table."""
+    helper = (REPO_ROOT / "installer" / "installer-helper.ps1").read_text(encoding="utf-8")
+    match = re.search(r"\$script:NetworkHosts\s*=\s*@\(([^)]*)\)", helper)
+    assert match, "NetworkHosts not found in installer-helper.ps1"
+    hosts = set(re.findall(r"'([a-z0-9.-]+)'", match.group(1)))
+    assert hosts, "NetworkHosts is empty"
+    assert hosts <= _network_table_hosts(), hosts - _network_table_hosts()
+
+
+@pytest.mark.parametrize("name", ["README.md", "QUICKSTART.txt"])
+def test_docs_name_the_installers_python_version(name):
+    iss = (REPO_ROOT / "installer" / "scribby.iss").read_text(encoding="utf-8")
+    match = re.search(r'^#define PyVersion "(\d+\.\d+\.\d+)"', iss, re.MULTILINE)
+    assert match, "PyVersion not found in scribby.iss"
+    flat = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
+    assert f"Python {match.group(1)}" in flat, f"{name} does not name the installer's Python {match.group(1)}"
+    assert "3.12.0" not in flat, f"{name} still names the old 3.12.0 baseline"
 
 
 def test_readme_network_table_claims_nothing_at_gui_start():
@@ -256,7 +281,9 @@ UNINSTALL_DOCS = {
     "QUICKSTART.txt": ("12. UNINSTALL", "13. MORE INFORMATION"),
 }
 UNINSTALL_COMMAND = r"powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1"
-REGISTRY_SENTENCE = "Scribby itself writes no registry entries."
+# Since the installer: Inno writes exactly one HKCU Uninstall key (scribby.iss
+# [Registry], CreateUninstallRegKey=no); setup.ps1 itself writes none.
+REGISTRY_SENTENCE = "The installer writes exactly one registry key"
 
 
 def _uninstall_section(name):
@@ -349,7 +376,7 @@ def test_readme_names_every_model_the_uninstaller_deletes():
 
 @pytest.mark.parametrize("name, start, end", [
     ("README.md", "## Installation", "## Hugging Face token for diarization"),
-    ("QUICKSTART.txt", "2. INSTALL (run setup.ps1 once)", "3. START SCRIBBY"),
+    ("QUICKSTART.txt", "2. INSTALL\n", "3. START SCRIBBY"),
 ])
 def test_install_section_mentions_the_uninstall_shortcut(name, start, end):
     text = (REPO_ROOT / name).read_text(encoding="utf-8")
