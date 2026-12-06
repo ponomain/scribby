@@ -161,6 +161,7 @@ gui_pyside/widgets.py
 gui_pyside/workers.py
 hf_access.py
 hf_token.py
+installer/build.ps1
 installer/installer-helper.ps1
 installer/scribby.iss
 make_uninstall_manifest.py
@@ -195,6 +196,7 @@ tests/test_hf_token.py
 tests/test_hf_token_scope.py
 tests/test_input_hardening.py
 tests/test_input_validation.py
+tests/test_installer_build.py
 tests/test_installer_helper.py
 tests/test_installer_script.py
 tests/test_launcher_env_leak.py
