@@ -148,6 +148,7 @@ en.MsgErrExit4=The packages Scribby needs couldn't be downloaded. Check the inte
 en.MsgErrExit5=Everything was installed, but the final check didn't pass, so Scribby may not start. Press Retry. If it fails again, keep the log — it shows what went wrong.%n%n%1
 en.MsgErrExitOther=Something unexpected went wrong during installation (code %2). Press Retry. If it happens again, the log has the details.%n%n%1
 en.MsgErrElevated=Please run the Scribby installer as a normal user, not as administrator. Close this window and double-click the installer again.
+en.MsgErrCustomDir=This installer always installs Scribby into this folder:%n%1%n%nA different folder (for example from the /DIR= command-line option) is not supported. Nothing was installed. Run the installer again without that option.
 en.MsgFinishTitle=Scribby is installed
 en.MsgFinishUpdatedTitle=Scribby is updated to %1
 en.MsgFinishLaunch=Launch Scribby
@@ -208,6 +209,7 @@ ru.MsgErrExit4=Не удалось скачать пакеты, нужные Scr
 ru.MsgErrExit5=Всё установилось, но итоговая проверка не прошла, поэтому Scribby может не запуститься. Нажмите «Повторить». Если ошибка повторится, сохраните лог — в нём видно, что пошло не так.%n%n%1
 ru.MsgErrExitOther=Во время установки произошла непредвиденная ошибка (код %2). Нажмите «Повторить». Если она повторится, подробности — в логе.%n%n%1
 ru.MsgErrElevated=Запустите установщик Scribby как обычный пользователь, не от имени администратора. Закройте это окно и снова дважды щёлкните по установщику.
+ru.MsgErrCustomDir=Этот установщик всегда ставит Scribby в папку:%n%1%n%nДругая папка (например, через параметр командной строки /DIR=) не поддерживается. Ничего не установлено. Запустите установщик снова без этого параметра.
 ru.MsgFinishTitle=Scribby установлен
 ru.MsgFinishUpdatedTitle=Scribby обновлён до версии %1
 ru.MsgFinishLaunch=Запустить Scribby
@@ -334,7 +336,7 @@ begin
   try
     Result := ExecAndLogOutput(PowerShellExe,
       '-NoProfile -ExecutionPolicy Bypass -File ' + Q(HelperPath) + ' ' + Args,
-      '', SW_HIDE, ewWaitUntilTerminated, Rc, @OnHelperLine);
+      ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Rc, @OnHelperLine);
   except
     WriteLog('helper did not start: ' + GetExceptionMessage);
     Result := False;
@@ -459,6 +461,28 @@ end;
   Start: version check (a newer installed Scribby refuses the install).
   --------------------------------------------------------------------------- }
 
+{ A new log file: scribby-installer-<yyyymmdd-hhnnss>-<random>.log (matches
+  uninstall.ps1's scribby-installer-*.log). The name cannot be guessed in
+  advance, an existing file is never reused, and the file is created fresh
+  before WriteLog appends to it. '' (no log) if no free name is found. }
+function NewLogPath(const TempDir: String): String;
+var
+  Lines: TArrayOfString;
+  Attempt: Integer;
+begin
+  SetArrayLength(Lines, 1);
+  Lines[0] := GetDateTimeString('hh:nn:ss', '-', ':') + ' log created';
+  for Attempt := 1 to 10 do
+  begin
+    Result := AddBackslash(TempDir) + 'scribby-installer-' + GetDateTimeString('yyyymmdd-hhnnss', '-', ':') +
+      '-' + Format('%.4x%.4x', [Random($10000), Random($10000)]) + '.log';
+    if not FileExists(Result) and not DirExists(Result) then
+      if SaveStringsToUTF8FileWithoutBOM(Result, Lines, False) then
+        Exit;
+  end;
+  Result := '';
+end;
+
 function InitializeSetup: Boolean;
 var
   Rc: Integer;
@@ -476,7 +500,7 @@ begin
   TempDir := GetEnv('TEMP');
   if TempDir = '' then
     TempDir := ExpandConstant('{localappdata}\Temp');
-  LogPath := AddBackslash(TempDir) + 'scribby-installer-' + GetDateTimeString('yyyymmdd-hhnnss', '-', ':') + '.log';
+  LogPath := NewLogPath(TempDir);
   HelperLines := TStringList.Create;
   // Same folder as DefaultDirName; the app constant cannot be expanded this early.
   AppRoot := ExpandConstant('{userpf}\Scribby');
@@ -816,7 +840,8 @@ begin
     WriteLog('run setup.ps1');
   Rc := -1;
   try
-    Result := ExecAndLogOutput(PowerShellExe, Params, AppRoot, SW_HIDE, ewWaitUntilTerminated, Rc, @OnSetupLine);
+    // Working folder = Setup's temp folder: no child inherits the folder Setup was started from.
+    Result := ExecAndLogOutput(PowerShellExe, Params, ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Rc, @OnSetupLine);
   except
     WriteLog('setup.ps1 did not start: ' + GetExceptionMessage);
     Result := False;
@@ -1090,6 +1115,19 @@ begin
     RunPreflight
   else if CurPageID = wpFinished then
     ShowFinish;
+end;
+
+{ /DIR= (or a /LOADINF file) could point the app folder somewhere else while
+  the checks, the helper and setup.ps1 all use AppRoot: refuse to install
+  rather than split the installation over two folders. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')), AppRoot) <> 0 then
+  begin
+    WriteLog('refused: install folder differs from the fixed folder');
+    Result := FmtMessage(CustomMessage('MsgErrCustomDir'), [AppRoot]);
+  end;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;

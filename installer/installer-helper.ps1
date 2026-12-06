@@ -242,9 +242,12 @@ function Get-NativeSystem32 {
     return $sys
 }
 
-function Invoke-Tool([string]$Exe, [string]$Arguments, [string]$WorkDir, [string]$StdinFile, [int]$TimeoutSec) {
+function Invoke-Tool([string]$Exe, [string]$Arguments, [string]$WorkDir, [IO.Stream]$StdinStream, [int]$TimeoutSec) {
     # Runs a child without a window; stdout/stderr captured. A child that does
-    # not finish in time is stopped (only this script's own child).
+    # not finish in time is stopped (only this script's own child). The child
+    # never inherits the caller's working folder: without -WorkDir it runs in
+    # the temp folder. $StdinStream (the caller owns and disposes it) is copied
+    # to the child's stdin from its current position.
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $Exe
     $psi.Arguments = $Arguments
@@ -252,17 +255,16 @@ function Invoke-Tool([string]$Exe, [string]$Arguments, [string]$WorkDir, [string
     $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
-    $psi.RedirectStandardInput = [bool]$StdinFile
-    if ($WorkDir) { $psi.WorkingDirectory = $WorkDir }
+    $psi.RedirectStandardInput = ($null -ne $StdinStream)
+    if (-not $WorkDir) { $WorkDir = [IO.Path]::GetTempPath() }
+    $psi.WorkingDirectory = $WorkDir
     $p = [Diagnostics.Process]::Start($psi)
     try {
         $out = $p.StandardOutput.ReadToEndAsync()
         $err = $p.StandardError.ReadToEndAsync()
-        if ($StdinFile) {
-            $fs = [IO.File]::OpenRead($StdinFile)
-            try { $fs.CopyTo($p.StandardInput.BaseStream) } catch { Diag ('stdin: ' + $_.Exception.Message) }
+        if ($null -ne $StdinStream) {
+            try { $StdinStream.CopyTo($p.StandardInput.BaseStream) } catch { Diag ('stdin: ' + $_.Exception.Message) }
             finally {
-                $fs.Dispose()
                 try { $p.StandardInput.Close() } catch { }
             }
         }
@@ -339,13 +341,17 @@ function Get-ProfileCacheDir {
 function Get-NvidiaSmiText {
     # Output of "nvidia-smi --query-gpu=name,driver_version --format=csv,noheader",
     # '' when there is no NVIDIA driver (or it does not answer).
-    $candidates = @()
-    $cmd = Get-Command nvidia-smi -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($cmd) { $candidates += $cmd.Source }
-    $candidates += (Join-Path (Get-NativeSystem32) 'nvidia-smi.exe')
+    # The driver's fixed locations first (System32, then the older NVSMI
+    # folder); PATH only when neither exists, so a folder early on PATH cannot
+    # substitute its own nvidia-smi.exe.
+    $candidates = @((Join-Path (Get-NativeSystem32) 'nvidia-smi.exe'))
     $pf = $env:ProgramW6432
     if (-not $pf) { $pf = $env:ProgramFiles }
     if ($pf) { $candidates += (Join-Path $pf 'NVIDIA Corporation\NVSMI\nvidia-smi.exe') }
+    if (-not @($candidates | Where-Object { [IO.File]::Exists($_) })) {
+        $cmd = Get-Command nvidia-smi -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cmd) { $candidates += $cmd.Source }
+    }
     foreach ($exe in $candidates) {
         if (-not [IO.File]::Exists($exe)) { continue }
         try {
@@ -552,10 +558,24 @@ function Invoke-InstallPython {
     $sha = Get-Sha256Arg
     if (-not [IO.File]::Exists($Archive)) { Emit 'FAIL|archive_missing'; return }
 
-    # 1. Hash first: nothing is extracted from a file that is not the pinned one.
-    $actual = (Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actual -ne $sha) { Emit 'FAIL|hash_mismatch'; return }
+    # 1. Hash first: nothing is extracted from a file that is not the pinned
+    # one. The archive is opened ONCE (others may read, nobody may write) and
+    # the hashed stream itself goes to tar, so the bytes checked are exactly
+    # the bytes unpacked; the path is never reopened in between.
+    $archiveStream = New-Object IO.FileStream($Archive, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try {
+        $hasher = [Security.Cryptography.SHA256]::Create()
+        try { $digest = $hasher.ComputeHash($archiveStream) } finally { $hasher.Dispose() }
+        $actual = ([BitConverter]::ToString($digest) -replace '-', '').ToLowerInvariant()
+        if ($actual -ne $sha) { Emit 'FAIL|hash_mismatch'; return }
+        $archiveStream.Position = 0
+        Install-PythonFromStream $rootPath $want $sha $archiveStream
+    } finally {
+        $archiveStream.Dispose()
+    }
+}
 
+function Install-PythonFromStream([string]$rootPath, [string]$want, [string]$sha, [IO.Stream]$ArchiveStream) {
     if (-not [IO.Directory]::Exists($rootPath)) { $null = [IO.Directory]::CreateDirectory($rootPath) }
     if (Test-LinkOnTheWay (Join-Path $rootPath 'python') $rootPath) { Emit 'FAIL|root_is_link'; return }
     # Leftovers of an interrupted earlier run (names only this script uses).
@@ -576,7 +596,7 @@ function Invoke-InstallPython {
         # ever reaches tar's ANSI command line.
         $tar = Join-Path (Get-NativeSystem32) 'tar.exe'
         if (-not [IO.File]::Exists($tar)) { $tar = Join-Path $env:SystemRoot 'System32\tar.exe' }
-        $r = Invoke-Tool $tar '-x -f -' $temp $Archive 600
+        $r = Invoke-Tool $tar '-x -f -' $temp $ArchiveStream 600
         if ($r.ExitCode -ne 0) { Diag ('tar: ' + $r.Err.Trim()); Emit 'FAIL|extract_failed'; return }
         $newPy = Join-Path $temp 'python'
         if (-not [IO.File]::Exists((Join-Path $newPy 'python.exe'))) { Emit 'FAIL|bad_archive'; return }

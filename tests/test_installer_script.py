@@ -247,6 +247,36 @@ def test_iss_log_file_name(iss):
     assert "GetEnv('TEMP')" in code
 
 
+def test_iss_log_name_is_unpredictable_and_never_appended_to_an_existing_file(iss):
+    code = _sections(iss)["code"]
+    body = _routine(code, "NewLogPath")
+    # scribby-installer-<yyyymmdd-hhnnss>-<random hex>.log: still matches
+    # uninstall.ps1's "scribby-installer-*.log".
+    assert re.search(r"'scribby-installer-' \+ GetDateTimeString\('yyyymmdd-hhnnss'.*\+\s*'-'\s*\+.*Random\(.*\+ '\.log'", body, re.S), body
+    assert "FileExists(" in body
+    # The file is created fresh (no append) before any line is appended.
+    assert "SaveStringsToUTF8FileWithoutBOM(Result, Lines, False)" in body
+    init = _routine(code, "InitializeSetup")
+    assert "LogPath := NewLogPath(" in init
+
+
+def test_iss_refuses_a_custom_install_folder(iss):
+    code = _sections(iss)["code"]
+    body = _routine(code, "PrepareToInstall")
+    assert "CompareText(RemoveBackslashUnlessRoot(ExpandConstant('{app}')), AppRoot) <> 0" in body
+    assert "CustomMessage('MsgErrCustomDir')" in body
+    messages = _messages(iss)
+    assert ("en", "MsgErrCustomDir") in messages and ("ru", "MsgErrCustomDir") in messages
+
+
+def test_iss_children_run_in_the_temp_folder(iss):
+    code = _sections(iss)["code"]
+    calls = re.findall(r"ExecAndLogOutput\((.*?)\);", code, re.S)
+    assert len(calls) == 2  # helper + setup.ps1
+    for call in calls:
+        assert "ExpandConstant('{tmp}'), SW_HIDE" in call, call
+
+
 def test_iss_app_dir_literal_matches_code(iss):
     # InitializeSetup needs the folder before {app} exists; same literal.
     assert "ExpandConstant('{userpf}\\Scribby')" in _sections(iss)["code"]

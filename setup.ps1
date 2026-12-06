@@ -330,12 +330,26 @@ function Find-Python312 {
 }
 
 function Test-NvidiaDriver {
-    $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
-    if (-not $smi) {
+    # The driver's fixed locations first (System32, then the older NVSMI
+    # folder); PATH only when neither exists, so a folder early on PATH cannot
+    # substitute its own nvidia-smi.exe.
+    $smiPath = $null
+    $pf = $env:ProgramW6432
+    if (-not $pf) { $pf = $env:ProgramFiles }
+    $fixed = @((Join-Path $env:SystemRoot 'System32\nvidia-smi.exe'))
+    if ($pf) { $fixed += (Join-Path $pf 'NVIDIA Corporation\NVSMI\nvidia-smi.exe') }
+    foreach ($f in $fixed) {
+        if (-not $smiPath -and (Test-Path -LiteralPath $f -PathType Leaf)) { $smiPath = $f }
+    }
+    if (-not $smiPath) {
+        $cmd = Get-Command nvidia-smi -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cmd) { $smiPath = $cmd.Source }
+    }
+    if (-not $smiPath) {
         Say-Warn 'nvidia-smi was not found: no NVIDIA driver detected. The setup can continue, but without a working NVIDIA driver transcription falls back to the CPU (much slower). To use an NVIDIA GPU, install the current driver from https://www.nvidia.com/Download/index.aspx and run this script again if needed.'
         return
     }
-    $r = Invoke-Capture $smi.Source @('--query-gpu=name,driver_version', '--format=csv,noheader')
+    $r = Invoke-Capture $smiPath @('--query-gpu=name,driver_version', '--format=csv,noheader')
     if ($r.ExitCode -ne 0 -or -not $r.Text) {
         Say-Warn 'nvidia-smi is present but did not answer (driver not loaded?). Check the NVIDIA driver installation.'
         return
@@ -460,10 +474,23 @@ function Test-InterferingEnvironment {
             Set-ProcessEnv $n $null
         }
     }
-    foreach ($n in @('PIP_INDEX_URL', 'PIP_EXTRA_INDEX_URL', 'PIP_FIND_LINKS', 'PIP_CONSTRAINT', 'PIP_REQUIRE_VIRTUALENV')) {
-        $val = [Environment]::GetEnvironmentVariable($n, 'Process')
-        if ($val) {
-            Say-Warn ($n + ' is set and will be used by pip. The pinned setup was verified against pypi.org and download.pytorch.org only; an extra index can change which build of a package is installed.')
+    if ($FromInstaller) {
+        # Installer runs use only the verified indexes: every PIP_* setting that
+        # could change what gets installed is cleared for this process and its
+        # children, and pip reads no pip.ini at all (pip skips every config
+        # file when PIP_CONFIG_FILE equals os.devnull, which is 'nul' on
+        # Windows). Network-only settings (proxy, certificates, timeouts) stay.
+        $keep = @('PIP_PROXY', 'PIP_CERT', 'PIP_CLIENT_CERT', 'PIP_TIMEOUT', 'PIP_RETRIES')
+        foreach ($entry in @(Get-ChildItem Env: | Where-Object { $_.Name -like 'PIP_*' })) {
+            if ($keep -notcontains $entry.Name.ToUpperInvariant()) { Set-ProcessEnv $entry.Name $null }
+        }
+        Set-ProcessEnv 'PIP_CONFIG_FILE' 'nul'
+    } else {
+        foreach ($n in @('PIP_INDEX_URL', 'PIP_EXTRA_INDEX_URL', 'PIP_FIND_LINKS', 'PIP_CONSTRAINT', 'PIP_REQUIRE_VIRTUALENV')) {
+            $val = [Environment]::GetEnvironmentVariable($n, 'Process')
+            if ($val) {
+                Say-Warn ($n + ' is set and will be used by pip. The pinned setup was verified against pypi.org and download.pytorch.org only; an extra index can change which build of a package is installed.')
+            }
         }
     }
     # Keep pip non-interactive and let it print non-ASCII text safely.
@@ -492,6 +519,29 @@ function Test-VenvWorks {
     return ($r.ExitCode -eq 0 -and $r.Text -eq '3 12')
 }
 
+function Remove-TreeNoFollow {
+    # Deletes a folder tree without ever entering a link: a junction/symlink
+    # anywhere inside is removed as a link, its target is never touched.
+    # $Path: absolute, with the \\?\ prefix (deep venv paths).
+    param([string]$Path)
+    $attrs = [IO.File]::GetAttributes($Path)
+    if (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        if (($attrs -band [IO.FileAttributes]::Directory) -ne 0) { [IO.Directory]::Delete($Path, $false) } else { [IO.File]::Delete($Path) }
+        return
+    }
+    if (($attrs -band [IO.FileAttributes]::ReadOnly) -ne 0) {
+        [IO.File]::SetAttributes($Path, ($attrs -band (-bnot [IO.FileAttributes]::ReadOnly)))
+    }
+    if (($attrs -band [IO.FileAttributes]::Directory) -eq 0) {
+        [IO.File]::Delete($Path)
+        return
+    }
+    foreach ($entry in [IO.Directory]::GetFileSystemEntries($Path)) {
+        Remove-TreeNoFollow $entry
+    }
+    [IO.Directory]::Delete($Path, $false)
+}
+
 function Remove-Venv {
     param([string]$VenvPath, [string]$Name, [string]$Reason = '-Recreate', [switch]$AllowNoCfg)
     # Only ever delete exactly <project>\<name>, and only if it really is a venv.
@@ -517,7 +567,8 @@ function Remove-Venv {
     if ($DryRun) { Say-Dry ('would delete the folder ' + $VenvPath + ' (' + $Reason + ')'); return }
     Say-Info ('Deleting ' + $VenvPath + ' (' + $Reason + ') ...')
     try {
-        Remove-Item -LiteralPath $VenvPath -Recurse -Force
+        $long = if ($VenvPath.StartsWith('\\')) { '\\?\UNC\' + $VenvPath.Substring(2) } else { '\\?\' + $VenvPath }
+        Remove-TreeNoFollow $long
     } catch {
         Stop-Setup 3 ('Could not delete ' + $VenvPath + ': ' + $_.Exception.Message) @(
             'Is Scribby (or a transcription) still running from this environment? Close it and try again.'

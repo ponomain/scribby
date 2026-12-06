@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -508,3 +509,57 @@ def test_helper_paths_with_cyrillic_and_spaces(env, tmp_path, system32):
     assert (root / "оставить.txt").exists() and not (root / "заметки файл.txt").exists()
     assert _compare(env, root, "0.1.0", "0.1.0") == "SAME"
     assert preflight(env, root, system32) == ["END"]
+
+
+# --- security-audit follow-ups (task 13) ------------------------------------
+
+HELPER_SRC = HELPER.read_text(encoding="utf-8")
+
+
+def _ps_function(name):
+    body = HELPER_SRC[HELPER_SRC.index(f"function {name}"):]
+    return body[:body.index("\nfunction ", 1)] if "\nfunction " in body[1:] else body
+
+
+def test_install_python_unpacks_exactly_the_hashed_stream():
+    # One open of the archive (others may read, nobody may write); the hashed
+    # stream is rewound and fed to tar, the path is never reopened.
+    body = _ps_function("Invoke-InstallPython")
+    assert "Get-FileHash" not in body
+    assert body.count("$Archive, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read") == 1
+    assert "ComputeHash($archiveStream)" in body and "$archiveStream.Position = 0" in body
+    assert "Install-PythonFromStream $rootPath $want $sha $archiveStream" in body
+    unpack = _ps_function("Install-PythonFromStream")
+    assert "Invoke-Tool $tar '-x -f -' $temp $ArchiveStream 600" in unpack
+    assert "$Archive" not in unpack.replace("$ArchiveStream", "")
+
+
+def test_install_python_refuses_an_archive_open_for_writing(env, root, tmp_path):
+    # Another process holds the archive open with write access: the helper's
+    # read-only, deny-write open fails, so bytes that could still change are
+    # never hashed or unpacked (before the fix: hashed, then unpacked by path).
+    archive = tmp_path / "py.tar.gz"
+    data = os.urandom(2048)
+    archive.write_bytes(data)
+    with open(archive, "r+b"):
+        code, lines, err = run_helper(env, "InstallPython", "-Root", root, "-Archive", archive,
+                                      "-Version", PY_VERSION, "-Sha256", hashlib.sha256(data).hexdigest())
+    assert code == 1 and len(lines) == 1 and lines[0].startswith("FAIL|"), (code, lines, err)
+    assert lines[0] != "FAIL|extract_failed"
+    assert not (root / "python").exists()
+
+
+def test_nvidia_smi_fixed_locations_before_path():
+    body = _ps_function("Get-NvidiaSmiText")
+    sys32 = body.index("(Join-Path (Get-NativeSystem32) 'nvidia-smi.exe')")
+    nvsmi = body.index(r"NVIDIA Corporation\NVSMI\nvidia-smi.exe")
+    path = body.index("Get-Command nvidia-smi")
+    assert sys32 < nvsmi < path
+    # PATH only when no fixed location exists.
+    assert re.search(r"if \(-not @\(\$candidates \| Where-Object \{ \[IO\.File\]::Exists\(\$_\) \}\)\) \{\s*\n\s*\$cmd = Get-Command nvidia-smi", body), body
+
+
+def test_children_never_inherit_the_working_folder():
+    body = _ps_function("Invoke-Tool")
+    assert "if (-not $WorkDir) { $WorkDir = [IO.Path]::GetTempPath() }" in body
+    assert re.search(r"^\s*\$psi\.WorkingDirectory = \$WorkDir\s*$", body, re.M), body

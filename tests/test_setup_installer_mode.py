@@ -6,6 +6,7 @@ Invoke-WebRequest is replaced by a stub that throws, so the connectivity check
 never touches the network. -VenvOnly creates real venvs from the base
 interpreter of the running venv (python -m venv; ensurepip is offline).
 """
+import os
 import re
 import shutil
 import subprocess
@@ -15,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from uninstall_harness import (
-    POWERSHELL, PROJECT_ROOT, is_strictly_inside, make_sandbox, ps_quote, sandbox_env,
+    POWERSHELL, PROJECT_ROOT, is_strictly_inside, make_junction, make_sandbox, ps_quote, sandbox_env,
 )
 
 pytestmark = pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows PowerShell script")
@@ -41,15 +42,17 @@ def sb(tmp_path):
     return sandbox
 
 
-def _run_setup(sb, *args, python=BASE_PYTHON, timeout=300):
+def _run_setup(sb, *args, python=BASE_PYTHON, timeout=300, extra_env=None):
     script = sb.root / "setup.ps1"
     assert not is_strictly_inside(script, PROJECT_ROOT) and is_strictly_inside(script, sb.base), script
     # EAP Stop: an unknown parameter must fail the run, not end it with exit 0.
     command = ("$ErrorActionPreference = 'Stop'; "
                "function global:Invoke-WebRequest { throw 'offline (test stub)' }; "
                f"& {ps_quote(script)} -PythonExe {ps_quote(python)} {' '.join(args)}; exit $LASTEXITCODE")
+    env = sandbox_env(sb, test_mode=False)
+    env.update(extra_env or {})
     return subprocess.run(POWERSHELL + ["-Command", command], capture_output=True, encoding="oem",
-                          errors="replace", env=sandbox_env(sb, test_mode=False), cwd=str(sb.base),
+                          errors="replace", env=env, cwd=str(sb.base),
                           stdin=subprocess.DEVNULL, timeout=timeout)
 
 
@@ -227,3 +230,80 @@ def test_broken_venv_without_repair_still_exits_3(sb):
     r = _run_setup(sb, "-VenvOnly", "-SkipGui")
     assert r.returncode == 3, _out(r)
     assert "-Recreate" in _out(r)
+
+
+# --- security-audit follow-ups (task 13) ------------------------------------
+
+
+def _env_dump_python(sb):
+    """A stand-in 3.12 interpreter that records the pip variables it sees."""
+    dump = sb.base / "fakepy" / "env.txt"
+    fake = sb.base / "fakepy" / "python.cmd"
+    fake.parent.mkdir(parents=True, exist_ok=True)
+    fake.write_text(
+        "@echo off\r\n"
+        f'echo INDEX=[%PIP_INDEX_URL%] EXTRA=[%PIP_EXTRA_INDEX_URL%] LINKS=[%PIP_FIND_LINKS%] '
+        f'TRUSTED=[%PIP_TRUSTED_HOST%] CONFIG=[%PIP_CONFIG_FILE%] PROXY=[%PIP_PROXY%] >> "{dump}"\r\n'
+        "echo 3 12 16 True\r\n",
+        encoding="ascii",
+    )
+    return fake, dump
+
+
+PIP_ENV = {
+    "PIP_INDEX_URL": "https://index.invalid/simple",
+    "PIP_EXTRA_INDEX_URL": "https://extra.invalid/simple",
+    "PIP_FIND_LINKS": "https://links.invalid/",
+    "PIP_TRUSTED_HOST": "index.invalid",
+    "PIP_PROXY": "http://proxy.invalid:8080",
+}
+
+
+def test_from_installer_ignores_pip_config_and_index_variables(sb):
+    fake, dump = _env_dump_python(sb)
+    _run_setup(sb, "-DryRun", "-FromInstaller", python=fake, extra_env=PIP_ENV)
+    seen = dump.read_text(encoding="ascii", errors="replace").splitlines()[0]
+    # Children see no index/link/trust override and no pip config file
+    # (pip skips all config files when PIP_CONFIG_FILE == os.devnull == "nul").
+    assert "INDEX=[] EXTRA=[] LINKS=[] TRUSTED=[] CONFIG=[nul]" in seen, seen
+    # The proxy does not change which packages are installed: kept for company networks.
+    assert "PROXY=[http://proxy.invalid:8080]" in seen, seen
+
+
+def test_manual_run_keeps_pip_variables(sb):
+    fake, dump = _env_dump_python(sb)
+    _run_setup(sb, "-DryRun", python=fake, extra_env=PIP_ENV)
+    seen = dump.read_text(encoding="ascii", errors="replace").splitlines()[0]
+    assert "INDEX=[https://index.invalid/simple]" in seen and "CONFIG=[]" in seen, seen
+
+
+def test_repair_broken_never_follows_a_nested_junction(sb, tmp_path):
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui")
+    assert r.returncode == 0, _out(r)
+    eng = sb.root / "venv312"
+    _break_venv(eng)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "victim.txt").write_text("keep", encoding="ascii")
+    link = eng / "Lib" / "linked"
+    make_junction(link, outside)
+    try:
+        r = _run_setup(sb, "-VenvOnly", "-SkipGui", "-RepairBroken")
+        assert r.returncode == 0, _out(r)
+        assert _venv_works(eng)
+        assert (outside / "victim.txt").read_text(encoding="ascii") == "keep"
+        assert not link.exists()
+    finally:
+        if os.path.isjunction(link):
+            os.rmdir(link)
+
+
+def test_nvidia_smi_fixed_locations_before_path():
+    body = SETUP_SRC[SETUP_SRC.index("function Test-NvidiaDriver"):]
+    body = body[:body.index("\nfunction ")]
+    sys32 = body.index("System32")
+    nvsmi = body.index("NVSMI")
+    path = body.index("Get-Command nvidia-smi")
+    assert sys32 < nvsmi < path, body
+    # PATH is consulted only when no fixed location exists.
+    assert re.search(r"if \(-not \$smiPath\)\s*\{[^}]*Get-Command nvidia-smi", body), body
