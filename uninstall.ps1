@@ -141,6 +141,18 @@ $SetupLogPattern = 'scribby-setup-*.log'
 # setup.ps1's temporary requirement files, left behind if setup was stopped.
 $SetupRequirementPattern = '^scribby-(gui-requirements|llama-requirement)-[0-9a-f]{32}\.txt$'
 
+# The .exe installer (installer\scribby.iss, installer\installer-helper.ps1):
+# its log in %TEMP%; its private Python, <root>\python, a real folder with
+# the marker InstallPython writes inside; its Installed apps entry in HKCU,
+# removed only when its InstallLocation is this folder.
+$InstallerLogPattern = 'scribby-installer-*.log'
+$PythonDirName = 'python'
+$PythonMarkerName = 'scribby-python.txt'
+# Folders an interrupted InstallPython leaves directly in the root
+# ('.scribby-python-new-' / '.scribby-python-old-' + 8 hex digits of a GUID).
+$PythonLeftoverPattern = '^\.scribby-python-(new|old)-[0-9a-f]{8}$'
+$UninstallEntryKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby'
+
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
@@ -590,11 +602,11 @@ function Test-ShortcutPointsInside([string]$LnkPath, [string]$Root) {
 }
 
 function Select-ScribbyRegistryValues([string[]]$Names, [string]$Root) {
-    # Value names that start exactly with <root>\venv312\ or <root>\venv_gui\
-    # (plain prefix test, case-insensitive, no wildcards).
+    # Value names that start exactly with <root>\venv312\, <root>\venv_gui\
+    # or <root>\python\ (plain prefix test, case-insensitive, no wildcards).
     $base = Get-CanonicalPath $Root
     if (-not $base.EndsWith('\')) { $base = $base + '\' }
-    $prefixes = @(($base + 'venv312\'), ($base + 'venv_gui\'))
+    $prefixes = @(($base + 'venv312\'), ($base + 'venv_gui\'), ($base + $PythonDirName + '\'))
     $picked = New-Object System.Collections.Generic.List[string]
     foreach ($name in @($Names)) {
         if ([string]::IsNullOrEmpty($name)) { continue }
@@ -605,6 +617,20 @@ function Select-ScribbyRegistryValues([string[]]$Names, [string]$Root) {
     return $picked.ToArray()
 }
 
+function Test-OwnUninstallEntry($Location, [string]$Root) {
+    # The installer's Installed apps entry belongs to this folder only when
+    # its InstallLocation is a string holding an absolute path to exactly
+    # this folder (no parameter type: a number or $null must not become one).
+    if ($Location -isnot [string] -or -not $Location -or -not (Test-IsAbsolutePath $Location)) { return $false }
+    return (Test-SamePath $Location $Root)
+}
+
+function Test-OwnPythonDir([string]$Dir) {
+    # The installer's Python: a real folder (no link) holding the marker as
+    # a real file. Anything else in its place is not Scribby's.
+    return ((Test-IsPlainDir $Dir) -and (Test-IsPlainFile (Join-Path $Dir $PythonMarkerName)))
+}
+
 function Test-IsScribbyProcess($Process, [string]$Root, [string]$ScriptPattern, [string]$CopyScope) {
     $name = [string]$Process.Name
     $exe = [string]$Process.ExecutablePath
@@ -613,6 +639,8 @@ function Test-IsScribbyProcess($Process, [string]$Root, [string]$ScriptPattern, 
         foreach ($venv in @('venv312', 'venv_gui')) {
             if (Test-SamePath $folder (Join-Path (Join-Path $Root $venv) 'Scripts')) { return $true }
         }
+        # The installer's private Python itself (the venvs' base interpreter).
+        if (Test-SamePath $folder (Join-Path $Root $PythonDirName)) { return $true }
     }
     $commandLine = [string]$Process.CommandLine
     if ($name -match '^python.*\.exe$' -and $commandLine) {
@@ -1058,7 +1086,8 @@ $script:ScriptName = 'uninstall.ps1'
 $script:UninstallShortcutName = 'Uninstall Scribby.lnk'
 $script:RootShortcutNames = @('Uninstall Scribby.lnk', 'Transcribe (drag audio here).lnk')
 $script:OutsideShortcutName = 'Scribby.lnk'
-$script:ModelsNotTouched = 'Hugging Face cache location is not an absolute path; models were not touched.'
+$script:LeftoversLine = '    (and Python files left over from an interrupted install)'
+$script:ModelsNotTouched ='Hugging Face cache location is not an absolute path; models were not touched.'
 
 function New-PathSet {
     # Case-insensitive set of canonical paths. The comma keeps PowerShell
@@ -1168,9 +1197,15 @@ function Get-KeptScan([string]$Dir, $OwnedFiles, $OwnedDirs, $Skip, $Found, $Cac
 
 function New-ProgramPlan([string]$Root, $Kept) {
     # Venvs (Remove-Venv rules of setup.ps1: exact name, a real folder,
-    # pyvenv.cfg inside), caches, root shortcuts, manifest files. The files
-    # a second run needs (the "kit": this script, its manifest, the folder
-    # markers, the Uninstall shortcut) are kept apart so they go last.
+    # pyvenv.cfg inside), the installer's python\ (Test-OwnPythonDir),
+    # caches, root shortcuts, manifest files. The files a second run needs
+    # (the "kit": this script, its manifest, the folder markers, the
+    # Uninstall shortcut) are kept apart so they go last. A python\ that is
+    # not Scribby's (a link, no marker, a file) is kept and listed without
+    # being walked, so nothing in it (not even __pycache__) is reached.
+    # Leftovers of an interrupted install ($PythonLeftoverPattern, real
+    # folders directly in the root) go whole; a link or file of that name is
+    # scanned like any other entry.
     $skip = New-PathSet
     $venvs = New-Object System.Collections.Generic.List[string]
     foreach ($name in $script:VenvNames) {
@@ -1178,6 +1213,26 @@ function New-ProgramPlan([string]$Root, $Kept) {
         if ((Test-IsPlainDir $venv) -and (Test-IsPlainFile (Join-Path $venv 'pyvenv.cfg'))) {
             $venvs.Add($venv)
             [void]$skip.Add($venv)
+        }
+    }
+    $python = Get-CanonicalPath (Join-Path $Root $PythonDirName)
+    if (Test-OwnPythonDir $python) {
+        [void]$skip.Add($python)
+    } else {
+        if (Test-IsPlainDir $python) {
+            [void]$skip.Add($python)
+            $Kept.Add($python + '\ (' + (Get-FileCount $python) + ' files)')
+        } elseif ($null -ne (Get-EntryAttributes $python)) {
+            [void]$skip.Add($python)
+            $Kept.Add($python)
+        }
+        $python = $null
+    }
+    $leftovers = New-Object System.Collections.Generic.List[string]
+    foreach ($child in @(Get-ChildEntries $Root)) {
+        if ($child.IsDir -and -not $child.IsReparse -and $child.Name -cmatch $PythonLeftoverPattern) {
+            $leftovers.Add($child.Path)
+            [void]$skip.Add($child.Path)
         }
     }
     $git = Get-CanonicalPath (Join-Path $Root '.git')
@@ -1229,10 +1284,12 @@ function New-ProgramPlan([string]$Root, $Kept) {
             $sourceSize += $size
         }
     }
-    foreach ($dir in @($venvs) + @($caches)) { $nowSize += (Get-TreeSize $dir) }
+    foreach ($dir in @($venvs) + @($caches) + @($leftovers)) { $nowSize += (Get-TreeSize $dir) }
+    if ($python) { $nowSize += (Get-TreeSize $python) }
     if (-not $haveScript) { $scriptPath = $null }
     return [pscustomobject]@{
-        Root = $Root; Venvs = $venvs.ToArray(); Caches = $caches.ToArray()
+        Root = $Root; Venvs = $venvs.ToArray(); Python = $python; Leftovers = $leftovers.ToArray()
+        Caches = $caches.ToArray()
         Shortcuts = $shortcuts.ToArray(); Source = $source.ToArray(); Kit = $kit.ToArray()
         Script = $scriptPath; Git = $git; Size = $nowSize; SourceSize = $sourceSize
     }
@@ -1327,7 +1384,8 @@ function New-TempPlan([string]$TempDir, $Kept) {
                 $Kept.Add($child.Path + '\ (' + (Get-FileCount $child.Path) + ' files)')
             }
         } elseif (-not $child.IsDir -and -not $child.IsReparse -and
-                  ($child.Name -like $SetupLogPattern -or $child.Name -match $SetupRequirementPattern)) {
+                  ($child.Name -like $SetupLogPattern -or $child.Name -like $InstallerLogPattern -or
+                   $child.Name -match $SetupRequirementPattern)) {
             $logs.Add($child.Path)
             $size += $child.Length
         }
@@ -1395,6 +1453,7 @@ function New-UninstallPlan($Roots) {
         if (Test-ShortcutPointsInside $lnk $root) { $shortcuts.Add($lnk) } else { $kept.Add($lnk) }
     }
     $registry = @(Remove-RegistryValues $null $Roots -ListOnly)
+    $uninstallEntry = [bool](Remove-UninstallEntry $Roots -ListOnly)
     $protected = @($root, $appData.Dir, $Roots.AppData, $models.Hub, $Roots.Hub)
     $liveFiles = @()
     $tempSize = [long]0
@@ -1423,7 +1482,8 @@ function New-UninstallPlan($Roots) {
         Outside         = [pscustomobject]@{ AppData = $appData; Temps = $temps }
         Models          = $models
         Registry        = $registry
-        Shortcuts       = $shortcuts.ToArray()
+        UninstallEntry  = $uninstallEntry
+        Shortcuts      = $shortcuts.ToArray()
         LiveFiles       = $liveFiles
         LiveDestination = $destination
         Kept            = $kept
@@ -1445,10 +1505,12 @@ function Format-PlanScreen($Plan) {
         $where = $Plan.Program.Root + '  ' + (Format-Size $Plan.Sizes.Program)
         if ($Plan.HasGit) {
             $lines.Add('  Python environments and caches'.PadRight(43) + $where)
+            if (@($Plan.Program.Leftovers).Count -gt 0) { $lines.Add($script:LeftoversLine) }
             $lines.Add("  Scribby's source code and git history stay for now: you will be asked")
             $lines.Add('    about them separately after this.')
         } else {
             $lines.Add('  Scribby program files and Python environments  ' + $where)
+            if (@($Plan.Program.Leftovers).Count -gt 0) { $lines.Add($script:LeftoversLine) }
             $lines.Add("    (Scribby's own files are removed even if you edited them.)")
         }
     }
@@ -1467,6 +1529,7 @@ function Format-PlanScreen($Plan) {
         $lines.Add('  Shortcuts'.PadRight(43) + (@($Plan.Shortcuts) -join ', '))
     }
     if (@($Plan.Registry).Count -gt 0) { $lines.Add('  Windows records that name the Scribby folder') }
+    if ($Plan.UninstallEntry) { $lines.Add('  The Scribby entry in Settings > Apps > Installed apps') }
     $models = @($Plan.Models.Items | Where-Object { $_.Path })
     if ($models.Count -gt 0) {
         $gb = ($Plan.Sizes.Models / 1GB).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
@@ -1607,10 +1670,14 @@ function Remove-ScribbyModels($Plan) {
 }
 
 function Remove-RegistryValues($Plan, $Roots, [switch]$ListOnly) {
-    # The only place that touches Windows records. Returns {Key; Name} of the
-    # values that name the Scribby venvs; deletes them unless -ListOnly.
+    # One of the two places that touch Windows records (the other is
+    # Remove-UninstallEntry). Returns {Key; Name} of the values that name the
+    # Scribby venvs or python\; deletes them unless -ListOnly.
     # Test mode works on the RegistryValuesJson file instead
-    # ({"<key>": ["name", ...]}) and returns before the registry code.
+    # ({"<key>": ["name", ...]}; the "UninstallKey" field belongs to
+    # Remove-UninstallEntry and is passed through) and returns before the
+    # registry code. A file that cannot be written counts as values that
+    # could not be deleted, as DeleteValue failing does below.
     $found = New-Object System.Collections.Generic.List[object]
     if ($Roots.TestMode) {
         $path = $Roots.RegistryJson
@@ -1618,6 +1685,7 @@ function Remove-RegistryValues($Plan, $Roots, [switch]$ListOnly) {
         $data = [IO.File]::ReadAllText($path) | ConvertFrom-Json
         $out = [ordered]@{}
         foreach ($property in @($data.PSObject.Properties)) {
+            if ($property.Name -eq 'UninstallKey') { $out[$property.Name] = $property.Value; continue }
             $names = @(@($property.Value) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ })
             $picked = @(Select-ScribbyRegistryValues $names $Roots.Program)
             foreach ($name in $picked) { $found.Add([pscustomobject]@{ Key = $property.Name; Name = $name }) }
@@ -1626,7 +1694,11 @@ function Remove-RegistryValues($Plan, $Roots, [switch]$ListOnly) {
         if (-not $ListOnly -and $found.Count -gt 0) {
             if ($DryRun) { throw 'Remove-RegistryValues must never change anything in -DryRun' }
             $script:DeletionStarted = $true
-            [IO.File]::WriteAllText($path, (ConvertTo-Json -InputObject $out -Depth 4 -Compress))
+            try {
+                [IO.File]::WriteAllText($path, (ConvertTo-Json -InputObject $out -Depth 4 -Compress))
+            } catch {
+                foreach ($item in $found) { $script:CouldNotDelete.Add("HKCU\$($item.Key)\$($item.Name)") }
+            }
         }
         return $found.ToArray()
     }
@@ -1656,38 +1728,117 @@ function Remove-RegistryValues($Plan, $Roots, [switch]$ListOnly) {
     return $found.ToArray()
 }
 
-function Remove-VenvTree([string]$Venv, [string]$Root) {
-    # Like Remove-OwnedTree, but pyvenv.cfg goes last: a venv that could not
-    # be deleted completely is still recognised as a venv by a second run.
-    if (Test-IsReparsePoint $Venv) { $script:SkippedLinks.Add($Venv); return }
-    $cfg = Get-CanonicalPath (Join-Path $Venv 'pyvenv.cfg')
+function Remove-UninstallEntry($Roots, [switch]$ListOnly) {
+    # The installer's Installed apps entry (HKCU\$UninstallEntryKey). $true
+    # when its InstallLocation is this folder. Without -ListOnly, called last:
+    # the whole key is deleted when nothing is left for a second run, or when
+    # this script is gone anyway (the entry must never outlive the
+    # uninstaller its UninstallString starts, e.g. when only the empty folder
+    # could not be removed). InstallLocation is read again right here, just
+    # before the delete. Test mode works on the "UninstallKey" field of the
+    # RegistryValuesJson file and returns before the registry code.
+    $drop = $false
+    if (-not $ListOnly) {
+        $self = Join-Path $Roots.Program $script:ScriptName
+        $drop = (-not (Test-RetryNeeded)) -or -not [IO.File]::Exists($self)
+    }
+    if ($Roots.TestMode) {
+        $path = $Roots.RegistryJson
+        if (-not $path -or -not [IO.File]::Exists($path)) { return $false }
+        $data = [IO.File]::ReadAllText($path) | ConvertFrom-Json
+        $field = $data.PSObject.Properties['UninstallKey']
+        if ($null -eq $field) { return $false }
+        $location = $null
+        if ($field.Value -is [Management.Automation.PSCustomObject] -and $field.Value.PSObject.Properties['InstallLocation']) {
+            $location = $field.Value.InstallLocation
+        }
+        if (-not (Test-OwnUninstallEntry $location $Roots.Program)) { return $false }
+        if ($drop) {
+            if ($DryRun) { throw 'Remove-UninstallEntry must never change anything in -DryRun' }
+            $script:DeletionStarted = $true
+            $out = [ordered]@{}
+            foreach ($property in @($data.PSObject.Properties)) {
+                if ($property.Name -ne 'UninstallKey') { $out[$property.Name] = $property.Value }
+            }
+            try {
+                [IO.File]::WriteAllText($path, (ConvertTo-Json -InputObject $out -Depth 4 -Compress))
+            } catch {
+                $script:CouldNotDelete.Add("HKCU\$UninstallEntryKey")
+            }
+        }
+        return $true
+    }
+    $entry = $null
+    $own = $false
     try {
-        $entries = @(Get-TreeEntries $Venv)
+        $entry = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($UninstallEntryKey, $false)
+        $own = ($null -ne $entry -and (Test-OwnUninstallEntry $entry.GetValue('InstallLocation') $Roots.Program))
     } catch {
-        $script:CouldNotDelete.Add($Venv)
+        $own = $false
+    } finally {
+        if ($null -ne $entry) { $entry.Close() }
+    }
+    if ($own -and $drop) {
+        if ($DryRun) { throw 'Remove-UninstallEntry must never change anything in -DryRun' }
+        $script:DeletionStarted = $true
+        # Exactly this key; DeleteSubKey refuses one with subkeys (the
+        # installer never writes any).
+        try {
+            [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey($UninstallEntryKey, $false)
+        } catch {
+            $script:CouldNotDelete.Add("HKCU\$UninstallEntryKey")
+        }
+    }
+    return $own
+}
+
+function Remove-MarkedTree([string]$Dir, [string]$MarkerName, [string]$Root) {
+    # Like Remove-OwnedTree, but the marker file that makes $Dir Scribby's
+    # (pyvenv.cfg of a venv, the installer's marker in python\) goes last: a
+    # folder that could not be deleted completely is still recognised as
+    # Scribby's by a second run.
+    if (Test-IsReparsePoint $Dir) { $script:SkippedLinks.Add($Dir); return }
+    $marker = Get-CanonicalPath (Join-Path $Dir $MarkerName)
+    try {
+        $entries = @(Get-TreeEntries $Dir)
+    } catch {
+        $script:CouldNotDelete.Add($Dir)
         return
     }
     $ok = $true
     foreach ($entry in $entries) {
-        if ([string]::Equals($entry.Path, $cfg, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        if ([string]::Equals($entry.Path, $marker, [StringComparison]::OrdinalIgnoreCase)) { continue }
         if (-not (Remove-OwnedEntry $entry.Path $Root)) { $ok = $false }
     }
-    if (-not $ok) { $script:CouldNotDelete.Add($Venv); return }
-    if (Remove-OwnedEntry $cfg $Root) { [void](Remove-OwnedEntry $Venv $Root) }
+    if (-not $ok) { $script:CouldNotDelete.Add($Dir); return }
+    if (Remove-OwnedEntry $marker $Root) { [void](Remove-OwnedEntry $Dir $Root) }
 }
 
 function Remove-EmptyDirs([string]$Root) {
-    # Empty real folders below $Root, deepest first.
-    try { $entries = @(Get-TreeEntries $Root $true) } catch { return }
-    foreach ($entry in $entries) {
-        if ($entry.IsDir -and -not $entry.IsReparse -and (Test-DirIsEmpty $entry.Path)) {
-            [void](Remove-OwnedEntry $entry.Path $Root)
+    # Empty real folders below $Root, deepest first. <root>\python is never
+    # entered nor removed here: the installer's own one goes whole through
+    # Remove-MarkedTree, and any other python\ is kept untouched.
+    $noTouch = New-PathSet
+    [void]$noTouch.Add((Get-CanonicalPath (Join-Path $Root $PythonDirName)))
+    Remove-EmptyDirsBelow $Root $Root $noTouch
+}
+
+function Remove-EmptyDirsBelow([string]$Dir, [string]$Root, $NoTouch) {
+    # Walks real folders only (no link is entered); a folder that cannot be
+    # listed is left as it is.
+    try { $children = @(Get-ChildEntries $Dir) } catch { return }
+    foreach ($child in $children) {
+        if (-not $child.IsDir -or $child.IsReparse -or $NoTouch.Contains($child.Path)) { continue }
+        Remove-EmptyDirsBelow $child.Path $Root $NoTouch
+        if ((Test-IsPlainDir $child.Path) -and (Test-DirIsEmpty $child.Path)) {
+            [void](Remove-OwnedEntry $child.Path $Root)
         }
     }
 }
 
 function Remove-ProgramFiles($Plan, [bool]$IncludeSource) {
-    # Step 1: venvs, caches, the drag-and-drop shortcut. Without git (or
+    # Step 1: venvs, then the installer's python\ (their base interpreter),
+    # caches, the drag-and-drop shortcut. Without git (or
     # with the source included): manifest files and .git, empty folders,
     # then, only if nothing failed so far, the kit a second run needs
     # (markers, manifest, the Uninstall shortcut), this script last, and the
@@ -1697,7 +1848,18 @@ function Remove-ProgramFiles($Plan, [bool]$IncludeSource) {
     if ($null -eq $program) { return }
     $root = $program.Root
     foreach ($venv in @($program.Venvs)) {
-        if (Test-IsPlainFile (Join-Path $venv 'pyvenv.cfg')) { Remove-VenvTree $venv $root }
+        if (Test-IsPlainFile (Join-Path $venv 'pyvenv.cfg')) { Remove-MarkedTree $venv 'pyvenv.cfg' $root }
+    }
+    # Checked again: python\ may have changed since the plan.
+    if ($program.Python -and (Test-OwnPythonDir $program.Python)) {
+        Remove-MarkedTree $program.Python $PythonMarkerName $root
+    } elseif ($program.Python -and $null -ne (Get-EntryAttributes $program.Python)) {
+        $Plan.Kept.Add($program.Python)
+    }
+    foreach ($dir in @($program.Leftovers)) {
+        # Checked again: still a real folder (Remove-OwnedTree would delete a file).
+        if (Test-IsPlainDir $dir) { [void](Remove-OwnedTree $dir $root) }
+        elseif ($null -ne (Get-EntryAttributes $dir)) { $Plan.Kept.Add($dir) }
     }
     foreach ($cache in @($program.Caches)) { [void](Remove-OwnedTree $cache $root) }
     foreach ($lnk in @($program.Shortcuts)) { [void](Remove-OwnedEntry $lnk $root) }
@@ -1789,7 +1951,15 @@ function Format-Summary($State) {
     }
     $lines.Add('Left on purpose:')
     $lines.Add('  Your Hugging Face login (HF_TOKEN or the token file). Revoke it at https://huggingface.co/settings/tokens if you no longer need it.')
-    $lines.Add("  Python 3.12, pip's download cache and the NVIDIA driver's cache: shared with other programs.")
+    # Read without StrictMode errors: a partial plan may lack Program.
+    $program = $null
+    if ($plan.PSObject.Properties['Program']) { $program = $plan.Program }
+    if ($null -ne $program -and $program.PSObject.Properties['Python'] -and $program.Python) {
+        # The installer's private Python was Scribby's own and is gone.
+        $lines.Add("  pip's download cache and the NVIDIA driver's cache: shared with other programs.")
+    } else {
+        $lines.Add("  Python 3.12, pip's download cache and the NVIDIA driver's cache: shared with other programs.")
+    }
     $lines.Add('  Windows microphone permission for Python (Settings > Privacy > Microphone).')
     $kept = New-Object System.Collections.Generic.List[string]
     $seen = New-PathSet
@@ -1882,7 +2052,9 @@ function Invoke-Uninstall {
 
     # The order of the uninstall design: Live files first (so nothing of
     # them is lost), then everything outside the program folder, then the
-    # program folder itself, the git question, and the summary.
+    # program folder itself, the git question, and the summary. The
+    # Installed apps entry goes last of all: it must stay while a second run
+    # is needed and possible (Remove-UninstallEntry).
     $live = Move-LiveFiles $plan
     Remove-OutsideItems $plan $live
     Remove-ScribbyModels $plan
@@ -1898,6 +2070,7 @@ function Invoke-Uninstall {
             $sourceKept = $true
         }
     }
+    $null = Remove-UninstallEntry $roots
     $state = [pscustomobject]@{
         Plan           = $plan
         Root           = (Get-CanonicalPath $roots.Program)

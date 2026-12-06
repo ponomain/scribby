@@ -18,9 +18,10 @@ import time
 import pytest
 
 from uninstall_harness import (
-    FAKE_APPDATA_FILES, FAKE_CHUNK_DIR, FAKE_LIVE_FILES, FAKE_MODEL, FAKE_SETUP_LOG, POWERSHELL,
-    PROJECT_ROOT, call_ps, fake_install, make_junction, make_sandbox, make_shortcut, ps_quote,
-    registry_values, run_uninstall, run_uninstall_in_console, snapshot, write_root_markers,
+    FAKE_APPDATA_FILES, FAKE_CHUNK_DIR, FAKE_INSTALLER_LOG, FAKE_LIVE_FILES, FAKE_MODEL, FAKE_PYTHON_FILES,
+    FAKE_SETUP_LOG, POWERSHELL, PROJECT_ROOT, PYTHON_MARKER, call_ps, fake_install, make_junction,
+    make_sandbox, make_shortcut, ps_quote, registry_values, run_uninstall, run_uninstall_in_console,
+    snapshot, write_private_python, write_root_markers,
 )
 
 pytestmark = [
@@ -456,17 +457,21 @@ def test_registry_json_filtered(sb):  # spec case 13
 
 def test_registry_code_unreachable_in_test_mode():
     text = (PROJECT_ROOT / "uninstall.ps1").read_text(encoding="ascii")
-    code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
-    start = code.index("function Remove-RegistryValues")
-    end = code.index("\nfunction ", start + 1)
-    body, rest = code[start:end], code[:start] + code[end:]
-    registry = re.compile(r"(?i)HKCU:|HKEY_|Registry::|\bRegistry\]::|\bRemove-ItemProperty\b|\.DeleteValue\s*\(")
+    rest = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+    registry = re.compile(r"(?i)HKCU:|HKEY_|Registry::|\bRegistry\]::|\bRemove-ItemProperty\b|\.DeleteValue\s*\("
+                          r"|\.DeleteSubKey(Tree)?\s*\(|\bRemove-Item\b[^\n]*HKCU")
+    # The only two functions that touch the registry; each leaves through
+    # its test-mode branch before the first registry call.
+    for name, leaves in (("Remove-RegistryValues", "return $found.ToArray()"),
+                         ("Remove-UninstallEntry", "return $true")):
+        start = rest.index(f"function {name}")
+        end = rest.index("\nfunction ", start + 1)
+        body, rest = rest[start:end], rest[:start] + rest[end:]
+        test_branch = body.index("if ($Roots.TestMode)")
+        first_registry = registry.search(body).start()
+        assert test_branch < first_registry, name
+        assert leaves in body[test_branch:first_registry], name
     assert registry.findall(rest) == []
-    test_branch = body.index("if ($Roots.TestMode)")
-    first_registry = registry.search(body).start()
-    assert test_branch < first_registry
-    branch = body[test_branch:first_registry]
-    assert "return $found.ToArray()" in branch
 
 
 # ---------------------------------------------------------------------------
@@ -673,6 +678,316 @@ def test_forbidden_root_exit_3_end_to_end(sb):  # spec case 12
     r = run_uninstall(sb, "-Yes", overrides={"ProgramRoot": sb.userprofile})
     assert r.returncode == 3, _out(r)
     assert snapshot(sb.base) == before
+
+
+# ---------------------------------------------------------------------------
+# Installer task 12: the private python\, the Installed apps entry, the
+# installer log
+# ---------------------------------------------------------------------------
+
+ENTRY_LINE = "  The Scribby entry in Settings > Apps > Installed apps"
+
+
+def _registry(sb):
+    return json.loads(sb.registry_json.read_text(encoding="utf-8"))
+
+
+def test_python_dir_with_marker_is_removed(git_sb):
+    # Checkout variant: the root stays, so python\ itself is what goes.
+    r = run_uninstall(git_sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert not (git_sb.root / "python").exists()
+    assert (git_sb.root / "setup.ps1").is_file()
+    assert "Kept because" not in r.stdout
+
+
+def test_python_dir_counts_in_the_program_size(tmp_path):
+    sizes = []
+    for name, with_python in (("a", False), ("b", True)):
+        sb = make_sandbox(tmp_path / name)
+        write_root_markers(sb.root)
+        (sb.root / "uninstall-manifest.txt").write_text("setup.ps1\n", encoding="ascii")
+        if with_python:
+            write_private_python(sb.root / "python")
+            (sb.root / "python" / "python312.dll").write_bytes(b"\0" * 5 * 1024 * 1024)
+        r = run_uninstall(sb, "-DryRun")
+        assert r.returncode == 0, _out(r)
+        sizes.append(re.search(rf"{re.escape(str(sb.root))}  (\d+) (KB|MB)", r.stdout).groups())
+    assert sizes[0][1] == "KB" and sizes[1] == ("5", "MB")
+
+
+def _add_pycache(folder):
+    (folder / "Lib" / "__pycache__").mkdir(parents=True, exist_ok=True)
+    (folder / "Lib" / "__pycache__" / "os.cpython-312.pyc").write_bytes(b"\0" * 10)
+
+
+def test_python_dir_without_marker_is_kept(sb):
+    (sb.root / "python" / PYTHON_MARKER).unlink()
+    _add_pycache(sb.root / "python")  # review F2: not walked, so its cache stays too
+    (sb.root / "python" / "Lib" / "empty").mkdir()  # nor its empty folders
+    (sb.root / "python" / "DLLs").mkdir()
+    before = snapshot(sb.root / "python")
+    assert "Lib\\empty" in before and "DLLs" in before
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert snapshot(sb.root / "python") == before
+    assert f"{sb.root / 'python'}\\ ({len(FAKE_PYTHON_FILES) + 1} files)" in _kept_block(r.stdout)
+    assert not (sb.root / "venv312").exists() and not (sb.root / "setup.ps1").exists()
+
+
+def test_python_junction_is_not_followed(sb):
+    outside = sb.base / "outside_python"
+    write_private_python(outside)
+    _add_pycache(outside)
+    shutil.rmtree(sb.root / "python")
+    make_junction(sb.root / "python", outside)
+    before = snapshot(outside)
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert os.path.isjunction(sb.root / "python")
+    assert snapshot(outside) == before
+    assert str(sb.root / "python") in _kept_block(r.stdout)
+
+
+@pytest.mark.parametrize("shape", ["python is a file", "marker is a folder"])
+def test_python_not_a_marked_folder_is_kept(sb, shape):
+    python = sb.root / "python"
+    if shape == "python is a file":
+        shutil.rmtree(python)
+        python.write_text("version=3.12.16\n", encoding="ascii")
+    else:
+        (python / PYTHON_MARKER).unlink()
+        (python / PYTHON_MARKER).mkdir()
+        (python / PYTHON_MARKER / "inside.txt").write_text("x")
+        _add_pycache(python)
+        (python / "Lib" / "empty").mkdir()  # the empty-folder sweep leaves it
+    before = snapshot(sb.root)
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert {k: v for k, v in snapshot(sb.root).items() if k.startswith("python")} == \
+        {k: v for k, v in before.items() if k.startswith("python")}
+    kept = _kept_block(r.stdout)
+    assert str(python) in kept or any(line.startswith(f"{python}\\ (") for line in kept), kept
+
+
+@pytest.mark.parametrize("entry,removed", [
+    ("root", True),
+    ("ROOT\\", True),
+    ("root2", False),
+    ("elsewhere", False),
+    ("no InstallLocation", False),
+    ("empty", False),
+    ("number", False),
+    ("list", False),
+    ("not an object", False),
+])
+def test_uninstall_key_removed_only_for_this_root(sb, entry, removed):
+    values = registry_values(sb)
+    values["UninstallKey"] = {
+        "number": {"InstallLocation": 5},
+        "list": {"InstallLocation": [str(sb.root)]},
+        "not an object": str(sb.root),
+        "root": {"InstallLocation": str(sb.root)},
+        "ROOT\\": {"InstallLocation": str(sb.root).upper() + "\\"},
+        "root2": {"InstallLocation": f"{sb.root}2"},
+        "elsewhere": {"InstallLocation": "C:\\Program Files\\Scribby"},
+        "no InstallLocation": {"DisplayName": "Scribby"},
+        "empty": {"InstallLocation": ""},
+    }[entry]
+    sb.registry_json.write_text(json.dumps(values), encoding="utf-8")
+    dry = run_uninstall(sb, "-DryRun")
+    assert dry.returncode == 0, _out(dry)
+    assert (ENTRY_LINE in dry.stdout.splitlines()) is removed
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    after = _registry(sb)
+    if removed:
+        assert "UninstallKey" not in after
+    else:
+        assert after["UninstallKey"] == values["UninstallKey"]
+    assert after["MuiCache"] == ["C:\\Other\\app.exe.FriendlyAppName"]  # python\ prefix too
+    assert after["Store"] == [f"{sb.root}2\\venv312\\Scripts\\python.exe"]
+
+
+def test_uninstall_key_stays_until_nothing_is_left_to_retry(sb):
+    # The Installed apps entry is how a user runs the uninstaller again.
+    holder = _hold_open(sb, sb.root / "venv312" / "Lib" / "site-packages" / "mod.py")
+    try:
+        r = run_uninstall(sb, "-Yes")
+    finally:
+        _stop(holder)
+    assert r.returncode == 4, _out(r)
+    assert _registry(sb)["UninstallKey"] == {"InstallLocation": str(sb.root)}
+    r2 = run_uninstall(sb, "-Yes")
+    assert r2.returncode == 0, _out(r2)
+    assert "UninstallKey" not in _registry(sb) and not sb.root.exists()
+
+
+def test_value_delete_failure_keeps_the_key_and_the_script(sb):  # review F1
+    # A registry file that cannot be written stands for DeleteValue failing.
+    os.chmod(sb.registry_json, stat.S_IREAD)
+    try:
+        r = run_uninstall(sb, "-Yes")
+    finally:
+        os.chmod(sb.registry_json, stat.S_IREAD | stat.S_IWRITE)
+    assert r.returncode == 4, _out(r)
+    failed = [l for l in r.stdout.splitlines() if l.startswith("Could not delete")]
+    assert len(failed) == 1 and "pythonw.exe.FriendlyAppName" in failed[0], failed
+    assert "CurrentVersion\\Uninstall\\Scribby" not in failed[0]  # never even tried
+    assert (sb.root / "uninstall.ps1").is_file() and (sb.root / "Uninstall Scribby.lnk").is_file()
+    assert _registry(sb)["UninstallKey"] == {"InstallLocation": str(sb.root)}
+    r2 = run_uninstall(sb, "-Yes")
+    assert r2.returncode == 0, _out(r2)
+    assert _registry(sb) == {"MuiCache": ["C:\\Other\\app.exe.FriendlyAppName"],
+                             "Store": [f"{sb.root}2\\venv312\\Scripts\\python.exe"]}
+
+
+def test_key_goes_when_only_the_empty_root_is_left(sb):  # review F1
+    # Something holds the root folder itself: everything in it, the script
+    # included, is gone, so the entry would start a missing uninstaller.
+    proc = _start([PING, "-n", "60", "127.0.0.1"], cwd=str(sb.root))
+    try:
+        time.sleep(0.5)
+        r = run_uninstall(sb, "-Yes")
+    finally:
+        _stop(proc)
+    assert r.returncode == 4, _out(r)
+    assert sb.root.is_dir() and not (sb.root / "uninstall.ps1").exists()
+    assert not any(sb.root.iterdir())
+    assert "UninstallKey" not in _registry(sb)
+
+
+def test_link_inside_python_is_unlinked_not_followed(sb):  # review F3
+    outside = sb.base / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("keep")
+    make_junction(sb.root / "python" / "Lib" / "linked", outside)
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert not sb.root.exists()
+    assert (outside / "keep.txt").read_text() == "keep"
+
+
+def test_locked_file_in_python_keeps_marker_for_a_second_run(sb):  # review F3
+    holder = _hold_open(sb, sb.root / "python" / "python312.dll")
+    try:
+        r = run_uninstall(sb, "-Yes")
+    finally:
+        _stop(holder)
+    assert r.returncode == 4, _out(r)
+    assert (sb.root / "python" / PYTHON_MARKER).is_file()
+    assert (sb.root / "python" / "python312.dll").is_file()
+    assert not (sb.root / "python" / "python.exe").exists()
+    assert (sb.root / "uninstall.ps1").is_file()
+    assert _registry(sb)["UninstallKey"] == {"InstallLocation": str(sb.root)}
+    r2 = run_uninstall(sb, "-Yes")
+    assert r2.returncode == 0, _out(r2)
+    assert not sb.root.exists() and "UninstallKey" not in _registry(sb)
+
+
+def test_marker_that_is_a_symlink_is_kept(sb):  # review F3
+    elsewhere = sb.base / "elsewhere_marker.txt"
+    elsewhere.write_text("version=3.12.16\n")
+    marker = sb.root / "python" / PYTHON_MARKER
+    marker.unlink()
+    try:
+        os.symlink(elsewhere, marker)
+    except OSError as exc:  # no symlink privilege (Developer Mode off)
+        pytest.skip(f"cannot create a symbolic link here: {exc}")
+    before = snapshot(sb.root / "python")
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert snapshot(sb.root / "python") == before and elsewhere.read_text() == "version=3.12.16\n"
+    assert any(l.startswith(f"{sb.root / 'python'}\\ (") for l in _kept_block(r.stdout))
+
+
+LEFTOVERS_LINE = "    (and Python files left over from an interrupted install)"
+
+
+def test_interrupted_install_leftovers(sb):  # coordinator open question 1
+    own = [sb.root / ".scribby-python-new-1a2b3c4d", sb.root / ".scribby-python-old-0f0f0f0f"]
+    for folder in own:
+        write_private_python(folder / "python", marker=False)
+    outside = sb.base / "outside_leftover"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("keep")
+    link = sb.root / ".scribby-python-old-deadbeef"
+    make_junction(link, outside)
+    other_names = [sb.root / ".scribby-python-new-ABCDEF12", sb.root / ".scribby-python-new-1a2b3c4",
+                   sb.root / ".scribby-python-tmp-1a2b3c4d", sb.root / ".scribby-python-new-1a2b3c4d.bak"]
+    for folder in other_names:
+        folder.mkdir()
+        (folder / "f.txt").write_text("mine")
+    as_file = sb.root / ".scribby-python-new-99999999"
+    as_file.write_text("mine")
+    dry = run_uninstall(sb, "-DryRun")
+    assert dry.returncode == 0, _out(dry)
+    lines = dry.stdout.splitlines()
+    program = next(i for i, l in enumerate(lines) if l.startswith("  Scribby program files and Python environments"))
+    assert lines[program + 1] == LEFTOVERS_LINE
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    for folder in own:
+        assert not folder.exists(), folder
+    assert os.path.isjunction(link) and (outside / "keep.txt").read_text() == "keep"
+    for folder in other_names:
+        assert (folder / "f.txt").read_text() == "mine", folder
+    assert as_file.read_text() == "mine"
+    kept = _kept_block(r.stdout)
+    assert str(link) in kept and str(as_file) in kept
+    for folder in other_names:
+        assert f"{folder}\\ (1 files)" in kept, folder
+
+
+def test_no_leftovers_line_without_leftovers(git_sb):
+    r = run_uninstall(git_sb, "-DryRun")
+    assert r.returncode == 0, _out(r)
+    assert LEFTOVERS_LINE not in r.stdout.splitlines()
+
+
+@pytest.mark.parametrize("with_python", [True, False])
+def test_left_on_purpose_python_line(sb, with_python):  # coordinator open question 2
+    if not with_python:
+        shutil.rmtree(sb.root / "python")
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    lines = r.stdout.splitlines()
+    short = "  pip's download cache and the NVIDIA driver's cache: shared with other programs."
+    full = "  Python 3.12, pip's download cache and the NVIDIA driver's cache: shared with other programs."
+    assert (short in lines, full in lines) == ((True, False) if with_python else (False, True))
+
+
+def test_installer_log_is_a_temp_file(sb):
+    other = sb.temp / "scribby-installer-notes.txt"
+    other.write_text("mine")
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert not (sb.temp / FAKE_INSTALLER_LOG).exists()
+    assert other.read_text() == "mine"
+
+
+def test_installer_log_alone_shows_the_temp_line(tmp_path):
+    sb = make_sandbox(tmp_path)
+    write_root_markers(sb.root)
+    (sb.root / "uninstall-manifest.txt").write_text("setup.ps1\n", encoding="ascii")
+    (sb.temp / FAKE_INSTALLER_LOG).write_text("log\n", encoding="ascii")
+    r = run_uninstall(sb, "-DryRun")
+    assert r.returncode == 0, _out(r)
+    assert re.search(r"Temporary files and setup logs +%TEMP%   \d+ KB", r.stdout)
+    assert ENTRY_LINE not in r.stdout
+
+
+def test_installed_copy_with_cyrillic_and_space_root(tmp_path):
+    sb = make_sandbox(tmp_path, root_name="\u0418\u0432\u0430\u043d Scribby")
+    fake_install(sb)
+    dry = run_uninstall(sb, "-DryRun")
+    assert dry.returncode == 0, _out(dry)
+    assert ENTRY_LINE in dry.stdout.splitlines()
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert not sb.root.exists() and not (sb.temp / FAKE_INSTALLER_LOG).exists()
+    assert _registry(sb) == {"MuiCache": ["C:\\Other\\app.exe.FriendlyAppName"],
+                             "Store": [f"{sb.root}2\\venv312\\Scripts\\python.exe"]}
 
 
 # ---------------------------------------------------------------------------

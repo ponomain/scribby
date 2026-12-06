@@ -147,18 +147,37 @@ FAKE_APPDATA_FILES = (
 FAKE_LIVE_FILES = ("live_recording_x.wav", "live_recording_x_transcript_speakers.txt")
 FAKE_CHUNK_DIR = "scribby_live_chunks_k3j"
 FAKE_SETUP_LOG = "scribby-setup-20261126-101500.log"
+FAKE_INSTALLER_LOG = "scribby-installer-20261127-101500.log"
 FAKE_MODEL = "models--Systran--faster-whisper-tiny"
 FAKE_MANIFEST = ("setup.ps1", "scribby_version.py", "gui_pyside/main.py", "gui_pyside/workers.py",
                  "README.md", SCRIPT_NAME, "uninstall-manifest.txt")
+# The installer's private Python (<root>\python\, marker written last by
+# installer-helper.ps1 InstallPython).
+PYTHON_MARKER = "scribby-python.txt"
+FAKE_PYTHON_FILES = ("python.exe", "pythonw.exe", "python312.dll", "Lib/os.py")
 
 
-def registry_values(sb: Sandbox) -> dict[str, list[str]]:
-    """The fake registry fake_install writes: two Scribby values, two others."""
+def registry_values(sb: Sandbox) -> dict[str, Any]:
+    """The fake registry fake_install writes: three Scribby values, two
+    others, and the installer's Installed apps entry (UninstallKey) for this
+    root."""
     return {
         "MuiCache": [f"{sb.root}\\venv_gui\\Scripts\\pythonw.exe.FriendlyAppName",
+                     f"{sb.root}\\python\\pythonw.exe.FriendlyAppName",
                      "C:\\Other\\app.exe.FriendlyAppName"],
         "Store": [f"{sb.root}\\venv312\\Scripts\\python.exe", f"{sb.root}2\\venv312\\Scripts\\python.exe"],
+        "UninstallKey": {"InstallLocation": str(sb.root)},
     }
+
+
+def write_private_python(folder: Path, marker: bool = True) -> None:
+    """A fake installer Python in folder (normally <root>\\python)."""
+    for rel in FAKE_PYTHON_FILES:
+        target = folder / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"")
+    if marker:
+        (folder / PYTHON_MARKER).write_text("version=3.12.16\r\nsha256=x\r\n", encoding="ascii")
 
 
 def make_shortcut(sb: Sandbox, lnk: Path, target: os.PathLike | str, arguments: str = "") -> None:
@@ -173,9 +192,10 @@ def make_shortcut(sb: Sandbox, lnk: Path, target: os.PathLike | str, arguments: 
 
 
 def fake_install(sb: Sandbox, git: Literal[None, "dir", "file"] = None, shortcuts: bool = True) -> None:
-    """A complete fake install: the program folder, %APPDATA%\\Scribby, Live
-    files, a chunk folder, a setup log, one model in the hub, the fake
-    registry and (unless shortcuts=False) the outside Scribby.lnk shortcuts."""
+    """A complete fake install: the program folder (with the installer's
+    private python\\), %APPDATA%\\Scribby, Live files, a chunk folder, a setup
+    log and an installer log, one model in the hub, the fake registry and
+    (unless shortcuts=False) the outside Scribby.lnk shortcuts."""
     write_root_markers(sb.root)
     for rel in FAKE_MANIFEST:
         target = sb.root / rel
@@ -189,6 +209,7 @@ def fake_install(sb: Sandbox, git: Literal[None, "dir", "file"] = None, shortcut
         (sb.root / venv / "pyvenv.cfg").write_text("home = C:\\Python312\n", encoding="ascii")
         (sb.root / venv / "Scripts" / "python.exe").write_bytes(b"")
         (sb.root / venv / "Lib" / "site-packages" / "mod.py").write_text("x = 1\n", encoding="ascii")
+    write_private_python(sb.root / "python")
     for cache in ("__pycache__", "gui_pyside/__pycache__", ".pytest_cache"):
         (sb.root / cache).mkdir(parents=True, exist_ok=True)
         (sb.root / cache / "a.cpython-312.pyc").write_bytes(b"\0" * 10)
@@ -207,6 +228,7 @@ def fake_install(sb: Sandbox, git: Literal[None, "dir", "file"] = None, shortcut
     (sb.temp / FAKE_CHUNK_DIR).mkdir(exist_ok=True)
     (sb.temp / FAKE_CHUNK_DIR / "chunk_1.wav").write_bytes(b"RIFF")
     (sb.temp / FAKE_SETUP_LOG).write_text("log\n", encoding="ascii")
+    (sb.temp / FAKE_INSTALLER_LOG).write_text("log\n", encoding="ascii")
     model = sb.hub / FAKE_MODEL / "snapshots" / "abc"
     model.mkdir(parents=True, exist_ok=True)
     (model / "model.bin").write_bytes(b"\0" * 2048)

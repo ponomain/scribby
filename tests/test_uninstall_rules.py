@@ -9,7 +9,9 @@ import sys
 
 import pytest
 
-from uninstall_harness import call_ps, is_strictly_inside, make_junction, make_sandbox, ps_quote
+from uninstall_harness import (
+    PROJECT_ROOT, call_ps, is_strictly_inside, make_junction, make_sandbox, ps_quote, write_private_python,
+)
 
 pytestmark = [
     pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows PowerShell script"),
@@ -63,6 +65,77 @@ def test_registry_filter_wildcard_characters_are_literal(sb):
 
 def test_registry_filter_empty_input(sb):
     assert _array(sb, f"Select-ScribbyRegistryValues @() {ps_quote(ROOT)}") == []
+
+
+@pytest.mark.parametrize("name,expected", [
+    (f"{ROOT}\\python\\pythonw.exe.FriendlyAppName", True),
+    ("c:\\s\\PYTHON\\python.exe", True),
+    ("C:\\S\\python\\Lib\\venv\\scripts\\nt\\python.exe", True),
+    ("C:\\S\\pythonx\\python.exe", False),                # boundary
+    ("C:\\S\\python", False),                             # the folder name alone
+    ("C:\\S2\\python\\python.exe", False),                # other root
+    ("C:\\S\\.scribby-python-new-1a2b3c4d\\python\\python.exe", False),
+])
+@pytest.mark.parametrize("root", [ROOT, ROOT + "\\"])
+def test_registry_filter_python_prefix(sb, name, expected, root):
+    got = _array(sb, f"Select-ScribbyRegistryValues @({ps_quote(name)}, 'C:\\other') {ps_quote(root)}")
+    assert got == ([name] if expected else [])
+
+
+# --------------------------------------------------------------------------
+# The installer: its Installed apps entry and its private Python
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("location,expected", [
+    (ROOT, True),
+    (ROOT + "\\", True),
+    ("c:\\s", True),
+    (ROOT + "2", False),
+    ("C:\\S\\python", False),
+    ("C:\\", False),
+    ("C:\\Other\\Scribby", False),
+    ("S", False),                                         # relative: never resolved
+    ("\\S", False),
+    ("", False),
+    (None, False),
+])
+def test_own_uninstall_entry_rule(sb, location, expected):
+    value = "$null" if location is None else ps_quote(location)
+    assert call_ps(sb, f"Test-OwnUninstallEntry {value} {ps_quote(ROOT)}") is expected
+
+
+def test_own_python_dir_rule(sb):
+    marked = sb.base / "a" / "python"
+    write_private_python(marked)
+    unmarked = sb.base / "b" / "python"
+    write_private_python(unmarked, marker=False)
+    marker_is_dir = sb.base / "c" / "python"
+    write_private_python(marker_is_dir, marker=False)
+    (marker_is_dir / "scribby-python.txt").mkdir()
+    as_file = sb.base / "d" / "python"
+    as_file.parent.mkdir()
+    as_file.write_text("version=3.12.16\n", encoding="ascii")
+    linked = sb.base / "e" / "python"
+    linked.parent.mkdir()
+    make_junction(linked, marked)
+    cases = [(marked, True), (unmarked, False), (marker_is_dir, False), (as_file, False),
+             (linked, False), (sb.base / "missing" / "python", False)]
+    for path, expected in cases:
+        assert call_ps(sb, f"Test-OwnPythonDir {ps_quote(path)}") is expected, path
+
+
+def test_installer_names_match_the_installer(sb):
+    """The names uninstall.ps1 looks for are the ones the installer writes."""
+    helper = (PROJECT_ROOT / "installer" / "installer-helper.ps1").read_text(encoding="utf-8")
+    iss = (PROJECT_ROOT / "installer" / "scribby.iss").read_text(encoding="utf-8")
+    got = call_ps(sb, "@($PythonMarkerName, $InstallerLogPattern, $UninstallEntryKey)")
+    assert got == ["scribby-python.txt", "scribby-installer-*.log",
+                   "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Scribby"]
+    assert "Join-Path $newPy 'scribby-python.txt'" in helper
+    assert "$pyDir = Join-Path $rootPath 'python'" in helper
+    assert "'scribby-installer-' + GetDateTimeString('yyyymmdd-hhnnss'" in iss
+    assert ("Root: HKCU; Subkey: \"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Scribby\"; "
+            "ValueType: string; ValueName: \"InstallLocation\"; ValueData: \"{app}\"") in iss
 
 
 # --------------------------------------------------------------------------
@@ -223,6 +296,20 @@ def test_process_rule_synthetic(sb):
         _proc(70, 10, "python.exe", None, None),                                 # access denied
     ]
     assert _select(sb, records) == [20, 21, 22, 30, 33, 60, 61]
+
+
+def test_process_rule_private_python(sb):
+    records = [
+        _proc(10, 1, "explorer.exe", "C:\\Windows\\explorer.exe"),
+        _proc(20, 10, "pythonw.exe", "C:\\Scribby\\python\\pythonw.exe"),      # installer's Python
+        _proc(21, 20, "ffmpeg.exe", "C:\\tools\\ffmpeg.exe"),
+        _proc(30, 10, "python.exe", "C:\\scribby\\PYTHON\\python.exe"),
+        _proc(40, 10, "python.exe", "C:\\Scribby\\pythonx\\python.exe"),      # boundary
+        _proc(41, 10, "python.exe", "C:\\Scribby2\\python\\python.exe"),      # other root
+        _proc(42, 10, "python.exe", "C:\\Scribby\\python\\Lib\\x\\python.exe"),  # not the folder itself
+        _proc(43, 10, "pip.exe", "C:\\Scribby\\python\\Scripts\\pip.exe"),    # not python(w).exe
+    ]
+    assert _select(sb, records) == [20, 21, 30]
 
 
 def test_process_rule_excludes_own_chain(sb):

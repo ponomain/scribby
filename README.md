@@ -467,7 +467,8 @@ recordings are synced with it.
   `xet` folder.
 - Python 3.12, pip's download cache and the NVIDIA driver's cache: they are
   shared with other programs. (`pip cache purge` empties pip's cache for all
-  your Python projects.)
+  your Python projects.) A copy set up by the Scribby installer has its own
+  Python in its `python` folder; that one is removed with the rest.
 - Windows microphone permission for Python (Settings > Privacy > Microphone).
 
 **A git checkout** (the folder has `.git`) gets a second question after the

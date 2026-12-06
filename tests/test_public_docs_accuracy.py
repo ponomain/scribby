@@ -290,6 +290,8 @@ def test_uninstaller_premises_of_the_uninstall_docs():
         "'Left on purpose:'",
         "Your Hugging Face login",
         "Python 3.12, pip's download cache and the NVIDIA driver's cache",
+        # An installed copy's own Python is removed: the line then leaves out Python 3.12.
+        "\"  pip's download cache and the NVIDIA driver's cache: shared with other programs.\"",
         "Windows microphone permission for Python",
     ):
         assert fragment in script, fragment
