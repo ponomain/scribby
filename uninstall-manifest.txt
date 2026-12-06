@@ -162,6 +162,7 @@ gui_pyside/workers.py
 hf_access.py
 hf_token.py
 installer/installer-helper.ps1
+installer/scribby.iss
 make_uninstall_manifest.py
 output_naming.py
 pytest.ini
@@ -195,6 +196,7 @@ tests/test_hf_token_scope.py
 tests/test_input_hardening.py
 tests/test_input_validation.py
 tests/test_installer_helper.py
+tests/test_installer_script.py
 tests/test_launcher_env_leak.py
 tests/test_live_session.py
 tests/test_model_download_lines.py

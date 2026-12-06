@@ -1,0 +1,1109 @@
+﻿; Scribby installer -- Inno Setup 6 script (built with Inno Setup 6.7.4).
+;
+; Build ONLY through installer\build.ps1: it stages exactly the files of
+; uninstall-manifest.txt and passes the defines below. Never run the built
+; ScribbySetup-*.exe in the developer's own Windows account (installer plan,
+; global constraints): it would redirect Scribby.lnk to the installed copy.
+;
+; Inno is a thin shell here: pages, the verified Python download, running the
+; PowerShell scripts, one HKCU key. The checkable logic lives in
+; installer\installer-helper.ps1 (extracted to {tmp}) and setup.ps1.
+; Shortcuts: only "setup.ps1 -CreateShortcut". Removal: only uninstall.ps1.
+
+#ifndef AppVersion
+  #error AppVersion is not defined. Build with installer\build.ps1 (ISCC /DAppVersion=x.y.z from scribby_version.py).
+#endif
+#ifndef MinDriverMajor
+  #error MinDriverMajor is not defined. Build with installer\build.ps1 (ISCC /DMinDriverMajor=<$MinDriverMajor of setup.ps1>).
+#endif
+#ifndef StageDir
+  #error StageDir is not defined. Build with installer\build.ps1 (ISCC /DStageDir=<staged release files>).
+#endif
+
+; The private Python (installer plan, global constraints).
+#define PyVersion "3.12.16"
+#define PyUrl "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.12.16%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
+#define PySha256 "96694b50dcfde13d56e40346ddaa552a9cd650290e9b933cecf83c1d82226960"
+; Size 22388338 bytes (informational; the SHA256 check covers it).
+
+; Preflight thresholds; NoNvidiaPolicy decided by task 7 (no NVIDIA = warning).
+#define NoNvidiaPolicy "warn"
+#define MinFreeGbApp "13"
+#define MinFreeGbProfile "9"
+
+[Setup]
+AppName=Scribby
+AppVersion={#AppVersion}
+AppVerName=Scribby {#AppVersion}
+AppPublisher=Scribby
+VersionInfoVersion={#AppVersion}
+OutputBaseFilename=ScribbySetup-{#AppVersion}
+SetupIconFile={#StageDir}\assets\icon\scribby.ico
+LicenseFile={#StageDir}\LICENSE
+PrivilegesRequired=lowest
+DefaultDirName={userpf}\Scribby
+DisableDirPage=yes
+UsePreviousAppDir=no
+DisableProgramGroupPage=yes
+DisableWelcomePage=no
+DisableReadyPage=no
+DisableFinishedPage=no
+Uninstallable=no
+CreateUninstallRegKey=no
+SetupLogging=no
+ArchitecturesAllowed=x64os
+ArchitecturesInstallIn64BitMode=x64os
+MinVersion=10.0.22000
+ShowLanguageDialog=no
+WizardStyle=modern
+WizardSizePercent=110
+CloseApplications=no
+RestartIfNeededByRun=no
+Compression=lzma2
+SolidCompression=yes
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
+
+[Files]
+; To {tmp} only (ExtractTemporaryFile); listed first so they are found first.
+Source: "{#StageDir}\installer\installer-helper.ps1"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "{#StageDir}\uninstall-manifest.txt"; DestDir: "{tmp}"; DestName: "scribby-new-manifest.txt"; Flags: dontcopy
+; The release files: exactly the staged manifest list.
+Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+
+[Registry]
+; "Installed apps" entry. Removal is uninstall.ps1, which deletes this key
+; only when its InstallLocation is its own folder. EstimatedSize is in KB
+; (program + python + venv312 + venv_gui, about 7.3 GB; models not included).
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "DisplayName"; ValueData: "Scribby"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "DisplayVersion"; ValueData: "{#AppVersion}"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "Publisher"; ValueData: "Scribby"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "DisplayIcon"; ValueData: "{app}\assets\icon\scribby.ico"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: dword; ValueName: "EstimatedSize"; ValueData: 7700000
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: dword; ValueName: "NoModify"; ValueData: 1
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: dword; ValueName: "NoRepair"; ValueData: 1
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "UninstallString"; ValueData: """{win}\System32\WindowsPowerShell\v1.0\powershell.exe"" -NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall.ps1"""
+
+[Run]
+; Same target as the Scribby.lnk that setup.ps1 creates. Offered only when
+; setup.ps1 finished with exit code 0.
+Filename: "{app}\venv_gui\Scripts\pythonw.exe"; Parameters: """{app}\gui_pyside\main.py"""; WorkingDir: "{app}"; Description: "{cm:MsgFinishLaunch}"; Flags: postinstall nowait skipifsilent; Check: SetupSucceeded
+
+[CustomMessages]
+; Texts: local-ai-app-ux-designer, installer plan "Тексты задачи 10".
+; %n = line break, %1..%3 = FmtMessage arguments.
+en.MsgBtnRetry=Retry
+en.MsgBtnClose=Close
+en.MsgBtnInstallAnyway=Install anyway
+en.MsgBtnOpenLog=Open log
+en.MsgBtnShowDetails=Show details
+en.MsgBtnHideDetails=Hide details
+en.MsgLogLocation=The installation log is here:%n%1
+en.MsgWelcomeTitle=Install Scribby %1
+en.MsgWelcomeBody=Scribby transcribes audio on your own computer and marks who is speaking. Your audio never leaves this computer.%n%nWhat this installer does:%n• Installs Scribby for your Windows account only, in %2. No administrator rights are needed.%n• Downloads Python and the program's packages from the internet (several GB). This takes about 15–30 minutes.%n%nYou will need:%n• An NVIDIA graphics card (recommended).%n• About 13 GB of free space now, plus up to 9 GB more later for speech and summary models.%n• An internet connection.%n%nModels are not downloaded now. Scribby downloads the speech model the first time you transcribe.
+en.MsgUpdateTitle=Update Scribby to %2
+en.MsgUpdateBody=Scribby %1 is installed on this computer. This installer will update it to version %2.%n%nYour settings, saved transcripts and downloaded models stay as they are. Only the program files and packages are updated. Close Scribby before you continue.
+en.MsgRepairTitle=Repair Scribby %1
+en.MsgRepairBody=Scribby %1 is already installed. Continuing will check it and restore anything that is missing or broken.%n%nYour settings, saved transcripts and downloaded models stay as they are. Close Scribby before you continue.
+en.MsgLicenseNote=During installation these are downloaded from the internet: Python (python-build-standalone), Python packages from PyPI, PyTorch, and NVIDIA cuBLAS (NVIDIA license). Models are downloaded later, by Scribby itself, when you first use them.
+en.MsgReadyBody=Scribby will be installed in:%n%1%n%nThe download is several GB and takes about 15–30 minutes. Keep the computer connected to the internet and awake.
+en.MsgDowngradeTitle=A newer Scribby is already installed
+en.MsgDowngradeBody=Scribby %1 is installed on this computer. This installer contains an older version, %2, and cannot replace a newer version with an older one.%n%nNothing has been changed. To keep using Scribby, just open it as usual.%n%nIf you really need version %2: first remove Scribby (Settings → Apps → Installed apps → Scribby → Uninstall), then run this installer again.
+en.MsgPreflightTitle=Checking your computer
+en.MsgPreflightRunning=Checking your computer: free space, graphics card, internet connection, and whether Scribby is open...
+en.MsgPreflightOk=Everything is ready. Press Next to continue.
+en.MsgPreflightBlockedTitle=Scribby can't be installed yet. Fix the problem below, then press Retry.
+en.MsgPreflightWarnTitle=You can install Scribby, but please read this first:
+en.MsgPreflightHelperFailed=The installer couldn't finish checking your computer. Press Retry. If it happens again, the log has the details:%n%1
+en.MsgBlockNoVcruntime=Windows is missing the Microsoft Visual C++ Redistributable (x64), which Scribby needs to run. This installer can't add it, because that requires administrator rights.%n%n1. Download and run this file (or ask whoever manages this computer to do it):%nhttps://aka.ms/vs/17/release/vc_redist.x64.exe%n2. When it has finished, come back here and press Retry.%n%nMissing files: %1
+en.MsgBlockDiskApp=Not enough free space on drive %3. Scribby needs about %2 GB there; %1 GB is free.%n%nFree up some space (for example, empty the Recycle Bin or delete large files you don't need), then press Retry.
+en.MsgWarnDiskProfile=Drive %2 has %1 GB free. Scribby will store its speech and summary models there later (up to 9 GB), so it may run out of space when it downloads them. You can install now and free up space before the first transcription.
+en.MsgBlockPathLong=The folder Scribby installs into has a path that is too long for Windows (%1 characters). This usually happens with a very long Windows user name.%n%nAsk whoever manages this computer to turn on long path support in Windows, or install Scribby under a Windows account with a shorter name. Then press Retry.
+en.MsgBlockRunning=Scribby is open. Close all Scribby windows (including Live mode), then press Retry.
+en.MsgWarnNoNvidia=No NVIDIA graphics card was found. Scribby is built and tested for NVIDIA graphics cards. Without one, the program will automatically transcribe on the processor instead — this is much slower and has not been fully tested yet. Summaries will also run on the processor, only slower.
+en.MsgBlockNoNvidia=No NVIDIA graphics card was found. This version of Scribby needs an NVIDIA graphics card, so it can't be installed on this computer.
+en.MsgWarnDriverOld=Your NVIDIA driver is version %1; Scribby is tested with version %2 or newer. Scribby may not be able to use the graphics card. Update the driver from nvidia.com (you can do it after installing).
+en.MsgBlockNoNetwork=Can't connect to %1. Scribby downloads its files from there during installation.%n%nCheck that the internet is working. If you use a proxy, VPN or a company network, make sure %1 isn't blocked. Then press Retry.
+en.MsgPyDownloadCaption=Downloading Python (22 MB)
+en.MsgPyDownloadDesc=Scribby uses its own copy of Python, kept inside its folder. Nothing else on your computer is changed.
+en.MsgPyUnpacking=Unpacking Python...
+en.MsgErrPyHash=The downloaded Python file didn't pass the safety check (it is not the exact file Scribby expects). It may have been damaged on the way. Nothing was installed.%n%nPress Retry to download it again. If this keeps happening, your network may be changing downloads; try another network.%n%n%1
+en.MsgErrPyNetwork=Python couldn't be downloaded: the connection failed. Nothing was installed.%n%nCheck the internet connection and press Retry.%n%n%1
+en.MsgErrPyInstall=Python was downloaded but couldn't be unpacked into the Scribby folder. Your previous copy, if any, was kept.%n%nPress Retry. If it fails again, the log has the details.%n%n%1
+en.MsgInstallNote=This is the longest part: it downloads several GB and may take 15–30 minutes. The installer is working even when the line below doesn't change for a while — press Show details to watch it. Cancel isn't available during this step.
+en.MsgStageStarting=Starting installation...
+en.MsgStageCheck=Checking this computer...
+en.MsgStageShortcuts=Checking shortcuts...
+en.MsgStageEngine=Installing the speech engine (part %1 of 4). This is the largest download and can take many minutes...
+en.MsgStageGui=Installing the program window (part %1 of 4). This can take several minutes...
+en.MsgStageShortcutsFinal=Creating shortcuts in Start and on the desktop...
+en.MsgStageSummary=Finishing up...
+en.MsgErrTitle=Scribby wasn't installed completely
+en.MsgErrExit2=Installation stopped because something this computer needs is missing:%n%2%n%nFix it, then press Retry.%n%n%1
+en.MsgErrExit3=Scribby couldn't create its working environment in the program folder. Press Retry — the installer will rebuild it. If it fails again, restart the computer and try once more.%n%n%1
+en.MsgErrExit4=The packages Scribby needs couldn't be downloaded. Check the internet connection (and your proxy or VPN, if you use one), then press Retry.%n%n%1
+en.MsgErrExit5=Everything was installed, but the final check didn't pass, so Scribby may not start. Press Retry. If it fails again, keep the log — it shows what went wrong.%n%n%1
+en.MsgErrExitOther=Something unexpected went wrong during installation (code %2). Press Retry. If it happens again, the log has the details.%n%n%1
+en.MsgErrElevated=Please run the Scribby installer as a normal user, not as administrator. Close this window and double-click the installer again.
+en.MsgFinishTitle=Scribby is installed
+en.MsgFinishUpdatedTitle=Scribby is updated to %1
+en.MsgFinishLaunch=Launch Scribby
+en.MsgFinishModels=The first time you transcribe, Scribby will download the speech model (up to 3 GB) — this needs the internet. The summary model (up to 4.7 GB) is downloaded the first time you ask for a summary.%n%nTo label speakers, Scribby needs a free Hugging Face token. The installer never asks for it; Scribby will explain how to get one when you need it.
+en.MsgFinishUpdatedModels=Models you have already downloaded are kept and won't be downloaded again.
+en.MsgFinishWarnings=Installed with warnings:%n%1%n%nThe log has the details.
+
+ru.MsgBtnRetry=Повторить
+ru.MsgBtnClose=Закрыть
+ru.MsgBtnInstallAnyway=Установить всё равно
+ru.MsgBtnOpenLog=Открыть лог
+ru.MsgBtnShowDetails=Показать подробности
+ru.MsgBtnHideDetails=Скрыть подробности
+ru.MsgLogLocation=Лог установки лежит здесь:%n%1
+ru.MsgWelcomeTitle=Установка Scribby %1
+ru.MsgWelcomeBody=Scribby расшифровывает аудио прямо на вашем компьютере и отмечает, кто говорит. Аудио никуда не отправляется.%n%nЧто сделает установщик:%n• Установит Scribby только для вашей учётной записи Windows, в папку %2. Права администратора не нужны.%n• Скачает из интернета Python и пакеты программы (несколько ГБ). Это займёт примерно 15–30 минут.%n%nЧто понадобится:%n• Видеокарта NVIDIA (рекомендуется).%n• Около 13 ГБ свободного места сейчас и до 9 ГБ позже — для моделей распознавания и пересказа.%n• Интернет.%n%nМодели сейчас не скачиваются. Модель распознавания Scribby скачает сам, при первой расшифровке.
+ru.MsgUpdateTitle=Обновление Scribby до версии %2
+ru.MsgUpdateBody=На компьютере установлен Scribby %1. Установщик обновит его до версии %2.%n%nНастройки, сохранённые расшифровки и скачанные модели не меняются — обновляются только файлы программы и пакеты. Перед продолжением закройте Scribby.
+ru.MsgRepairTitle=Восстановление Scribby %1
+ru.MsgRepairBody=Scribby %1 уже установлен. Если продолжить, установщик проверит его и восстановит то, чего не хватает или что сломалось.%n%nНастройки, сохранённые расшифровки и скачанные модели не меняются. Перед продолжением закройте Scribby.
+ru.MsgLicenseNote=Во время установки из интернета скачиваются: Python (python-build-standalone), пакеты Python с PyPI, PyTorch и NVIDIA cuBLAS (лицензия NVIDIA). Модели скачиваются позже — их загружает сам Scribby при первом использовании.
+ru.MsgReadyBody=Scribby будет установлен в папку:%n%1%n%nЗагрузка — несколько ГБ, займёт примерно 15–30 минут. Не отключайте интернет и не переводите компьютер в сон.
+ru.MsgDowngradeTitle=Уже установлена более новая версия Scribby
+ru.MsgDowngradeBody=На компьютере установлен Scribby %1. В этом установщике более старая версия — %2, а заменять новую версию старой он не умеет.%n%nНичего не изменено. Чтобы пользоваться Scribby дальше, просто откройте его как обычно.%n%nЕсли вам действительно нужна версия %2: сначала удалите Scribby (Параметры → Приложения → Установленные приложения → Scribby → Удалить), затем запустите этот установщик снова.
+ru.MsgPreflightTitle=Проверка компьютера
+ru.MsgPreflightRunning=Проверяю компьютер: свободное место, видеокарту, интернет и не открыт ли Scribby...
+ru.MsgPreflightOk=Всё готово. Нажмите «Далее», чтобы продолжить.
+ru.MsgPreflightBlockedTitle=Пока установить Scribby нельзя. Устраните проблему ниже и нажмите «Повторить».
+ru.MsgPreflightWarnTitle=Установить Scribby можно, но сначала прочитайте:
+ru.MsgPreflightHelperFailed=Установщику не удалось проверить компьютер. Нажмите «Повторить». Если ошибка повторится, подробности — в логе:%n%1
+ru.MsgBlockNoVcruntime=В Windows нет пакета Microsoft Visual C++ Redistributable (x64) — без него Scribby не запустится. Установщик не может поставить его сам: для этого нужны права администратора.%n%n1. Скачайте и запустите этот файл (или попросите того, кто управляет компьютером):%nhttps://aka.ms/vs/17/release/vc_redist.x64.exe%n2. Когда он закончит, вернитесь сюда и нажмите «Повторить».%n%nНе хватает файлов: %1
+ru.MsgBlockDiskApp=Мало места на диске %3. Scribby нужно там около %2 ГБ, свободно %1 ГБ.%n%nОсвободите место (например, очистите корзину или удалите ненужные большие файлы) и нажмите «Повторить».
+ru.MsgWarnDiskProfile=На диске %2 свободно %1 ГБ. Позже Scribby сохранит туда модели распознавания и пересказа (до 9 ГБ), и места может не хватить. Можно установить сейчас и освободить место до первой расшифровки.
+ru.MsgBlockPathLong=Путь к папке, куда ставится Scribby, слишком длинный для Windows (%1 символов). Обычно так бывает при очень длинном имени учётной записи Windows.%n%nПопросите того, кто управляет компьютером, включить в Windows поддержку длинных путей, или установите Scribby под учётной записью с более коротким именем. Затем нажмите «Повторить».
+ru.MsgBlockRunning=Scribby открыт. Закройте все окна Scribby (в том числе живой режим) и нажмите «Повторить».
+ru.MsgWarnNoNvidia=Видеокарта NVIDIA не найдена. Scribby сделан и проверен для видеокарт NVIDIA. Без неё программа сама выберет расшифровку на процессоре — это намного медленнее и пока проверено не полностью. Пересказ тоже пойдёт на процессоре, только медленнее.
+ru.MsgBlockNoNvidia=Видеокарта NVIDIA не найдена. Этой версии Scribby нужна видеокарта NVIDIA, поэтому на этот компьютер её установить нельзя.
+ru.MsgWarnDriverOld=Версия драйвера NVIDIA — %1, а Scribby проверен с версией %2 и новее. Scribby может не суметь задействовать видеокарту. Обновите драйвер с сайта nvidia.com (можно и после установки).
+ru.MsgBlockNoNetwork=Нет связи с %1. Оттуда скачиваются файлы Scribby во время установки.%n%nПроверьте, что интернет работает. Если вы используете прокси, VPN или рабочую сеть — убедитесь, что %1 не заблокирован. Затем нажмите «Повторить».
+ru.MsgPyDownloadCaption=Скачиваю Python (22 МБ)
+ru.MsgPyDownloadDesc=Scribby использует собственную копию Python внутри своей папки. Больше ничего на компьютере не меняется.
+ru.MsgPyUnpacking=Распаковываю Python...
+ru.MsgErrPyHash=Скачанный файл Python не прошёл проверку безопасности (это не тот файл, который ожидает Scribby). Возможно, он повредился при загрузке. Ничего не установлено.%n%nНажмите «Повторить», чтобы скачать его заново. Если это повторяется, возможно, ваша сеть подменяет загрузки — попробуйте другую сеть.%n%n%1
+ru.MsgErrPyNetwork=Не удалось скачать Python: связь прервалась. Ничего не установлено.%n%nПроверьте интернет и нажмите «Повторить».%n%n%1
+ru.MsgErrPyInstall=Python скачан, но распаковать его в папку Scribby не удалось. Прежняя копия, если была, сохранена.%n%nНажмите «Повторить». Если ошибка повторится, подробности — в логе.%n%n%1
+ru.MsgInstallNote=Это самая долгая часть: скачивается несколько ГБ, может уйти 15–30 минут. Установщик работает, даже если строка ниже долго не меняется, — нажмите «Показать подробности», чтобы следить. Отменить на этом шаге нельзя.
+ru.MsgStageStarting=Начинаю установку...
+ru.MsgStageCheck=Проверяю компьютер...
+ru.MsgStageShortcuts=Проверяю ярлыки...
+ru.MsgStageEngine=Устанавливаю движок распознавания (часть %1 из 4). Это самая большая загрузка, может занять много минут...
+ru.MsgStageGui=Устанавливаю окно программы (часть %1 из 4). Это может занять несколько минут...
+ru.MsgStageShortcutsFinal=Создаю ярлыки в «Пуске» и на рабочем столе...
+ru.MsgStageSummary=Завершаю...
+ru.MsgErrTitle=Scribby установлен не полностью
+ru.MsgErrExit2=Установка остановлена: на компьютере не хватает нужного условия:%n%2%n%nУстраните его и нажмите «Повторить».%n%n%1
+ru.MsgErrExit3=Scribby не смог создать своё рабочее окружение в папке программы. Нажмите «Повторить» — установщик пересоздаст его. Если не получится снова, перезагрузите компьютер и попробуйте ещё раз.%n%n%1
+ru.MsgErrExit4=Не удалось скачать пакеты, нужные Scribby. Проверьте интернет (а также прокси или VPN, если вы их используете) и нажмите «Повторить».%n%n%1
+ru.MsgErrExit5=Всё установилось, но итоговая проверка не прошла, поэтому Scribby может не запуститься. Нажмите «Повторить». Если ошибка повторится, сохраните лог — в нём видно, что пошло не так.%n%n%1
+ru.MsgErrExitOther=Во время установки произошла непредвиденная ошибка (код %2). Нажмите «Повторить». Если она повторится, подробности — в логе.%n%n%1
+ru.MsgErrElevated=Запустите установщик Scribby как обычный пользователь, не от имени администратора. Закройте это окно и снова дважды щёлкните по установщику.
+ru.MsgFinishTitle=Scribby установлен
+ru.MsgFinishUpdatedTitle=Scribby обновлён до версии %1
+ru.MsgFinishLaunch=Запустить Scribby
+ru.MsgFinishModels=При первой расшифровке Scribby скачает модель распознавания (до 3 ГБ) — для этого нужен интернет. Модель пересказа (до 4,7 ГБ) скачается, когда вы впервые попросите пересказ.%n%nДля подписей спикеров Scribby нужен бесплатный токен Hugging Face. Установщик его не спрашивает; Scribby сам подскажет, как его получить, когда он понадобится.
+ru.MsgFinishUpdatedModels=Уже скачанные модели сохранены и заново скачиваться не будут.
+ru.MsgFinishWarnings=Установлено с предупреждениями:%n%1%n%nПодробности — в логе.
+
+[Code]
+var
+  AppRoot: String;              // the install folder, known before the app constant is
+  LogPath: String;              { %TEMP%\scribby-installer-<stamp>.log }
+  HelperPath: String;
+  HelperLines: TStringList;     { result lines of the last helper run }
+  VersionState: String;         { NONE / SAME / NEWER / UNKNOWN }
+  InstalledVersion: String;
+
+  PreflightPage: TWizardPage;
+  PreflightMemo: TNewMemo;
+  PreflightRetryButton: TNewButton;
+  PreflightPassed: Boolean;
+  WarnTexts: String;            { WARN texts for the finish page }
+
+  DownloadPage: TDownloadWizardPage;
+  NeedPython: Boolean;
+  PythonReplaced: Boolean;
+
+  InstallNote: TNewStaticText;
+  DetailsButton: TNewButton;
+  DetailsMemo: TNewMemo;
+  ProgressPos: Integer;
+  LastFail: String;             { last "[FAIL] ..." line of setup.ps1 }
+  SawGuiStage: Boolean;
+
+  SetupOk: Boolean;
+  FailText: String;
+  FinishLogButton: TNewButton;
+  ForceClose: Boolean;
+
+{ ---------------------------------------------------------------------------
+  Log: appended, UTF-8. Holds steps, exit codes and script output only; the
+  installer never handles credentials or audio paths.
+  --------------------------------------------------------------------------- }
+
+procedure WriteLog(const S: String);
+var
+  Lines: TArrayOfString;
+begin
+  Log(S);
+  if LogPath = '' then
+    Exit;
+  SetArrayLength(Lines, 1);
+  Lines[0] := GetDateTimeString('hh:nn:ss', '-', ':') + ' ' + S;
+  SaveStringsToUTF8FileWithoutBOM(LogPath, Lines, True);
+end;
+
+function LogLocation: String;
+begin
+  Result := FmtMessage(CustomMessage('MsgLogLocation'), [LogPath]);
+end;
+
+procedure OpenLogClick(Sender: TObject);
+var
+  Rc: Integer;
+begin
+  ShellExec('', ExpandConstant('{win}\notepad.exe'), '"' + LogPath + '"', '', SW_SHOWNORMAL, ewNoWait, Rc);
+end;
+
+function Q(const S: String): String;
+begin
+  Result := '"' + S + '"';
+end;
+
+function PowerShellExe: String;
+begin
+  Result := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+end;
+
+{ ---------------------------------------------------------------------------
+  installer-helper.ps1: "CODE|field|field" lines on stdout.
+  --------------------------------------------------------------------------- }
+
+function FieldOf(const Line: String; Index: Integer): String;
+var
+  Rest: String;
+  P, I: Integer;
+begin
+  Result := '';
+  Rest := Line;
+  I := 0;
+  while True do
+  begin
+    P := Pos('|', Rest);
+    if I = Index then
+    begin
+      if P = 0 then
+        Result := Rest
+      else
+        Result := Copy(Rest, 1, P - 1);
+      Exit;
+    end;
+    if P = 0 then
+      Exit;
+    Rest := Copy(Rest, P + 1, Length(Rest));
+    I := I + 1;
+  end;
+end;
+
+procedure OnHelperLine(const S: String; const Error, FirstLine: Boolean);
+begin
+  if Error then
+    WriteLog('helper (error): ' + S)
+  else
+  begin
+    WriteLog('helper: ' + S);
+    if Trim(S) <> '' then
+      HelperLines.Add(Trim(S));
+  end;
+end;
+
+function RunHelper(const Args: String; var Rc: Integer): Boolean;
+begin
+  HelperLines.Clear;
+  Rc := -1;
+  try
+    Result := ExecAndLogOutput(PowerShellExe,
+      '-NoProfile -ExecutionPolicy Bypass -File ' + Q(HelperPath) + ' ' + Args,
+      '', SW_HIDE, ewWaitUntilTerminated, Rc, @OnHelperLine);
+  except
+    WriteLog('helper did not start: ' + GetExceptionMessage);
+    Result := False;
+  end;
+  WriteLog('helper exit code: ' + IntToStr(Rc));
+end;
+
+{ The first result line whose code is one of Codes (comma list), or ''. }
+function FirstResult(const Codes: String): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to HelperLines.Count - 1 do
+    if Pos(',' + FieldOf(HelperLines[I], 0) + ',', ',' + Codes + ',') > 0 then
+    begin
+      Result := HelperLines[I];
+      Exit;
+    end;
+end;
+
+{ ---------------------------------------------------------------------------
+  Error screen: Retry / Open log / Close. True = Retry.
+  --------------------------------------------------------------------------- }
+
+function ErrorScreen(const Title, Body: String): Boolean;
+var
+  Form: TSetupForm;
+  Heading: TNewStaticText;
+  Memo: TNewMemo;
+  RetryBtn, LogBtn, CloseBtn: TNewButton;
+  W: Integer;
+begin
+  WriteLog('error screen shown');
+  Form := CreateCustomForm(ScaleX(520), ScaleY(330), False, True);
+  try
+    Form.Caption := 'Scribby';
+
+    Heading := TNewStaticText.Create(Form);
+    Heading.Parent := Form;
+    Heading.AutoSize := False;
+    Heading.WordWrap := True;
+    Heading.Left := ScaleX(12);
+    Heading.Top := ScaleY(12);
+    Heading.Width := Form.ClientWidth - ScaleX(24);
+    Heading.Height := ScaleY(36);
+    Heading.Font.Style := [fsBold];
+    Heading.Caption := Title;
+
+    Memo := TNewMemo.Create(Form);
+    Memo.Parent := Form;
+    Memo.Left := ScaleX(12);
+    Memo.Top := ScaleY(52);
+    Memo.Width := Form.ClientWidth - ScaleX(24);
+    Memo.Height := Form.ClientHeight - ScaleY(52 + 23 + 24);
+    Memo.ReadOnly := True;
+    Memo.WordWrap := True;
+    Memo.ScrollBars := ssVertical;
+    Memo.Text := Body;
+
+    RetryBtn := TNewButton.Create(Form);
+    RetryBtn.Parent := Form;
+    RetryBtn.Caption := CustomMessage('MsgBtnRetry');
+    RetryBtn.ModalResult := mrRetry;
+    RetryBtn.Default := True;
+
+    LogBtn := TNewButton.Create(Form);
+    LogBtn.Parent := Form;
+    LogBtn.Caption := CustomMessage('MsgBtnOpenLog');
+    LogBtn.OnClick := @OpenLogClick;
+
+    CloseBtn := TNewButton.Create(Form);
+    CloseBtn.Parent := Form;
+    CloseBtn.Caption := CustomMessage('MsgBtnClose');
+    CloseBtn.ModalResult := mrCancel;
+    CloseBtn.Cancel := True;
+
+    W := Form.CalculateButtonWidth([RetryBtn.Caption, LogBtn.Caption, CloseBtn.Caption]);
+    RetryBtn.Width := W;
+    LogBtn.Width := W;
+    CloseBtn.Width := W;
+    RetryBtn.Height := ScaleY(23);
+    LogBtn.Height := ScaleY(23);
+    CloseBtn.Height := ScaleY(23);
+    RetryBtn.Top := Form.ClientHeight - ScaleY(23 + 12);
+    LogBtn.Top := RetryBtn.Top;
+    CloseBtn.Top := RetryBtn.Top;
+    CloseBtn.Left := Form.ClientWidth - ScaleX(12) - W;
+    RetryBtn.Left := CloseBtn.Left - ScaleX(6) - W;
+    LogBtn.Left := ScaleX(12);
+
+    Form.ActiveControl := RetryBtn;
+    Form.FlipAndCenterIfNeeded(True, WizardForm, False);
+    Result := Form.ShowModal = mrRetry;
+  finally
+    Form.Free;
+  end;
+  if Result then
+    WriteLog('user: Retry')
+  else
+    WriteLog('user: Close');
+end;
+
+{ "Close" before anything was installed: leave without the exit question. }
+procedure CloseSetup;
+begin
+  ForceClose := True;
+  WizardForm.Close;
+end;
+
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  { Cancel = False: the cancel does not happen. Confirm = False: no "Exit
+    Setup?" question. During the install phase cancelling is refused. }
+  if CurPageID = wpInstalling then
+    Cancel := False
+  else if ForceClose then
+    Confirm := False;
+end;
+
+{ ---------------------------------------------------------------------------
+  Start: version check (a newer installed Scribby refuses the install).
+  --------------------------------------------------------------------------- }
+
+function InitializeSetup: Boolean;
+var
+  Rc: Integer;
+  Line, TempDir: String;
+begin
+  { "Run as administrator" bypasses PrivilegesRequired=lowest: an elevated run
+    could install into another account's profile. Refuse before anything else. }
+  if IsAdmin then
+  begin
+    MsgBox(CustomMessage('MsgErrElevated'), mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+  Result := True;
+  TempDir := GetEnv('TEMP');
+  if TempDir = '' then
+    TempDir := ExpandConstant('{localappdata}\Temp');
+  LogPath := AddBackslash(TempDir) + 'scribby-installer-' + GetDateTimeString('yyyymmdd-hhnnss', '-', ':') + '.log';
+  HelperLines := TStringList.Create;
+  // Same folder as DefaultDirName; the app constant cannot be expanded this early.
+  AppRoot := ExpandConstant('{userpf}\Scribby');
+  WriteLog('Scribby installer {#AppVersion}; folder: ' + AppRoot);
+
+  ExtractTemporaryFile('installer-helper.ps1');
+  HelperPath := ExpandConstant('{tmp}\installer-helper.ps1');
+
+  VersionState := 'UNKNOWN';
+  InstalledVersion := '';
+  Line := '';
+  if RunHelper('-Action CompareVersion -Root ' + Q(AppRoot) + ' -New {#AppVersion}', Rc) and (Rc = 0) then
+    Line := FirstResult('NONE,OLDER,SAME,NEWER,UNKNOWN');
+  if Line = '' then
+    WriteLog('version check failed; continuing as a repair')
+  else
+  begin
+    VersionState := FieldOf(Line, 0);
+    InstalledVersion := FieldOf(Line, 1);
+  end;
+
+  if VersionState = 'OLDER' then
+  begin
+    WriteLog('newer version installed (' + InstalledVersion + '); nothing changed');
+    TaskDialogMsgBox(CustomMessage('MsgDowngradeTitle'),
+      FmtMessage(CustomMessage('MsgDowngradeBody'), [InstalledVersion, '{#AppVersion}']),
+      mbError, MB_OK, [CustomMessage('MsgBtnClose')], 0);
+    Result := False;
+  end
+  else if VersionState = 'UNKNOWN' then
+    WriteLog('installed version unknown (' + InstalledVersion + '); treated as a repair');
+end;
+
+{ ---------------------------------------------------------------------------
+  Preflight page
+  --------------------------------------------------------------------------- }
+
+procedure RunPreflight;
+var
+  Rc, I: Integer;
+  Ran, EndSeen, Unknown: Boolean;
+  Line, Kind, Code, Blocks, Warns, Hosts, Body: String;
+begin
+  PreflightPassed := False;
+  WarnTexts := '';
+  PreflightRetryButton.Visible := False;
+  WizardForm.NextButton.Enabled := False;
+  WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
+  PreflightMemo.Text := CustomMessage('MsgPreflightRunning');
+  WriteLog('preflight');
+
+  Ran := RunHelper('-Action Preflight -Root ' + Q(AppRoot) +
+    ' -MinDriverMajor {#MinDriverMajor} -MinFreeGbApp {#MinFreeGbApp}' +
+    ' -MinFreeGbProfile {#MinFreeGbProfile} -NoNvidiaPolicy {#NoNvidiaPolicy}', Rc);
+
+  EndSeen := False;
+  Unknown := False;
+  Blocks := '';
+  Warns := '';
+  Hosts := '';
+  for I := 0 to HelperLines.Count - 1 do
+  begin
+    Line := HelperLines[I];
+    Kind := FieldOf(Line, 0);
+    Code := FieldOf(Line, 1);
+    Body := '';
+    if Kind = 'END' then
+      EndSeen := True
+    else if Kind = 'BLOCK' then
+    begin
+      if Code = 'no_vcruntime' then
+        Body := FmtMessage(CustomMessage('MsgBlockNoVcruntime'), [FieldOf(Line, 2)])
+      else if Code = 'disk_app' then
+        Body := FmtMessage(CustomMessage('MsgBlockDiskApp'), [FieldOf(Line, 2), FieldOf(Line, 3), FieldOf(Line, 4)])
+      else if Code = 'path_long' then
+        Body := FmtMessage(CustomMessage('MsgBlockPathLong'), [FieldOf(Line, 2)])
+      else if Code = 'running' then
+        Body := CustomMessage('MsgBlockRunning')
+      else if Code = 'no_nvidia' then
+        Body := CustomMessage('MsgBlockNoNvidia')
+      else if Code = 'no_network' then
+      begin
+        if Hosts <> '' then
+          Hosts := Hosts + ', ';
+        Hosts := Hosts + FieldOf(Line, 2);
+      end
+      else
+        Unknown := True;
+      if Body <> '' then
+      begin
+        if Blocks <> '' then
+          Blocks := Blocks + #13#10#13#10;
+        Blocks := Blocks + Body;
+      end;
+    end
+    else if Kind = 'WARN' then
+    begin
+      if Code = 'no_nvidia' then
+        Body := CustomMessage('MsgWarnNoNvidia')
+      else if Code = 'driver_old' then
+        Body := FmtMessage(CustomMessage('MsgWarnDriverOld'), [FieldOf(Line, 2), '{#MinDriverMajor}'])
+      else if Code = 'disk_profile' then
+        Body := FmtMessage(CustomMessage('MsgWarnDiskProfile'), [FieldOf(Line, 2), FieldOf(Line, 3)])
+      else
+        WriteLog('unknown warning ignored: ' + Code);
+      if Body <> '' then
+      begin
+        if Warns <> '' then
+          Warns := Warns + #13#10#13#10;
+        Warns := Warns + Body;
+        if WarnTexts <> '' then
+          WarnTexts := WarnTexts + #13#10;
+        WarnTexts := WarnTexts + Body;
+      end;
+    end;
+  end;
+  if Hosts <> '' then
+  begin
+    if Blocks <> '' then
+      Blocks := Blocks + #13#10#13#10;
+    Blocks := Blocks + FmtMessage(CustomMessage('MsgBlockNoNetwork'), [Hosts]);
+  end;
+
+  if (not Ran) or (Rc <> 0) or (not EndSeen) or Unknown then
+  begin
+    WriteLog('preflight result: helper failed');
+    PreflightMemo.Text := FmtMessage(CustomMessage('MsgPreflightHelperFailed'), [LogPath]);
+    PreflightRetryButton.Visible := True;
+  end
+  else if Blocks <> '' then
+  begin
+    WriteLog('preflight result: blocked');
+    PreflightMemo.Text := CustomMessage('MsgPreflightBlockedTitle') + #13#10#13#10 + Blocks;
+    PreflightRetryButton.Visible := True;
+  end
+  else if Warns <> '' then
+  begin
+    WriteLog('preflight result: warnings');
+    PreflightMemo.Text := CustomMessage('MsgPreflightWarnTitle') + #13#10#13#10 + Warns;
+    PreflightPassed := True;
+    WizardForm.NextButton.Caption := CustomMessage('MsgBtnInstallAnyway');
+    WizardForm.NextButton.Enabled := True;
+  end
+  else
+  begin
+    WriteLog('preflight result: ok');
+    PreflightMemo.Text := CustomMessage('MsgPreflightOk');
+    PreflightPassed := True;
+    WizardForm.NextButton.Enabled := True;
+  end;
+end;
+
+procedure PreflightRetryClick(Sender: TObject);
+begin
+  WriteLog('user: Retry (preflight)');
+  RunPreflight;
+end;
+
+{ ---------------------------------------------------------------------------
+  Private Python: check, then download with the SHA256 checked by Inno.
+  --------------------------------------------------------------------------- }
+
+function PreparePython: Boolean;
+var
+  Rc: Integer;
+  State, Err, Body: String;
+begin
+  Result := False;
+  NeedPython := True;
+  State := '';
+  if RunHelper('-Action CheckPython -Root ' + Q(AppRoot) + ' -Version {#PyVersion} -Sha256 {#PySha256}', Rc) and (Rc = 0) then
+    State := FirstResult('OK,MISSING,MISMATCH');
+  WriteLog('private Python: ' + State);
+  if State = 'OK' then
+  begin
+    NeedPython := False;
+    Result := True;
+    Exit;
+  end;
+
+  repeat
+    DownloadPage.Clear;
+    DownloadPage.Add('{#PyUrl}', 'python.tar.gz', '{#PySha256}');
+    DownloadPage.Show;
+    Err := '';
+    try
+      try
+        DownloadPage.Download;
+        Result := True;
+      except
+        Err := GetExceptionMessage;
+        Result := False;
+      end;
+    finally
+      DownloadPage.Hide;
+    end;
+    if Result then
+    begin
+      WriteLog('Python downloaded, SHA256 verified');
+      Exit;
+    end;
+    if DownloadPage.AbortedByUser then
+    begin
+      WriteLog('Python download cancelled by the user');
+      Exit;
+    end;
+    WriteLog('Python download failed: ' + Err);
+    if (Pos(SetupMessage(msgVerificationFileHashIncorrect), Err) > 0) or (Pos('hash', Lowercase(Err)) > 0) then
+      Body := FmtMessage(CustomMessage('MsgErrPyHash'), [LogLocation])
+    else
+      Body := FmtMessage(CustomMessage('MsgErrPyNetwork'), [LogLocation]);
+    if not ErrorScreen(CustomMessage('MsgErrTitle'), Body) then
+    begin
+      CloseSetup;
+      Exit;
+    end;
+  until False;
+end;
+
+{ ---------------------------------------------------------------------------
+  Installing page: stage line, progress, details.
+  --------------------------------------------------------------------------- }
+
+{ The ONLY writer of the status line. Callers pass fixed texts (MsgStage*,
+  MsgPyUnpacking), never a raw setup.ps1 line. }
+procedure SetStatus(const S: String);
+begin
+  WizardForm.StatusLabel.Caption := S;
+  WizardForm.FilenameLabel.Caption := '';
+  WriteLog('status: ' + S);
+end;
+
+procedure SetProgress(P: Integer);
+begin
+  { Forward only: skipped stages just jump ahead. }
+  if P > ProgressPos then
+  begin
+    ProgressPos := P;
+    WizardForm.ProgressGauge.Position := P;
+  end;
+end;
+
+procedure HandleStage(const Name: String);
+var
+  N: Integer;
+begin
+  if Name = 'check' then
+  begin
+    SetStatus(CustomMessage('MsgStageCheck'));
+    SetProgress(5);
+  end
+  else if Name = 'shortcuts' then
+  begin
+    SetStatus(CustomMessage('MsgStageShortcuts'));
+    SetProgress(8);
+  end
+  else if (Length(Name) = 10) and (Copy(Name, 1, 7) = 'engine ') and (Copy(Name, 9, 2) = '/4') then
+  begin
+    N := StrToIntDef(Copy(Name, 8, 1), 0);
+    if (N >= 1) and (N <= 4) then
+    begin
+      SetStatus(FmtMessage(CustomMessage('MsgStageEngine'), [IntToStr(N)]));
+      SetProgress(10 + 15 * N);
+    end;
+  end
+  else if (Length(Name) = 7) and (Copy(Name, 1, 4) = 'gui ') and (Copy(Name, 6, 2) = '/4') then
+  begin
+    N := StrToIntDef(Copy(Name, 5, 1), 0);
+    if (N >= 1) and (N <= 4) then
+    begin
+      SawGuiStage := True;
+      SetStatus(FmtMessage(CustomMessage('MsgStageGui'), [IntToStr(N)]));
+      SetProgress(70 + 5 * N);
+    end;
+  end
+  else if Name = 'shortcuts-final' then
+  begin
+    SetStatus(CustomMessage('MsgStageShortcutsFinal'));
+    SetProgress(94);
+  end
+  else if Name = 'summary' then
+  begin
+    SetStatus(CustomMessage('MsgStageSummary'));
+    SetProgress(97);
+  end
+  else
+    WriteLog('unknown stage ignored: ' + Name);
+end;
+
+procedure OnSetupLine(const S: String; const Error, FirstLine: Boolean);
+var
+  T: String;
+begin
+  WriteLog('setup.ps1: ' + S);
+  DetailsMemo.Lines.Add(S);
+  if DetailsMemo.Lines.Count > 2000 then
+    DetailsMemo.Lines.Delete(0);
+  T := Trim(S);
+  if Copy(T, 1, 8) = '[STAGE] ' then
+    HandleStage(Trim(Copy(T, 9, Length(T))))
+  else if Copy(T, 1, 7) = '[FAIL] ' then
+    LastFail := Trim(Copy(T, 8, Length(T)));
+end;
+
+procedure DetailsClick(Sender: TObject);
+begin
+  DetailsMemo.Visible := not DetailsMemo.Visible;
+  if DetailsMemo.Visible then
+    DetailsButton.Caption := CustomMessage('MsgBtnHideDetails')
+  else
+    DetailsButton.Caption := CustomMessage('MsgBtnShowDetails');
+end;
+
+function SetupExitText(Rc: Integer): String;
+begin
+  case Rc of
+    2: Result := FmtMessage(CustomMessage('MsgErrExit2'), [LogLocation, LastFail]);
+    3: Result := FmtMessage(CustomMessage('MsgErrExit3'), [LogLocation]);
+    4: Result := FmtMessage(CustomMessage('MsgErrExit4'), [LogLocation]);
+    5: Result := FmtMessage(CustomMessage('MsgErrExit5'), [LogLocation]);
+  else
+    Result := FmtMessage(CustomMessage('MsgErrExitOther'), [LogLocation, IntToStr(Rc)]);
+  end;
+end;
+
+function RunSetupOnce(Recreate: Boolean; var Rc: Integer): Boolean;
+var
+  Params: String;
+begin
+  Params := '-NoProfile -ExecutionPolicy Bypass -File ' + Q(AppRoot + '\setup.ps1') +
+    ' -FromInstaller -RepairBroken -CreateShortcut -PythonExe ' + Q(AppRoot + '\python\python.exe');
+  if Recreate then
+    Params := Params + ' -Recreate';
+  if Recreate then
+    WriteLog('run setup.ps1 with -Recreate')
+  else
+    WriteLog('run setup.ps1');
+  Rc := -1;
+  try
+    Result := ExecAndLogOutput(PowerShellExe, Params, AppRoot, SW_HIDE, ewWaitUntilTerminated, Rc, @OnSetupLine);
+  except
+    WriteLog('setup.ps1 did not start: ' + GetExceptionMessage);
+    Result := False;
+  end;
+  WriteLog('setup.ps1 exit code: ' + IntToStr(Rc));
+end;
+
+procedure PrepareInstallingPage;
+begin
+  WizardForm.ProgressGauge.Min := 0;
+  WizardForm.ProgressGauge.Max := 100;
+  WizardForm.ProgressGauge.Position := 0;
+  ProgressPos := 0;
+  InstallNote.Visible := True;
+  DetailsButton.Visible := True;
+end;
+
+procedure DoPostInstallSteps;
+var
+  Rc: Integer;
+  Ok, RecreatePending: Boolean;
+  Body: String;
+begin
+  SetupOk := False;
+  PythonReplaced := False;
+  PrepareInstallingPage;
+
+  if NeedPython then
+    repeat
+      SetStatus(CustomMessage('MsgPyUnpacking'));
+      Ok := RunHelper('-Action InstallPython -Root ' + Q(AppRoot) +
+        ' -Archive ' + Q(ExpandConstant('{tmp}\python.tar.gz')) +
+        ' -Version {#PyVersion} -Sha256 {#PySha256}', Rc);
+      if Ok and (Rc = 0) and (FirstResult('OK,FAIL') = 'OK') then
+      begin
+        PythonReplaced := True;
+        Break;
+      end;
+      Body := FmtMessage(CustomMessage('MsgErrPyInstall'), [LogLocation]);
+      if not ErrorScreen(CustomMessage('MsgErrTitle'), Body) then
+      begin
+        FailText := Body;
+        Exit;
+      end;
+    until False;
+
+  { A replaced Python makes the old venvs stale: -Recreate until a run has
+    reached the GUI stage (both venvs rebuilt by then); later retries rely on
+    -RepairBroken and the venv markers. }
+  RecreatePending := PythonReplaced;
+  repeat
+    LastFail := '';
+    SawGuiStage := False;
+    SetStatus(CustomMessage('MsgStageStarting'));
+    Ok := RunSetupOnce(RecreatePending, Rc);
+    if SawGuiStage then
+      RecreatePending := False;
+    if Ok and (Rc = 0) then
+    begin
+      SetupOk := True;
+      Break;
+    end;
+    Body := SetupExitText(Rc);
+    if not ErrorScreen(CustomMessage('MsgErrTitle'), Body) then
+    begin
+      FailText := Body;
+      Exit;
+    end;
+  until False;
+  SetProgress(100);
+end;
+
+{ Python + setup.ps1 cannot be cancelled midway (Inno ignores Cancel during
+  Exec, task 6), so the button is off for the whole phase and says so via
+  MsgInstallNote; CancelButtonClick refuses it on wpInstalling as well. }
+procedure DoPostInstall;
+var
+  WasEnabled: Boolean;
+begin
+  WasEnabled := WizardForm.CancelButton.Enabled;
+  WizardForm.CancelButton.Enabled := False;
+  try
+    DoPostInstallSteps;
+  finally
+    WizardForm.CancelButton.Enabled := WasEnabled;
+  end;
+end;
+
+function SetupSucceeded: Boolean;
+begin
+  Result := SetupOk;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Rc: Integer;
+begin
+  if CurStep = ssInstall then
+  begin
+    { Before the copy: drop files of the old release the new one no longer has. }
+    if DirExists(AppRoot) then
+    begin
+      ExtractTemporaryFile('scribby-new-manifest.txt');
+      RunHelper('-Action PruneStale -Root ' + Q(AppRoot) +
+        ' -NewManifest ' + Q(ExpandConstant('{tmp}\scribby-new-manifest.txt')), Rc);
+    end;
+  end
+  else if CurStep = ssPostInstall then
+    DoPostInstall
+  else if CurStep = ssDone then
+  begin
+    if SetupOk then
+      WriteLog('finished: ok')
+    else
+      WriteLog('finished: not complete');
+  end;
+end;
+
+{ ---------------------------------------------------------------------------
+  Wizard
+  --------------------------------------------------------------------------- }
+
+procedure InitializeWizard;
+var
+  Delta, Y: Integer;
+begin
+  { Welcome / update / repair }
+  if VersionState = 'NEWER' then
+  begin
+    WizardForm.WelcomeLabel1.Caption := FmtMessage(CustomMessage('MsgUpdateTitle'), [InstalledVersion, '{#AppVersion}']);
+    WizardForm.WelcomeLabel2.Caption := FmtMessage(CustomMessage('MsgUpdateBody'), [InstalledVersion, '{#AppVersion}']);
+  end
+  else if (VersionState = 'SAME') or (VersionState = 'UNKNOWN') then
+  begin
+    WizardForm.WelcomeLabel1.Caption := FmtMessage(CustomMessage('MsgRepairTitle'), ['{#AppVersion}']);
+    WizardForm.WelcomeLabel2.Caption := FmtMessage(CustomMessage('MsgRepairBody'), ['{#AppVersion}']);
+  end
+  else
+  begin
+    WizardForm.WelcomeLabel1.Caption := FmtMessage(CustomMessage('MsgWelcomeTitle'), ['{#AppVersion}', AppRoot]);
+    WizardForm.WelcomeLabel2.Caption := FmtMessage(CustomMessage('MsgWelcomeBody'), ['{#AppVersion}', AppRoot]);
+  end;
+
+  { License page: what gets downloaded, above the GPL text. }
+  WizardForm.LicenseLabel1.Caption := CustomMessage('MsgLicenseNote');
+  Delta := WizardForm.AdjustLabelHeight(WizardForm.LicenseLabel1);
+  WizardForm.LicenseMemo.Top := WizardForm.LicenseMemo.Top + Delta;
+  WizardForm.LicenseMemo.Height := WizardForm.LicenseMemo.Height - Delta;
+
+  { Preflight page }
+  PreflightPage := CreateCustomPage(wpLicense, CustomMessage('MsgPreflightTitle'), '');
+  PreflightRetryButton := TNewButton.Create(PreflightPage);
+  PreflightRetryButton.Parent := PreflightPage.Surface;
+  PreflightRetryButton.Caption := CustomMessage('MsgBtnRetry');
+  PreflightRetryButton.Width := WizardForm.CalculateButtonWidth([PreflightRetryButton.Caption]);
+  PreflightRetryButton.Height := ScaleY(23);
+  PreflightRetryButton.Left := 0;
+  PreflightRetryButton.Top := PreflightPage.SurfaceHeight - PreflightRetryButton.Height;
+  PreflightRetryButton.Visible := False;
+  PreflightRetryButton.OnClick := @PreflightRetryClick;
+  PreflightMemo := TNewMemo.Create(PreflightPage);
+  PreflightMemo.Parent := PreflightPage.Surface;
+  PreflightMemo.Left := 0;
+  PreflightMemo.Top := 0;
+  PreflightMemo.Width := PreflightPage.SurfaceWidth;
+  PreflightMemo.Height := PreflightRetryButton.Top - ScaleY(8);
+  PreflightMemo.ReadOnly := True;
+  PreflightMemo.WordWrap := True;
+  PreflightMemo.ScrollBars := ssVertical;
+
+  { Python download page }
+  DownloadPage := CreateDownloadPage(CustomMessage('MsgPyDownloadCaption'), CustomMessage('MsgPyDownloadDesc'), nil);
+  DownloadPage.ShowBaseNameInsteadOfUrl := True;
+
+  { Installing page: note, details toggle, raw output (details only). }
+  Y := WizardForm.ProgressGauge.Top + WizardForm.ProgressGauge.Height + ScaleY(12);
+  InstallNote := TNewStaticText.Create(WizardForm);
+  InstallNote.Parent := WizardForm.InstallingPage;
+  InstallNote.AutoSize := False;
+  InstallNote.WordWrap := True;
+  InstallNote.Left := WizardForm.ProgressGauge.Left;
+  InstallNote.Top := Y;
+  InstallNote.Width := WizardForm.ProgressGauge.Width;
+  InstallNote.Height := ScaleY(16);
+  InstallNote.Caption := CustomMessage('MsgInstallNote');
+  WizardForm.AdjustLabelHeight(InstallNote);
+  InstallNote.Visible := False;
+
+  DetailsButton := TNewButton.Create(WizardForm);
+  DetailsButton.Parent := WizardForm.InstallingPage;
+  DetailsButton.Caption := CustomMessage('MsgBtnShowDetails');
+  DetailsButton.Width := WizardForm.CalculateButtonWidth([CustomMessage('MsgBtnShowDetails'), CustomMessage('MsgBtnHideDetails')]);
+  DetailsButton.Height := ScaleY(23);
+  DetailsButton.Left := InstallNote.Left;
+  DetailsButton.Top := InstallNote.Top + InstallNote.Height + ScaleY(8);
+  DetailsButton.OnClick := @DetailsClick;
+  DetailsButton.Visible := False;
+
+  DetailsMemo := TNewMemo.Create(WizardForm);
+  DetailsMemo.Parent := WizardForm.InstallingPage;
+  DetailsMemo.Left := InstallNote.Left;
+  DetailsMemo.Top := DetailsButton.Top + DetailsButton.Height + ScaleY(6);
+  DetailsMemo.Width := InstallNote.Width;
+  DetailsMemo.Height := WizardForm.InstallingPage.Height - DetailsMemo.Top - ScaleY(4);
+  if DetailsMemo.Height < ScaleY(60) then
+    DetailsMemo.Height := ScaleY(60);
+  DetailsMemo.ReadOnly := True;
+  DetailsMemo.WordWrap := False;
+  DetailsMemo.ScrollBars := ssBoth;
+  DetailsMemo.Visible := False;
+
+  { Finish page: "Open log" (warnings or failure). }
+  FinishLogButton := TNewButton.Create(WizardForm);
+  FinishLogButton.Parent := WizardForm.FinishedPage;
+  FinishLogButton.Caption := CustomMessage('MsgBtnOpenLog');
+  FinishLogButton.Width := WizardForm.CalculateButtonWidth([FinishLogButton.Caption]);
+  FinishLogButton.Height := ScaleY(23);
+  FinishLogButton.OnClick := @OpenLogClick;
+  FinishLogButton.Visible := False;
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := FmtMessage(CustomMessage('MsgReadyBody'), [AppRoot]);
+end;
+
+procedure ShowFinish;
+var
+  Heading, Body: String;
+  Delta: Integer;
+begin
+  if SetupOk then
+  begin
+    if VersionState = 'NEWER' then
+    begin
+      Heading := FmtMessage(CustomMessage('MsgFinishUpdatedTitle'), ['{#AppVersion}']);
+      Body := CustomMessage('MsgFinishUpdatedModels');
+    end
+    else
+    begin
+      Heading := CustomMessage('MsgFinishTitle');
+      Body := CustomMessage('MsgFinishModels');
+    end;
+    if WarnTexts <> '' then
+      Body := Body + #13#10#13#10 + FmtMessage(CustomMessage('MsgFinishWarnings'), [WarnTexts]);
+  end
+  else
+  begin
+    Heading := CustomMessage('MsgErrTitle');
+    Body := FailText;
+    if Body = '' then
+      Body := LogLocation;
+  end;
+  WizardForm.FinishedHeadingLabel.Caption := Heading;
+  Delta := WizardForm.AdjustLabelHeight(WizardForm.FinishedHeadingLabel);
+  WizardForm.FinishedLabel.Top := WizardForm.FinishedLabel.Top + Delta;
+  WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;
+  WizardForm.FinishedLabel.Caption := Body;
+  Delta := WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
+  WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;
+
+  FinishLogButton.Left := WizardForm.FinishedLabel.Left;
+  FinishLogButton.Top := WizardForm.FinishedPage.Height - FinishLogButton.Height - ScaleY(8);
+  FinishLogButton.Visible := (not SetupOk) or (WarnTexts <> '');
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = PreflightPage.ID then
+    RunPreflight
+  else if CurPageID = wpFinished then
+    ShowFinish;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID = PreflightPage.ID then
+    Result := PreflightPassed
+  else if CurPageID = wpReady then
+    Result := PreparePython;
+end;
+
+procedure DeinitializeSetup;
+begin
+  WriteLog('installer closed');
+  if HelperLines <> nil then
+    HelperLines.Free;
+end;
