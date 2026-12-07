@@ -90,7 +90,9 @@ def preflight(env, root, system32, **over):
         "LongPathsEnabled": 1, "System32Dir": system32,
     }
     opts.update(over)
-    args = ["-Root", root, "-SkipNetwork"]
+    # -UnreachableHosts fakes the network check (no host is contacted);
+    # without it the network is skipped entirely.
+    args = ["-Root", root] if "UnreachableHosts" in opts else ["-Root", root, "-SkipNetwork"]
     for key, value in opts.items():
         args += [f"-{key}", value]
     code, lines, err = run_helper(env, "Preflight", *args)
@@ -190,6 +192,37 @@ def test_preflight_several_blocks_together(env, root, system32):
                 "BLOCK|no_nvidia"}
     assert expected <= set(lines), lines
     assert sum(l.startswith("BLOCK|") for l in lines) >= 4, lines
+
+
+# The four hosts whose loss blocks the install (installer-helper.ps1 NetworkHosts).
+BLOCKING_HOSTS = ["pypi.org", "download.pytorch.org", "github.com", "release-assets.githubusercontent.com"]
+TORCH_FILES_HOST = "download-r2.pytorch.org"
+
+
+def test_preflight_all_hosts_reachable_no_network_line(env, root, system32):
+    lines = preflight(env, root, system32, UnreachableHosts="nothing.invalid")
+    assert lines == ["END"], lines
+
+
+def test_preflight_torch_file_host_unreachable_only_warns(env, root, system32):
+    """User decision 2026-12-07: an unreachable download-r2.pytorch.org is a
+    WARNING, never a BLOCK -- released installers must survive a PyTorch CDN
+    move."""
+    lines = preflight(env, root, system32, UnreachableHosts=TORCH_FILES_HOST)
+    assert lines == [f"WARN|no_torch_files|{TORCH_FILES_HOST}", "END"], lines
+    assert not any(l.startswith("BLOCK|") for l in lines), lines
+
+
+@pytest.mark.parametrize("host", BLOCKING_HOSTS)
+def test_preflight_other_host_unreachable_blocks(env, root, system32, host):
+    lines = preflight(env, root, system32, UnreachableHosts=host)
+    assert lines == [f"BLOCK|no_network|{host}", "END"], lines
+
+
+def test_preflight_all_hosts_unreachable_blocks_four_warns_one(env, root, system32):
+    lines = preflight(env, root, system32, UnreachableHosts=",".join(BLOCKING_HOSTS + [TORCH_FILES_HOST]))
+    assert {l for l in lines if l.startswith("BLOCK|")} == {f"BLOCK|no_network|{h}" for h in BLOCKING_HOSTS}, lines
+    assert f"WARN|no_torch_files|{TORCH_FILES_HOST}" in lines, lines
 
 
 def test_bad_arguments_exit_2(env, root):

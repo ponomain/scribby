@@ -378,3 +378,72 @@ def test_iss_cancel_is_off_during_the_install_phase(iss):
     assert "DoPostInstallSteps;" in post and "finally" in post
     cancel = _routine(code, "CancelButtonClick")
     assert re.search(r"if CurPageID = wpInstalling then\s*\n\s*Cancel := False", cancel)
+
+
+# --- installer task 15 findings (UX-1, UX-3, UX-4, details button) -------------
+
+
+def test_iss_error_title_before_install_says_not_finished(iss):
+    """UX-3: the Python download fails before any file is installed; its
+    error screen must not say "not installed completely"."""
+    code = _sections(iss)["code"]
+    pre = _routine(code, "PreparePython")
+    assert "ErrorScreen(CustomMessage('MsgErrTitleNotStarted')" in pre
+    assert "CustomMessage('MsgErrTitle')" not in pre
+    # After the file copy (Python unpack, setup.ps1) the old title stays.
+    post = _routine(code, "DoPostInstallSteps")
+    assert post.count("ErrorScreen(CustomMessage('MsgErrTitle')") == 2
+    messages = _messages(iss)
+    assert messages[("en", "MsgErrTitleNotStarted")] == "The installation didn't finish"
+    assert messages[("ru", "MsgErrTitleNotStarted")] == "Установка не завершена"
+
+
+def test_iss_log_path_is_the_long_form(iss):
+    """UX-4: %TEMP% is an 8.3 path when the account name has a space."""
+    code = _sections(iss)["code"]
+    assert "external 'GetLongPathNameW@kernel32.dll stdcall'" in code
+    assert "LogPath := NewLogPath(LongPathOf(TempDir));" in _routine(code, "InitializeSetup")
+
+
+def test_iss_details_button_works_while_setup_runs(iss):
+    """Bug 6: Exec* disables the wizard (TWindowDisabler); the setup.ps1 line
+    callback re-enables the wizard window so "Show details" can be clicked."""
+    code = _sections(iss)["code"]
+    assert "external 'EnableWindow@user32.dll stdcall'" in code
+    assert "EnableWindow(WizardForm.Handle, 1);" in _routine(code, "OnSetupLine")
+    assert code.count("EnableWindow(") == 2  # the declaration + this one call
+    # What makes that safe: no cancel and no other click target in this phase.
+    assert "WizardForm.CancelButton.Enabled := False;" in _routine(code, "DoPostInstall")
+    assert re.search(r"begin\s*DetailsMemo\.Visible := not DetailsMemo\.Visible;", _routine(code, "DetailsClick"))
+
+
+def test_iss_welcome_text_is_never_cut_off(iss):
+    """UX-1: a welcome text taller than the label's room moves into a
+    scrolling read-only box instead of being cut off."""
+    code = _sections(iss)["code"]
+    fit = _routine(code, "FitWelcomeText")
+    assert "WizardForm.AdjustLabelHeight(Lbl);" in fit
+    assert "Memo.ScrollBars := ssVertical;" in fit and "Memo.ReadOnly := True;" in fit
+    assert "Memo.Text := Lbl.Caption;" in fit and "Lbl.Visible := False;" in fit
+    init = _routine(code, "InitializeWizard")
+    assert init.index("CustomMessage('MsgWelcomeBody')") < init.index("FitWelcomeText;")
+    assert init.index("CustomMessage('MsgUpdateBody')") < init.index("FitWelcomeText;")
+    assert init.index("CustomMessage('MsgRepairBody')") < init.index("FitWelcomeText;")
+
+
+def test_iss_torch_file_host_is_a_warning_not_a_block(iss):
+    """User decision 2026-12-07: WARN|no_torch_files|<host> (an unreachable
+    PyTorch file host) shows a warning naming the host and lets the install
+    go on; it never adds to the blocking texts."""
+    code = _sections(iss)["code"]
+    pre = _routine(code, "RunPreflight")
+    warn_part = pre[pre.index("else if Kind = 'WARN' then"):]
+    block_part = pre[pre.index("else if Kind = 'BLOCK' then"):pre.index("else if Kind = 'WARN' then")]
+    assert "Code = 'no_torch_files'" in warn_part
+    assert "FmtMessage(CustomMessage('MsgWarnNoTorchFiles'), [FieldOf(Line, 2)])" in warn_part
+    assert "no_torch_files" not in block_part
+    messages = _messages(iss)
+    for lang, words in (("en", ("speech engine", "firewall")), ("ru", ("распознавания речи", "файрвол"))):
+        text = messages[(lang, "MsgWarnNoTorchFiles")]
+        assert text.count("%1") >= 2, lang  # names the host
+        assert all(w in text for w in words), lang

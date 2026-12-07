@@ -49,8 +49,8 @@ audio and transcripts are not sent anywhere.
 |---|---|---|
 | Model downloads (Whisper, pyannote pipeline, summary models) | `huggingface.co` | First use of each model; later runs use the local cache |
 | Hugging Face token, access and model-hash checks | `huggingface.co` | Diarizing runs and model loads (a hash that was already verified is not re-checked online). In the GUI also: one access check when you press Start with speaker labels on and a token that has not been checked yet (skipped once the speaker model is downloaded), and the check (plus, for a pasted token, Hugging Face's own token validation) when you click "Check my setup" or "Save and check" in the speaker-identification dialog |
-| Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (PyTorch), `github.com` (the llama-cpp-python wheel; GitHub redirects the download to `release-assets.githubusercontent.com`) | Installation (`setup.ps1`, which the installer runs) only |
-| Download of the private Python (installer only) | `github.com`, which redirects to `release-assets.githubusercontent.com`; before it starts, the installer also checks that `pypi.org`, `download.pytorch.org`, `github.com` and `release-assets.githubusercontent.com` answer | Installation (the installer `.exe`) only; the download is SHA256-checked |
+| Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (the PyTorch index; its wheel files are served from `download-r2.pytorch.org`), `github.com` (the llama-cpp-python wheel; GitHub redirects the download to `release-assets.githubusercontent.com`) | Installation (`setup.ps1`, which the installer runs) only |
+| Download of the private Python (installer only) | `github.com`, which redirects to `release-assets.githubusercontent.com`; before it starts, the installer also checks that `pypi.org`, `download.pytorch.org`, `github.com` and `release-assets.githubusercontent.com` answer (it does not continue until they do) and that `download-r2.pytorch.org` answers (if not, it only warns that the speech engine download may fail) | Installation (the installer `.exe`) only; the download is SHA256-checked |
 
 - **Offline mode** (Settings, General; off by default) stops all network use
   while Scribby runs: the two `huggingface.co` rows above no longer happen at
@@ -191,7 +191,8 @@ before running it):
   `-PythonExe`), creates `venv312` and `venv_gui` next to the script, and
   installs the exact pins from `requirements-engine.txt` and
   `requirements-gui.txt`. PyTorch (CUDA 13.0 build, a download of about 2 GB)
-  comes from `download.pytorch.org`; other packages come from PyPI.
+  comes from `download.pytorch.org` (the files themselves from
+  `download-r2.pytorch.org`); other packages come from PyPI.
 - The summarization step is separate and optional: the llama-cpp-python CUDA
   wheel (about 220 MB, from the official GitHub release, SHA256-checked by pip)
   and NVIDIA's cuBLAS 13 libraries (the PyPI packages `nvidia-cublas==13.2.2.2`

@@ -52,7 +52,10 @@ EXPECTED_NETWORK_HOSTS = {
     "huggingface.co",          # model downloads, token/access and hash checks (huggingface_hub)
     "pypi.org",                # setup.ps1: pip installs
     "files.pythonhosted.org",  # setup.ps1: pip downloads
-    "download.pytorch.org",    # setup.ps1: the CUDA torch build
+    "download.pytorch.org",    # setup.ps1: the CUDA torch build (the index)
+    # setup.ps1: the torch/torchaudio wheel files -- the cu130 index links to
+    # this host (installer task 15, NET-1); probed by the installer preflight.
+    "download-r2.pytorch.org",
     "github.com",              # setup.ps1: the llama-cpp-python CUDA wheel; installer: the private Python
     # installer: GitHub's redirect target for the private Python download
     # (installer-helper.ps1 NetworkHosts and its reachability probe).
@@ -158,13 +161,17 @@ def test_readme_network_table_names_exactly_the_reachable_hosts():
 
 def test_installer_hosts_are_in_the_readme_table():
     """installer\\installer-helper.ps1 probes (and the installer's Python
-    download reaches) exactly the hosts in its NetworkHosts list; all of them
-    must be named in the README network table."""
+    download reaches) exactly the hosts in its NetworkHosts (blocking) and
+    WarnOnlyHosts lists; all of them must be named in the README network
+    table."""
     helper = (REPO_ROOT / "installer" / "installer-helper.ps1").read_text(encoding="utf-8")
-    match = re.search(r"\$script:NetworkHosts\s*=\s*@\(([^)]*)\)", helper)
-    assert match, "NetworkHosts not found in installer-helper.ps1"
-    hosts = set(re.findall(r"'([a-z0-9.-]+)'", match.group(1)))
-    assert hosts, "NetworkHosts is empty"
+    hosts = set()
+    for name in ("NetworkHosts", "WarnOnlyHosts"):
+        match = re.search(rf"\$script:{name}\s*=\s*@\(([^)]*)\)", helper)
+        assert match, f"{name} not found in installer-helper.ps1"
+        found = set(re.findall(r"'([a-z0-9.-]+)'", match.group(1)))
+        assert found, f"{name} is empty"
+        hosts |= found
     assert hosts <= _network_table_hosts(), hosts - _network_table_hosts()
 
 
@@ -382,3 +389,25 @@ def test_install_section_mentions_the_uninstall_shortcut(name, start, end):
     text = (REPO_ROOT / name).read_text(encoding="utf-8")
     begin = text.index(start)
     assert "Uninstall Scribby" in _flat(text[begin:text.index(end, begin)]), name
+
+
+def test_pytorch_file_host_is_probed_before_and_during_setup():
+    """NET-1 (installer task 15): the PyTorch cu130 index links its wheel
+    files to download-r2.pytorch.org. An allow-list without that host must
+    be caught by the installer preflight and by setup.ps1's own reachability
+    check -- in both only as a WARNING (user decision 2026-12-07: if PyTorch
+    moves its file host, released installers must still install). The README
+    must not claim the installer blocks on it."""
+    helper = (REPO_ROOT / "installer" / "installer-helper.ps1").read_text(encoding="utf-8")
+    warn = re.search(r"\$script:WarnOnlyHosts\s*=\s*@\(([^)]*)\)", helper)
+    assert warn and "'download-r2.pytorch.org'" in warn.group(1)
+    block = re.search(r"\$script:NetworkHosts\s*=\s*@\(([^)]*)\)", helper)
+    assert block and "download-r2" not in block.group(1)
+    assert "re-check" in helper.lower() and "before each release" in helper
+    readme = _flat((REPO_ROOT / "README.md").read_text(encoding="utf-8"))
+    assert "`download-r2.pytorch.org` answers (if not, it only warns" in readme
+    setup = (REPO_ROOT / "setup.ps1").read_text(encoding="utf-8")
+    assert "$TorchFilesHost = 'download-r2.pytorch.org'" in setup
+    assert "Url = 'https://' + $TorchFilesHost + '/'" in setup
+    header = setup[:setup.index("#>")]
+    assert "download-r2.pytorch.org" in header

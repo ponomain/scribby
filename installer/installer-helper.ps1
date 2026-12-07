@@ -18,7 +18,7 @@ Actions:
                  BLOCK|no_vcruntime|<dlls>  BLOCK|disk_app|<free_gb>|<need_gb>|<drive>
                  WARN|disk_profile|<free_gb>|<drive>  BLOCK|path_long|<len>  BLOCK|running
                  BLOCK|no_nvidia (block) / WARN|no_nvidia (warn)  WARN|driver_old|<major>
-                 BLOCK|no_network|<host>  END
+                 BLOCK|no_network|<host>  WARN|no_torch_files|<host>  END
   CheckPython    -Root -Version -Sha256           OK | MISSING | MISMATCH|<marker version>
   InstallPython  -Root -Archive -Version -Sha256  OK | FAIL|<reason>  (old python\ kept on FAIL)
   PruneStale     -Root -NewManifest               REMOVED|<rel> / SKIPPED|<rel>|<reason>
@@ -46,6 +46,9 @@ param(
     [Parameter(DontShow)][string]$FreeGbJson,
     [Parameter(DontShow)][string]$ProcessesJson,
     [Parameter(DontShow)][switch]$SkipNetwork,
+    # Test-only: comma list of hosts to treat as unreachable; when given, no
+    # host is contacted (every other host counts as reachable).
+    [Parameter(DontShow)][string]$UnreachableHosts,
     [Parameter(DontShow)][string]$LongPathsEnabled,
     [Parameter(DontShow)][string]$System32Dir,
     # Test-only: comma list of InstallPython folder moves to fail (park,place,restore).
@@ -57,12 +60,23 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 # Inside a function $PSBoundParameters is that function's own: keep the script's.
 $script:SmiGiven = $PSBoundParameters.ContainsKey('NvidiaSmiOutput')
+$script:FakeNetwork = $PSBoundParameters.ContainsKey('UnreachableHosts')
+$script:FakeUnreachable = @(([string]$UnreachableHosts).Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $script:FailMoveSteps = @(([string]$FailMove).Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $script:ManifestName = 'uninstall-manifest.txt'
 $script:VcRuntimeDlls = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')
-# Download hosts: pip, the PyTorch index, GitHub, and the host GitHub release
-# downloads redirect to (installer plan, task 6 results).
+# Download hosts that BLOCK when unreachable: pip, the PyTorch index, GitHub,
+# and the host GitHub release downloads redirect to (installer plan, task 6
+# results).
 $script:NetworkHosts = @('pypi.org', 'download.pytorch.org', 'github.com', 'release-assets.githubusercontent.com')
+# Hosts that only WARN when unreachable: the host the PyTorch index links its
+# wheel files to (download-r2; installer task 15, NET-1: an allow-list without
+# it passed the old preflight and failed on the torch download). A warning,
+# not a block (user decision 2026-12-07): if PyTorch moves its file CDN,
+# already-released installers must still install. Release checklist: re-check
+# the PyTorch file host before each release; if the index links elsewhere,
+# update this name (and $TorchFilesHost in setup.ps1).
+$script:WarnOnlyHosts = @('download-r2.pytorch.org')
 $script:Inv = [Globalization.CultureInfo]::InvariantCulture
 
 # One writer for all result lines: UTF-8 without BOM straight to the stdout
@@ -70,9 +84,22 @@ $script:Inv = [Globalization.CultureInfo]::InvariantCulture
 $script:Out = New-Object IO.StreamWriter([Console]::OpenStandardOutput(), (New-Object Text.UTF8Encoding($false)))
 $script:Out.AutoFlush = $true
 $script:Out.NewLine = "`r`n"
+# Diagnostics the same way: Inno's ExecAndLogOutput reads both streams as
+# UTF-8, and Windows error texts are localized (installer task 15, ENC-1).
+$script:Err = $null
+try {
+    $script:Err = New-Object IO.StreamWriter([Console]::OpenStandardError(), (New-Object Text.UTF8Encoding($false)))
+    $script:Err.AutoFlush = $true
+    $script:Err.NewLine = "`r`n"
+} catch { $script:Err = $null }
 
 function Emit([string]$Line) { $script:Out.WriteLine($Line) }
-function Diag([string]$Text) { try { [Console]::Error.WriteLine('installer-helper: ' + $Text) } catch { } }
+function Diag([string]$Text) {
+    try {
+        if ($script:Err) { $script:Err.WriteLine('installer-helper: ' + $Text) }
+        else { [Console]::Error.WriteLine('installer-helper: ' + $Text) }
+    } catch { }
+}
 
 function Get-SafeField([string]$Text, [int]$Max = 0) {
     # One output field: no "|", no line breaks or other control characters.
@@ -490,15 +517,28 @@ function Invoke-Preflight {
         }
     } catch { Diag ('driver check: ' + $_.Exception.Message) }
 
-    # Network: never touched with -SkipNetwork.
+    # Network: never touched with -SkipNetwork or -UnreachableHosts.
     if (-not $SkipNetwork) {
-        try {
-            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        } catch { }
-        foreach ($h in $script:NetworkHosts) {
+        if (-not $script:FakeNetwork) {
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            } catch { }
+        }
+        foreach ($h in @($script:NetworkHosts + $script:WarnOnlyHosts)) {
             $ok = $false
-            try { $ok = Test-HostReachable $h } catch { Diag ('network ' + $h + ': ' + $_.Exception.Message) }
-            if (-not $ok) { Emit ('BLOCK|no_network|' + $h) }
+            if ($script:FakeNetwork) {
+                $ok = -not ($script:FakeUnreachable -contains $h)
+            } else {
+                try { $ok = Test-HostReachable $h } catch { Diag ('network ' + $h + ': ' + $_.Exception.Message) }
+            }
+            if (-not $ok) {
+                if ($script:WarnOnlyHosts -contains $h) {
+                    Diag ('network ' + $h + ': unreachable (warning only)')
+                    Emit ('WARN|no_torch_files|' + $h)
+                } else {
+                    Emit ('BLOCK|no_network|' + $h)
+                }
+            }
         }
     }
 }

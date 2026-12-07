@@ -127,6 +127,7 @@ en.MsgWarnNoNvidia=No NVIDIA graphics card was found. Scribby is built and teste
 en.MsgBlockNoNvidia=No NVIDIA graphics card was found. This version of Scribby needs an NVIDIA graphics card, so it can't be installed on this computer.
 en.MsgWarnDriverOld=Your NVIDIA driver is version %1; Scribby is tested with version %2 or newer. Scribby may not be able to use the graphics card. Update the driver from nvidia.com (you can do it after installing).
 en.MsgBlockNoNetwork=Can't connect to %1. Scribby downloads its files from there during installation.%n%nCheck that the internet is working. If you use a proxy, VPN or a company network, make sure %1 isn't blocked. Then press Retry.
+en.MsgWarnNoTorchFiles=Can't connect to %1. The speech engine is downloaded from there during installation, so that download may fail if a firewall, proxy or company network blocks %1. You can still install; if it fails at that step, allow %1 and run the installer again.
 en.MsgPyDownloadCaption=Downloading Python (22 MB)
 en.MsgPyDownloadDesc=Scribby uses its own copy of Python, kept inside its folder. Nothing else on your computer is changed.
 en.MsgPyUnpacking=Unpacking Python...
@@ -142,6 +143,7 @@ en.MsgStageGui=Installing the program window (part %1 of 4). This can take sever
 en.MsgStageShortcutsFinal=Creating shortcuts in Start and on the desktop...
 en.MsgStageSummary=Finishing up...
 en.MsgErrTitle=Scribby wasn't installed completely
+en.MsgErrTitleNotStarted=The installation didn't finish
 en.MsgErrExit2=Installation stopped because something this computer needs is missing:%n%2%n%nFix it, then press Retry.%n%n%1
 en.MsgErrExit3=Scribby couldn't create its working environment in the program folder. Press Retry — the installer will rebuild it. If it fails again, restart the computer and try once more.%n%n%1
 en.MsgErrExit4=The packages Scribby needs couldn't be downloaded. Check the internet connection (and your proxy or VPN, if you use one), then press Retry.%n%n%1
@@ -188,6 +190,7 @@ ru.MsgWarnNoNvidia=Видеокарта NVIDIA не найдена. Scribby сд
 ru.MsgBlockNoNvidia=Видеокарта NVIDIA не найдена. Этой версии Scribby нужна видеокарта NVIDIA, поэтому на этот компьютер её установить нельзя.
 ru.MsgWarnDriverOld=Версия драйвера NVIDIA — %1, а Scribby проверен с версией %2 и новее. Scribby может не суметь задействовать видеокарту. Обновите драйвер с сайта nvidia.com (можно и после установки).
 ru.MsgBlockNoNetwork=Нет связи с %1. Оттуда скачиваются файлы Scribby во время установки.%n%nПроверьте, что интернет работает. Если вы используете прокси, VPN или рабочую сеть — убедитесь, что %1 не заблокирован. Затем нажмите «Повторить».
+ru.MsgWarnNoTorchFiles=Нет связи с %1. Оттуда во время установки скачивается движок распознавания речи, поэтому скачивание может не получиться, если %1 блокирует файрвол, прокси или рабочая сеть. Установить можно; если установка остановится на этом шаге, разрешите доступ к %1 и запустите установщик снова.
 ru.MsgPyDownloadCaption=Скачиваю Python (22 МБ)
 ru.MsgPyDownloadDesc=Scribby использует собственную копию Python внутри своей папки. Больше ничего на компьютере не меняется.
 ru.MsgPyUnpacking=Распаковываю Python...
@@ -203,6 +206,7 @@ ru.MsgStageGui=Устанавливаю окно программы (часть 
 ru.MsgStageShortcutsFinal=Создаю ярлыки в «Пуске» и на рабочем столе...
 ru.MsgStageSummary=Завершаю...
 ru.MsgErrTitle=Scribby установлен не полностью
+ru.MsgErrTitleNotStarted=Установка не завершена
 ru.MsgErrExit2=Установка остановлена: на компьютере не хватает нужного условия:%n%2%n%nУстраните его и нажмите «Повторить».%n%n%1
 ru.MsgErrExit3=Scribby не смог создать своё рабочее окружение в папке программы. Нажмите «Повторить» — установщик пересоздаст его. Если не получится снова, перезагрузите компьютер и попробуйте ещё раз.%n%n%1
 ru.MsgErrExit4=Не удалось скачать пакеты, нужные Scribby. Проверьте интернет (а также прокси или VPN, если вы их используете) и нажмите «Повторить».%n%n%1
@@ -247,6 +251,33 @@ var
   FailText: String;
   FinishLogButton: TNewButton;
   ForceClose: Boolean;
+
+{ ---------------------------------------------------------------------------
+  Windows API
+  --------------------------------------------------------------------------- }
+
+function GetLongPathName(lpszShortPath, lpszLongPath: String; cchBuffer: Cardinal): Cardinal;
+  external 'GetLongPathNameW@kernel32.dll stdcall';
+function EnableWindow(hWnd: HWND; bEnable: Integer): Integer;
+  external 'EnableWindow@user32.dll stdcall';
+
+{ The long form of an existing path. %TEMP% is the 8.3 form when the account
+  name has a space (C:\Users\SCRIBB~1\...), and the log path shown to the
+  user must look like their own folder (installer task 15, UX-4). The path
+  itself on failure. }
+function LongPathOf(const Path: String): String;
+var
+  Buf: String;
+  N: Cardinal;
+begin
+  Result := Path;
+  if Path = '' then
+    Exit;
+  Buf := StringOfChar(' ', 1024);
+  N := GetLongPathName(Path, Buf, 1024);
+  if (N > 0) and (N < 1024) then
+    Result := Copy(Buf, 1, N);
+end;
 
 { ---------------------------------------------------------------------------
   Log: appended, UTF-8. Holds steps, exit codes and script output only; the
@@ -500,7 +531,7 @@ begin
   TempDir := GetEnv('TEMP');
   if TempDir = '' then
     TempDir := ExpandConstant('{localappdata}\Temp');
-  LogPath := NewLogPath(TempDir);
+  LogPath := NewLogPath(LongPathOf(TempDir));
   HelperLines := TStringList.Create;
   // Same folder as DefaultDirName; the app constant cannot be expanded this early.
   AppRoot := ExpandConstant('{userpf}\Scribby');
@@ -604,6 +635,10 @@ begin
         Body := FmtMessage(CustomMessage('MsgWarnDriverOld'), [FieldOf(Line, 2), '{#MinDriverMajor}'])
       else if Code = 'disk_profile' then
         Body := FmtMessage(CustomMessage('MsgWarnDiskProfile'), [FieldOf(Line, 2), FieldOf(Line, 3)])
+      else if Code = 'no_torch_files' then
+        { A warning, not a block: if PyTorch moves its file host, released
+          installers must still install (user decision 2026-12-07). }
+        Body := FmtMessage(CustomMessage('MsgWarnNoTorchFiles'), [FieldOf(Line, 2)])
       else
         WriteLog('unknown warning ignored: ' + Code);
       if Body <> '' then
@@ -712,7 +747,9 @@ begin
       Body := FmtMessage(CustomMessage('MsgErrPyHash'), [LogLocation])
     else
       Body := FmtMessage(CustomMessage('MsgErrPyNetwork'), [LogLocation]);
-    if not ErrorScreen(CustomMessage('MsgErrTitle'), Body) then
+    { Nothing is installed yet (the files are copied after this page), so
+      the "not installed completely" title would contradict the body. }
+    if not ErrorScreen(CustomMessage('MsgErrTitleNotStarted'), Body) then
     begin
       CloseSetup;
       Exit;
@@ -794,6 +831,15 @@ procedure OnSetupLine(const S: String; const Error, FirstLine: Boolean);
 var
   T: String;
 begin
+  { Inno 6.7.4 wraps every Exec* call in a TWindowDisabler (Setup.ScriptFunc.pas:
+    "Disable windows so the user can't utilize our UI during the InstExec
+    call"): the wizard still repaints, but ignores clicks, so "Show details"
+    did nothing (installer task 15, bug 6). Re-enable only the wizard window;
+    the disabler re-enables everything when setup.ps1 ends. Safe here: Cancel
+    is disabled for this phase, the wizard's Close does nothing during
+    ssPostInstall, and DetailsClick only toggles visibility. Every line, not
+    just the first: a no-op once the window is enabled. }
+  EnableWindow(WizardForm.Handle, 1);
   WriteLog('setup.ps1: ' + S);
   DetailsMemo.Lines.Add(S);
   if DetailsMemo.Lines.Count > 2000 then
@@ -964,6 +1010,37 @@ end;
   Wizard
   --------------------------------------------------------------------------- }
 
+{ The welcome text in full. WelcomeLabel2 has a fixed height down to the
+  bottom of the page and cuts off what does not fit, and the Russian text
+  did not (installer task 15, UX-1). If the wrapped text is taller than the
+  room left, a borderless read-only memo in the page colour takes the
+  label's place and scrolls. }
+procedure FitWelcomeText;
+var
+  Lbl: TNewStaticText;
+  Memo: TNewMemo;
+  Room: Integer;
+begin
+  Lbl := WizardForm.WelcomeLabel2;
+  { The room Inno gave the label: from below the title to the page bottom. }
+  Room := Lbl.Height;
+  WizardForm.AdjustLabelHeight(Lbl);
+  if Lbl.Height <= Room then
+    Exit;
+  WriteLog('welcome text taller than the page; shown in a scrolling box');
+  Memo := TNewMemo.Create(WizardForm);
+  Memo.Parent := WizardForm.WelcomePage;
+  Memo.SetBounds(Lbl.Left, Lbl.Top, Lbl.Width, Room);
+  Memo.BorderStyle := bsNone;
+  Memo.Color := WizardForm.WelcomePage.Color;
+  Memo.Font := Lbl.Font;
+  Memo.ReadOnly := True;
+  Memo.WordWrap := True;
+  Memo.ScrollBars := ssVertical;
+  Memo.Text := Lbl.Caption;
+  Lbl.Visible := False;
+end;
+
 procedure InitializeWizard;
 var
   Delta, Y: Integer;
@@ -984,6 +1061,7 @@ begin
     WizardForm.WelcomeLabel1.Caption := FmtMessage(CustomMessage('MsgWelcomeTitle'), ['{#AppVersion}', AppRoot]);
     WizardForm.WelcomeLabel2.Caption := FmtMessage(CustomMessage('MsgWelcomeBody'), ['{#AppVersion}', AppRoot]);
   end;
+  FitWelcomeText;
 
   { License page: what gets downloaded, above the GPL text. }
   WizardForm.LicenseLabel1.Caption := CustomMessage('MsgLicenseNote');

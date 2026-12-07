@@ -19,7 +19,8 @@
 
     Network access (nothing else is contacted):
       pypi.org / files.pythonhosted.org          Python packages (pip)
-      download.pytorch.org                       the CUDA 13.0 build of PyTorch
+      download.pytorch.org                       the CUDA 13.0 build of PyTorch (index)
+      download-r2.pytorch.org                    the PyTorch wheel files (the index links there)
       github.com / release-assets.githubusercontent.com  the llama-cpp-python CUDA wheel
     The downloads total several GB (the PyTorch wheel alone is about 1.9 GB) and
     the two environments occupy about 7.5 GB on disk (5.6 GB + 1.8 GB measured on
@@ -118,6 +119,10 @@ $EngineReq      = Join-Path $Root 'requirements-engine.txt'
 $GuiReq         = Join-Path $Root 'requirements-gui.txt'
 $PipVersion     = '26.2.1'
 $TorchIndexUrl  = 'https://download.pytorch.org/whl/cu130'
+# The index links every wheel file to this host (checked 2026-12-07; installer
+# task 15, NET-1). installer-helper.ps1 WarnOnlyHosts probes it as well
+# (a warning there too, never a block).
+$TorchFilesHost = 'download-r2.pytorch.org'
 $MinFreeGbEngine = 10
 $MinFreeGbGui    = 3        # venv_gui is about 1.8 GB on disk (incl. the NVIDIA cuBLAS packages) plus download scratch space
 $MinDriverMajor  = 580      # CUDA 13.x needs driver 580 or newer (NVIDIA CUDA release notes)
@@ -160,6 +165,17 @@ function Say-Warn {
     Say ('[warn] ' + $Text) 'Yellow'
 }
 function Say-Dry  { param([string]$Text) Say ('[dry-run] ' + $Text) 'DarkCyan' }
+
+# %TEMP% in its long form: with a space in the account name Windows sets it to
+# the 8.3 form (C:\Users\SCRIBB~1\...), which users do not recognize in the
+# printed log path (installer task 15, UX-4). Get-Item expands short names.
+function Get-TempDir {
+    try {
+        $long = (Get-Item -LiteralPath $env:TEMP -Force -ErrorAction Stop).FullName
+        if ($long) { return $long }
+    } catch { }
+    return $env:TEMP
+}
 
 # Stops the whole run with a message, a numbered exit code and optional hints.
 function Stop-Setup {
@@ -442,17 +458,24 @@ function Test-Connectivity {
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     } catch { }
+    # AnyAnswer: the host has no page at "/" (it answers 404); any HTTP answer
+    # proves it is reachable, only DNS/TCP/TLS failures and timeouts do not.
     $targets = @(
-        @{ Name = 'PyPI';              Url = 'https://pypi.org/simple/pip/' },
-        @{ Name = 'PyTorch index';     Url = $TorchIndexUrl + '/torchaudio/' },
-        @{ Name = 'GitHub releases';   Url = 'https://github.com/abetlen/llama-cpp-python/releases' }
+        @{ Name = 'PyPI';              Part = '';       AnyAnswer = $false; Url = 'https://pypi.org/simple/pip/' },
+        @{ Name = 'PyTorch index';     Part = 'engine'; AnyAnswer = $false; Url = $TorchIndexUrl + '/torchaudio/' },
+        @{ Name = 'PyTorch downloads'; Part = 'engine'; AnyAnswer = $true;  Url = 'https://' + $TorchFilesHost + '/' },
+        @{ Name = 'GitHub releases';   Part = 'gui';    AnyAnswer = $false; Url = 'https://github.com/abetlen/llama-cpp-python/releases' }
     )
-    if ($SkipEngine) { $targets = @($targets | Where-Object { $_.Name -ne 'PyTorch index' }) }
-    if ($SkipGui)    { $targets = @($targets | Where-Object { $_.Name -ne 'GitHub releases' }) }
+    if ($SkipEngine) { $targets = @($targets | Where-Object { $_.Part -ne 'engine' }) }
+    if ($SkipGui)    { $targets = @($targets | Where-Object { $_.Part -ne 'gui' }) }
     $failed = 0
     foreach ($t in $targets) {
         try {
-            $null = Invoke-WebRequest -Uri $t.Url -Method Head -UseBasicParsing -TimeoutSec 20
+            try {
+                $null = Invoke-WebRequest -Uri $t.Url -Method Head -UseBasicParsing -TimeoutSec 20
+            } catch [System.Net.WebException] {
+                if (-not ($t.AnyAnswer -and $null -ne $_.Exception.Response)) { throw }
+            }
             Say-Ok ('Reachable: ' + $t.Name + ' (' + ([Uri]$t.Url).Host + ')')
         } catch {
             $failed++
@@ -755,8 +778,8 @@ function Install-Gui {
     if ($nvidiaLines.Count -ne 2) {
         Stop-Setup 6 'The nvidia-cublas / nvidia-cuda-nvrtc pins were not both found in requirements-gui.txt; the file is damaged.'
     }
-    $tmpRest  = Join-Path $env:TEMP ('scribby-gui-requirements-' + [Guid]::NewGuid().ToString('N') + '.txt')
-    $tmpLlama = Join-Path $env:TEMP ('scribby-llama-requirement-' + [Guid]::NewGuid().ToString('N') + '.txt')
+    $tmpRest  = Join-Path (Get-TempDir) ('scribby-gui-requirements-' + [Guid]::NewGuid().ToString('N') + '.txt')
+    $tmpLlama = Join-Path (Get-TempDir) ('scribby-llama-requirement-' + [Guid]::NewGuid().ToString('N') + '.txt')
     try {
         if (-not $DryRun) {
             Set-Content -LiteralPath $tmpRest  -Value @($restLines) -Encoding ASCII
@@ -1081,6 +1104,19 @@ function Show-NextSteps {
 # Main
 # --------------------------------------------------------------------------
 $exitCode = 0
+# Installer runs: Inno's ExecAndLogOutput decodes this process's output as
+# UTF-8, but Windows PowerShell writes redirected output in the console code
+# page (OEM, e.g. 866), so localized Windows error texts arrived garbled
+# (installer task 15, ENC-1). UTF-8 without BOM for the installer only; a
+# console run keeps its code page. pip's output, piped through Out-Host, is
+# read in the same encoding (PYTHONIOENCODING=utf-8 below), so it stays intact.
+$SavedOutputEncoding = $null
+if ($FromInstaller) {
+    try {
+        $SavedOutputEncoding = [Console]::OutputEncoding
+        [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    } catch { $SavedOutputEncoding = $null }
+}
 try {
     if ($SkipEngine -and $SkipGui) {
         Stop-Setup 6 'Nothing to do: both -SkipEngine and -SkipGui were given.'
@@ -1088,7 +1124,7 @@ try {
     Test-ShortcutHook
 
     if (-not $DryRun -and -not $ShortcutsOnly) {
-        $script:LogFile = Join-Path $env:TEMP ('scribby-setup-' + (Get-Date).ToString('yyyyMMdd-HHmmss') + '.log')
+        $script:LogFile = Join-Path (Get-TempDir) ('scribby-setup-' + (Get-Date).ToString('yyyyMMdd-HHmmss') + '.log')
         try { Set-Content -LiteralPath $script:LogFile -Value ('Scribby setup log, started ' + (Get-Date).ToString('s')) -Encoding UTF8 }
         catch { $script:LogFile = $null }
     }
@@ -1167,5 +1203,8 @@ try {
     }
 } finally {
     Restore-ProcessEnv
+    if ($null -ne $SavedOutputEncoding) {
+        try { [Console]::OutputEncoding = $SavedOutputEncoding } catch { }
+    }
 }
 exit $script:ExitCode

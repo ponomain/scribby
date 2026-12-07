@@ -307,3 +307,95 @@ def test_nvidia_smi_fixed_locations_before_path():
     assert sys32 < nvsmi < path, body
     # PATH is consulted only when no fixed location exists.
     assert re.search(r"if \(-not \$smiPath\)\s*\{[^}]*Get-Command nvidia-smi", body), body
+
+
+# --- installer task 15 findings (NET-1, ENC-1, UX-4) --------------------------
+
+# "Не удалось связаться" built from code points inside PowerShell, so the
+# command line itself carries only ASCII.
+_RU_CODES = "0x041D,0x0435,0x0020,0x0443,0x0434,0x0430,0x043B,0x043E,0x0441,0x044C"
+_RU_TEXT = "Не удалось"
+
+
+def _run_setup_bytes(sb, *args):
+    """Like _run_setup, but the Invoke-WebRequest stub throws a localized
+    (Russian) message, as Windows does, and stdout comes back as raw bytes."""
+    script = sb.root / "setup.ps1"
+    assert not is_strictly_inside(script, PROJECT_ROOT) and is_strictly_inside(script, sb.base), script
+    command = ("$ErrorActionPreference = 'Stop'; "
+               "function global:Invoke-WebRequest { throw (-join [char[]](" + _RU_CODES + ")) }; "
+               f"& {ps_quote(script)} -PythonExe {ps_quote(BASE_PYTHON)} {' '.join(args)}; exit $LASTEXITCODE")
+    return subprocess.run(POWERSHELL + ["-Command", command], capture_output=True,
+                          env=sandbox_env(sb, test_mode=False), cwd=str(sb.base),
+                          stdin=subprocess.DEVNULL, timeout=300)
+
+
+def test_from_installer_output_is_utf8(sb):
+    """ENC-1: Inno's ExecAndLogOutput decodes the output as UTF-8; a localized
+    Windows error text in a [warn] line must arrive intact."""
+    r = _run_setup_bytes(sb, "-DryRun", "-FromInstaller")
+    out = r.stdout.decode("utf-8")  # strict
+    assert r.returncode == 0, out
+    assert f"[warn] Could not reach PyPI (pypi.org): {_RU_TEXT}" in out, out
+
+
+def test_output_encoding_switch_is_installer_only_and_restored():
+    main = SETUP_SRC[SETUP_SRC.index("# Main\n"):] if "# Main\n" in SETUP_SRC else SETUP_SRC
+    m = re.search(r"if \(\$FromInstaller\)\s*\{\s*try\s*\{\s*\$SavedOutputEncoding = \[Console\]::OutputEncoding\s*"
+                  r"\[Console\]::OutputEncoding = New-Object System\.Text\.UTF8Encoding\(\$false\)", main)
+    assert m, "the UTF-8 output switch is missing or not limited to -FromInstaller"
+    assert SETUP_SRC.count("[Console]::OutputEncoding = ") == 2  # set + restore
+    fin = main[main.rindex("} finally {"):]
+    assert "[Console]::OutputEncoding = $SavedOutputEncoding" in fin
+
+
+def test_connectivity_check_probes_the_pytorch_file_host(sb):
+    """NET-1: the PyTorch index links its wheel files to download-r2; the
+    check names that host, and -SkipEngine drops both PyTorch probes."""
+    assert "$TorchFilesHost = 'download-r2.pytorch.org'" in SETUP_SRC
+    r = _run_setup_bytes(sb, "-DryRun")
+    out = r.stdout.decode("utf-8", errors="replace")
+    assert r.returncode == 0, out
+    assert "Could not reach PyTorch downloads (download-r2.pytorch.org)" in out, out
+    r = _run_setup_bytes(sb, "-DryRun", "-SkipEngine")
+    out = r.stdout.decode("utf-8", errors="replace")
+    assert r.returncode == 0, out
+    assert "download-r2.pytorch.org" not in out and "download.pytorch.org" not in out, out
+
+
+def test_connectivity_any_http_answer_counts_only_for_the_file_host():
+    body = SETUP_SRC[SETUP_SRC.index("function Test-Connectivity"):]
+    body = body[:body.index("\nfunction ")]
+    any_answer = re.findall(r"Name = '([^']+)';[^}]*AnyAnswer = \$true", body)
+    assert any_answer == ["PyTorch downloads"], any_answer
+    assert re.search(r"catch \[System\.Net\.WebException\]\s*\{\s*if \(-not \(\$t\.AnyAnswer -and \$null -ne "
+                     r"\$_\.Exception\.Response\)\) \{ throw \}", body), body
+
+
+def _short_path(path):
+    import ctypes
+    buf = ctypes.create_unicode_buffer(1024)
+    n = ctypes.windll.kernel32.GetShortPathNameW(str(path), buf, 1024)
+    return buf.value if 0 < n < 1024 else str(path)
+
+
+def test_temp_dir_is_shown_in_its_long_form(tmp_path):
+    """UX-4: with a space in the account name %TEMP% is an 8.3 path; the log
+    path setup.ps1 prints must be the long one."""
+    long_dir = tmp_path / "Scribby test user" / "Temp"
+    long_dir.mkdir(parents=True)
+    short = _short_path(long_dir)
+    if short == str(long_dir):
+        pytest.skip("8.3 names are not generated on this volume")
+    body = SETUP_SRC[SETUP_SRC.index("function Get-TempDir"):]
+    body = body[:body.index("\n}\n") + 3]
+    command = (body + "\n$r = Get-TempDir; "
+               "[Console]::Out.Write(($r.ToCharArray() | ForEach-Object { [int]$_ }) -join ',')")
+    env = dict(os.environ, TEMP=short)
+    r = subprocess.run(POWERSHELL + ["-Command", command], capture_output=True, text=True,
+                       env=env, stdin=subprocess.DEVNULL, timeout=120)
+    assert r.returncode == 0, r.stderr
+    got = "".join(chr(int(c)) for c in r.stdout.strip().split(",") if c)
+    assert got.lower() == str(long_dir).lower(), (got, short)
+    assert "Join-Path (Get-TempDir) ('scribby-setup-'" in SETUP_SRC
+    assert "Join-Path $env:TEMP" not in SETUP_SRC
