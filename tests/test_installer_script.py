@@ -136,13 +136,16 @@ def test_iss_passes_installer_flags_to_setup(iss):
     code = _sections(iss)["code"]
     assert "-FromInstaller -RepairBroken -CreateShortcut -PythonExe" in code
     assert "\\setup.ps1" in code and "\\python\\python.exe" in code
-    # -Recreate is appended only behind the Recreate flag, which starts as
-    # "the private Python was replaced".
+    # NET-5: after the private Python was replaced, EVERY run (also each Retry)
+    # passes -RecreateStale, which rebuilds only venvs that Python did not build.
+    # Plain -Recreate is never passed: a retry would delete the venv312 (with
+    # torch) that the previous, failed run had just built.
     assert re.search(
-        r"if Recreate then\s*\n\s*Params := Params \+ ' -Recreate';", code
-    ), "the -Recreate parameter is not appended conditionally"
-    assert "RecreatePending := PythonReplaced;" in code
-    assert "RunSetupOnce(RecreatePending, Rc)" in code
+        r"if RecreateStale then\s*\n\s*begin\s*\n\s*Params := Params \+ ' -RecreateStale';", code
+    ), "the -RecreateStale parameter is not appended conditionally"
+    assert "' -Recreate'" not in code
+    assert "RecreatePending" not in code
+    assert "RunSetupOnce(PythonReplaced, Rc)" in code
 
 
 def test_iss_maps_every_setup_exit_code(iss):

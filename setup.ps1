@@ -102,7 +102,16 @@ param(
     # but does not run (Test-VenvWorks) is deleted and built again instead of
     # stopping with exit code 3. A working environment is never touched.
     [Parameter(DontShow)]
-    [switch]$RepairBroken
+    [switch]$RepairBroken,
+    # Set by the Scribby installer on every run (also each Retry) after it
+    # replaced its private Python: an environment that this base Python did not
+    # create (see Get-BasePythonId) is deleted and built again; one it created
+    # is kept and finished like any other. Unlike -Recreate, a retry never
+    # deletes what the previous, failed run already built (installer task 15, NET-5).
+    # Without it, -FromInstaller still rebuilds a venv whose record names another
+    # Python (see Test-VenvStale).
+    [Parameter(DontShow)]
+    [switch]$RecreateStale
 )
 
 Set-StrictMode -Version 2.0
@@ -128,6 +137,11 @@ $MinFreeGbGui    = 3        # venv_gui is about 1.8 GB on disk (incl. the NVIDIA
 $MinDriverMajor  = 580      # CUDA 13.x needs driver 580 or newer (NVIDIA CUDA release notes)
 $LongestRelPath  = 200      # longest path inside venv312 relative to the project folder
 $MarkerName      = 'scribby-setup-complete.txt'
+# Written into a venv right after it is created: which base Python built it.
+$VenvPythonRecord = 'scribby-venv-python.txt'
+# installer-helper.ps1 InstallPython writes this into the private python\
+# folder, fresh (with its date) on every install.
+$PythonMarkerName = 'scribby-python.txt'
 # Where the nvidia-cublas / nvidia-cuda-nvrtc wheels put the CUDA 13 DLLs that
 # llama-cpp-python loads, relative to the venv folder.
 $CuBlasDllDir    = 'Lib\site-packages\nvidia\cu13\bin\x86_64'
@@ -579,7 +593,7 @@ function Remove-Venv {
         Stop-Setup 3 ($VenvPath + ' is a link/junction; refusing to delete it. Remove it yourself if that is intended.')
     }
     if (-not (Test-Path -LiteralPath (Join-Path $VenvPath 'pyvenv.cfg') -PathType Leaf)) {
-        $layout = @('Scripts', 'Lib', 'Include', 'pyvenv.cfg', $MarkerName)
+        $layout = @('Scripts', 'Lib', 'Include', 'pyvenv.cfg', $MarkerName, $VenvPythonRecord)
         $foreign = @(Get-ChildItem -LiteralPath $VenvPath -Force | Where-Object {
             ($layout -notcontains $_.Name) -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
         })
@@ -599,15 +613,71 @@ function Remove-Venv {
     }
 }
 
+# Identity of a base Python, recorded in each venv it creates. The installer's
+# private Python is identified by its scribby-python.txt (rewritten with a new
+# date on every install, so a reinstall of the same version counts as a
+# different Python); any other Python by its python.exe.
+function Get-BasePythonId {
+    param([string]$BasePython)
+    $pyMarker = Join-Path (Split-Path -Parent $BasePython) $PythonMarkerName
+    if (Test-Path -LiteralPath $pyMarker -PathType Leaf) { return ('marker-sha256=' + (Get-Sha256 $pyMarker)) }
+    return ('python-sha256=' + (Get-Sha256 $BasePython))
+}
+
+# Which base Python the venv records: 'current' (the one with this id),
+# 'other' (a record naming another Python) or 'none' (no record: built before
+# records existed, or a creation / deletion stopped midway).
+function Get-VenvBuiltBy {
+    param([string]$VenvPath, [string]$PythonId)
+    $rec = Join-Path $VenvPath $VenvPythonRecord
+    if (-not (Test-Path -LiteralPath $rec -PathType Leaf)) { return 'none' }
+    if (@(Get-Content -LiteralPath $rec) -contains ('base-python=' + $PythonId)) { return 'current' }
+    return 'other'
+}
+
+# True if an existing venv must be rebuilt because another base Python built it.
+# -RecreateStale (installer, it just replaced Python): any venv not recorded as
+# built by this Python. -FromInstaller alone: only a venv whose record names
+# another Python (the installer replaced Python, then was closed before the
+# venvs were rebuilt; the next run replaces nothing and passes no
+# -RecreateStale). A venv without a record is kept then, and always in a manual
+# run (dev repo, installs from before the records).
+function Test-VenvStale {
+    param([string]$VenvPath, [string]$PythonId)
+    if (-not ($RecreateStale -or $FromInstaller)) { return $false }
+    if (-not (Test-Path -LiteralPath $VenvPath)) { return $false }
+    $by = Get-VenvBuiltBy $VenvPath $PythonId
+    if ($RecreateStale) { return ($by -ne 'current') }
+    return ($by -eq 'other')
+}
+
 # Returns one of: 'ready' (marker matches, nothing to do), 'install'.
 function Initialize-Venv {
     param([string]$Name, [string]$BasePython, [string]$ReqFile)
     $venv = Join-Path $Root $Name
     $vpy  = Join-Path $venv 'Scripts\python.exe'
     $marker = Join-Path $venv $MarkerName
+    $pyId = Get-BasePythonId $BasePython
 
     if ($Recreate -and (Test-Path -LiteralPath $venv)) {
         Remove-Venv $venv $Name
+        if ($DryRun) {
+            Say-Dry ('would run: ' + $BasePython + ' -m venv ' + $venv)
+            return 'install'
+        }
+    }
+
+    # A venv another base Python built goes (rules: Test-VenvStale). With
+    # -RepairBroken a half-deleted venv without pyvenv.cfg may go too (same
+    # layout-only rule as below).
+    if (Test-VenvStale $venv $pyId) {
+        if ((Get-VenvBuiltBy $venv $pyId) -eq 'other') {
+            Say-Info ($Name + ' was built by a different Python (the installer replaced it); building it again.')
+        } else {
+            Say-Info ($Name + ' has no record of the Python that built it (an older setup, or its creation stopped midway); building it again.')
+        }
+        $reason = if ($RecreateStale) { '-RecreateStale' } else { 'built by a different Python' }
+        Remove-Venv $venv $Name $reason -AllowNoCfg:$RepairBroken
         if ($DryRun) {
             Say-Dry ('would run: ' + $BasePython + ' -m venv ' + $venv)
             return 'install'
@@ -656,6 +726,9 @@ function Initialize-Venv {
             'If Python was installed with "pip" unticked, run its installer again and choose Modify > pip.'
         )
     }
+    # Recorded before any package is installed, so a retry after a failed
+    # install keeps this venv under -RecreateStale and just finishes it.
+    Set-Content -LiteralPath (Join-Path $venv $VenvPythonRecord) -Value @('base-python=' + $pyId) -Encoding ASCII
     Say-Ok ('Created ' + $venv)
     return 'install'
 }
@@ -1144,9 +1217,10 @@ try {
         $need = 0
         $engVenv = Join-Path $Root $EngineVenvName
         $guiVenv = Join-Path $Root $GuiVenvName
-        # A venv that -RepairBroken will rebuild needs the space of a new one.
-        if (-not $SkipEngine -and ($Recreate -or -not (Test-Path -LiteralPath $engVenv) -or ($RepairBroken -and -not (Test-VenvWorks $engVenv)))) { $need += $MinFreeGbEngine }
-        if (-not $SkipGui    -and ($Recreate -or -not (Test-Path -LiteralPath $guiVenv) -or ($RepairBroken -and -not (Test-VenvWorks $guiVenv)))) { $need += $MinFreeGbGui }
+        # A venv that -RepairBroken or Test-VenvStale will rebuild needs the space of a new one.
+        $pyId = if ($RecreateStale -or $FromInstaller) { Get-BasePythonId $python } else { '' }
+        if (-not $SkipEngine -and ($Recreate -or -not (Test-Path -LiteralPath $engVenv) -or (Test-VenvStale $engVenv $pyId) -or ($RepairBroken -and -not (Test-VenvWorks $engVenv)))) { $need += $MinFreeGbEngine }
+        if (-not $SkipGui    -and ($Recreate -or -not (Test-Path -LiteralPath $guiVenv) -or (Test-VenvStale $guiVenv $pyId) -or ($RepairBroken -and -not (Test-VenvWorks $guiVenv)))) { $need += $MinFreeGbGui }
         if ($need -gt 0) { Test-DiskSpace $need } else { Say-Ok 'Environments already exist; no extra disk space check needed' }
         if (-not $SkipGui) {
             Say-Info 'The GUI environment includes NVIDIA''s cuBLAS 13 libraries for summaries (pip packages nvidia-cublas and nvidia-cuda-nvrtc from PyPI, NVIDIA proprietary licence): an extra download of about 430 MB, about 586 MB on disk. No CUDA Toolkit is needed.'

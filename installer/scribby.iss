@@ -245,7 +245,6 @@ var
   DetailsMemo: TNewMemo;
   ProgressPos: Integer;
   LastFail: String;             { last "[FAIL] ..." line of setup.ps1 }
-  SawGuiStage: Boolean;
 
   SetupOk: Boolean;
   FailText: String;
@@ -808,7 +807,6 @@ begin
     N := StrToIntDef(Copy(Name, 5, 1), 0);
     if (N >= 1) and (N <= 4) then
     begin
-      SawGuiStage := True;
       SetStatus(FmtMessage(CustomMessage('MsgStageGui'), [IntToStr(N)]));
       SetProgress(70 + 5 * N);
     end;
@@ -872,16 +870,17 @@ begin
   end;
 end;
 
-function RunSetupOnce(Recreate: Boolean; var Rc: Integer): Boolean;
+function RunSetupOnce(RecreateStale: Boolean; var Rc: Integer): Boolean;
 var
   Params: String;
 begin
   Params := '-NoProfile -ExecutionPolicy Bypass -File ' + Q(AppRoot + '\setup.ps1') +
     ' -FromInstaller -RepairBroken -CreateShortcut -PythonExe ' + Q(AppRoot + '\python\python.exe');
-  if Recreate then
-    Params := Params + ' -Recreate';
-  if Recreate then
-    WriteLog('run setup.ps1 with -Recreate')
+  if RecreateStale then
+  begin
+    Params := Params + ' -RecreateStale';
+    WriteLog('run setup.ps1 with -RecreateStale');
+  end
   else
     WriteLog('run setup.ps1');
   Rc := -1;
@@ -908,7 +907,7 @@ end;
 procedure DoPostInstallSteps;
 var
   Rc: Integer;
-  Ok, RecreatePending: Boolean;
+  Ok: Boolean;
   Body: String;
 begin
   SetupOk := False;
@@ -934,17 +933,16 @@ begin
       end;
     until False;
 
-  { A replaced Python makes the old venvs stale: -Recreate until a run has
-    reached the GUI stage (both venvs rebuilt by then); later retries rely on
-    -RepairBroken and the venv markers. }
-  RecreatePending := PythonReplaced;
+  { A replaced Python makes the old venvs stale. Every run, each Retry too,
+    passes -RecreateStale: setup.ps1 rebuilds only a venv the new Python did
+    not create (each venv records its base Python), so a retry keeps what a
+    failed run already built and finishes it via -RepairBroken and the venv
+    markers (task 15, NET-5: plain -Recreate on a retry deleted a venv312
+    with torch already in it). }
   repeat
     LastFail := '';
-    SawGuiStage := False;
     SetStatus(CustomMessage('MsgStageStarting'));
-    Ok := RunSetupOnce(RecreatePending, Rc);
-    if SawGuiStage then
-      RecreatePending := False;
+    Ok := RunSetupOnce(PythonReplaced, Rc);
     if Ok and (Rc = 0) then
     begin
       SetupOk := True;

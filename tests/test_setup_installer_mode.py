@@ -6,6 +6,7 @@ Invoke-WebRequest is replaced by a stub that throws, so the connectivity check
 never touches the network. -VenvOnly creates real venvs from the base
 interpreter of the running venv (python -m venv; ensurepip is offline).
 """
+import hashlib
 import os
 import re
 import shutil
@@ -230,6 +231,212 @@ def test_broken_venv_without_repair_still_exits_3(sb):
     r = _run_setup(sb, "-VenvOnly", "-SkipGui")
     assert r.returncode == 3, _out(r)
     assert "-Recreate" in _out(r)
+
+
+# --- NET-5: -RecreateStale (installer, after it replaced the private Python) ----
+# The installer used to pass -Recreate to every retry until a run reached the
+# GUI stage, so a retry after a network drop in the engine stage deleted the
+# venv312 (with torch) that the new Python had just built. -RecreateStale
+# rebuilds only an environment that the current base Python did not create.
+
+PY_MARKER = "scribby-python.txt"
+VENV_PY_RECORD = "scribby-venv-python.txt"
+
+
+@pytest.fixture(scope="module")
+def private_python(tmp_path_factory):
+    """A copy of the base interpreter, so a test can give it an installer marker."""
+    dst = tmp_path_factory.mktemp("privpy") / "python"
+    shutil.copytree(BASE_PYTHON.parent, dst, ignore=shutil.ignore_patterns(
+        "__pycache__", "test", "tcl", "site-packages", "idlelib", "turtledemo"))
+    return dst / BASE_PYTHON.name
+
+
+def _install_python(py, date):
+    """What installer-helper InstallPython leaves: a marker written fresh per install."""
+    (py.parent / PY_MARKER).write_text(
+        f"version=3.12.16\r\nsha256={'0' * 64}\r\ndate={date}\r\n", encoding="ascii")
+
+
+INSTALLER_ARGS = ("-VenvOnly", "-FromInstaller", "-RepairBroken", "-RecreateStale")
+
+
+def test_recreate_stale_keeps_venvs_built_by_the_current_python(sb, private_python):
+    _install_python(private_python, "2026-12-07T19:54:44Z")
+    r = _run_setup(sb, *INSTALLER_ARGS, python=private_python)
+    assert r.returncode == 0, _out(r)
+    eng, gui = sb.root / "venv312", sb.root / "venv_gui"
+    assert _venv_works(eng) and _venv_works(gui)
+    before = _stamp(eng) + _stamp(gui)
+    # The retry after a failed run: nothing the same Python built is deleted.
+    r = _run_setup(sb, *INSTALLER_ARGS, python=private_python)
+    assert r.returncode == 0, _out(r)
+    assert "Deleting" not in _out(r), _out(r)
+    assert _stamp(eng) + _stamp(gui) == before
+
+
+def test_recreate_stale_rebuilds_only_the_venv_of_the_replaced_python(sb, private_python):
+    _install_python(private_python, "2026-12-01T10:00:00Z")
+    r = _run_setup(sb, "-VenvOnly", python=private_python)  # both built by the old Python
+    assert r.returncode == 0, _out(r)
+    eng, gui = sb.root / "venv312", sb.root / "venv_gui"
+    _install_python(private_python, "2026-12-07T19:54:44Z")  # the installer replaced it
+    # First run: the engine venv is rebuilt, then the run "fails" before the GUI part.
+    r = _run_setup(sb, *INSTALLER_ARGS, "-SkipGui", python=private_python)
+    assert r.returncode == 0, _out(r)
+    assert f"Deleting {eng}" in _out(r), _out(r)
+    eng_new = _stamp(eng)
+    # Retry: the new engine venv is kept, the old GUI venv must still be rebuilt.
+    r = _run_setup(sb, *INSTALLER_ARGS, python=private_python)
+    out = _out(r)
+    assert r.returncode == 0, out
+    assert f"Deleting {eng}" not in out and f"Deleting {gui}" in out, out
+    assert _stamp(eng) == eng_new and _venv_works(gui)
+
+
+def test_recreate_stale_rebuilds_a_venv_without_record(sb, private_python):
+    _install_python(private_python, "2026-12-07T19:54:44Z")
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui", python=private_python)
+    assert r.returncode == 0, _out(r)
+    eng = sb.root / "venv312"
+    (eng / VENV_PY_RECORD).unlink(missing_ok=True)  # built before records existed
+    before = _stamp(eng)
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui", python=private_python)  # manual run: unchanged
+    assert r.returncode == 0 and "Deleting" not in _out(r), _out(r)
+    assert _stamp(eng) == before
+    r = _run_setup(sb, *INSTALLER_ARGS, "-SkipGui", python=private_python)
+    assert r.returncode == 0, _out(r)
+    assert f"Deleting {eng}" in _out(r) and _venv_works(eng)
+    # P4: no record is not "the Python was replaced".
+    assert "venv312 has no record of the Python that built it" in _out(r), _out(r)
+    assert "built by a different Python" not in _out(r) and "it was replaced" not in _out(r), _out(r)
+
+
+def test_recreate_stale_rebuilds_a_half_deleted_venv(sb, private_python):
+    _install_python(private_python, "2026-12-07T19:54:44Z")
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui", python=private_python)
+    assert r.returncode == 0, _out(r)
+    eng = sb.root / "venv312"
+    _install_python(private_python, "2026-12-08T08:00:00Z")
+    # A deletion that stopped midway: pyvenv.cfg and Scripts already gone.
+    (eng / "pyvenv.cfg").unlink()
+    shutil.rmtree(eng / "Scripts")
+    r = _run_setup(sb, *INSTALLER_ARGS, "-SkipGui", python=private_python)
+    assert r.returncode == 0, _out(r)
+    assert _venv_works(eng)
+
+
+def _build_with_old_python(sb, private_python, *args):
+    """venv312 (and venv_gui unless -SkipGui) built by a Python the installer then replaced."""
+    _install_python(private_python, "2026-12-01T10:00:00Z")
+    r = _run_setup(sb, "-VenvOnly", *args, python=private_python)
+    assert r.returncode == 0, _out(r)
+    _install_python(private_python, "2026-12-07T19:54:44Z")
+    return sb.root / "venv312"
+
+
+def test_venv_record_falls_back_to_the_python_exe_hash(sb, private_python):
+    # A base Python without the installer's scribby-python.txt (dev repo, own Python).
+    (private_python.parent / PY_MARKER).unlink(missing_ok=True)
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui", python=private_python)
+    assert r.returncode == 0, _out(r)
+    want = hashlib.sha256(private_python.read_bytes()).hexdigest()
+    assert (sb.root / "venv312" / VENV_PY_RECORD).read_bytes() == f"base-python=python-sha256={want}\r\n".encode("ascii")
+
+
+def test_venv_record_uses_the_installer_marker_hash(sb, private_python):
+    _install_python(private_python, "2026-12-07T19:54:44Z")
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui", python=private_python)
+    assert r.returncode == 0, _out(r)
+    want = hashlib.sha256((private_python.parent / PY_MARKER).read_bytes()).hexdigest()
+    assert (sb.root / "venv312" / VENV_PY_RECORD).read_bytes() == f"base-python=marker-sha256={want}\r\n".encode("ascii")
+
+
+def test_recreate_stale_without_repair_refuses_a_venv_without_cfg(sb, private_python):
+    # -AllowNoCfg is tied to -RepairBroken: -RecreateStale alone never deletes a
+    # folder that has no pyvenv.cfg.
+    eng = _build_with_old_python(sb, private_python, "-SkipGui")
+    (eng / "pyvenv.cfg").unlink()
+    r = _run_setup(sb, "-VenvOnly", "-FromInstaller", "-RecreateStale", "-SkipGui", python=private_python)
+    assert r.returncode == 3, _out(r)
+    assert "has no pyvenv.cfg" in _out(r) and "Deleting" not in _out(r), _out(r)
+    assert (eng / "Scripts" / "python.exe").is_file() and (eng / VENV_PY_RECORD).is_file()
+
+
+def test_recreate_stale_refuses_a_venv_without_cfg_holding_a_foreign_file(sb, private_python):
+    eng = _build_with_old_python(sb, private_python, "-SkipGui")
+    (eng / "pyvenv.cfg").unlink()
+    (eng / "notes.txt").write_text("mine\n", encoding="ascii")
+    r = _run_setup(sb, *INSTALLER_ARGS, "-SkipGui", python=private_python)
+    assert r.returncode == 3, _out(r)
+    assert "has no pyvenv.cfg" in _out(r) and "Deleting" not in _out(r), _out(r)
+    assert (eng / "notes.txt").read_text(encoding="ascii") == "mine\n"
+    assert (eng / "Lib").is_dir() and (eng / "Scripts" / "python.exe").is_file()
+
+
+@pytest.mark.parametrize("flags", [("-RecreateStale",), ()], ids=["recreate-stale", "from-installer-only"])
+def test_disk_check_counts_a_stale_venv(sb, private_python, flags):
+    _build_with_old_python(sb, private_python, "-SkipGui")
+    r = _run_setup(sb, "-DryRun", "-FromInstaller", "-RepairBroken", *flags, "-SkipGui", python=private_python)
+    out = _out(r)
+    assert "no extra disk space check needed" not in out, out
+    assert re.search(r"need about 10 GB|about 10 GB needed", out), out
+
+
+def test_disk_check_skipped_for_a_venv_of_the_current_python(sb, private_python):
+    _install_python(private_python, "2026-12-07T19:54:44Z")
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui", python=private_python)
+    assert r.returncode == 0, _out(r)
+    r = _run_setup(sb, "-DryRun", *INSTALLER_ARGS[1:], "-SkipGui", python=private_python)
+    assert r.returncode == 0, _out(r)
+    assert "no extra disk space check needed" in _out(r), _out(r)
+
+
+# Gap after NET-5: the installer replaced Python, the user closed it before
+# setup.ps1 rebuilt the venvs, then ran the installer again. That run sees an
+# up-to-date Python, does not replace it and so passes no -RecreateStale; the
+# venv records still name the old Python, so -FromInstaller alone rebuilds them.
+
+def test_from_installer_rebuilds_a_venv_of_a_replaced_python_without_flag(sb, private_python):
+    eng = _build_with_old_python(sb, private_python, "-SkipGui")
+    r = _run_setup(sb, "-VenvOnly", "-FromInstaller", "-RepairBroken", "-SkipGui", python=private_python)
+    out = _out(r)
+    assert r.returncode == 0, out
+    assert f"Deleting {eng}" in out, out
+    assert "venv312 was built by a different Python" in out and "has no record" not in out, out
+    assert _venv_works(eng)
+    want = hashlib.sha256((private_python.parent / PY_MARKER).read_bytes()).hexdigest()
+    assert (eng / VENV_PY_RECORD).read_text(encoding="ascii").strip() == f"base-python=marker-sha256={want}"
+
+
+def test_from_installer_keeps_a_venv_without_record_without_flag(sb, private_python):
+    # Pre-NET-5 installs have no record: without -RecreateStale they are kept.
+    eng = _build_with_old_python(sb, private_python, "-SkipGui")
+    (eng / VENV_PY_RECORD).unlink()
+    before = _stamp(eng)
+    r = _run_setup(sb, "-VenvOnly", "-FromInstaller", "-RepairBroken", "-SkipGui", python=private_python)
+    assert r.returncode == 0 and "Deleting" not in _out(r), _out(r)
+    assert _stamp(eng) == before
+
+
+@pytest.mark.parametrize("flags", [(), ("-RepairBroken",)], ids=["plain", "repair-broken"])
+def test_manual_run_keeps_a_venv_of_a_replaced_python(sb, private_python, flags):
+    # The dev-repo path (no -FromInstaller) never looks at the venv records.
+    eng = _build_with_old_python(sb, private_python, "-SkipGui")
+    before = _stamp(eng)
+    r = _run_setup(sb, "-VenvOnly", *flags, "-SkipGui", python=private_python)
+    out = _out(r)
+    assert r.returncode == 0 and "Deleting" not in out, out
+    assert "built by a different Python" not in out, out
+    assert _stamp(eng) == before
+
+
+def test_manual_run_does_not_hash_the_base_python_for_the_disk_check():
+    # P4: the base-Python id is computed for the disk check only when a record
+    # can matter (-RecreateStale or -FromInstaller).
+    main = SETUP_SRC[SETUP_SRC.index("Say-Stage 'check'"):]
+    main = main[:main.index("Test-DiskSpace $need")]
+    assert re.search(r"if \(\$RecreateStale -or \$FromInstaller\) \{ Get-BasePythonId \$python \}", main), main
 
 
 # --- security-audit follow-ups (task 13) ------------------------------------
