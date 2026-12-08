@@ -952,6 +952,9 @@ function Stop-PipFailed {
 # moved). Another program's shortcut with the same name is never overwritten.
 # --------------------------------------------------------------------------
 $UninstallLnkName = 'Uninstall Scribby.lnk'
+# The installer's windowed uninstaller (installer\scribby.iss: UninstallString).
+$InnoUninstallerName = 'unins000.exe'
+$InnoUninstallerArgs = '/SILENT /SCRIBBYUI'
 
 function Test-IsAbsolutePath([string]$Path) {
     # Drive-absolute (C:\...) or UNC (\\server\...). "C:x" and "\x" are not.
@@ -1030,6 +1033,9 @@ function Get-ShortcutState([string]$LnkPath, [string]$Kind) {
     if ($Kind -eq 'Uninstall') {
         if ((Test-EndsWithPath $target '\WindowsPowerShell\v1.0\powershell.exe') -and
             $arguments -match '^-NoProfile -ExecutionPolicy Bypass -File "[^"]+\\uninstall\.ps1"$') { return 'own' }
+        # The windowed uninstaller: only this folder's own unins000.exe.
+        if ((Test-PathArgInside $target $Root) -and (Test-EndsWithPath $target ('\' + $InnoUninstallerName)) -and
+            $arguments -ceq $InnoUninstallerArgs) { return 'own' }
         return 'foreign'
     }
     if ((Test-PathArgInside $target $Root) -or (Test-PathArgInside (Get-FirstArgument $arguments) $Root)) { return 'own' }
@@ -1085,9 +1091,17 @@ function New-UninstallShortcut {
         Say-Warn ('No uninstall shortcut created: ' + $uninstaller + ' does not exist.')
         return
     }
-    $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    # Installed by the .exe installer: its windowed uninstaller (unins000.exe,
+    # which runs uninstall.ps1 hidden). A copy from git: the console script.
+    $inno = Join-Path $Root $InnoUninstallerName
+    $target = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $uninstaller + '"'
+    if ([IO.File]::Exists($inno)) {
+        $target = $inno
+        $arguments = $InnoUninstallerArgs
+    }
     try {
-        Set-OwnShortcut (Join-Path $Root $UninstallLnkName) 'Uninstall' $ps ('-NoProfile -ExecutionPolicy Bypass -File "' + $uninstaller + '"') $env:USERPROFILE 'Uninstall Scribby'
+        Set-OwnShortcut (Join-Path $Root $UninstallLnkName) 'Uninstall' $target $arguments $env:USERPROFILE 'Uninstall Scribby'
     } catch {
         Say-Warn ('Could not create the uninstall shortcut: ' + $_.Exception.Message + ' (you can run uninstall.ps1 in this folder instead).')
     }

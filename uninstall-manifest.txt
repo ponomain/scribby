@@ -215,6 +215,7 @@ tests/test_speaker_embeddings.py
 tests/test_translate_and_vtt.py
 tests/test_uninstall_flow.py
 tests/test_uninstall_guards.py
+tests/test_uninstall_gui.py
 tests/test_uninstall_hardening.py
 tests/test_uninstall_rules.py
 tests/test_uninstall_sync.py

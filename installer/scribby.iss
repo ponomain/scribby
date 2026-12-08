@@ -8,7 +8,8 @@
 ; Inno is a thin shell here: pages, the verified Python download, running the
 ; PowerShell scripts, one HKCU key. The checkable logic lives in
 ; installer\installer-helper.ps1 (extracted to {tmp}) and setup.ps1.
-; Shortcuts: only "setup.ps1 -CreateShortcut". Removal: only uninstall.ps1.
+; Shortcuts: only "setup.ps1 -CreateShortcut". Removal: only uninstall.ps1;
+; unins000.exe adds the windows around it (the windowed uninstall design).
 
 #ifndef AppVersion
   #error AppVersion is not defined. Build with installer\build.ps1 (ISCC /DAppVersion=x.y.z from scribby_version.py).
@@ -32,6 +33,8 @@
 #define MinFreeGbProfile "9"
 
 [Setup]
+; Never change AppId: it ties every later install to the same unins000.dat.
+AppId=Scribby
 AppName=Scribby
 AppVersion={#AppVersion}
 AppVerName=Scribby {#AppVersion}
@@ -48,7 +51,10 @@ DisableProgramGroupPage=yes
 DisableWelcomePage=no
 DisableReadyPage=no
 DisableFinishedPage=no
-Uninstallable=no
+; unins000.exe gives the uninstall its windows; uninstall.ps1 (run hidden by
+; the [Code] below) still deletes everything. No Scribby_is1 key: the
+; Installed apps entry is our own key in [Registry].
+Uninstallable=yes
 CreateUninstallRegKey=no
 SetupLogging=no
 ArchitecturesAllowed=x64os
@@ -70,13 +76,21 @@ Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 ; To {tmp} only (ExtractTemporaryFile); listed first so they are found first.
 Source: "{#StageDir}\installer\installer-helper.ps1"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "{#StageDir}\uninstall-manifest.txt"; DestDir: "{tmp}"; DestName: "scribby-new-manifest.txt"; Flags: dontcopy
-; The release files: exactly the staged manifest list.
-Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+; The release files: exactly the staged manifest list. Inno never deletes
+; them (uninsneveruninstall): uninstall.ps1 does, with its own rules.
+Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion uninsneveruninstall
+
+[Dirs]
+; After uninstall.ps1 has emptied it and Inno has removed unins000.*.
+Name: "{app}"; Flags: uninsalwaysuninstall
 
 [Registry]
 ; "Installed apps" entry. Removal is uninstall.ps1, which deletes this key
-; only when its InstallLocation is its own folder. EstimatedSize is in KB
+; only when its InstallLocation is its own folder (Inno leaves it: no
+; uninsdelete flags). EstimatedSize is in KB
 ; (program + python + venv312 + venv_gui, about 7.3 GB; models not included).
+; UninstallString opens the windowed uninstaller (/SILENT: no Inno question;
+; /SCRIBBYUI: the [Code] windows); QuietUninstallString shows nothing.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "DisplayName"; ValueData: "Scribby"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "DisplayVersion"; ValueData: "{#AppVersion}"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "Publisher"; ValueData: "Scribby"
@@ -85,7 +99,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: dword; ValueName: "EstimatedSize"; ValueData: 7700000
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: dword; ValueName: "NoModify"; ValueData: 1
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: dword; ValueName: "NoRepair"; ValueData: 1
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "UninstallString"; ValueData: """{win}\System32\WindowsPowerShell\v1.0\powershell.exe"" -NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall.ps1"""
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "UninstallString"; ValueData: """{uninstallexe}"" /SILENT /SCRIBBYUI"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "QuietUninstallString"; ValueData: """{uninstallexe}"" /VERYSILENT"
 
 [Run]
 ; Same target as the Scribby.lnk that setup.ps1 creates. Offered only when
@@ -157,6 +172,48 @@ en.MsgFinishLaunch=Launch Scribby
 en.MsgFinishModels=The first time you transcribe, Scribby will download the speech model (up to 3 GB) — this needs the internet. The summary model (up to 4.7 GB) is downloaded the first time you ask for a summary.%n%nTo label speakers, Scribby needs a free Hugging Face token. The installer never asks for it; Scribby will explain how to get one when you need it.
 en.MsgFinishUpdatedModels=Models you have already downloaded are kept and won't be downloaded again.
 en.MsgFinishWarnings=Installed with warnings:%n%1%n%nThe log has the details.
+; Uninstaller (windowed uninstall design, screen texts; UnErr*, UnLogLocation, UnBtnCancel
+; and the size units are additions of the implementation).
+en.UnTitle=Uninstall Scribby
+en.UnRunningBody=Scribby is open. Close all Scribby windows (including Live mode), then press Retry. Nothing has been deleted.
+en.UnConfirmHead=Scribby and everything it created will be deleted:
+en.UnItemProgram=Program and its Python — %1
+en.UnItemData=Your Scribby data: settings, terminology presets, custom PII patterns, summary templates, voice profiles — %1
+en.UnItemTemp=Temporary files and setup logs — %1
+en.UnItemShortcuts=Shortcuts in Start and on the desktop
+en.UnItemRecords=Windows records about Scribby
+en.UnItemEntry=The Scribby entry in Installed apps
+en.UnKept=Your saved transcripts and exports are kept.
+en.UnLiveMove=Live recordings will be moved to %1.
+en.UnLiveStay=Live recordings can't be moved to Documents (no safe folder there), so they stay in %1 and Scribby will be only partly removed. Copy or delete that folder yourself.
+en.UnModelsCheck=Also delete Scribby's speech models (%1)
+en.UnModelsWarn=They are in a folder other programs can share. A program that uses them will download them again.
+en.UnNoCancel=Once deletion starts, it can't be cancelled.
+en.UnBtnUninstall=Uninstall
+en.UnBtnCancel=Cancel
+en.UnStLive=Moving Live recordings to Documents...
+en.UnStData=Deleting your Scribby data and temporary files...
+en.UnStModels=Deleting speech models (%1)...
+en.UnStProgram=Deleting program files (%1). This may take a few minutes...
+en.UnStFinish=Removing shortcuts and Windows records...
+en.UnDoneTitle=Scribby has been removed
+en.UnLeftHead=Left on purpose — remove them yourself if you no longer need them:
+en.UnLeftToken=If you added a Hugging Face token, revoke it on the Hugging Face website.
+en.UnBtnToken=Open token page
+en.UnLeftCaches=pip's download cache and the NVIDIA driver's cache — other programs use them too.
+en.UnLeftMic=Microphone permission: Settings → Privacy & security → Microphone.
+en.UnLeftModels=Speech models (%1) in the shared Hugging Face folder.
+en.UnPartTitle=Scribby was only partly removed
+en.UnPartBody=Some items couldn't be removed (for example, a file is in use). Close programs that may use them, then press Retry. You can also finish later: Settings → Apps → Installed apps → Scribby → Uninstall. Your transcripts are not affected.
+en.UnFailTitle=Scribby wasn't removed
+en.UnFailBody=Scribby couldn't be removed. Nothing was deleted. The log has the details.
+en.UnErrElevated=Please run the Scribby uninstaller as a normal user, not as administrator. Nothing has been deleted.%n%nClose this window and uninstall Scribby from Settings → Apps → Installed apps.
+en.UnErrBroken=Scribby can't be removed: files it needs for removal are missing. Nothing has been deleted.%n%nRun the Scribby installer again to repair it, then uninstall Scribby.
+en.UnLogLocation=The uninstall log is here:%n%1
+en.UnDecimalSep=.
+en.UnSizeGB=%1 GB
+en.UnSizeMB=%1 MB
+en.UnSizeKB=%1 KB
 
 ru.MsgBtnRetry=Повторить
 ru.MsgBtnClose=Закрыть
@@ -220,6 +277,46 @@ ru.MsgFinishLaunch=Запустить Scribby
 ru.MsgFinishModels=При первой расшифровке Scribby скачает модель распознавания (до 3 ГБ) — для этого нужен интернет. Модель пересказа (до 4,7 ГБ) скачается, когда вы впервые попросите пересказ.%n%nДля подписей спикеров Scribby нужен бесплатный токен Hugging Face. Установщик его не спрашивает; Scribby сам подскажет, как его получить, когда он понадобится.
 ru.MsgFinishUpdatedModels=Уже скачанные модели сохранены и заново скачиваться не будут.
 ru.MsgFinishWarnings=Установлено с предупреждениями:%n%1%n%nПодробности — в логе.
+ru.UnTitle=Удаление Scribby
+ru.UnRunningBody=Scribby открыт. Закройте все окна Scribby (в том числе живой режим) и нажмите «Повторить». Ничего не удалено.
+ru.UnConfirmHead=Будут удалены Scribby и всё, что он создал:
+ru.UnItemProgram=Программа и её Python — %1
+ru.UnItemData=Ваши данные Scribby: настройки, пресеты терминологии, свои PII-паттерны, шаблоны саммари, голосовые профили — %1
+ru.UnItemTemp=Временные файлы и логи установки — %1
+ru.UnItemShortcuts=Ярлыки в «Пуске» и на рабочем столе
+ru.UnItemRecords=Записи Windows о Scribby
+ru.UnItemEntry=Запись Scribby в «Установленных приложениях»
+ru.UnKept=Сохранённые расшифровки и экспортированные файлы останутся.
+ru.UnLiveMove=Записи живого режима будут перенесены в %1.
+ru.UnLiveStay=Записи живого режима нельзя перенести в «Документы» (там нет подходящей папки). Они останутся в %1, и Scribby будет удалён не полностью. Скопируйте или удалите эту папку сами.
+ru.UnModelsCheck=Удалить и модели распознавания Scribby (%1)
+ru.UnModelsWarn=Они лежат в папке, общей с другими программами. Программа, которой они нужны, скачает их заново.
+ru.UnNoCancel=Начатое удаление отменить нельзя.
+ru.UnBtnUninstall=Удалить
+ru.UnBtnCancel=Отмена
+ru.UnStLive=Переношу записи живого режима в «Документы»...
+ru.UnStData=Удаляю данные Scribby и временные файлы...
+ru.UnStModels=Удаляю модели распознавания (%1)...
+ru.UnStProgram=Удаляю файлы программы (%1). Это может занять несколько минут...
+ru.UnStFinish=Удаляю ярлыки и записи Windows...
+ru.UnDoneTitle=Scribby удалён
+ru.UnLeftHead=Оставлено намеренно — удалите сами, если больше не нужно:
+ru.UnLeftToken=Если вы добавляли токен Hugging Face, отзовите его на сайте Hugging Face.
+ru.UnBtnToken=Открыть страницу токенов
+ru.UnLeftCaches=Кэш загрузок pip и кэш драйвера NVIDIA — ими пользуются и другие программы.
+ru.UnLeftMic=Доступ к микрофону: Параметры → Конфиденциальность и защита → Микрофон.
+ru.UnLeftModels=Модели распознавания (%1) в общей папке Hugging Face.
+ru.UnPartTitle=Scribby удалён не полностью
+ru.UnPartBody=Часть файлов удалить не удалось (например, файл занят). Закройте программы, которые могут их использовать, и нажмите «Повторить». Можно закончить и позже: Параметры → Приложения → Установленные приложения → Scribby → Удалить. Расшифровки не затронуты.
+ru.UnFailTitle=Scribby не удалён
+ru.UnFailBody=Удалить Scribby не удалось. Ничего не удалено. Подробности — в логе.
+ru.UnErrElevated=Запустите удаление Scribby как обычный пользователь, не от имени администратора. Ничего не удалено.%n%nЗакройте это окно и удалите Scribby через Параметры → Приложения → Установленные приложения.
+ru.UnErrBroken=Удалить Scribby нельзя: не хватает файлов, нужных для удаления. Ничего не удалено.%n%nЗапустите установщик Scribby ещё раз: он восстановит программу. Затем снова удалите Scribby.
+ru.UnLogLocation=Лог удаления лежит здесь:%n%1
+ru.UnDecimalSep=,
+ru.UnSizeGB=%1 ГБ
+ru.UnSizeMB=%1 МБ
+ru.UnSizeKB=%1 КБ
 
 [Code]
 var
@@ -251,6 +348,23 @@ var
   FinishLogButton: TNewButton;
   ForceClose: Boolean;
 
+  { Uninstaller (unins000.exe) only. }
+  UnRoot: String;               { the app constant, no trailing backslash }
+  UnScript: String;             { UnRoot\uninstall.ps1 }
+  UnLines: TStringList;         { machine lines of the last uninstall.ps1 run }
+  ShowUi: Boolean;              { our windows (all runs but /VERYSILENT) }
+  DeleteModels: Boolean;
+  ProgressFormReady: Boolean;   { InitializeUninstallProgressForm ran }
+  UnUiProgress: Boolean;        { the progress window follows [STAGE] lines now }
+  UnProgressPos: Integer;
+  PlanProgram, PlanData, PlanTemp, PlanModels, LiveDest, LiveStayDir, ModelsLeft: String;
+  PlanShortcuts, PlanRecords, PlanEntry: Boolean;
+  StrandedDir: String;          { [STRANDED] of the real run: Live folder left in place }
+  RunFailed: Boolean;           { the real run printed [FAILED] lines }
+  LogBuffer: TStringList;       { the log's lines while it is parked (ParkUninstallLog) }
+  ParkedLogPath: String;
+  CleanupStarted: Boolean;      { StartTempCleanup ran (it runs once) }
+
 { ---------------------------------------------------------------------------
   Windows API
   --------------------------------------------------------------------------- }
@@ -259,6 +373,14 @@ function GetLongPathName(lpszShortPath, lpszLongPath: String; cchBuffer: Cardina
   external 'GetLongPathNameW@kernel32.dll stdcall';
 function EnableWindow(hWnd: HWND; bEnable: Integer): Integer;
   external 'EnableWindow@user32.dll stdcall';
+function GetCurrentProcessId: Cardinal;
+  external 'GetCurrentProcessId@kernel32.dll stdcall';
+function SetEnvironmentVariable(lpName, lpValue: String): Integer;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
+{ The same call with a NULL value (pass 0): removes the variable. Cardinal
+  is pointer-sized here: Inno 6's Setup/uninstaller is 32-bit (Setup.e32). }
+function RemoveEnvironmentVariable(lpName: String; lpValue: Cardinal): Integer;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
 
 { The long form of an existing path. %TEMP% is the 8.3 form when the account
   name has a space (C:\Users\SCRIBB~1\...), and the log path shown to the
@@ -288,10 +410,13 @@ var
   Lines: TArrayOfString;
 begin
   Log(S);
-  if LogPath = '' then
-    Exit;
   SetArrayLength(Lines, 1);
   Lines[0] := GetDateTimeString('hh:nn:ss', '-', ':') + ' ' + S;
+  { Uninstaller: while the log is parked it lives in memory only. }
+  if LogBuffer <> nil then
+    LogBuffer.Add(Lines[0]);
+  if LogPath = '' then
+    Exit;
   SaveStringsToUTF8FileWithoutBOM(LogPath, Lines, True);
 end;
 
@@ -1220,4 +1345,896 @@ begin
   WriteLog('installer closed');
   if HelperLines <> nil then
     HelperLines.Free;
+end;
+
+{ ===========================================================================
+  Uninstaller (unins000.exe; windowed uninstall design, option A)
+
+  Inno only shows windows here. uninstall.ps1 -FromUninstaller, started
+  hidden, decides and deletes everything; Inno deletes nothing of Scribby's
+  ([Files] uninsneveruninstall) except its own unins000.* and, once empty,
+  the folder ([Dirs] uninsalwaysuninstall). Started by the Installed apps
+  entry as "/SILENT /SCRIBBYUI" (no Inno question, our windows) or
+  "/VERYSILENT" (no windows, models deleted). The language is the one the
+  install used. Log: %TEMP%\scribby-uninstall-<stamp>.log, deleted after a
+  full removal and kept (and shown) otherwise.
+  =========================================================================== }
+
+const
+  UnScreenDone = 0;
+  UnScreenPart = 1;
+  UnScreenFail = 2;
+  UnScreenStay = 3;   { Live recordings had no safe folder: no Retry (it cannot help) }
+  TokenPageUrl = 'https://huggingface.co/settings/tokens';
+
+function HasParam(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Name) = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+{ Bytes -> "7.2 GB" / "7,2 ГБ" (the decimal sign and units come from the
+  install language). }
+function FormatBytes(const Text: String): String;
+var
+  B, Tenths: Int64;
+begin
+  B := StrToInt64Def(Text, 0);
+  if B >= 1073741824 then
+  begin
+    Tenths := (B * 10 + 536870912) div 1073741824;
+    Result := IntToStr(Tenths div 10) + CustomMessage('UnDecimalSep') + IntToStr(Tenths mod 10);
+    Result := FmtMessage(CustomMessage('UnSizeGB'), [Result]);
+  end
+  else if B >= 1048576 then
+    Result := FmtMessage(CustomMessage('UnSizeMB'), [IntToStr((B + 524288) div 1048576)])
+  else
+    Result := FmtMessage(CustomMessage('UnSizeKB'), [IntToStr((B + 1023) div 1024)]);
+end;
+
+{ scribby-uninstall-<yyyymmdd-hhnnss>.log in TempDir, created fresh (never
+  appended to an existing file); a random suffix only if that name is taken.
+  Matches uninstall.ps1's -LogName pattern. '' (no log) if no name is free. }
+function NewUninstallLogPath(const TempDir: String): String;
+var
+  Lines: TArrayOfString;
+  Attempt: Integer;
+begin
+  SetArrayLength(Lines, 1);
+  Lines[0] := GetDateTimeString('hh:nn:ss', '-', ':') + ' log created';
+  for Attempt := 1 to 10 do
+  begin
+    Result := AddBackslash(TempDir) + 'scribby-uninstall-' + GetDateTimeString('yyyymmdd-hhnnss', '-', ':');
+    if Attempt > 1 then
+      Result := Result + '-' + Lowercase(Format('%.4x%.4x', [Random($10000), Random($10000)]));
+    Result := Result + '.log';
+    if not FileExists(Result) and not DirExists(Result) then
+      if SaveStringsToUTF8FileWithoutBOM(Result, Lines, False) then
+        Exit;
+  end;
+  Result := '';
+end;
+
+function WithLog(const Body: String): String;
+begin
+  Result := Body;
+  if LogPath <> '' then
+    Result := Result + #13#10#13#10 + FmtMessage(CustomMessage('UnLogLocation'), [LogPath]);
+end;
+
+{ The ONLY writer of the uninstall status line; callers pass fixed texts. }
+procedure SetUnStatus(const S: String);
+begin
+  WriteLog('status: ' + S);
+  if UnUiProgress then
+    UninstallProgressForm.StatusLabel.Caption := S;
+end;
+
+procedure SetUnProgress(P: Integer);
+begin
+  if UnUiProgress and (P > UnProgressPos) then
+  begin
+    UnProgressPos := P;
+    UninstallProgressForm.ProgressBar.Position := P;
+  end;
+end;
+
+procedure HandleUnStage(const Name: String);
+begin
+  if Name = 'live' then
+  begin
+    SetUnStatus(CustomMessage('UnStLive'));
+    SetUnProgress(10);
+  end
+  else if Name = 'data' then
+  begin
+    SetUnStatus(CustomMessage('UnStData'));
+    SetUnProgress(20);
+  end
+  else if Name = 'models' then
+  begin
+    SetUnStatus(FmtMessage(CustomMessage('UnStModels'), [PlanModels]));
+    SetUnProgress(35);
+  end
+  else if Name = 'program' then
+  begin
+    SetUnStatus(FmtMessage(CustomMessage('UnStProgram'), [PlanProgram]));
+    SetUnProgress(55);
+  end
+  else if Name = 'entries' then
+  begin
+    SetUnStatus(CustomMessage('UnStFinish'));
+    SetUnProgress(90);
+  end
+  else
+    WriteLog('unknown stage ignored: ' + Name);
+end;
+
+procedure OnUninstallLine(const S: String; const Error, FirstLine: Boolean);
+var
+  T: String;
+begin
+  { Same TWindowDisabler work-around as OnSetupLine: Exec* disables the
+    progress window while uninstall.ps1 runs; re-enable it on every line so
+    it does not look hung. Nothing on it can be clicked into a bad state
+    (Inno keeps its Cancel button disabled while uninstalling). }
+  if UnUiProgress then
+    EnableWindow(UninstallProgressForm.Handle, 1);
+  if Error then
+  begin
+    WriteLog('uninstall.ps1 (error): ' + S);
+    Exit;
+  end;
+  WriteLog('uninstall.ps1: ' + S);
+  T := Trim(S);
+  if Copy(T, 1, 8) = '[STAGE] ' then
+    HandleUnStage(Trim(Copy(T, 9, Length(T))))
+  else if (Copy(T, 1, 7) = '[PLAN] ') or (Copy(T, 1, 7) = '[KEPT] ') or (Copy(T, 1, 7) = '[LEFT] ') or
+          (Copy(T, 1, 9) = '[FAILED] ') or (Copy(T, 1, 8) = '[MOVED] ') or (Copy(T, 1, 9) = '[RESULT] ') or
+          (Copy(T, 1, 11) = '[STRANDED] ') then
+    UnLines.Add(T);
+end;
+
+function UninstallScriptParams(DryRun: Boolean): String;
+begin
+  Result := '-NoProfile -ExecutionPolicy Bypass -File ' + Q(UnScript);
+  if DryRun then
+    Result := Result + ' -DryRun -FromUninstaller'
+  else
+  begin
+    Result := Result + ' -FromUninstaller';
+    if not DeleteModels then
+      Result := Result + ' -KeepModels';
+  end;
+  if LogPath <> '' then
+    Result := Result + ' -LogName ' + Q(ExtractFileName(LogPath));
+end;
+
+{ Runs uninstall.ps1 hidden; Rc = its exit code, or -1 if it did not start. }
+procedure RunUninstallScript(const Params: String; var Rc: Integer);
+var
+  Ok: Boolean;
+begin
+  UnLines.Clear;
+  Rc := -1;
+  try
+    // Working folder = the temp folder: the child never holds the app folder.
+    Ok := ExecAndLogOutput(PowerShellExe, Params, ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Rc, @OnUninstallLine);
+  except
+    WriteLog('uninstall.ps1 did not start: ' + GetExceptionMessage);
+    Ok := False;
+  end;
+  if not Ok then
+  begin
+    WriteLog('uninstall.ps1 did not run (code ' + IntToStr(Rc) + ')');
+    Rc := -1;
+  end;
+  WriteLog('uninstall.ps1 exit code: ' + IntToStr(Rc));
+end;
+
+{ The exit code only when uninstall.ps1's own "[RESULT] <code>" line agrees
+  with it; -1 otherwise (it crashed, was killed, or did not start), which
+  the caller treats as "unknown". }
+function ScriptResult(Rc: Integer): Integer;
+begin
+  Result := -1;
+  if (Rc >= 0) and (UnLines.IndexOf('[RESULT] ' + IntToStr(Rc)) >= 0) then
+    Result := Rc
+  else
+    WriteLog('no matching [RESULT] line: outcome unknown');
+end;
+
+procedure ParsePlan;
+var
+  I: Integer;
+  P, Kind: String;
+begin
+  PlanProgram := '';
+  PlanData := '';
+  PlanTemp := '';
+  PlanModels := '';
+  LiveDest := '';
+  LiveStayDir := '';
+  PlanShortcuts := False;
+  PlanRecords := False;
+  PlanEntry := False;
+  for I := 0 to UnLines.Count - 1 do
+    if Copy(UnLines[I], 1, 7) = '[PLAN] ' then
+    begin
+      P := Copy(UnLines[I], 8, Length(UnLines[I]));
+      Kind := FieldOf(P, 0);
+      if Kind = 'program' then
+        PlanProgram := FormatBytes(FieldOf(P, 2))
+      else if Kind = 'data' then
+        PlanData := FormatBytes(FieldOf(P, 2))
+      else if Kind = 'temp' then
+        PlanTemp := FormatBytes(FieldOf(P, 2))
+      else if Kind = 'models' then
+        PlanModels := FormatBytes(FieldOf(P, 2))
+      else if Kind = 'shortcuts' then
+        PlanShortcuts := True
+      else if Kind = 'records' then
+        PlanRecords := True
+      else if Kind = 'entry' then
+        PlanEntry := True
+      else if Kind = 'live' then
+        LiveDest := FieldOf(P, 1)   { '' = no safe folder: see live-stranded }
+      else if Kind = 'live-stranded' then
+      begin
+        if LiveStayDir = '' then
+          LiveStayDir := FieldOf(P, 1)
+        else
+          LiveStayDir := LiveStayDir + ', ' + FieldOf(P, 1);
+      end
+      else
+        WriteLog('plan line not shown: ' + Kind);
+    end;
+end;
+
+procedure ParseResult;
+var
+  I: Integer;
+  P: String;
+begin
+  ModelsLeft := '';
+  StrandedDir := '';
+  RunFailed := False;
+  for I := 0 to UnLines.Count - 1 do
+    if Copy(UnLines[I], 1, 7) = '[LEFT] ' then
+    begin
+      P := Copy(UnLines[I], 8, Length(UnLines[I]));
+      if FieldOf(P, 0) = 'models' then
+        ModelsLeft := FormatBytes(FieldOf(P, 2));
+    end
+    else if Copy(UnLines[I], 1, 9) = '[FAILED] ' then
+      RunFailed := True
+    else if Copy(UnLines[I], 1, 11) = '[STRANDED] ' then
+    begin
+      P := Copy(UnLines[I], 12, Length(UnLines[I]));
+      if StrandedDir = '' then
+        StrandedDir := P
+      else
+        StrandedDir := StrandedDir + ', ' + P;
+    end;
+end;
+
+{ Exit 4 where the only thing left is Live recordings without a safe
+  folder: a Retry cannot help, the user has to move them. }
+function StrandedOnly: Boolean;
+begin
+  Result := (StrandedDir <> '') and not RunFailed;
+end;
+
+{ Centered on the progress window while it is shown; else Inno's default.
+  Inno frees that window after the deleting step: a call on it then fails
+  with "Could not call proc", which the try/except below does NOT catch
+  (hand test 2026-12-08). Hence ProgressFormReady (cleared in
+  CurUninstallStepChanged from usPostUninstall on) and the nil check. }
+procedure PlaceUnForm(Form: TSetupForm);
+begin
+  if ProgressFormReady and (UninstallProgressForm <> nil) and not HasParam('/VERYSILENT') then
+    try
+      if UninstallProgressForm.Visible then
+        Form.FlipAndCenterIfNeeded(True, UninstallProgressForm, False);
+    except
+      WriteLog('could not center a window: ' + GetExceptionMessage);
+    end;
+end;
+
+function NewUnLabel(Form: TSetupForm; Left, Top, Width: Integer; const Text: String; Bold: Boolean): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(Form);
+  Result.Parent := Form;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.ShowAccelChar := False;
+  Result.Left := Left;
+  Result.Top := Top;
+  Result.Width := Width;
+  Result.Height := ScaleY(16);
+  if Bold then
+    Result.Font.Style := [fsBold];
+  Result.Caption := Text;
+  Result.AdjustHeight;
+end;
+
+function NewUnButton(Form: TSetupForm; const Caption: String; Result_: Integer): TNewButton;
+begin
+  Result := TNewButton.Create(Form);
+  Result.Parent := Form;
+  Result.Caption := Caption;
+  Result.ModalResult := Result_;
+  Result.Height := ScaleY(23);
+end;
+
+procedure TokenPageClick(Sender: TObject);
+var
+  Rc: Integer;
+begin
+  WriteLog('user: open token page');
+  ShellExec('open', TokenPageUrl, '', '', SW_SHOWNORMAL, ewNoWait, Rc);
+end;
+
+{ Result / error screens. Done: the web page button + Close. Part: Open log,
+  Retry, Close. Fail: Open log, Close. True = Retry. }
+function UnScreen(const Title, Body: String; Kind: Integer): Boolean;
+var
+  Form: TSetupForm;
+  Heading: TNewStaticText;
+  Memo: TNewMemo;
+  LeftBtn, RetryBtn, CloseBtn: TNewButton;
+  W, X: Integer;
+begin
+  WriteLog('uninstall screen ' + IntToStr(Kind) + ' shown');
+  Form := CreateCustomForm(ScaleX(520), ScaleY(340), False, False);
+  try
+    Form.Caption := CustomMessage('UnTitle');
+    Heading := NewUnLabel(Form, ScaleX(12), ScaleY(12), Form.ClientWidth - ScaleX(24), Title, True);
+
+    Memo := TNewMemo.Create(Form);
+    Memo.Parent := Form;
+    Memo.Left := ScaleX(12);
+    Memo.Top := Heading.Top + Heading.Height + ScaleY(10);
+    Memo.Width := Form.ClientWidth - ScaleX(24);
+    Memo.Height := Form.ClientHeight - ScaleY(23 + 24) - Memo.Top;
+    Memo.ReadOnly := True;
+    Memo.WordWrap := True;
+    Memo.WantReturns := False;
+    Memo.ScrollBars := ssVertical;
+    Memo.Text := Body;
+
+    LeftBtn := nil;
+    RetryBtn := nil;
+    if Kind = UnScreenDone then
+    begin
+      LeftBtn := NewUnButton(Form, CustomMessage('UnBtnToken'), mrNone);
+      LeftBtn.OnClick := @TokenPageClick;
+    end
+    else
+    begin
+      LeftBtn := NewUnButton(Form, CustomMessage('MsgBtnOpenLog'), mrNone);
+      LeftBtn.OnClick := @OpenLogClick;
+      LeftBtn.Enabled := LogPath <> '';
+    end;
+    if Kind = UnScreenPart then
+    begin
+      RetryBtn := NewUnButton(Form, CustomMessage('MsgBtnRetry'), mrRetry);
+      RetryBtn.Default := True;
+    end;
+    CloseBtn := NewUnButton(Form, CustomMessage('MsgBtnClose'), mrCancel);
+    CloseBtn.Cancel := True;
+    if RetryBtn = nil then
+      CloseBtn.Default := True;
+
+    W := Form.CalculateButtonWidth([CustomMessage('MsgBtnRetry'), CustomMessage('MsgBtnClose')]);
+    CloseBtn.Width := W;
+    CloseBtn.Top := Form.ClientHeight - ScaleY(23 + 12);
+    CloseBtn.Left := Form.ClientWidth - ScaleX(12) - W;
+    X := CloseBtn.Left;
+    if RetryBtn <> nil then
+    begin
+      RetryBtn.Width := W;
+      RetryBtn.Top := CloseBtn.Top;
+      RetryBtn.Left := CloseBtn.Left - ScaleX(6) - W;
+      X := RetryBtn.Left;
+    end;
+    LeftBtn.Width := Form.CalculateButtonWidth([LeftBtn.Caption]);
+    LeftBtn.Top := CloseBtn.Top;
+    LeftBtn.Left := ScaleX(12);
+    if LeftBtn.Left + LeftBtn.Width > X - ScaleX(6) then
+      LeftBtn.Width := X - ScaleX(18);
+
+    if RetryBtn <> nil then
+      Form.ActiveControl := RetryBtn
+    else
+      Form.ActiveControl := CloseBtn;
+    PlaceUnForm(Form);
+    Result := Form.ShowModal = mrRetry;
+  finally
+    Form.Free;
+  end;
+  if Result then
+    WriteLog('user: Retry')
+  else
+    WriteLog('user: Close');
+end;
+
+function RunningRetry: Boolean;
+begin
+  WriteLog('Scribby is open');
+  Result := TaskDialogMsgBox(CustomMessage('UnTitle'), CustomMessage('UnRunningBody'), mbInformation,
+    MB_RETRYCANCEL, [CustomMessage('MsgBtnRetry'), CustomMessage('UnBtnCancel')], 0) = IDRETRY;
+  if Result then
+    WriteLog('user: Retry')
+  else
+    WriteLog('user: Cancel');
+end;
+
+{ The confirm window: what goes (from the [PLAN] lines), what stays, the
+  models check box (on by default, user decision 2 of the plan). False =
+  Cancel. }
+function ShowConfirm: Boolean;
+var
+  Form: TSetupForm;
+  Head, KeptLbl, WarnLbl, NoCancelLbl: TNewStaticText;
+  Memo: TNewMemo;
+  Check: TNewCheckBox;
+  OkBtn, CancelBtn: TNewButton;
+  Items, Kept, Live: String;
+  W, Y, Inner, BtnTop: Integer;
+begin
+  Items := '';
+  if PlanProgram <> '' then
+    Items := Items + '• ' + FmtMessage(CustomMessage('UnItemProgram'), [PlanProgram]) + #13#10;
+  if PlanData <> '' then
+    Items := Items + '• ' + FmtMessage(CustomMessage('UnItemData'), [PlanData]) + #13#10;
+  if PlanTemp <> '' then
+    Items := Items + '• ' + FmtMessage(CustomMessage('UnItemTemp'), [PlanTemp]) + #13#10;
+  if PlanShortcuts then
+    Items := Items + '• ' + CustomMessage('UnItemShortcuts') + #13#10;
+  if PlanRecords then
+    Items := Items + '• ' + CustomMessage('UnItemRecords') + #13#10;
+  if PlanEntry then
+    Items := Items + '• ' + CustomMessage('UnItemEntry') + #13#10;
+  { The Live line holds a long path, often without spaces: it goes into the
+    memo, which wraps anywhere (a label only wraps at spaces). }
+  Live := '';
+  if LiveStayDir <> '' then
+    Live := FmtMessage(CustomMessage('UnLiveStay'), [LiveStayDir])
+  else if LiveDest <> '' then
+    Live := FmtMessage(CustomMessage('UnLiveMove'), [LiveDest]);
+  if Live <> '' then
+    Items := Items + #13#10 + Live;
+  Kept := CustomMessage('UnKept');
+
+  Form := CreateCustomForm(ScaleX(520), ScaleY(440), False, False);
+  try
+    Form.Caption := CustomMessage('UnTitle');
+    Inner := Form.ClientWidth - ScaleX(24);
+    Head := NewUnLabel(Form, ScaleX(12), ScaleY(12), Inner, CustomMessage('UnConfirmHead'), True);
+
+    { Created in Tab order: memo, check box, Uninstall, Cancel. The memo's
+      height is set once the rows below it are placed. }
+    Memo := TNewMemo.Create(Form);
+    Memo.Parent := Form;
+    Memo.Left := ScaleX(12);
+    Memo.Top := Head.Top + Head.Height + ScaleY(8);
+    Memo.Width := Inner;
+    Memo.ReadOnly := True;
+    Memo.WordWrap := True;
+    Memo.WantReturns := False;
+    Memo.ScrollBars := ssVertical;
+    Memo.Text := Items;
+
+    { From the buttons upwards; the list takes the room that is left. }
+    BtnTop := Form.ClientHeight - ScaleY(23 + 12);
+    Y := BtnTop - ScaleY(12);
+    NoCancelLbl := NewUnLabel(Form, ScaleX(12), 0, Inner, CustomMessage('UnNoCancel'), False);
+    NoCancelLbl.Top := Y - NoCancelLbl.Height;
+    Y := NoCancelLbl.Top - ScaleY(10);
+
+    Check := nil;
+    if PlanModels <> '' then
+    begin
+      WarnLbl := NewUnLabel(Form, ScaleX(12 + 18), 0, Inner - ScaleX(18), CustomMessage('UnModelsWarn'), False);
+      WarnLbl.Top := Y - WarnLbl.Height;
+      Y := WarnLbl.Top - ScaleY(2);
+      Check := TNewCheckBox.Create(Form);
+      Check.Parent := Form;
+      Check.Left := ScaleX(12);
+      Check.Width := Inner;
+      Check.Height := ScaleY(17);
+      Check.Top := Y - Check.Height;
+      Check.Caption := FmtMessage(CustomMessage('UnModelsCheck'), [PlanModels]);
+      Check.Checked := True;
+      Y := Check.Top - ScaleY(10);
+    end;
+
+    KeptLbl := NewUnLabel(Form, ScaleX(12), 0, Inner, Kept, False);
+    KeptLbl.Top := Y - KeptLbl.Height;
+    Y := KeptLbl.Top - ScaleY(10);
+
+    Memo.Height := Y - Memo.Top;
+    if Memo.Height < ScaleY(48) then
+      Memo.Height := ScaleY(48);
+
+    OkBtn := NewUnButton(Form, CustomMessage('UnBtnUninstall'), mrOk);
+    OkBtn.Default := True;
+    CancelBtn := NewUnButton(Form, CustomMessage('UnBtnCancel'), mrCancel);
+    CancelBtn.Cancel := True;
+    W := Form.CalculateButtonWidth([OkBtn.Caption, CancelBtn.Caption]);
+    OkBtn.Width := W;
+    CancelBtn.Width := W;
+    CancelBtn.Top := BtnTop;
+    OkBtn.Top := BtnTop;
+    CancelBtn.Left := Form.ClientWidth - ScaleX(12) - W;
+    OkBtn.Left := CancelBtn.Left - ScaleX(6) - W;
+
+    Form.ActiveControl := OkBtn;
+    PlaceUnForm(Form);
+    Result := Form.ShowModal = mrOk;
+    if Result and (Check <> nil) then
+      DeleteModels := Check.Checked;
+  finally
+    Form.Free;
+  end;
+  if Result then
+  begin
+    if DeleteModels then
+      WriteLog('user: Uninstall (models too)')
+    else
+      WriteLog('user: Uninstall (models kept)');
+  end;
+end;
+
+{ The plan: True = go on. Scribby open: Retry / Cancel. Anything else
+  (a refusal, a crash, no matching [RESULT] line): "nothing was deleted"
+  with the log; a dry run deletes nothing. }
+function RunUninstallDryRun: Boolean;
+var
+  Rc, Res: Integer;
+begin
+  Result := False;
+  repeat
+    WriteLog('run uninstall.ps1 -DryRun');
+    RunUninstallScript(UninstallScriptParams(True), Rc);
+    Res := ScriptResult(Rc);
+    if Res = 0 then
+    begin
+      ParsePlan;
+      Result := True;
+      Exit;
+    end;
+    if not ShowUi then
+      Exit;
+    if Res = 2 then
+    begin
+      if not RunningRetry then
+        Exit;
+    end
+    else
+    begin
+      UnScreen(CustomMessage('UnFailTitle'), WithLog(CustomMessage('UnFailBody')), UnScreenFail);
+      Exit;
+    end;
+  until False;
+end;
+
+{ The deleting run: True = done (exit 0 with its [RESULT] 0). Otherwise the
+  caller aborts, so Inno removes nothing (unins000.*, the folder and our key
+  stay for another try). Only 2 (Scribby open) and 3 (refused before any
+  delete) are known to have deleted nothing; every other outcome, 4 or one
+  not confirmed by uninstall.ps1's [RESULT] line (a crash, a kill, -1), may
+  have deleted something and shows the partial-removal screen (with Retry).
+  The no-Retry "Live recordings stay" screen only for a confirmed 4 with
+  StrandedOnly; a [STRANDED] line before a crash (-1) is not enough. }
+function RunUninstallReal: Boolean;
+var
+  Rc, Res: Integer;
+begin
+  Result := False;
+  repeat
+    WriteLog('run uninstall.ps1');
+    RunUninstallScript(UninstallScriptParams(False), Rc);
+    Res := ScriptResult(Rc);
+    ParseResult;
+    if Res = 0 then
+    begin
+      SetUnProgress(100);
+      Result := True;
+      Exit;
+    end;
+    if not ShowUi then
+      Exit;
+    if Res = 2 then
+    begin
+      if not RunningRetry then
+        Exit;
+    end
+    else if Res = 3 then
+    begin
+      UnScreen(CustomMessage('UnFailTitle'), WithLog(CustomMessage('UnFailBody')), UnScreenFail);
+      Exit;
+    end
+    else if (Res = 4) and StrandedOnly then
+    begin
+      UnScreen(CustomMessage('UnPartTitle'), WithLog(FmtMessage(CustomMessage('UnLiveStay'), [StrandedDir])), UnScreenStay);
+      Exit;
+    end
+    else if not UnScreen(CustomMessage('UnPartTitle'), WithLog(CustomMessage('UnPartBody')), UnScreenPart) then
+      Exit;
+  until False;
+end;
+
+{ The detached cleanup's PowerShell text. A constant: the process id and
+  both paths reach it through the environment (StartTempCleanup), never
+  through the command text, so no path character (a quote, U+2018-U+201B,
+  "$(...)") is ever parsed as code. Waits for the uninstaller to end, then
+  deletes exactly the copy, _unins-done.tmp next to it and the folder if it
+  is empty then. }
+function TempCleanupCommand: String;
+begin
+  Result :=
+    '$p=0;[void][int]::TryParse([string]$env:SCRIBBY_UNINS_PID,[ref]$p);' +
+    '$f=[string]$env:SCRIBBY_UNINS_FILE;$d=[string]$env:SCRIBBY_UNINS_DIR;' +
+    'if($p -le 0 -or $f -eq '''' -or $d -eq ''''){exit 1};' +
+    'try{Wait-Process -Id $p -Timeout 3600 -ErrorAction Stop}catch{};' +
+    'for($i=0;$i -lt 60;$i++){try{if([IO.File]::Exists($f)){[IO.File]::Delete($f)};break}catch{Start-Sleep -Seconds 1}};' +
+    '$m=[IO.Path]::Combine($d,''_unins-done.tmp'');try{if([IO.File]::Exists($m)){[IO.File]::Delete($m)}}catch{};' +
+    'try{[IO.Directory]::Delete($d,$false)}catch{};exit 0';
+end;
+
+{ The real uninstall.ps1 run (usUninstall) comes after StartTempCleanup:
+  the variables are removed (NULL value, not an empty one) right after the
+  cleanup's Exec, so no later Exec inherits them. CreateProcess copied the
+  environment into the cleanup already. }
+procedure ClearTempCleanupEnv;
+begin
+  RemoveEnvironmentVariable('SCRIBBY_UNINS_PID', 0);
+  RemoveEnvironmentVariable('SCRIBBY_UNINS_FILE', 0);
+  RemoveEnvironmentVariable('SCRIBBY_UNINS_DIR', 0);
+end;
+
+{ The running copy of the uninstaller (%TEMP%\is-<x>-uninstall.tmp\_unins.tmp)
+  cannot delete itself. A hidden, detached PowerShell waits until this
+  process has ended, then deletes it (TempCleanupCommand). Only a copy inside
+  an is-*.tmp folder directly in %TEMP% is touched; otherwise (or if this
+  fails) the folder stays as a known leftover. Started once, at the end of
+  InitializeUninstall whatever it returned (a No to Inno's own "Are you
+  sure?" may end the uninstaller without DeinitializeUninstall); the calls
+  from usUninstall's Abort path and DeinitializeUninstall are then no-ops.
+  It only waits for this process, so starting it early is harmless. Never
+  for an elevated run. }
+procedure StartTempCleanup;
+var
+  Self_, Dir, Temp: String;
+  Rc: Integer;
+begin
+  if CleanupStarted or IsAdmin then
+    Exit;
+  CleanupStarted := True;
+  Self_ := LongPathOf(ParamStr(0));
+  Dir := ExtractFileDir(Self_);
+  Temp := RemoveBackslashUnlessRoot(LongPathOf(GetTempDir));
+  if (CompareText(ExtractFileDir(Dir), Temp) <> 0) or (Lowercase(Copy(ExtractFileName(Dir), 1, 3)) <> 'is-') or
+     (Lowercase(ExtractFileExt(Dir)) <> '.tmp') or (Lowercase(Copy(ExtractFileName(Self_), 1, 6)) <> '_unins') then
+  begin
+    WriteLog('temporary uninstaller copy not cleaned: unexpected location ' + Self_);
+    Exit;
+  end;
+  { Inherited by this child only (ClearTempCleanupEnv below). }
+  if (SetEnvironmentVariable('SCRIBBY_UNINS_PID', IntToStr(GetCurrentProcessId)) = 0) or
+     (SetEnvironmentVariable('SCRIBBY_UNINS_FILE', Self_) = 0) or
+     (SetEnvironmentVariable('SCRIBBY_UNINS_DIR', Dir) = 0) then
+  begin
+    WriteLog('temporary uninstaller copy: cleanup not started (environment)');
+    ClearTempCleanupEnv;
+    Exit;
+  end;
+  try
+    // Working folder = %TEMP%, never the folder being removed.
+    if Exec(PowerShellExe, '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -Command "' + TempCleanupCommand + '"',
+            GetTempDir, SW_HIDE, ewNoWait, Rc) then
+      WriteLog('temporary uninstaller copy: cleanup started')
+    else
+      WriteLog('temporary uninstaller copy: cleanup did not start (' + IntToStr(Rc) + ')');
+  except
+    WriteLog('temporary uninstaller copy: cleanup did not start: ' + GetExceptionMessage);
+  end;
+  ClearTempCleanupEnv;
+end;
+
+procedure ShowDoneScreen;
+var
+  Body: String;
+begin
+  Body := CustomMessage('UnLeftHead') + #13#10 +
+    '• ' + CustomMessage('UnLeftToken') + #13#10 +
+    '• ' + CustomMessage('UnLeftCaches') + #13#10 +
+    '• ' + CustomMessage('UnLeftMic');
+  if ModelsLeft <> '' then
+    Body := Body + #13#10 + '• ' + FmtMessage(CustomMessage('UnLeftModels'), [ModelsLeft]);
+  UnScreen(CustomMessage('UnDoneTitle'), Body, UnScreenDone);
+end;
+
+procedure FinishUninstall;
+begin
+  WriteLog('finished: removed');
+  { User decision 5: no log is left behind after a full removal. }
+  if LogPath <> '' then
+  begin
+    DeleteFile(LogPath);
+    LogPath := '';
+  end;
+  if ShowUi then
+    ShowDoneScreen;
+end;
+
+{ A start without /SILENT (unins000.exe double-clicked): Inno asks its own
+  "Are you sure?" after InitializeUninstall, and a No there ends the
+  uninstaller with nothing of ours left to run reliably. So from the end of
+  InitializeUninstall until the deleting run the log lives in memory only
+  (WriteLog fills LogBuffer): a No leaves no file behind. }
+procedure ParkUninstallLog;
+begin
+  if LogPath = '' then
+    Exit;
+  ParkedLogPath := LogPath;
+  DeleteFile(LogPath);
+  LogPath := '';
+end;
+
+{ The deleting run starts: the log goes back to disk, under a fresh name
+  (never appended to a file that appeared meanwhile), with every line so far. }
+procedure UnparkUninstallLog;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  if (ParkedLogPath = '') or (LogBuffer = nil) then
+    Exit;
+  LogPath := NewUninstallLogPath(ExtractFileDir(ParkedLogPath));
+  ParkedLogPath := '';
+  if LogPath <> '' then
+  begin
+    SetArrayLength(Lines, LogBuffer.Count);
+    for I := 0 to LogBuffer.Count - 1 do
+      Lines[I] := LogBuffer[I];
+    SaveStringsToUTF8FileWithoutBOM(LogPath, Lines, True);
+  end;
+  LogBuffer.Free;
+  LogBuffer := nil;
+end;
+
+function RunInitializeUninstall: Boolean;
+var
+  TempDir: String;
+begin
+  Result := False;
+  { Only /VERYSILENT (QuietUninstallString) runs without any window of ours,
+    with the models deleted (user decision 1); it never shows one, also not
+    for an error. Fail-safe: if the parameter did not reach this process,
+    the confirm window is shown rather than skipped. }
+  ShowUi := not HasParam('/VERYSILENT');
+  { Same rule as the installer: an elevated run could reach another
+    account's profile. Before anything else. }
+  if IsAdmin then
+  begin
+    Log('refused: elevated');
+    if ShowUi then
+      SuppressibleMsgBox(CustomMessage('UnErrElevated'), mbError, MB_OK, IDOK);
+    Exit;
+  end;
+  DeleteModels := True;
+  UnRoot := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
+  UnScript := UnRoot + '\uninstall.ps1';
+  if (not FileExists(UnScript)) or (not FileExists(UnRoot + '\uninstall-manifest.txt')) then
+  begin
+    Log('uninstall.ps1 or its manifest is missing in ' + UnRoot);
+    if ShowUi then
+      SuppressibleMsgBox(CustomMessage('UnErrBroken'), mbError, MB_OK, IDOK);
+    Exit;
+  end;
+
+  TempDir := GetEnv('TEMP');
+  if TempDir = '' then
+    TempDir := ExpandConstant('{localappdata}\Temp');
+  LogBuffer := TStringList.Create;
+  LogPath := NewUninstallLogPath(LongPathOf(TempDir));
+  UnLines := TStringList.Create;
+  WriteLog('Scribby uninstaller; folder: ' + UnRoot);
+
+  if not RunUninstallDryRun then
+    Exit;
+  if ShowUi then
+    if not ShowConfirm then
+    begin
+      WriteLog('user: Cancel');
+      { Nothing happened: no log left behind. }
+      DeleteFile(LogPath);
+      LogPath := '';
+      Exit;
+    end;
+  ParkUninstallLog;
+  Result := True;
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := RunInitializeUninstall;
+  { Also after True: a No to Inno's own "Are you sure?" (no /SILENT) may end
+    the uninstaller without DeinitializeUninstall; neither may follow a
+    False. Single start (CleanupStarted); the variables are gone again
+    before the real uninstall.ps1 run (ClearTempCleanupEnv). }
+  StartTempCleanup;
+end;
+
+procedure InitializeUninstallProgressForm;
+begin
+  ProgressFormReady := True;
+  if ShowUi then
+  begin
+    UninstallProgressForm.Caption := CustomMessage('UnTitle');
+    UninstallProgressForm.PageNameLabel.Caption := CustomMessage('UnTitle');
+    UninstallProgressForm.PageDescriptionLabel.Caption := '';
+  end;
+end;
+
+procedure PrepareUnProgress;
+begin
+  UnUiProgress := ProgressFormReady and not HasParam('/VERYSILENT');
+  UnProgressPos := 0;
+  if UnUiProgress then
+    try
+      UninstallProgressForm.ProgressBar.Min := 0;
+      UninstallProgressForm.ProgressBar.Max := 100;
+      UninstallProgressForm.ProgressBar.Position := 0;
+    except
+      WriteLog('progress window not usable: ' + GetExceptionMessage);
+      UnUiProgress := False;
+    end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  { Inno has freed UninstallProgressForm by now (see PlaceUnForm). }
+  if CurUninstallStep in [usPostUninstall, usDone] then
+    ProgressFormReady := False;
+  if CurUninstallStep = usUninstall then
+  begin
+    UnparkUninstallLog;
+    PrepareUnProgress;
+    if not RunUninstallReal then
+    begin
+      UnUiProgress := False;
+      WriteLog('stopped; Inno removes nothing (unins000.*, the folder and the Installed apps entry stay)');
+      StartTempCleanup;
+      { Abort in usUninstall: PerformUninstall does not run. }
+      Abort;
+    end;
+    { From here Inno owns the progress bar (its own unins000.* and the folder). }
+    UnUiProgress := False;
+  end
+  else if CurUninstallStep = usDone then
+    FinishUninstall;
+end;
+
+procedure DeinitializeUninstall;
+begin
+  WriteLog('uninstaller closed');
+  StartTempCleanup;
+  if UnLines <> nil then
+    UnLines.Free;
+  if LogBuffer <> nil then
+  begin
+    LogBuffer.Free;
+    LogBuffer := nil;
+  end;
 end;

@@ -313,14 +313,17 @@ def _root_args(sb: Sandbox, overrides: dict[str, Any] | None,
 
 def run_uninstall(sb: Sandbox, *args: str, stdin: str | None = None, timeout: int = 120,
                   overrides: dict[str, Any] | None = None, test_mode: bool = True,
-                  allow_outside: Iterable[str] = ()) -> subprocess.CompletedProcess:
+                  allow_outside: Iterable[str] = (), encoding: str = "oem",
+                  errors: str = "replace") -> subprocess.CompletedProcess:
     """Run the sandbox copy with every hidden root. overrides: parameter name
     -> value, None drops it. allow_outside: parameter names whose value may be
-    relative or outside the sandbox (but then inside this test's tmp_path)."""
+    relative or outside the sandbox (but then inside this test's tmp_path).
+    encoding/errors: how stdout/stderr are decoded (a console run writes the
+    OEM code page; -FromUninstaller writes UTF-8, as Inno reads it)."""
     _assert_safe_script(sb)
     cmd = POWERSHELL + ["-File", str(sb.script)] + _root_args(sb, overrides, allow_outside) + list(args)
     kwargs: dict[str, Any] = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
-    return subprocess.run(cmd, capture_output=True, encoding="oem", errors="replace",
+    return subprocess.run(cmd, capture_output=True, encoding=encoding, errors=errors,
                           env=sandbox_env(sb, test_mode), cwd=str(sb.base), timeout=timeout,
                           **kwargs)
 

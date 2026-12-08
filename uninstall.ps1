@@ -5,6 +5,26 @@
 #
 #   -DryRun  show what would be deleted and exit without changing anything
 #   -Yes     answer the first question with yes (never the question about git)
+#   -KeepModels  leave Scribby's models in the Hugging Face cache
+#
+# The windowed uninstaller (unins000.exe, installer\scribby.iss) starts this
+# script hidden with -FromUninstaller [-DryRun] [-KeepModels] [-LogName <name>]:
+# no question (the window asked), no pause, no git question (the source stays),
+# refused when elevated, output in UTF-8 (Inno reads it so), and machine lines
+# on stdout next to the usual text:
+#   -DryRun: "[PLAN] kind|path|bytes" (program, data, temp, shortcuts,
+#            records, entry, models, live = destination|file count; no safe
+#            destination: "live||count" plus "live-stranded|folder|count" per
+#            folder) and "[KEPT] <item>";
+#   a run:   "[STAGE] live|data|models|program|entries", "[MOVED] n|folder",
+#            "[FAILED] <path>", "[STRANDED] <Live folder left in place>",
+#            "[LEFT] models|<hub>|bytes";
+#   always:  "[RESULT] <exit code>" last.
+# -LogName names the uninstaller's own log in %TEMP% (scribby-uninstall-*.log),
+# which is kept while older uninstall logs are deleted. Inno's own files in
+# the program folder (unins000.exe/.dat/.msg) are left to Inno then; a run from
+# a console removes them with the files a second run needs.
+# The Scribby_is1 key is never touched (the installer does not create it).
 #
 # Safety rules (see the uninstall design):
 # - only things Scribby created are deleted; anything else is kept and listed;
@@ -32,6 +52,9 @@ $ErrorActionPreference = 'Stop'
 
 $DryRun = $false
 $Yes = $false
+$FromUninstaller = $false
+$KeepModels = $false
+$LogName = $null
 $ProgramRoot = $null
 $AppDataRoot = $null
 $TempRoot = $null
@@ -63,9 +86,18 @@ while ($argIndex -lt $argList.Count -and -not $script:ArgumentError) {
     $given = $Matches[1]
     if ($given -eq 'DryRun') { $DryRun = $true; continue }
     if ($given -eq 'Yes') { $Yes = $true; continue }
+    if ($given -eq 'FromUninstaller') { $FromUninstaller = $true; continue }
+    if ($given -eq 'KeepModels') { $KeepModels = $true; continue }
+    if ($given -eq 'LogName') {
+        if ($null -ne $LogName) { $script:ArgumentError = '-LogName was given twice'; break }
+        if ($argIndex -ge $argList.Count) { $script:ArgumentError = '-LogName needs a value'; break }
+        $LogName = [string]$argList[$argIndex]
+        $argIndex++
+        continue
+    }
     $hidden = @($script:HiddenParameterNames | Where-Object { $_ -eq $given })
     if ($hidden.Count -ne 1) {
-        $script:ArgumentError = "unknown parameter '$token' (use -DryRun or -Yes)"
+        $script:ArgumentError = "unknown parameter '$token' (use -DryRun, -Yes or -KeepModels)"
         break
     }
     $name = $hidden[0]
@@ -152,6 +184,11 @@ $PythonMarkerName = 'scribby-python.txt'
 # ('.scribby-python-new-' / '.scribby-python-old-' + 8 hex digits of a GUID).
 $PythonLeftoverPattern = '^\.scribby-python-(new|old)-[0-9a-f]{8}$'
 $UninstallEntryKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby'
+# The windowed uninstaller: its log in %TEMP%, and Inno's own files directly
+# in the program folder (installer\scribby.iss, Uninstallable=yes).
+$UninstallLogPattern = 'scribby-uninstall-*.log'
+$UninstallLogNamePattern = '^scribby-uninstall-[0-9]{8}-[0-9]{6}(-[0-9a-f]{8})?\.log$'
+$InnoFileNames = @('unins000.exe', 'unins000.dat', 'unins000.msg')
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -1237,10 +1274,19 @@ function New-ProgramPlan([string]$Root, $Kept) {
     }
     $git = Get-CanonicalPath (Join-Path $Root '.git')
     if ($null -ne (Get-EntryAttributes $git)) { [void]$skip.Add($git) } else { $git = $null }
+    # Inno's unins000.* (plain files directly in the root): left to Inno when
+    # it runs this script (they are in use then, and Inno deletes them after
+    # this script); a console run removes them with the kit.
+    $innoNames = @()
+    foreach ($name in $InnoFileNames) {
+        $inno = Get-CanonicalPath (Join-Path $Root $name)
+        if (-not (Test-IsPlainFile $inno)) { continue }
+        if ($FromUninstaller) { [void]$skip.Add($inno) } else { $innoNames += $name }
+    }
 
     $ownedFiles = New-PathSet
     $ownedDirs = New-PathSet
-    $names = @(Read-UninstallManifest $Root) + @($script:ScriptName, $script:ManifestName) + $script:RootShortcutNames
+    $names = @(Read-UninstallManifest $Root) + @($script:ScriptName, $script:ManifestName) + $script:RootShortcutNames + $innoNames
     foreach ($rel in $names) {
         $full = Get-CanonicalPath (Join-Path $Root $rel)
         [void]$ownedFiles.Add($full)
@@ -1256,7 +1302,7 @@ function New-ProgramPlan([string]$Root, $Kept) {
     $Kept.AddRange($scan.Kept)
 
     $kitSet = New-PathSet
-    foreach ($rel in @($script:ManifestName, $script:UninstallShortcutName) + $script:RootMarkers) {
+    foreach ($rel in @($script:ManifestName, $script:UninstallShortcutName) + $script:RootMarkers + $innoNames) {
         [void]$kitSet.Add((Get-CanonicalPath (Join-Path $Root $rel)))
     }
     $scriptPath = Get-CanonicalPath (Join-Path $Root $script:ScriptName)
@@ -1385,7 +1431,10 @@ function New-TempPlan([string]$TempDir, $Kept) {
             }
         } elseif (-not $child.IsDir -and -not $child.IsReparse -and
                   ($child.Name -like $SetupLogPattern -or $child.Name -like $InstallerLogPattern -or
-                   $child.Name -match $SetupRequirementPattern)) {
+                   $child.Name -match $SetupRequirementPattern -or
+                   ($child.Name -like $UninstallLogPattern -and $child.Name -ne $LogName))) {
+            # The running uninstaller's own log (-LogName) stays: it is still
+            # being written, and is kept or deleted by the uninstaller.
             $logs.Add($child.Path)
             $size += $child.Length
         }
@@ -1531,7 +1580,7 @@ function Format-PlanScreen($Plan) {
     if (@($Plan.Registry).Count -gt 0) { $lines.Add('  Windows records that name the Scribby folder') }
     if ($Plan.UninstallEntry) { $lines.Add('  The Scribby entry in Settings > Apps > Installed apps') }
     $models = @($Plan.Models.Items | Where-Object { $_.Path })
-    if ($models.Count -gt 0) {
+    if ($models.Count -gt 0 -and -not $KeepModels) {
         $gb = ($Plan.Sizes.Models / 1GB).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
         $lines.Add("These Scribby models will be deleted from the shared Hugging Face cache ($gb GB).")
         $lines.Add('If other tools on this computer used them, they will have to download them again.')
@@ -1553,6 +1602,72 @@ function Format-PlanScreen($Plan) {
     $lines.Add('Your transcripts and exports in other folders are not touched.')
     $lines.Add('Files Scribby did not create are kept and listed at the end.')
     return $lines.ToArray()
+}
+
+function Write-Machine([string]$Tag, [string]$Text) {
+    # One machine line for the windowed uninstaller (-FromUninstaller only).
+    # Line breaks in a value (never expected in a path) would split the line.
+    if ($FromUninstaller) { Write-Host ("[$Tag] " + ($Text -replace '[\r\n]', ' ')) }
+}
+
+function Write-MachinePlan($Plan) {
+    # The plan as "[PLAN] kind|path|bytes" lines and the kept items as
+    # "[KEPT] <item>": what the confirm window lists. Same choices as
+    # Format-PlanScreen (lines with nothing to show are left out).
+    if ($null -ne $Plan.Program) { Write-Machine 'PLAN' "program|$($Plan.Program.Root)|$($Plan.Sizes.Program)" }
+    if ($Plan.Outside.AppData.Dir) { Write-Machine 'PLAN' "data|$($Plan.Outside.AppData.Dir)|$($Plan.Sizes.AppData)" }
+    $tempPath = $null
+    foreach ($temp in @($Plan.Outside.Temps)) {
+        if ($temp.Scribby -or @($temp.ChunkDirs).Count -gt 0 -or @($temp.SetupLogs).Count -gt 0) {
+            if (-not $tempPath) { $tempPath = $temp.Temp }
+        }
+    }
+    if ($tempPath) { Write-Machine 'PLAN' "temp|$tempPath|$($Plan.Sizes.Temp)" }
+    foreach ($lnk in @($Plan.Shortcuts)) { Write-Machine 'PLAN' "shortcuts|$lnk|0" }
+    if (@($Plan.Registry).Count -gt 0) { Write-Machine 'PLAN' 'records||0' }
+    if ($Plan.UninstallEntry) { Write-Machine 'PLAN' 'entry||0' }
+    if (@($Plan.Models.Items | Where-Object { $_.Path }).Count -gt 0) {
+        Write-Machine 'PLAN' "models|$($Plan.Models.Hub)|$($Plan.Sizes.Models)"
+    }
+    $liveCount = @($Plan.LiveFiles).Count
+    if ($liveCount -gt 0 -and $Plan.LiveDestination) {
+        Write-Machine 'PLAN' "live|$($Plan.LiveDestination)|$liveCount"
+    } elseif ($liveCount -gt 0) {
+        # No safe destination: they stay where they are (a partial result).
+        Write-Machine 'PLAN' "live||$liveCount"
+        foreach ($temp in @($Plan.Outside.Temps)) {
+            if (@($temp.LiveFiles).Count -gt 0) { Write-Machine 'PLAN' "live-stranded|$($temp.Live)|$(@($temp.LiveFiles).Count)" }
+        }
+    }
+    $seen = New-PathSet
+    foreach ($item in @($Plan.Kept)) { if ($seen.Add($item)) { Write-Machine 'KEPT' $item } }
+}
+
+function Write-MachineResult($Plan, $Live) {
+    # After a run: what was moved, what could not go, what was left on purpose.
+    # Live folders without a safe destination are [STRANDED], not [FAILED]:
+    # a retry cannot help them (the window says what to do instead).
+    $moved = @($Live.Moved)
+    if ($moved.Count -gt 0) { Write-Machine 'MOVED' "$($moved.Count)|$($Plan.LiveDestination)" }
+    $failed = @(Get-CollapsedPaths (@($script:CouldNotDelete) + @($Live.NotMoved)))
+    foreach ($path in $failed) { Write-Machine 'FAILED' $path }
+    foreach ($path in @($Live.Stranded)) { Write-Machine 'STRANDED' $path }
+    # Same filter as the [PLAN] models line: lock entries alone are no models.
+    if ($KeepModels -and @($Plan.Models.Items | Where-Object { $_.Path }).Count -gt 0) {
+        Write-Machine 'LEFT' "models|$($Plan.Models.Hub)|$($Plan.Sizes.Models)"
+    }
+}
+
+function Test-IsElevated {
+    # An elevated token (Run as administrator): the windowed uninstaller
+    # refuses it, as the installer does (it could reach another profile).
+    # Fail-closed: if the token cannot be read, treat it as elevated (refuse).
+    try {
+        $principal = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
+        return [bool]$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch {
+        return $true
+    }
 }
 
 function Read-Answer([string]$Prompt) {
@@ -1893,7 +2008,8 @@ function Remove-ProgramFiles($Plan, [bool]$IncludeSource) {
 function Get-GitAnswer {
     # -Yes never answers this question; -GitAnswer exists in test mode only.
     if ($env:SCRIBBY_UNINSTALL_TEST -eq '1' -and $GitAnswer) { return ($GitAnswer -eq 'yes') }
-    if ($Yes) { return $false }
+    # No console to ask in (and an installed copy has no git): keep the source.
+    if ($Yes -or $FromUninstaller) { return $false }
     Write-Host "This folder is a git checkout. Delete Scribby's source code and git history too?"
     Write-Host 'Uncommitted changes, unpushed commits, stashes and local branches will be lost for good.'
     Write-Host 'Files that are not part of Scribby stay either way.'
@@ -2016,6 +2132,18 @@ function Invoke-Uninstall {
         Write-Refusal '-GitAnswer must be yes or no'
         return 3
     }
+    if ($null -ne $LogName -and -not $FromUninstaller) {
+        Write-Refusal '-LogName is accepted only together with -FromUninstaller'
+        return 3
+    }
+    if ($null -ne $LogName -and $LogName -cnotmatch $UninstallLogNamePattern) {
+        Write-Refusal '-LogName must be a scribby-uninstall-<date>-<time>.log file name'
+        return 3
+    }
+    if ($FromUninstaller -and (Test-IsElevated)) {
+        Write-Refusal 'the uninstaller runs as administrator; run it as a normal user'
+        return 3
+    }
     $roots = Get-UninstallRoots
     $reason = Test-UninstallSandbox $roots
     if ($reason) { Write-Refusal $reason; return 3 }
@@ -2044,8 +2172,12 @@ function Invoke-Uninstall {
 
     $plan = New-UninstallPlan $roots
     foreach ($line in @(Format-PlanScreen $plan)) { Write-Host $line }
-    if ($DryRun) { return 0 }
-    if (-not $Yes -and -not (Read-Answer 'Type yes to delete, anything else to cancel:')) {
+    if ($DryRun) {
+        Write-MachinePlan $plan
+        return 0
+    }
+    # -FromUninstaller: the window has already asked.
+    if (-not $Yes -and -not $FromUninstaller -and -not (Read-Answer 'Type yes to delete, anything else to cancel:')) {
         Write-Host 'Cancelled. Nothing was deleted.'
         return 1
     }
@@ -2054,10 +2186,17 @@ function Invoke-Uninstall {
     # them is lost), then everything outside the program folder, then the
     # program folder itself, the git question, and the summary. The
     # Installed apps entry goes last of all: it must stay while a second run
-    # is needed and possible (Remove-UninstallEntry).
+    # is needed and possible (Remove-UninstallEntry). The [STAGE] lines
+    # drive the uninstaller's progress window.
+    if (@($plan.LiveFiles).Count -gt 0) { Write-Machine 'STAGE' 'live' }
     $live = Move-LiveFiles $plan
+    Write-Machine 'STAGE' 'data'
     Remove-OutsideItems $plan $live
-    Remove-ScribbyModels $plan
+    if (-not $KeepModels) {
+        if (@($plan.Models.Items).Count -gt 0) { Write-Machine 'STAGE' 'models' }
+        Remove-ScribbyModels $plan
+    }
+    Write-Machine 'STAGE' 'program'
     $null = @(Remove-RegistryValues $plan $roots)
     Remove-ProgramFiles $plan $false
     $sourceKept = $false
@@ -2070,7 +2209,9 @@ function Invoke-Uninstall {
             $sourceKept = $true
         }
     }
+    Write-Machine 'STAGE' 'entries'
     $null = Remove-UninstallEntry $roots
+    Write-MachineResult $plan $live
     $state = [pscustomobject]@{
         Plan           = $plan
         Root           = (Get-CanonicalPath $roots.Program)
@@ -2101,7 +2242,7 @@ function Wait-BeforeClose {
     # -Yes or redirected input (automation), and not for -DryRun (run from a
     # terminal; it never had this pause). Only waits: it changes nothing.
     try {
-        if ($DryRun -or $Yes -or [Console]::IsInputRedirected) { return }
+        if ($DryRun -or $Yes -or $FromUninstaller -or [Console]::IsInputRedirected) { return }
         Write-Host 'Press Enter to close.'
         $null = [Console]::In.ReadLine()
     } catch { }
@@ -2120,8 +2261,27 @@ function Get-UninstallExitCode {
 }
 
 function Invoke-UninstallSafely {
-    $code = Get-UninstallExitCode
-    Wait-BeforeClose
+    # -FromUninstaller: Inno's ExecAndLogOutput decodes this process's output
+    # as UTF-8, but Windows PowerShell writes redirected output in the console
+    # code page (OEM, e.g. 866), so Cyrillic paths in the machine lines arrived
+    # garbled (setup.ps1 ENC-1). UTF-8 without BOM for the uninstaller only; a
+    # console run keeps its code page.
+    $savedEncoding = $null
+    if ($FromUninstaller) {
+        try {
+            $savedEncoding = [Console]::OutputEncoding
+            [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+        } catch { $savedEncoding = $null }
+    }
+    try {
+        $code = Get-UninstallExitCode
+        Write-Machine 'RESULT' ([string]$code)
+        Wait-BeforeClose
+    } finally {
+        if ($null -ne $savedEncoding) {
+            try { [Console]::OutputEncoding = $savedEncoding } catch { }
+        }
+    }
     return $code
 }
 

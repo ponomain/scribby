@@ -1,8 +1,8 @@
 """installer\\scribby.iss: static checks of the Inno Setup script.
 
 Nothing is compiled or run here; the tests read the script as text and pin
-the decisions the installer plan makes binding (per-user, no HKLM, no own
-uninstaller, no shortcuts, the pinned Python, the setup.ps1 contract, the
+the decisions the installer plan makes binding (per-user, no HKLM, Inno's
+uninstaller only as a window shell around uninstall.ps1, no shortcuts, the pinned Python, the setup.ps1 contract, the
 exit-code screens, the texts in English and Russian, no HF token).
 """
 
@@ -30,10 +30,8 @@ PY_URL = (
 )
 PY_SHA256 = "96694b50dcfde13d56e40346ddaa552a9cd650290e9b933cecf83c1d82226960"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"
-UNINSTALL_STRING = (
-    r'"{win}\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile '
-    r'-ExecutionPolicy Bypass -File "{app}\uninstall.ps1"'
-)
+# The windowed uninstaller, whose [Code] runs uninstall.ps1.
+UNINSTALL_STRING = '"{uninstallexe}" /SILENT /SCRIBBYUI'
 NO_NVIDIA_EN = (
     "No NVIDIA graphics card was found. Scribby is built and tested for NVIDIA graphics cards. "
     "Without one, the program will automatically transcribe on the processor instead — this "
@@ -97,14 +95,14 @@ def test_iss_never_touches_hklm(iss):
     assert "HKA" not in iss  # HKA = HKLM in admin install mode
 
 
-def test_iss_is_per_user_without_own_uninstaller(iss):
+def test_iss_is_per_user_with_the_inno_uninstaller_shell(iss):
     assert "PrivilegesRequired=lowest" in iss
-    assert "Uninstallable=no" in iss
+    assert "Uninstallable=yes" in iss
     assert "DefaultDirName={userpf}\\Scribby" in iss
     setup = _setup_directives(iss)
     assert setup["PrivilegesRequired"] == "lowest"
     assert "PrivilegesRequiredOverridesAllowed" not in setup  # no "install for all users" dialog
-    assert setup["Uninstallable"] == "no"
+    assert setup["Uninstallable"] == "yes"  # windows only; uninstall.ps1 deletes
     assert setup["CreateUninstallRegKey"] == "no"
     assert setup["SetupLogging"] == "no"
     assert setup["DisableDirPage"] == "yes"
@@ -128,7 +126,10 @@ def test_iss_creates_no_shortcuts(iss):
 
 
 def test_iss_uninstall_string_points_to_uninstall_ps1(iss):
-    assert "-NoProfile -ExecutionPolicy Bypass -File" in iss and "uninstall.ps1" in iss
+    # The Installed apps entry starts unins000.exe, whose [Code] runs uninstall.ps1.
+    code = _sections(iss)["code"]
+    assert "UnScript := UnRoot + '\\uninstall.ps1';" in code
+    assert "'-NoProfile -ExecutionPolicy Bypass -File ' + Q(UnScript)" in code
 
 
 def test_iss_passes_installer_flags_to_setup(iss):
@@ -186,7 +187,7 @@ def test_iss_writes_only_the_hkcu_uninstall_key(iss):
     names = set(re.findall(r'ValueName: "(\w+)"', "\n".join(lines)))
     assert names == {
         "DisplayName", "DisplayVersion", "Publisher", "DisplayIcon", "InstallLocation",
-        "EstimatedSize", "NoModify", "NoRepair", "UninstallString",
+        "EstimatedSize", "NoModify", "NoRepair", "UninstallString", "QuietUninstallString",
     }
     assert 'ValueName: "DisplayVersion"; ValueData: "{#AppVersion}"' in iss
     assert 'ValueName: "InstallLocation"; ValueData: "{app}"' in iss
@@ -211,11 +212,40 @@ def test_iss_never_mentions_hf_token(iss):
     for name, body in sections.items():
         if name == "custommessages":
             continue
-        # Code comments included: the installer never reads, asks or passes a token.
+        # Code comments included: the installer never reads, asks or passes a
+        # token. The uninstaller only opens the token web page (plan §3,
+        # "Left on purpose"): these exact lines, each exactly once, are the
+        # only exception (no broad substring exemptions).
+        for allowed in TOKEN_PAGE_LINES:
+            if name == "code":
+                assert body.count(allowed) == 1, allowed
+            body = body.replace(allowed, "")
         assert "token" not in body.lower(), f"[{name}] mentions a token"
-    # The only mention: the finish text telling the user Scribby asks later.
+    code = sections["code"]
+    # The one web address the [Code] knows, and the only thing it opens with
+    # the shell's "open" verb; the only environment variable it reads is TEMP.
+    assert iss.count(TOKEN_PAGE_LINES[0]) == 1
+    assert len(re.findall(r"https?://", code)) == 1
+    assert re.findall(r"ShellExec\('open', ([^,]+),", code) == ["TokenPageUrl"]
+    assert len(re.findall(r"ShellExec\(", code)) == 2  # + the notepad log viewer
+    assert "ShellExec('', ExpandConstant('{win}\\notepad.exe'), '\"' + LogPath + '\"'," in code
+    assert set(re.findall(r"GetEnv\(([^)]*)\)", code)) == {"'TEMP'"}
+    # The only mentions: the finish text telling the user Scribby asks later,
+    # and the uninstaller's "revoke it" line and its button.
     mentions = {n for (lang, n), v in _messages(iss).items() if "token" in v.lower()}
-    assert mentions <= {"MsgFinishModels"}
+    assert mentions <= {"MsgFinishModels", "UnLeftToken", "UnBtnToken"}
+
+
+# The uninstaller's token-page button: the complete lines allowed to say "token".
+TOKEN_PAGE_LINES = (
+    "  TokenPageUrl = 'https://huggingface.co/settings/tokens';",
+    "procedure TokenPageClick(Sender: TObject);",
+    "  WriteLog('user: open token page');",
+    "  ShellExec('open', TokenPageUrl, '', '', SW_SHOWNORMAL, ewNoWait, Rc);",
+    "      LeftBtn := NewUnButton(Form, CustomMessage('UnBtnToken'), mrNone);",
+    "      LeftBtn.OnClick := @TokenPageClick;",
+    "    '• ' + CustomMessage('UnLeftToken') + #13#10 +",
+)
 
 
 def test_iss_no_nvidia_text_and_policy(iss):
@@ -231,16 +261,24 @@ def test_iss_status_line_shows_only_stage_texts(iss):
     # One writer of the status line, and every caller passes a fixed text:
     # a raw setup.ps1 line ("run .\setup.ps1 again") never becomes the status.
     code = _sections(iss)["code"]
-    assert len(re.findall(r"StatusLabel\.Caption\s*:=", code)) == 1
+    assert len(re.findall(r"WizardForm\.StatusLabel\.Caption\s*:=", code)) == 1
     calls = re.findall(r"^\s*SetStatus\((.*)\);", code, re.M)  # calls, not the declaration
     assert calls
     for arg in calls:
         assert "CustomMessage('Msg" in arg, arg
+    # The uninstaller's progress window: one writer, fixed texts too.
+    assert len(re.findall(r"UninstallProgressForm\.StatusLabel\.Caption\s*:=", code)) == 1
+    assert len(re.findall(r"StatusLabel\.Caption\s*:=", code)) == 2
+    calls = re.findall(r"^\s*SetUnStatus\((.*)\);", code, re.M)
+    assert calls
+    for arg in calls:
+        assert "CustomMessage('Un" in arg, arg
 
 
 def test_iss_files_section(iss):
     files = _sections(iss)["files"]
-    assert 'Source: "{#StageDir}\\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion' in files
+    assert ('Source: "{#StageDir}\\*"; DestDir: "{app}"; '
+            'Flags: recursesubdirs ignoreversion uninsneveruninstall') in files
     # The helper and the new manifest go to {tmp} only.
     assert re.search(r'installer-helper\.ps1".*Flags: dontcopy', files)
     assert re.search(r'uninstall-manifest\.txt".*Flags: dontcopy', files)
@@ -284,7 +322,7 @@ def test_iss_refuses_a_custom_install_folder(iss):
 def test_iss_children_run_in_the_temp_folder(iss):
     code = _sections(iss)["code"]
     calls = re.findall(r"ExecAndLogOutput\((.*?)\);", code, re.S)
-    assert len(calls) == 2  # helper + setup.ps1
+    assert len(calls) == 3  # helper + setup.ps1 + uninstall.ps1
     for call in calls:
         assert "ExpandConstant('{tmp}'), SW_HIDE" in call, call
 
@@ -371,7 +409,10 @@ def test_iss_never_elevates_or_uses_a_bare_powershell(iss):
     for m in re.finditer(r"powershell\.exe", code, re.I):
         start = code.rfind("'", 0, m.start())
         assert code[start:m.end()] == "'{sys}\\WindowsPowerShell\\v1.0\\powershell.exe", code[start:m.end()]
-    assert not re.search(r"\bExec\(", code)  # only ExecAndLogOutput (and ShellExec for notepad)
+    # Only ExecAndLogOutput (and ShellExec for notepad / the token page), except
+    # the one detached cleanup of the uninstaller's temporary copy.
+    assert len(re.findall(r"\bExec\(", code)) == 1
+    assert re.search(r"\bExec\(", _routine(code, "StartTempCleanup"))
 
 
 def test_iss_cancel_is_off_during_the_install_phase(iss):
@@ -414,7 +455,8 @@ def test_iss_details_button_works_while_setup_runs(iss):
     code = _sections(iss)["code"]
     assert "external 'EnableWindow@user32.dll stdcall'" in code
     assert "EnableWindow(WizardForm.Handle, 1);" in _routine(code, "OnSetupLine")
-    assert code.count("EnableWindow(") == 2  # the declaration + this one call
+    assert code.count("EnableWindow(") == 3  # the declaration + this call + the uninstaller's
+    assert "EnableWindow(UninstallProgressForm.Handle, 1);" in _routine(code, "OnUninstallLine")
     # What makes that safe: no cancel and no other click target in this phase.
     assert "WizardForm.CancelButton.Enabled := False;" in _routine(code, "DoPostInstall")
     assert re.search(r"begin\s*DetailsMemo\.Visible := not DetailsMemo\.Visible;", _routine(code, "DetailsClick"))
