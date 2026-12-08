@@ -64,7 +64,9 @@ from widgets import (
     Card, ClickableFrame, FocusRingButton, LinkButton, SegmentedControl, TrailingFlowLayout, row_divider,
     set_focus_ring_tokens,
 )
+import dialog_dirs
 from workers import (
+    CAPTURE_UNSUPPORTED_FORMAT,
     LIVE_MODEL,
     PYTHON_EXE,
     REDACTION_TIMEOUT_SECONDS,
@@ -97,6 +99,11 @@ VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 # What DropZone/Browse accept. "AUDIO_EXTENSIONS" alone stays audio-only so
 # the file-dialog "Audio"/"Video" filter groups can be built from the parts.
 MEDIA_EXTENSIONS = AUDIO_EXTENSIONS | VIDEO_EXTENSIONS
+# T16 #7: after this long with no line at all from the batch engine, the
+# status line says so (non-fatal: the process is never stopped for it). A
+# first run on a fresh PC can sit silent for minutes in imports or a model
+# download.
+ENGINE_SILENCE_HINT_SECONDS = 90
 # "aac, flac, ... wma · avi, m4v, ... webm": derived from the sets above so it
 # can't drift from what DropZone really accepts. Deliberately NOT a tr()
 # string -- file extensions are not translated -- which is also why the
@@ -2476,6 +2483,16 @@ class TaskTab(QWidget):
         # still-running thread. A list, not a slot: the next queued file's
         # worker can start before the previous thread has exited.
         self._finishing_threads = []
+        # T16 #7: Elapsed used to move only on a [PROGRESS] line, so a silent
+        # engine (imports, a download) looked like a frozen app. Ticks once a
+        # second while a batch run is in flight (_on_elapsed_tick).
+        self._elapsed_timer = QTimer(self)
+        self._elapsed_timer.setInterval(1000)
+        self._elapsed_timer.timeout.connect(self._on_elapsed_tick)
+        self._last_engine_output = None     # time.time() of the engine's last line
+        self._last_overall = 0.0            # last overall % (for the ticking estimate)
+        self._silence_hint_text = None      # the hint currently on the status line
+        self._status_before_silence = None  # what it replaced
         # C6 Phase 1 -- Live mode. self._live_capture_worker/
         # self._live_transcribe_worker: None when no recording is in
         # progress (the same "None means not running" contract that
@@ -2993,8 +3010,9 @@ class TaskTab(QWidget):
             self.tr("All files (*.*)"),
         ])
         paths, _ = QFileDialog.getOpenFileNames(
-            self, self.tr("Choose audio or video files"), "", filters)
+            self, self.tr("Choose audio or video files"), dialog_dirs.start_dir(), filters)
         if paths:
+            dialog_dirs.remember(paths[0])
             self._on_files_chosen(paths)
 
     def _on_file_chosen(self, path):
@@ -3493,12 +3511,31 @@ class TaskTab(QWidget):
         if self._live_transcribe_worker is not None and not self._live_stopping:
             self._live_transcribe_worker.submit_window(index, wav_path)
 
-    def _on_live_capture_error(self, message):
+    def _capture_error_message(self, reason, message):
+        """(text for {message}, show the try-another-microphone hint?) for a
+        LiveCaptureWorker.capture_error (T16 #17): the soundcard mix-format
+        case has its own text; an exception with no text (a bare
+        AssertionError) no longer leaves {message} empty."""
+        if reason == CAPTURE_UNSUPPORTED_FORMAT:
+            #: Microphone error, fills {message} in "Microphone error: {message}" and
+            #: "Recording from the microphone failed: {message}". The audio driver
+            #: reports a sample format Scribby's recording library can't use.
+            return self.tr("Scribby can't read audio in this microphone's format."), True
+        if message:
+            return message, False
+        #: Microphone error, fills {message} in "Microphone error: {message}" and
+        #: "Recording from the microphone failed: {message}" when Windows reported
+        #: the failure without any explanation.
+        return self.tr("Windows didn't give a reason"), True
+
+    def _on_live_capture_error(self, reason, message="", error_type=""):
         # Read before stopping: frames_captured is final by the time this
         # signal is emitted (LiveCaptureWorker.run() sets it first).
         worker = self._live_capture_worker
         captured = bool(worker is not None and worker.frames_captured)
         self._live_capture_error_reported = True
+        logger.warning("Microphone capture failed: reason=%s, exception=%s", reason, error_type or "?")
+        message, show_hint = self._capture_error_message(reason, message)
         self.status_label.setText(self.tr("Microphone error: {message}").format(message=message))
         self._on_stop_live_clicked()
         if captured:
@@ -3511,6 +3548,13 @@ class TaskTab(QWidget):
                 "Recording from the microphone failed: {message}\n\n"
                 "Recording has stopped. No audio was recorded, so there is nothing to transcribe."
             ).format(message=message)
+        if show_hint:
+            #: Advice under a microphone error. The arrows are the path in Windows
+            #: Settings; "Browse…" is the Task tab's button for choosing a file.
+            text += "\n\n" + self.tr(
+                "Try another microphone (Windows Settings → System → Sound → Input), or record "
+                "with another app and open the file with Browse…."
+            )
         QMessageBox.warning(self._live_window or self, self.tr("Microphone error"), text)
 
     def _on_live_engine_finished(self, code):
@@ -3963,8 +4007,10 @@ class TaskTab(QWidget):
         self._on_run_clicked()
 
     def _browse_output_dir(self):
-        path = QFileDialog.getExistingDirectory(self, self.tr("Choose a folder to save the result in"))
+        path = QFileDialog.getExistingDirectory(
+            self, self.tr("Choose a folder to save the result in"), dialog_dirs.start_dir())
         if path:
+            dialog_dirs.remember(path)
             self.output_dir_edit.setText(path)
             self._persist()
 
@@ -4946,6 +4992,8 @@ class TaskTab(QWidget):
         elif event == "done":
             self._set_download_busy(None)
             self._restore_status_after_download()
+            # The "isn't downloaded yet" banner is now stale (T16 #9).
+            self._revalidate()
         elif event in ("failed", "failed_network"):
             self._set_download_busy(None)
             self._status_before_download = None
@@ -5205,6 +5253,11 @@ class TaskTab(QWidget):
         self._worker.finished_with_code.connect(self._on_finished)
         self._worker.finished.connect(self._reap_finished_threads)
         self._worker.start()
+        self._last_engine_output = time.time()
+        self._last_overall = 0.0
+        self._silence_hint_text = None
+        self._status_before_silence = None
+        self._elapsed_timer.start()
         self._update_run_button_state()
         self._set_open_result_enabled(False)
         self._set_transcript_button_enabled(False)
@@ -5220,7 +5273,43 @@ class TaskTab(QWidget):
         if self._transcript_window is not None and self._transcript_window.isVisible():
             self._transcript_window.hide()
 
+    def _on_elapsed_tick(self):
+        """_elapsed_timer, once a second during a batch run (T16 #7): moves
+        Elapsed without waiting for the engine, and after
+        ENGINE_SILENCE_HINT_SECONDS with no engine line says so on the
+        status line. Never stops the run -- only the user's Stop does."""
+        if self._worker is None or not self._start_time:
+            self._elapsed_timer.stop()
+            return
+        self._update_timing(self._last_overall)
+        if self._last_engine_output is None:
+            return
+        silent = time.time() - self._last_engine_output
+        if silent < ENGINE_SILENCE_HINT_SECONDS:
+            return
+        current = self.status_label.text()
+        if current != self._silence_hint_text:
+            self._status_before_silence = current
+        #: Status line, shown (not a dialog) when the speech engine has printed
+        #: nothing for a while; the run keeps going. {time} is how long, M:SS or
+        #: H:MM:SS (Latin digits). "Stop" is the Stop button.
+        self._silence_hint_text = self.tr(
+            "No news from the speech engine for {time}. It may still be downloading or loading the "
+            "model. If this doesn't change in a few minutes, press Stop and try again."
+        ).format(time=self._fmt_time(silent))
+        self.status_label.setText(self._silence_hint_text)
+
+    def _note_engine_output(self):
+        """Any engine line ends a silence: put back the status line the
+        silence hint replaced, unless something else replaced the hint."""
+        self._last_engine_output = time.time()
+        hint, self._silence_hint_text = self._silence_hint_text, None
+        before, self._status_before_silence = self._status_before_silence, None
+        if hint is not None and self.status_label.text() == hint:
+            self.status_label.setText(before or "")
+
     def _handle_line(self, line):
+        self._note_engine_output()
         if line.startswith("[DOWNLOAD]"):
             # Machine protocol (spec 6.7), never shown in the log; a
             # malformed line is dropped like a malformed [PROGRESS] one.
@@ -5277,6 +5366,7 @@ class TaskTab(QWidget):
             if base_stage == name:
                 overall = start + (end - start) * percent / 100.0
                 break
+        self._last_overall = overall
         self._set_progress(overall)
         self._set_percent(overall)
         title = self._stage_title(base_stage)
@@ -5448,6 +5538,13 @@ class TaskTab(QWidget):
 
     def _on_finished(self, code):
         total = time.time() - self._start_time if self._start_time else 0
+        self._elapsed_timer.stop()
+        self._silence_hint_text = None
+        self._status_before_silence = None
+        # Read BEFORE the worker is retired (T16 #8): a Stop ends the engine
+        # with TerminateProcess -> exit code 1, which is not a failure.
+        stop_requested = getattr(self._worker, "stop_requested", None)
+        stopped_by_user = callable(stop_requested) and stop_requested() is True
         self._worker = self._retire_thread(self._worker)
         # The engine may exit (crash, Stop) between [DOWNLOAD]start and done.
         self._set_download_busy(None)
@@ -5543,6 +5640,12 @@ class TaskTab(QWidget):
                     # The retention status wins the status line; why the run
                     # failed still goes to the log.
                     self._append_log_line(self._download_failure_text(download_failure))
+            elif stopped_by_user:
+                # Same wording as the "Stopped." line in _maybe_advance_queue.
+                #: Status line after the user pressed Stop during a transcription.
+                self.status_label.setText(self.tr("Stopped."))
+                #: Log line after the user pressed Stop during a transcription.
+                self._append_log_line(self.tr("Stopped by you."))
             elif download_failure is not None:
                 # One message: the download's own (already shown by
                 # _on_download_event), not the generic one on top of it.
@@ -5554,6 +5657,9 @@ class TaskTab(QWidget):
         self._start_time = None
         self._update_run_button_state()
         self._refresh_result_panel()
+        # The run may have downloaded the model: the "isn't downloaded yet"
+        # banner must not outlive it (T16 #9).
+        self._revalidate()
         # Auto-advance (Phase A #6): a no-op unless summarization never
         # started for this run (disabled, no rows, or code != 0) -- if it
         # did start, self._summarize_worker is non-None here and

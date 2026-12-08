@@ -24,6 +24,7 @@ assets/icon/scribby-64.png
 assets/icon/scribby.ico
 assets/icon/scribby.svg
 gui_pyside/consent_dialog.py
+gui_pyside/dialog_dirs.py
 gui_pyside/glossaries.py
 gui_pyside/hf_access_dialog.py
 gui_pyside/i18n.py
@@ -125,6 +126,7 @@ gui_pyside/tests/test_summary_model_catalog.py
 gui_pyside/tests/test_summary_model_integrity.py
 gui_pyside/tests/test_summary_model_migration_adversarial.py
 gui_pyside/tests/test_summary_prompt_structure.py
+gui_pyside/tests/test_t16_gui_fixes.py
 gui_pyside/tests/test_taskstatus_layout.py
 gui_pyside/tests/test_theme_toggle_spam.py
 gui_pyside/tests/test_toggle_switch_a11y.py
@@ -185,6 +187,7 @@ tests/test_adversarial_input_gaps.py
 tests/test_argv_injection.py
 tests/test_bilingual.py
 tests/test_cli_validation.py
+tests/test_device_label_and_dll_fix.py
 tests/test_disk_space_check.py
 tests/test_export_parity.py
 tests/test_gitignore_hygiene.py

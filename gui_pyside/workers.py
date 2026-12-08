@@ -367,6 +367,10 @@ def venv312_child_env(*, unbuffered=False, offline=False):
     # start, Offline mode or not. setdefault, unlike the pyannote line above: a
     # user who explicitly set the variable (even to "0") keeps their value.
     env.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+    # Windows without Developer Mode: huggingface_hub warns on every download
+    # that the cache can't use symlinks -- a multi-line warning in the GUI log
+    # the user can do nothing about (T16 #10). setdefault, as above.
+    env.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     if offline:
         env.update(OFFLINE_ENV)
     return env
@@ -537,6 +541,12 @@ class TranscribeWorker(QThread):
         flag covers a stop() that arrives before the process exists."""
         self._stop_requested.set()
         self._terminate()
+
+    def stop_requested(self):
+        """stop() was called (the user's Stop, the app closing): the non-zero
+        exit code after it is expected, not a failure (T16 #8). Same contract
+        as LiveTranscribeWorker.stop_requested()."""
+        return self._stop_requested.is_set()
 
     def _terminate(self):
         # The whole tree, not just the venv launcher stub (see _stop_child).
@@ -745,6 +755,35 @@ class LiveTranscribeWorker(QThread):
             _stop_child(self.process)
 
 
+CAPTURE_UNSUPPORTED_FORMAT = "unsupported_format"
+CAPTURE_OTHER = "other"
+
+
+def _raised_in_soundcard_mediafoundation(error):
+    tb = error.__traceback__
+    filename = ""
+    while tb is not None:
+        filename = tb.tb_frame.f_code.co_filename
+        tb = tb.tb_next
+    parts = [p.lower() for p in os.path.normpath(filename).split(os.sep)]
+    return len(parts) >= 2 and parts[-2] == "soundcard" and parts[-1] == "mediafoundation.py"
+
+
+def classify_capture_error(error):
+    """(reason, message, error_type) for LiveCaptureWorker.capture_error
+    (T16 #17). str(e) is often empty (a bare AssertionError), so the GUI
+    gets a reason code to pick a translated text, the raw message (may be
+    "") and the exception type for the log. CAPTURE_UNSUPPORTED_FORMAT:
+    soundcard's WASAPI backend asserts that the device's mix format is
+    WAVE_FORMAT_EXTENSIBLE (mediafoundation.py) -- some drivers report plain
+    WAVEFORMATEX, and the assert stops soundcard writing past that smaller
+    struct, so it is never patched around here (T16 #16, option A)."""
+    error_type = type(error).__name__
+    if isinstance(error, AssertionError) and _raised_in_soundcard_mediafoundation(error):
+        return CAPTURE_UNSUPPORTED_FORMAT, "", error_type
+    return CAPTURE_OTHER, str(error).strip(), error_type
+
+
 class LiveCaptureWorker(QThread):
     """Microphone capture (C6 Phase 1) -- owns live_capture.py's
     WindowSlicer/SessionRecorder. `microphone_factory` is dependency
@@ -760,7 +799,8 @@ class LiveCaptureWorker(QThread):
     # or the stream failed mid-recording (device unplugged/disabled) -- in
     # that case session_finished still follows right after IF anything was
     # captured (see frames_captured), so what was recorded isn't lost.
-    capture_error = Signal(str)
+    # (reason, message, error_type) -- see classify_capture_error().
+    capture_error = Signal(str, str, str)
 
     _CAPTURE_BLOCK_SECONDS = 0.25
 
@@ -779,7 +819,7 @@ class LiveCaptureWorker(QThread):
         try:
             microphone = self._microphone_factory()
         except Exception as e:
-            self.capture_error.emit(str(e))
+            self.capture_error.emit(*classify_capture_error(e))
             return
         recorder = None
         error = None
@@ -826,7 +866,7 @@ class LiveCaptureWorker(QThread):
             # header-only WAV is removed and finalization is never started.
             remove_live_recording(str(self.session_wav_path))
         if error is not None:
-            self.capture_error.emit(str(error))
+            self.capture_error.emit(*classify_capture_error(error))
         if not self.frames_captured:
             return
         self.session_finished.emit(str(self.session_wav_path))

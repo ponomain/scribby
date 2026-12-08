@@ -229,11 +229,19 @@ def estimate_memory_gb(model, compute_type):
 
 
 def model_cached(model):
-    cache = os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "hub")
-    if not os.path.isdir(cache):
-        return False
+    """True if the faster-whisper `model` (a MODELS name) has a downloaded
+    model.bin in the Hugging Face cache. Local only, no network. The cache
+    folder comes from huggingface_hub.constants.HF_HUB_CACHE, which honours
+    HF_HOME/HF_HUB_CACHE (the old hardcoded ~\\.cache\\huggingface\\hub did
+    not), and the repo folder is matched exactly: a substring match let
+    "base" count "...-base.en" or any repo with "base" in it (T16 #9)."""
     try:
-        return any(model in name for name in os.listdir(cache))
+        from huggingface_hub import constants  # lazy: keeps this module light
+
+        repo_dir = os.path.join(constants.HF_HUB_CACHE, f"models--Systran--faster-whisper-{model}")
+        snapshots = os.path.join(repo_dir, "snapshots")
+        return any(os.path.isfile(os.path.join(snapshots, name, "model.bin"))
+                   for name in os.listdir(snapshots))
     except Exception:
         return False
 

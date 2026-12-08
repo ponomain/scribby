@@ -123,6 +123,9 @@ DEFAULT_SETTINGS = {
     # falls back to False via _coerce(); a settings.json without the key
     # (every file from before this setting) merges in False.
     "offline_mode": False,
+    # Start folder of the file dialogs (dialog_dirs.py, T16 #15): the folder
+    # the user last picked a file/folder in. "" = never yet -> Documents.
+    "last_open_dir": "",
 }
 
 

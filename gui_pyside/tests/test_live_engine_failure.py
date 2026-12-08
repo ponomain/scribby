@@ -208,7 +208,7 @@ def test_exit_code_after_a_microphone_error_shows_only_the_microphone_dialog(fai
     tw = FakeLiveTranscribeWorker.instances[0]
     cw = FakeLiveCaptureWorker.instances[0]
 
-    cw.capture_error.emit("device unplugged")
+    cw.capture_error.emit("other", "device unplugged", "RuntimeError")
     tw.finished_with_code.emit(1)
 
     assert [d[1] for d in dialogs] == ["Microphone error"]

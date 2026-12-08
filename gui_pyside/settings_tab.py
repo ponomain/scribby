@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
 
 from qfluentwidgets import Slider
 
+import dialog_dirs
 import glossaries
 import i18n
 import params
@@ -2024,9 +2025,10 @@ class SettingsTab(QWidget):
 
     def _on_add_template_clicked(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, self.tr("Add summary template"), "", self.tr("Markdown files (*.md)"))
+            self, self.tr("Add summary template"), dialog_dirs.start_dir(), self.tr("Markdown files (*.md)"))
         if not path:
             return
+        dialog_dirs.remember(path)
         try:
             info = summarize.add_user_template(path)
         except summarize.TemplateError as e:
@@ -2047,10 +2049,12 @@ class SettingsTab(QWidget):
         # The suggested name is the user-chosen template file name: bidi
         # controls stripped, like the template list itself shows it.
         path, _ = QFileDialog.getSaveFileName(
-            self, self.tr("Export summary template"), f"{strip_bidi_controls(key)}.md",
+            self, self.tr("Export summary template"),
+            str(Path(dialog_dirs.start_dir()) / f"{strip_bidi_controls(key)}.md"),
             self.tr("Markdown files (*.md)"))
         if not path:
             return
+        dialog_dirs.remember(path)
         if not path.lower().endswith(".md"):
             path += ".md"
         try:

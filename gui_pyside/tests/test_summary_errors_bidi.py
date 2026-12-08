@@ -206,7 +206,9 @@ def test_export_template_dialogs_show_clean_names(main_window, monkeypatch, tmp_
 
     monkeypatch.setattr(settings_tab.QFileDialog, "getSaveFileName", fake_save)
     st._on_export_template_clicked()
-    assert suggested == ["weeklygnp.exe.md"]
+    # The name now sits in the remembered start folder (T16 #15).
+    assert [os.path.basename(name) for name in suggested] == ["weeklygnp.exe.md"]
+    assert _clean(suggested[0]), suggested
     assert len(shown) == 1 and _clean(shown[0]), shown
     assert shown[0].startswith(f"Couldn't save '{tmp_path / 'missing_dir' / 'outdm.txt.md'}': ")
 

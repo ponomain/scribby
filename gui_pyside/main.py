@@ -51,6 +51,10 @@ _ensure_std_streams()
 # this process -- so this must run before any project import below. Children
 # inherit it, and workers.venv312_child_env() sets it as well.
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+# Same timing for huggingface_hub's "cache can't use symlinks" warning on
+# Windows without Developer Mode (summary model downloads in this process,
+# T16 #10): noise the user can't act on. Unless the user set it themselves.
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

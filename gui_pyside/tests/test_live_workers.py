@@ -222,7 +222,8 @@ class _FailingMicrophone(_FakeMicrophone):
 
 def _run_capture_to_completion(worker, timeout=5):
     errors, finished = [], []
-    worker.capture_error.connect(lambda message: errors.append(message))
+    # (reason, message, error_type) -- see workers.classify_capture_error.
+    worker.capture_error.connect(lambda reason, message, error_type: errors.append(message))
     worker.session_finished.connect(lambda path: finished.append(path))
     worker.start()
     deadline = time.time() + timeout

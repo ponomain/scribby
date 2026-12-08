@@ -366,7 +366,7 @@ def test_microphone_error_with_audio_stops_cleanly_and_transcribes_what_was_reco
     cw = FakeLiveCaptureWorker.instances[0]
     cw.frames_captured = 16000
 
-    cw.capture_error.emit("device unplugged")
+    cw.capture_error.emit("other", "device unplugged", "RuntimeError")
 
     assert tw.stop_calls == 1
     assert tt._live_transcribe_worker is tw
@@ -391,7 +391,7 @@ def test_microphone_error_with_nothing_recorded_resets_to_idle(live_tt, monkeypa
     tw = FakeLiveTranscribeWorker.instances[0]
     cw = FakeLiveCaptureWorker.instances[0]
 
-    cw.capture_error.emit("no microphone")
+    cw.capture_error.emit("other", "no microphone", "RuntimeError")
     cw.finish(emit_session=False)
     tw.finish()
 

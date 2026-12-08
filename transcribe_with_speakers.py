@@ -123,6 +123,11 @@ sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 # version that torch uses for pyannote.audio, causing
 # CUDNN_STATUS_SUBLIBRARY_VERSION_MISMATCH.
 import importlib.util
+import logging
+
+# The [dll-fix] details are for debugging only: on stdout they landed in the
+# GUI's log on every run (T16 #10), including CPU runs that never use them.
+_dll_fix_logger = logging.getLogger("scribby.dll_fix")
 
 _original_path = os.environ.get("PATH", "")
 _dll_directory_handles = []
@@ -139,14 +144,28 @@ def _enable_ctranslate2_dll_fix():
             if os.path.isdir(candidate):
                 _dll_directory_handles.append(os.add_dll_directory(candidate))
                 os.environ["PATH"] = candidate + os.pathsep + os.environ.get("PATH", "")
-                print(f"[dll-fix] path enabled (faster-whisper only): {candidate}")
+                _dll_fix_logger.debug("[dll-fix] path enabled (faster-whisper only): %s", candidate)
 
 
 def _disable_ctranslate2_dll_fix():
     while _dll_directory_handles:
         _dll_directory_handles.pop().close()
     os.environ["PATH"] = _original_path
-    print("[dll-fix] path disabled, PATH restored to original (for pyannote/torch)")
+    _dll_fix_logger.debug("[dll-fix] path disabled, PATH restored to original (for pyannote/torch)")
+
+
+def _speech_model_loading_line(device):
+    """'(GPU)' was printed whatever --device said (T16 #10)."""
+    return f"Loading speech recognition model ({'GPU' if device == 'cuda' else 'CPU'})..."
+
+
+def _enable_ctranslate2_dll_fix_for(device):
+    """The fix is only for CUDA: ctranslate2 loads cuBLAS/cuDNN lazily, on
+    the first GPU computation, so a CPU run never touches them (checked
+    2026-12-08 in venv312: a CPU transcription with no fix loads no
+    cublas/cudnn/cudart module)."""
+    if device == "cuda":
+        _enable_ctranslate2_dll_fix()
 
 from faster_whisper import WhisperModel
 from faster_whisper.audio import decode_audio
@@ -1946,8 +1965,8 @@ def main():
         # same, unmodified main() without --live-session.
         preflight_check_disk_space(args.model)
         offline_preflight_or_explain(args.model, diarize=False)
-        print("Loading speech recognition model (GPU)...")
-        _enable_ctranslate2_dll_fix()
+        print(_speech_model_loading_line(args.device))
+        _enable_ctranslate2_dll_fix_for(args.device)
         try:
             print(f"Model: {args.model}, precision: {args.compute_type}, device: {args.device}")
             live_revision = WHISPER_MODEL_REVISIONS.get(args.model)
@@ -2034,8 +2053,8 @@ def main():
     waveform_tensor = torch.from_numpy(waveform_np).unsqueeze(0)  # (samples,) -> (1, samples)
 
     # --- Step 1: transcribe speech to text (on GPU) ---
-    print("Loading speech recognition model (GPU)...")
-    _enable_ctranslate2_dll_fix()
+    print(_speech_model_loading_line(args.device))
+    _enable_ctranslate2_dll_fix_for(args.device)
     try:
         print(f"Model: {args.model}, precision: {args.compute_type}, device: {args.device}")
         whisper_model = load_whisper_model_or_explain(
