@@ -117,3 +117,54 @@ def test_on_finished_failure_leaves_transcript_button_disabled(main_window):
     tt._start_time = None
     tt._on_finished(1)
     assert tt.open_transcript_btn.isEnabled() is False
+
+
+# ---------------------------------------------------------------- log line colours
+#
+# T16 finding #13 (2026-12-08): a "Summary error" line logged after "Done"
+# was painted in the success colour, because _render_log coloured whatever
+# line was last once the run was done.
+
+def _log_line_colours(tt):
+    doc = tt.log_text.document()
+    colours = []
+    block = doc.begin()
+    while block.isValid():
+        if block.text().strip():
+            fmt = block.begin().fragment().charFormat()
+            colours.append((block.text(), fmt.foreground().color().name().lower()))
+        block = block.next()
+    return colours
+
+
+def test_summary_error_after_done_is_not_painted_as_success(main_window):
+    import theme as th
+
+    tt = main_window.task_tab
+    tt._reset_log()
+    tt._start_time = None
+    tt.audio_path = None
+    tt._append_log_line("Loading model...")
+    tt._on_finished(0)
+    tt._on_summary_finished_error("Couldn't download the summary model: boom")
+    success = th.tokens(tt.dark)["success"].lower()
+    colours = _log_line_colours(tt)
+    assert [text for text, colour in colours if colour == success] == [
+        line for line in tt._log_lines if line.startswith("✓ Done.")]
+    assert colours[-1][0].startswith("Summary error:")
+    assert colours[-1][1] != success
+
+
+def test_summary_generated_after_done_keeps_the_success_colour(main_window):
+    import theme as th
+
+    tt = main_window.task_tab
+    tt._reset_log()
+    tt._start_time = None
+    tt.audio_path = None
+    tt._on_finished(0)
+    tt._on_summary_finished_ok("summary text")
+    success = th.tokens(tt.dark)["success"].lower()
+    colours = _log_line_colours(tt)
+    assert colours[-1] == ("✓ Summary generated.", success)
+    assert colours[-2][1] == success  # the Done line

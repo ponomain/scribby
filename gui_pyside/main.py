@@ -28,6 +28,22 @@ import os
 import sys
 import tempfile
 
+
+def _ensure_std_streams():
+    """Under pythonw.exe (the installed app's shortcut) there is no console:
+    sys.stdout and sys.stderr are None, and any library that writes to them
+    (tqdm progress bars, warnings, logging's last-resort handler) raises
+    AttributeError -- T16 finding #13, the summary model download failed
+    that way. Point a missing stream at os.devnull. Runs before the imports
+    below, so a module that keeps a reference to the stream gets the
+    replacement, not None."""
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+
+
+_ensure_std_streams()
+
 # huggingface_hub's optional usage telemetry (the agent-harness request to
 # https://huggingface.co/api/agent-harnesses and the torch version in the user
 # agent) is off unless the user set HF_HUB_DISABLE_TELEMETRY themselves. The

@@ -2407,6 +2407,7 @@ class TaskTab(QWidget):
         self.audio_path = None
         self._hw_warnings = []
         self._log_lines = []
+        self._log_success = []              # per line of _log_lines: paint in the success colour
         self._log_done = False
         self._worker = None
         self._start_time = None
@@ -4493,7 +4494,8 @@ class TaskTab(QWidget):
         # Display-time bidi stripping of the user-chosen path (strip_bidi_controls).
         self.status_label.setText(self.tr("Exported {filename}").format(
             filename=transcript_export.strip_bidi_controls(os.path.basename(docx_path))))
-        self._append_log_line(f"✓ Exported DOCX to {transcript_export.strip_bidi_controls(docx_path)}")
+        self._append_log_line(f"✓ Exported DOCX to {transcript_export.strip_bidi_controls(docx_path)}",
+                              success=True)
 
     def _export_pdf(self):
         """Handler for "Export as PDF". Identical shape to _export_docx()
@@ -4528,7 +4530,8 @@ class TaskTab(QWidget):
             return
         self.status_label.setText(self.tr("Exported {filename}").format(
             filename=transcript_export.strip_bidi_controls(os.path.basename(pdf_path))))
-        self._append_log_line(f"✓ Exported PDF to {transcript_export.strip_bidi_controls(pdf_path)}")
+        self._append_log_line(f"✓ Exported PDF to {transcript_export.strip_bidi_controls(pdf_path)}",
+                              success=True)
 
     def _export_redacted(self):
         """Handler for "Export redacted" (PII masking). Similar
@@ -4585,7 +4588,8 @@ class TaskTab(QWidget):
         self.status_label.setText(self.tr("Exported {filename}").format(
             filename=transcript_export.strip_bidi_controls(os.path.basename(redacted_path))))
         self._append_log_line(
-            f"✓ Exported redacted transcript to {transcript_export.strip_bidi_controls(redacted_path)}")
+            f"✓ Exported redacted transcript to {transcript_export.strip_bidi_controls(redacted_path)}",
+            success=True)
 
     def _on_redaction_timeout(self):
         self._redaction_worker = self._retire_thread(self._redaction_worker)
@@ -5456,7 +5460,8 @@ class TaskTab(QWidget):
             self.timing_label.setText(self.tr("Took: {time}").format(time=self._fmt_time(total)))
             self._log_done = True
             folder, txt_path, srt_path = self._expected_output_paths()
-            self._append_log_line(f"✓ Done. Saved to {transcript_export.strip_bidi_controls(folder or '')}")
+            self._append_log_line(f"✓ Done. Saved to {transcript_export.strip_bidi_controls(folder or '')}",
+                                  success=True)
             # JSON-primary, SRT-fallback -- see load_transcript_rows()'s own
             # docstring; this is what makes a later speaker rename (which
             # rewrites the JSON, see _open_rename_dialog) keep working
@@ -5637,7 +5642,7 @@ class TaskTab(QWidget):
         self._summary_text = text
         self._summary_percent = 100.0
         self.status_label.setText(self.tr("Done — summary ready"))
-        self._append_log_line("✓ Summary generated.")
+        self._append_log_line("✓ Summary generated.", success=True)
         self._sync_transcript_window_summary()
         self._update_run_button_state()
         # Auto-advance (Phase A #6): both stages of this run's pipeline are
@@ -5699,29 +5704,37 @@ class TaskTab(QWidget):
 
     def _reset_log(self):
         self._log_lines = []
+        self._log_success = []
         self._log_done = False
         self._transcript_rows = []
         self._render_log()
         self._refresh_result_panel()
 
-    def _append_log_line(self, text):
+    def _append_log_line(self, text, success=False):
+        """`success=True` paints this line in the success colour (the "Done"
+        line, "Summary generated", exports). The flag belongs to the line,
+        not to "whatever is last once the run is done": a "Summary error"
+        logged after "Done" used to be painted as a success (T16 #13)."""
         text = text.rstrip("\n")
         if not text.strip():
             return
         self._log_lines.append(text)
+        self._log_success.append(bool(success))
         if len(self._log_lines) > 7:
             self._log_lines = self._log_lines[-7:]
+            self._log_success = self._log_success[-7:]
         self._render_log()
         self._refresh_result_panel()
 
     def _render_log(self):
         tok = th.tokens(self.dark)
-        n = len(self._log_lines)
+        # Aligned to the END of _log_lines: the two lists are trimmed together.
+        success = list(self._log_success[-len(self._log_lines):]) if self._log_lines else []
+        success = [False] * (len(self._log_lines) - len(success)) + success
         parts = []
-        for i, line in enumerate(self._log_lines):
-            is_last = i == n - 1
+        for line, is_success in zip(self._log_lines, success):
             escaped = html.escape(line)
-            if is_last and self._log_done:
+            if is_success:
                 parts.append(f'<div style="color:{tok["success"]};">{escaped}</div>')
             else:
                 parts.append(f'<div style="color:{tok["fg4"]};">{escaped}</div>')

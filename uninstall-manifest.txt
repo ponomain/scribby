@@ -118,6 +118,7 @@ gui_pyside/tests/test_summarize_engine.py
 gui_pyside/tests/test_summarize_pipeline_gating.py
 gui_pyside/tests/test_summarize_worker.py
 gui_pyside/tests/test_summary_cuda_runtime.py
+gui_pyside/tests/test_summary_download_no_console.py
 gui_pyside/tests/test_summary_errors.py
 gui_pyside/tests/test_summary_errors_bidi.py
 gui_pyside/tests/test_summary_model_catalog.py

@@ -51,6 +51,7 @@ PARAMS = {
     "model_hash_mismatch": {"filename": "m.gguf", "model": "Model X", "expected": "aa" * 32, "actual": "bb" * 32},
     "model_missing_offline": {"model": "Model X", "repo": "org/repo", "gb": 4.7},
     "model_download_failed": {"model": "Model X", "repo": "org/repo", "error": "timed out"},
+    "model_download_unexpected": {"model": "Model X", "repo": "org/repo", "error": "AttributeError: boom"},
     "cuda_runtime_missing": {"command": r"venv_gui\Scripts\python.exe -m pip install a==1 b==2"},
     "runtime_start_failed": {"error": "llama.dll missing"},
     "model_load_failed": {"error": "out of memory"},
@@ -232,7 +233,9 @@ def test_download_failure_error_carries_the_library_text(monkeypatch):
     import huggingface_hub
 
     def raising_download(*a, **k):
-        raise OSError("simulated: no route")
+        # A connection failure (an OSError subclass); other OSErrors get
+        # model_download_unexpected (test_summary_download_no_console.py).
+        raise ConnectionError("simulated: no route")
 
     monkeypatch.setattr(huggingface_hub, "hf_hub_download", raising_download)
     monkeypatch.setattr(summarize, "_is_fully_cached", lambda spec: False)

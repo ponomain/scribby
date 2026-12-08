@@ -164,6 +164,11 @@ ERROR_MESSAGES = {
         "Couldn't download the summary model '{model}' from Hugging Face "
         "({repo}): {error}. Check your internet connection and try again."
     ),
+    "model_download_unexpected": (
+        "Couldn't download the summary model '{model}' from Hugging Face "
+        "({repo}) because of an unexpected error: {error}. Try again; if it "
+        "happens again, please report this message."
+    ),
     "cuda_runtime_missing": (
         "Summaries need NVIDIA's CUDA 13 cuBLAS libraries (cublas64_13.dll and "
         "cublasLt64_13.dll), and they were not found. To fix it, run setup.ps1 "
@@ -1116,6 +1121,41 @@ def offline_missing_model_message(spec: SummaryModelSpec) -> str:
     return ERROR_MESSAGES["model_missing_offline"].format(**_offline_missing_model_params(spec))
 
 
+def _is_network_error(exc: BaseException) -> bool:
+    """True if a summary model download failed for a connection reason, so
+    "check your internet connection" is the right advice (T16 finding #13:
+    it used to be given for every failure, an AttributeError included).
+
+    What huggingface_hub 1.30.0 raises (checked 2026-12-08, re-check when it
+    changes): it talks HTTP through httpx, so a dropped/refused/timed-out
+    connection is an httpx.TransportError (ConnectError, TimeoutException,
+    NetworkError, ProxyError, RemoteProtocolError); when the metadata
+    request fails that way and the file is not cached, hf_hub_download turns
+    it into LocalEntryNotFoundError ("check your connection"). An HTTP error
+    status is HfHubHTTPError: 5xx (Hub down) and 429 (rate limit) are
+    network-side, any other status (404 missing file/revision, 401/403) is
+    not. ConnectionError/TimeoutError/socket.gaierror cover the stdlib
+    socket layer. Everything else -- including other OSErrors such as a full
+    disk or a denied cache folder -- is not a connection problem."""
+    from huggingface_hub import errors as hf_errors
+
+    if isinstance(exc, hf_errors.HfHubHTTPError):
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        return isinstance(status, int) and (status >= 500 or status == 429)
+    network = [hf_errors.LocalEntryNotFoundError, ConnectionError, TimeoutError]
+    # httpx and socket are only used for isinstance here, taken from
+    # sys.modules (huggingface_hub has imported both by now): this module
+    # must not import a raw HTTP client (test_public_docs_accuracy's
+    # "only reaches Hugging Face" guard).
+    httpx_mod = sys.modules.get("httpx")
+    if httpx_mod is not None:
+        network.append(httpx_mod.TransportError)
+    socket_mod = sys.modules.get("socket")
+    if socket_mod is not None:
+        network.append(socket_mod.gaierror)
+    return isinstance(exc, tuple(network))
+
+
 def download_model(spec: SummaryModelSpec, progress_callback: ProgressCallback = None,
                    offline: bool = False) -> Path:
     """Downloads (or reuses the cached copy of) every GGUF part for `spec`,
@@ -1166,6 +1206,12 @@ def download_model(spec: SummaryModelSpec, progress_callback: ProgressCallback =
             "Downloading summary model %s (~%.1f GB) from %s",
             spec.label, spec.approx_download_gb, spec.repo_id,
         )
+    # The GUI shows download progress through _emit; hf_hub_download's own
+    # tqdm bar would write to sys.stderr, which is None in the installed app
+    # (pythonw.exe, no console) -- T16 finding #13.
+    from huggingface_hub.utils import disable_progress_bars
+
+    disable_progress_bars()
     paths = []
     try:
         for filename in spec.filenames:
@@ -1173,8 +1219,13 @@ def download_model(spec: SummaryModelSpec, progress_callback: ProgressCallback =
                 repo_id=spec.repo_id, filename=filename, revision=spec.revision, token=False,
             ))
     except Exception as e:
-        raise _error(SummarizationError, "model_download_failed",
-                     model=spec.label, repo=spec.repo_id, error=e) from e
+        if _is_network_error(e):
+            raise _error(SummarizationError, "model_download_failed",
+                         model=spec.label, repo=spec.repo_id, error=e) from e
+        logger.warning("Summary model download failed with an unexpected %s", type(e).__name__)
+        raise _error(SummarizationError, "model_download_unexpected",
+                     model=spec.label, repo=spec.repo_id,
+                     error=f"{type(e).__name__}: {e}" if str(e) else type(e).__name__) from e
     _verify_parts(spec, paths)
     if not already_cached:
         _emit(progress_callback, "download", 100.0)

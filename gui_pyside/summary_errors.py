@@ -163,6 +163,17 @@ class SummarizeErrors(QObject):
             "({repo}): {error}. Check your internet connection and try again.").format(
                 model=p["model"], repo=p["repo"], error=p["error"])
 
+    def model_download_unexpected(self, p):
+        #: Downloading the summary model failed for a reason that is NOT a
+        #: connection problem (e.g. a bug). {model} is the model's name as shown
+        #: in Settings; {repo} is its Hugging Face repository id (keep as is);
+        #: {error} is the error's type and text (English, keep as is).
+        return self.tr(
+            "Couldn't download the summary model '{model}' from Hugging Face "
+            "({repo}) because of an unexpected error: {error}. Try again; if it "
+            "happens again, please report this message.").format(
+                model=p["model"], repo=p["repo"], error=p["error"])
+
     def cuda_runtime_missing(self, p):
         #: Summaries need NVIDIA libraries that are not installed. Keep the file
         #: names (cublas64_13.dll, cublasLt64_13.dll, setup.ps1) as is. {command}
@@ -242,6 +253,7 @@ MESSAGES = {
     "model_hash_mismatch": SummarizeErrors.model_hash_mismatch,
     "model_missing_offline": SummarizeErrors.model_missing_offline,
     "model_download_failed": SummarizeErrors.model_download_failed,
+    "model_download_unexpected": SummarizeErrors.model_download_unexpected,
     "cuda_runtime_missing": SummarizeErrors.cuda_runtime_missing,
     "runtime_start_failed": SummarizeErrors.runtime_start_failed,
     "model_load_failed": SummarizeErrors.model_load_failed,
