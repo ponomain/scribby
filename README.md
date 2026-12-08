@@ -85,7 +85,7 @@ audio and transcripts are not sent anywhere.
 
 | | |
 |---|---|
-| OS | Windows 11. Other systems are not supported. |
+| OS | Windows 11. Other systems are not supported yet: Linux and macOS versions are planned (no date yet). |
 | GPU | NVIDIA GPU with a driver that supports CUDA 13 (the PyTorch build is `cu130`); `setup.ps1` warns if the driver is older than 580. **Tested only on an RTX 5070 Ti Laptop GPU, 12 GB (Blackwell, sm_120).** Other GPUs are untested **[unverified]**. |
 | CPU-only | Without an NVIDIA GPU the installer warns and lets you continue, and Scribby then runs on the processor (the GUI picks CPU settings). **This is not a supported scenario**: it is much slower and only partly tested. On a clean Windows 11 virtual machine without an NVIDIA GPU, setup finished and the GUI started with CPU settings; transcription and summaries on the CPU were **not** tested. The engine has `--device cpu`. |
 | Visual C++ Redistributable | The Microsoft Visual C++ Redistributable (x64) must already be installed (PyTorch and CTranslate2 need it; the clean Windows 11 test machine lacked it). The installer does not install it, because that needs administrator rights: it stops and shows the download link (<https://aka.ms/vs/17/release/vc_redist.x64.exe>). With `setup.ps1` from source, install it yourself first. |
@@ -415,7 +415,8 @@ What happens to the data (as implemented in this version):
 
 ## Known limitations
 
-- **Windows 11 only**, NVIDIA GPU only in practice; tested on a single GPU model.
+- **Windows 11 only** for now (Linux and macOS versions are planned), NVIDIA
+  GPU only in practice; tested on a single GPU model.
 - **Input length cap: 6 hours.** The whole recording is decoded into memory
   before transcription, and feature extraction was measured at roughly
   3.35 GB of RAM per hour of audio on the development machine. Longer input is
