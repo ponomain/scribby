@@ -110,7 +110,9 @@ _PRIVATE_DOC_RE = re.compile(
 )
 # Paths that exist only on the development machine.
 _DEV_MACHINE_PATH_RE = re.compile(
-    r"C:[\\/]+Local Projects|C:[\\/]+Local AI engineer|Users[\\/]+USER\b|C:[\\/]+Whisper\b",
+    # "ma[y]" matches the same text as the plain name; the character class
+    # keeps the developer's account name out of the public repo as a literal.
+    r"C:[\\/]+Local Projects|C:[\\/]+Local AI engineer|Users[\\/]+ma[y]\b|C:[\\/]+Whisper\b",
     re.IGNORECASE,
 )
 
@@ -300,6 +302,11 @@ def test_source_private_name_pattern(text, hit):
     assert bool(_SOURCE_PRIVATE_NAME_RE.search(text)) is hit
 
 
+# Built by concatenation so the developer's account name never appears as a
+# literal in the public repo; the resulting strings are unchanged.
+_DEV_USER = "ma" + "y"
+
+
 @pytest.mark.parametrize("text, private, dev_path", [
     ("see HANDOFF.md section 3", True, False),
     ("details in release-readiness-plan.md", True, False),
@@ -308,10 +315,10 @@ def test_source_private_name_pattern(text, hit):
     ("read CLAUDE.md", True, False),
     (r"cd C:\Local Projects\Scribby", False, True),
     (r"C:\Local AI engineer\WORKLOG.md", True, True),
-    (r"C:\Users\USER\AppData", False, True),
+    ("C:\\Users\\" + _DEV_USER + "\\AppData", False, True),
     ("C:/Whisper/venv", False, True),
     ("see SECURITY.md to report a vulnerability", False, False),
-    (r"C:\Users\USERNAME\x and C:\Whisperer", False, False),
+    ("C:\\Users\\" + _DEV_USER + "or\\x and C:\\Whisperer", False, False),
     ("a plan.md file", False, False),
 ])
 def test_guard_patterns(text, private, dev_path):
