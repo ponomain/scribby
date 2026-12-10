@@ -973,7 +973,7 @@ of the new network sentence, mainly `hi` (अखंडता) and `ar` (سلام
 
 ### Offline mode, Settings -> General + Task tab (translated 2026-11-22)
 
-Seven strings (commit 9552981 extracted them as `unfinished`): `[SettingsTab]`
+Seven strings (commit a373d83 extracted them as `unfinished`): `[SettingsTab]`
 `Network` (section header), `Offline mode` (switch label), its caption and its
 tooltip; `[TaskTab]` the `Offline` chip and two warning banners (`⛔ Model … the
 run will fail`, `⚠ Summary model … no summary will be made`). `en` keeps them
@@ -1013,7 +1013,7 @@ each locale, now on the Settings -> General page.
 
 ### Live engine failure, Task tab (translated 2026-11-23)
 
-Five `[TaskTab]` strings (commit 5a9b560 extracted them as `unfinished`): the
+Five `[TaskTab]` strings (commit a2d435b extracted them as `unfinished`): the
 dialog title `Can't start live transcription` and its Offline-mode body (the
 live model is not downloaded and Offline mode is on), the dialog title/status
 line `Live transcription stopped`, and the two bodies `... engine could not be
@@ -1099,7 +1099,7 @@ as a state.
 
 ### Transcript window and elapsed/remaining timer (translated 2026-11-23)
 
-Seventeen strings (commit 3b0bdb6 extracted them as `unfinished`): `[TaskTab]` the
+Seventeen strings (commit cdb78b9 extracted them as `unfinished`): `[TaskTab]` the
 two progress-timer strings, and the `[TranscriptWindow]` context (the window that
 opens a finished run's transcript and summary): the view-switch labels
 `Transcript` / `Summary`, the search placeholder, the "not available" and "no
@@ -1192,7 +1192,7 @@ Decisions and reuse:
 
 ### Remaining hard-coded strings: chips, drop-zone subtitle, dialog errors (translated 2026-11-23)
 
-Twenty-four strings (commit 6a1e09f extracted them as `unfinished`; `en` keeps them
+Twenty-four strings (commit 94925fa extracted them as `unfinished`; `en` keeps them
 `unfinished`, source text): `[TaskTab]` three settings chips, `[DropZone]` the audio
 subtitle pieces, `[Glossaries]` / `[PIIPatterns]` / `[SpeakerProfiles]` validation and
 "no longer exists" errors, `[SettingsTab]` the two scan-error pieces, and the
@@ -1308,7 +1308,7 @@ Decisions and reuse:
 ### Summarization error messages (translated 2026-11-24)
 
 Twenty-one messages in the new `[SummarizeErrors]` context (`gui_pyside\summary_errors.py`,
-commit f936915 extracted them as `unfinished`; `summarize.py`'s `SummarizationError`/`TemplateError`
+commit 5de9a43 extracted them as `unfinished`; `summarize.py`'s `SummarizationError`/`TemplateError`
 carry a `code` plus `params`, and the GUI turns them into text at display time, so the reason
 follows a language switch). **The lupdate file list is now the 9 files of
 `test_i18n.SOURCE_FILES`** (`summary_errors.py` is the ninth); `en` finished only the three `%n`
