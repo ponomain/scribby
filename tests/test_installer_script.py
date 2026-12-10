@@ -146,7 +146,7 @@ def test_iss_passes_installer_flags_to_setup(iss):
     ), "the -RecreateStale parameter is not appended conditionally"
     assert "' -Recreate'" not in code
     assert "RecreatePending" not in code
-    assert "RunSetupOnce(PythonReplaced, Rc)" in code
+    assert "RunSetupOnce(PythonReplaced, CleanEnv, Rc)" in code
 
 
 def test_iss_maps_every_setup_exit_code(iss):
@@ -436,7 +436,8 @@ def test_iss_error_title_before_install_says_not_finished(iss):
     assert "CustomMessage('MsgErrTitle')" not in pre
     # After the file copy (Python unpack, setup.ps1) the old title stays.
     post = _routine(code, "DoPostInstallSteps")
-    assert post.count("ErrorScreen(CustomMessage('MsgErrTitle')") == 2
+    assert post.count("ErrorScreen(CustomMessage('MsgErrTitle')") == 1  # Python unpack
+    assert post.count("ErrorScreenChoice(CustomMessage('MsgErrTitle')") == 1  # setup.ps1
     messages = _messages(iss)
     assert messages[("en", "MsgErrTitleNotStarted")] == "The installation didn't finish"
     assert messages[("ru", "MsgErrTitleNotStarted")] == "Установка не завершена"
@@ -492,3 +493,98 @@ def test_iss_torch_file_host_is_a_warning_not_a_block(iss):
         text = messages[(lang, "MsgWarnNoTorchFiles")]
         assert text.count("%1") >= 2, lang  # names the host
         assert all(w in text for w in words), lang
+
+
+# --- T16 package 4: damaged install (findings 26, 27, 28) -----------------------
+
+
+def test_iss_reinstall_cleanly_only_on_exit_5_for_the_named_venv(iss):
+    """Finding 26, user decision 1 = b: a venv left by a killed run can hold
+    truncated package files that pip counts as installed, so Retry repeats
+    exit 5. The error screen then offers "Reinstall cleanly", which reruns
+    setup.ps1 with -RecreateVenv for the venv setup.ps1 named; nothing is
+    ever rebuilt without that click (NET-5 stays: a retry keeps torch)."""
+    code = _sections(iss)["code"]
+    post = _routine(code, "DoPostInstallSteps")
+    assert "(Rc = 5) and (BrokenEnv <> '')" in post
+    assert re.search(r"if Choice = ErrChoiceClean then\s*\n\s*CleanEnv := BrokenEnv;", post), post
+    # Used for one run only, then back to a plain retry.
+    run_at = post.index("Ok := RunSetupOnce(PythonReplaced, CleanEnv, Rc);")
+    assert post.index("CleanEnv := '';", run_at) < post.index("if Ok and (Rc = 0) then", run_at)
+    run = _routine(code, "RunSetupOnce")
+    assert re.search(r"if \(CleanEnv = 'venv312'\) or \(CleanEnv = 'venv_gui'\) then\s*\n\s*begin\s*\n"
+                     r"\s*Params := Params \+ ' -RecreateVenv ' \+ CleanEnv;", run), run
+    line = _routine(code, "OnSetupLine")
+    assert "'[BROKEN-ENV] '" in line
+    assert "if (T = 'venv312') or (T = 'venv_gui') then" in line
+    # The button exists only on the setup.ps1 error screen.
+    assert code.count("CustomMessage('MsgBtnReinstallClean')") == 2  # width + caption
+    assert "CustomMessage('MsgBtnReinstallClean')" in _routine(code, "ErrorScreenChoice")
+    assert re.search(r"ErrorScreenChoice\(Title, Body, False, False\)", _routine(code, "ErrorScreen"))
+    messages = _messages(iss)
+    assert messages[("en", "MsgBtnReinstallClean")] == "Reinstall &cleanly"
+    assert messages[("ru", "MsgBtnReinstallClean")] == "Переустановить &начисто"
+    assert "Reinstall cleanly" in messages[("en", "MsgErrExit5")]
+    assert "Переустановить начисто" in messages[("ru", "MsgErrExit5")]
+
+
+def test_iss_damaged_packages_make_reinstall_the_default(iss):
+    line = _routine(_sections(iss)["code"], "OnSetupLine")
+    assert "Pos('is not supported on this platform', T) > 0" in line
+    screen = _routine(_sections(iss)["code"], "ErrorScreenChoice")
+    assert re.search(r"if CleanDefault then\s*\n\s*begin\s*\n\s*RetryBtn\.Default := False;\s*\n\s*CleanBtn\.Default := True;",
+                     screen), screen
+
+
+def test_iss_shows_up_to_three_pip_check_lines(iss):
+    """Finding 27: the exit-5 screen shows the pip check problems, not only
+    the log path."""
+    code = _sections(iss)["code"]
+    line = _routine(code, "OnSetupLine")
+    assert "InCheckStage := (T = '[STAGE] engine 4/4') or (T = '[STAGE] gui 4/4');" in line
+    assert "if CheckLineCount <= 3 then" in line
+    assert "Pos('No broken requirements', T) <> 1" in line
+    assert "5: Result := FmtMessage(CustomMessage('MsgErrExit5'), [CheckDetailsAndLog]);" in _routine(code, "SetupExitText")
+    assert "FmtMessage(CustomMessage('MsgErrDetails'), [CheckLines])" in _routine(code, "CheckDetailsAndLog")
+    messages = _messages(iss)
+    assert messages[("en", "MsgErrDetails")] == "Details:%n%1"
+    assert messages[("ru", "MsgErrDetails")] == "Подробности:%n%1"
+
+
+def test_iss_finish_page_after_failure_has_its_own_text(iss):
+    """Finding 28: the finish page has no Retry button, so its text never
+    says "press Retry"; the error screen's text stays on the error screen."""
+    code = _sections(iss)["code"]
+    post = _routine(code, "DoPostInstallSteps")
+    assert "FailText := Body" not in post
+    assert post.count("FailText := FinishFailText(") == 2
+    finish = _routine(code, "FinishFailText")
+    assert "CustomMessage('MsgFinishFailBodyDamaged')" in finish and "CustomMessage('MsgFinishFailBody')" in finish
+    messages = _messages(iss)
+    for name in ("MsgFinishFailBody", "MsgFinishFailBodyDamaged"):
+        assert "Retry" not in messages[("en", name)], name
+        assert "Повтор" not in messages[("ru", name)], name
+    assert messages[("en", "MsgFinishFailBody")] == (
+        "Scribby wasn't installed completely.%n%nTo try again, run this installer again — "
+        "it continues from where it stopped.%n%n%1")
+    # A plain re-run after exit 5 repeats the same check: no "continues" promise.
+    assert "continues" not in messages[("en", "MsgFinishFailBodyDamaged")]
+    assert "продолжит" not in messages[("ru", "MsgFinishFailBodyDamaged")]
+
+
+def test_iss_never_shows_an_empty_log_path(iss):
+    """Finding 28: no "The installation log is here:" without a path."""
+    code = _sections(iss)["code"]
+    loc = _routine(code, "LogLocation")
+    assert re.search(r"if LogPath = '' then\s*\n\s*Result := ''", loc), loc
+    # Every MsgLogLocation goes through LogLocation.
+    assert code.count("CustomMessage('MsgLogLocation')") == 1
+    pre = _routine(code, "RunPreflight")
+    assert "CustomMessage('MsgPreflightHelperFailedNoLog')" in pre
+    assert re.search(r"if LogPath = '' then\s*\n\s*PreflightMemo\.Text := CustomMessage\('MsgPreflightHelperFailedNoLog'\)", pre)
+    assert "LogBtn.Enabled := LogPath <> '';" in _routine(code, "ErrorScreenChoice")
+    finish = _routine(code, "ShowFinish")
+    assert "FinishLogButton.Visible := (LogPath <> '') and" in finish
+    # After a failure the button sits under the text instead of over its last line.
+    assert "FinishLogButton.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(8);" in finish
+    assert "if LogPath = '' then\n    Exit;" in _routine(code, "OpenLogClick").replace("\r\n", "\n")

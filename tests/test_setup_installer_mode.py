@@ -606,3 +606,93 @@ def test_temp_dir_is_shown_in_its_long_form(tmp_path):
     assert got.lower() == str(long_dir).lower(), (got, short)
     assert "Join-Path (Get-TempDir) ('scribby-setup-'" in SETUP_SRC
     assert "Join-Path $env:TEMP" not in SETUP_SRC
+
+
+# --- T16 package 4: damaged install (finding 26, user decision 1 = b) ----------
+# A run killed midway (power loss) left venv312 with this Python's record and
+# no completion marker; some package files were truncated while their
+# dist-info stayed, so pip said "already satisfied" and only pip check failed
+# (exit 5) on every retry. NET-5 keeps such a venv on purpose (a network
+# retry must not download torch again), so the rebuild is the user's choice:
+# the installer's "Reinstall cleanly" passes -RecreateVenv <the named venv>.
+
+
+def test_recreate_venv_rebuilds_only_the_named_venv(sb, private_python):
+    _install_python(private_python, "2026-12-07T19:54:44Z")
+    r = _run_setup(sb, *INSTALLER_ARGS, python=private_python)
+    assert r.returncode == 0, _out(r)
+    eng, gui = sb.root / "venv312", sb.root / "venv_gui"
+    junk = eng / "Lib" / "site-packages" / "truncated-by-power-loss.txt"
+    junk.write_text("x", encoding="ascii")
+    gui_before = _stamp(gui)
+    # A plain retry (NET-5) keeps both.
+    r = _run_setup(sb, *INSTALLER_ARGS, python=private_python)
+    assert r.returncode == 0 and "Deleting" not in _out(r), _out(r)
+    assert junk.is_file()
+    r = _run_setup(sb, *INSTALLER_ARGS, "-RecreateVenv", "venv312", python=private_python)
+    out = _out(r)
+    assert r.returncode == 0, out
+    assert f"Deleting {eng} (-RecreateVenv)" in out and f"Deleting {gui}" not in out, out
+    assert not junk.exists() and _venv_works(eng) and (eng / VENV_PY_RECORD).is_file()
+    assert _stamp(gui) == gui_before
+
+
+@pytest.mark.parametrize("name", ["venv313", "..\\venv312", "C:\\Windows"])
+def test_recreate_venv_accepts_only_the_two_venv_names(sb, name):
+    eng = sb.root / "venv312"
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui")
+    assert r.returncode == 0, _out(r)
+    before = _stamp(eng)
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui", "-RecreateVenv", ps_quote(name))
+    assert r.returncode != 0, _out(r)
+    assert "Deleting" not in _out(r), _out(r)
+    assert _stamp(eng) == before
+
+
+def test_recreate_venv_dry_run_deletes_nothing_and_counts_disk_space(sb):
+    r = _run_setup(sb, "-VenvOnly", "-SkipGui")
+    assert r.returncode == 0, _out(r)
+    eng = sb.root / "venv312"
+    before = _stamp(eng)
+    r = _run_setup(sb, "-DryRun", "-FromInstaller", "-RepairBroken", "-SkipGui", "-RecreateVenv", "venv312")
+    out = _out(r)
+    assert r.returncode == 0, out
+    assert f"would delete the folder {eng} (-RecreateVenv)" in out, out
+    assert "no extra disk space check needed" not in out, out
+    assert _stamp(eng) == before
+
+
+def test_recreate_venv_is_installer_only_and_hidden():
+    params = SETUP_SRC[SETUP_SRC.index("param("):SETUP_SRC.index("Set-StrictMode")]
+    assert re.search(r"\[Parameter\(DontShow\)\]\s*\n\s*\[ValidateSet\('venv312', 'venv_gui'\)\]\s*\n\s*"
+                     r"\[string\[\]\]\$RecreateVenv", params), params
+
+
+def _routine_ps(name):
+    body = SETUP_SRC[SETUP_SRC.index(f"function {name}"):]
+    return body[:body.index("\n}\n") + 3]
+
+
+def test_every_exit_5_names_the_failed_venv():
+    """The installer offers "Reinstall cleanly" only for the venv setup.ps1
+    names in "[BROKEN-ENV] <name>" (with -FromInstaller only)."""
+    stop = _routine_ps("Stop-EnvCheckFailed")
+    assert "if ($FromInstaller) { Say ('[BROKEN-ENV] ' + $Name) }" in stop
+    assert "Stop-Setup 5 $Message $Hints" in stop
+    # No other exit 5 left: each one goes through Stop-EnvCheckFailed.
+    assert not re.search(r"Stop-Setup 5 '", SETUP_SRC)
+    calls = re.findall(r"Stop-EnvCheckFailed \$(\w+) ", SETUP_SRC)
+    assert sorted(calls) == ["EngineVenvName", "EngineVenvName", "GuiVenvName", "GuiVenvName"], calls
+
+
+def test_no_hint_ends_in_an_empty_log_path():
+    """Finding 28: no "The log has the details: " with nothing after it."""
+    assert "'The log has the details: ' + $script:LogFile" not in SETUP_SRC
+    assert "('Read the pip error above; the full log is in: ' + $script:LogFile)," not in SETUP_SRC
+    hint = _routine_ps("Get-LogHint")
+    command = (hint + "\n$script:LogFile = $null; [Console]::Out.Write(@(Get-LogHint).Count); "
+               "$script:LogFile = 'C:\\x.log'; [Console]::Out.Write('|' + (@(Get-LogHint) -join ''))")
+    r = subprocess.run(POWERSHELL + ["-Command", command], capture_output=True, text=True,
+                       stdin=subprocess.DEVNULL, timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "0|The log has the details: C:\\x.log", r.stdout

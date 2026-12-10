@@ -168,7 +168,12 @@ en.MsgErrTitleNotStarted=The installation didn't finish
 en.MsgErrExit2=Installation stopped because something this computer needs is missing:%n%2%n%nFix it, then press Retry.%n%n%1
 en.MsgErrExit3=Scribby couldn't create its working environment in the program folder. Press Retry — the installer will rebuild it. If it fails again, restart the computer and try once more.%n%n%1
 en.MsgErrExit4=The packages Scribby needs couldn't be downloaded. Check the internet connection (and your proxy or VPN, if you use one), then press Retry.%n%n%1
-en.MsgErrExit5=Everything was installed, but the final check didn't pass, so Scribby may not start. Press Retry. If it fails again, keep the log — it shows what went wrong.%n%n%1
+en.MsgErrExit5=Scribby's files are in place, but its final self-check failed, so Scribby may not start.%n%nPress Retry once. If you see this message again, some program files are damaged: press Reinstall cleanly. It removes the program's Python packages and downloads them again; your settings and transcripts are kept.%n%n%1
+en.MsgBtnReinstallClean=Reinstall &cleanly
+en.MsgErrDetails=Details:%n%1
+en.MsgFinishFailBody=Scribby wasn't installed completely.%n%nTo try again, run this installer again — it continues from where it stopped.%n%n%1
+en.MsgFinishFailBodyDamaged=Scribby wasn't installed completely.%n%nTo try again, run this installer again.%n%n%1
+en.MsgPreflightHelperFailedNoLog=The installer couldn't finish checking your computer. Press Retry.
 en.MsgErrExitOther=Something unexpected went wrong during installation (code %2). Press Retry. If it happens again, the log has the details.%n%n%1
 en.MsgErrElevated=Please run the Scribby installer as a normal user, not as administrator. Close this window and double-click the installer again.
 en.MsgErrCustomDir=This installer always installs Scribby into this folder:%n%1%n%nA different folder (for example from the /DIR= command-line option) is not supported. Nothing was installed. Run the installer again without that option.
@@ -275,7 +280,12 @@ ru.MsgErrTitleNotStarted=Установка не завершена
 ru.MsgErrExit2=Установка остановлена: на компьютере не хватает нужного условия:%n%2%n%nУстраните его и нажмите «Повторить».%n%n%1
 ru.MsgErrExit3=Scribby не смог создать своё рабочее окружение в папке программы. Нажмите «Повторить» — установщик пересоздаст его. Если не получится снова, перезагрузите компьютер и попробуйте ещё раз.%n%n%1
 ru.MsgErrExit4=Не удалось скачать пакеты, нужные Scribby. Проверьте интернет (а также прокси или VPN, если вы их используете) и нажмите «Повторить».%n%n%1
-ru.MsgErrExit5=Всё установилось, но итоговая проверка не прошла, поэтому Scribby может не запуститься. Нажмите «Повторить». Если ошибка повторится, сохраните лог — в нём видно, что пошло не так.%n%n%1
+ru.MsgErrExit5=Файлы Scribby на месте, но финальная самопроверка не прошла, поэтому Scribby может не запуститься.%n%nНажмите «Повторить» один раз. Если это сообщение появится снова, часть файлов программы повреждена: нажмите «Переустановить начисто». Установщик удалит пакеты Python программы и скачает их заново; ваши настройки и расшифровки сохранятся.%n%n%1
+ru.MsgBtnReinstallClean=Переустановить &начисто
+ru.MsgErrDetails=Подробности:%n%1
+ru.MsgFinishFailBody=Scribby установлен не полностью.%n%nЧтобы попробовать ещё раз, снова запустите этот установщик — он продолжит с того места, где остановился.%n%n%1
+ru.MsgFinishFailBodyDamaged=Scribby установлен не полностью.%n%nЧтобы попробовать ещё раз, снова запустите этот установщик.%n%n%1
+ru.MsgPreflightHelperFailedNoLog=Установщику не удалось проверить компьютер. Нажмите «Повторить».
 ru.MsgErrExitOther=Во время установки произошла непредвиденная ошибка (код %2). Нажмите «Повторить». Если она повторится, подробности — в логе.%n%n%1
 ru.MsgErrElevated=Запустите установщик Scribby как обычный пользователь, не от имени администратора. Закройте это окно и снова дважды щёлкните по установщику.
 ru.MsgErrCustomDir=Этот установщик всегда ставит Scribby в папку:%n%1%n%nДругая папка (например, через параметр командной строки /DIR=) не поддерживается. Ничего не установлено. Запустите установщик снова без этого параметра.
@@ -352,6 +362,11 @@ var
   DetailsMemo: TNewMemo;
   ProgressPos: Integer;
   LastFail: String;             { last "[FAIL] ..." line of setup.ps1 }
+  BrokenEnv: String;            { "[BROKEN-ENV] <venv>" of the last run: venv312 / venv_gui / '' }
+  InCheckStage: Boolean;        { between "[STAGE] engine 4/4" or "gui 4/4" and the next marker line }
+  CheckLines: String;           { up to 3 pip check problem lines of that stage, CRLF-separated }
+  CheckLineCount: Integer;
+  PackagesDamaged: Boolean;     { pip check: "... is not supported on this platform" (T16 finding 26) }
 
   SetupOk: Boolean;
   FailText: String;
@@ -431,15 +446,22 @@ begin
   SaveStringsToUTF8FileWithoutBOM(LogPath, Lines, True);
 end;
 
+{ '' when there is no log file: never "The installation log is here:" with
+  no path after it (T16 finding 28). }
 function LogLocation: String;
 begin
-  Result := FmtMessage(CustomMessage('MsgLogLocation'), [LogPath]);
+  if LogPath = '' then
+    Result := ''
+  else
+    Result := FmtMessage(CustomMessage('MsgLogLocation'), [LogPath]);
 end;
 
 procedure OpenLogClick(Sender: TObject);
 var
   Rc: Integer;
 begin
+  if LogPath = '' then
+    Exit;
   ShellExec('', ExpandConstant('{win}\notepad.exe'), '"' + LogPath + '"', '', SW_SHOWNORMAL, ewNoWait, Rc);
 end;
 
@@ -525,21 +547,41 @@ begin
 end;
 
 { ---------------------------------------------------------------------------
-  Error screen: Retry / Open log / Close. True = Retry.
+  Error screen: Retry / Open log / Close, plus "Reinstall cleanly" when
+  WithClean (setup.ps1 exit 5 that named the failed venv, T16 finding 26).
+  Returns ErrChoiceClose, ErrChoiceRetry or ErrChoiceClean.
   --------------------------------------------------------------------------- }
 
-function ErrorScreen(const Title, Body: String): Boolean;
+const
+  ErrChoiceClose = 0;
+  ErrChoiceRetry = 1;
+  ErrChoiceClean = 2;
+
+function ErrorScreenChoice(const Title, Body: String; WithClean, CleanDefault: Boolean): Integer;
 var
   Form: TSetupForm;
   Heading: TNewStaticText;
   Memo: TNewMemo;
-  RetryBtn, LogBtn, CloseBtn: TNewButton;
-  W: Integer;
+  RetryBtn, LogBtn, CloseBtn, CleanBtn: TNewButton;
+  W, WClean, Need, Mr: Integer;
 begin
   WriteLog('error screen shown');
+  Mr := mrCancel;
   Form := CreateCustomForm(ScaleX(520), ScaleY(330), False, True);
   try
     Form.Caption := 'Scribby';
+    CleanBtn := nil;
+    W := Form.CalculateButtonWidth([CustomMessage('MsgBtnRetry'), CustomMessage('MsgBtnOpenLog'), CustomMessage('MsgBtnClose')]);
+    WClean := 0;
+    if WithClean then
+    begin
+      WClean := Form.CalculateButtonWidth([CustomMessage('MsgBtnReinstallClean')]);
+      { Open log | gap | Reinstall cleanly | Retry | Close: widen the form if
+        the four buttons do not fit (long Russian caption). }
+      Need := ScaleX(12) + W + ScaleX(12) + WClean + ScaleX(6) + W + ScaleX(6) + W + ScaleX(12);
+      if Need > Form.ClientWidth then
+        Form.ClientWidth := Need;
+    end;
 
     Heading := TNewStaticText.Create(Form);
     Heading.Parent := Form;
@@ -573,6 +615,7 @@ begin
     LogBtn.Parent := Form;
     LogBtn.Caption := CustomMessage('MsgBtnOpenLog');
     LogBtn.OnClick := @OpenLogClick;
+    LogBtn.Enabled := LogPath <> '';
 
     CloseBtn := TNewButton.Create(Form);
     CloseBtn.Parent := Form;
@@ -580,7 +623,6 @@ begin
     CloseBtn.ModalResult := mrCancel;
     CloseBtn.Cancel := True;
 
-    W := Form.CalculateButtonWidth([RetryBtn.Caption, LogBtn.Caption, CloseBtn.Caption]);
     RetryBtn.Width := W;
     LogBtn.Width := W;
     CloseBtn.Width := W;
@@ -594,16 +636,54 @@ begin
     RetryBtn.Left := CloseBtn.Left - ScaleX(6) - W;
     LogBtn.Left := ScaleX(12);
 
-    Form.ActiveControl := RetryBtn;
+    if WithClean then
+    begin
+      CleanBtn := TNewButton.Create(Form);
+      CleanBtn.Parent := Form;
+      CleanBtn.Caption := CustomMessage('MsgBtnReinstallClean');
+      CleanBtn.ModalResult := mrYes;
+      CleanBtn.Width := WClean;
+      CleanBtn.Height := ScaleY(23);
+      CleanBtn.Top := RetryBtn.Top;
+      CleanBtn.Left := RetryBtn.Left - ScaleX(6) - WClean;
+      { Damaged package files: Retry would only repeat the same failure. }
+      if CleanDefault then
+      begin
+        RetryBtn.Default := False;
+        CleanBtn.Default := True;
+      end;
+    end;
+
+    if (CleanBtn <> nil) and CleanDefault then
+      Form.ActiveControl := CleanBtn
+    else
+      Form.ActiveControl := RetryBtn;
     Form.FlipAndCenterIfNeeded(True, WizardForm, False);
-    Result := Form.ShowModal = mrRetry;
+    Mr := Form.ShowModal;
   finally
     Form.Free;
   end;
-  if Result then
-    WriteLog('user: Retry')
+  if Mr = mrRetry then
+  begin
+    Result := ErrChoiceRetry;
+    WriteLog('user: Retry');
+  end
+  else if Mr = mrYes then
+  begin
+    Result := ErrChoiceClean;
+    WriteLog('user: Reinstall cleanly');
+  end
   else
+  begin
+    Result := ErrChoiceClose;
     WriteLog('user: Close');
+  end;
+end;
+
+{ Retry / Open log / Close. True = Retry. }
+function ErrorScreen(const Title, Body: String): Boolean;
+begin
+  Result := ErrorScreenChoice(Title, Body, False, False) = ErrChoiceRetry;
 end;
 
 { "Close" before anything was installed: leave without the exit question. }
@@ -797,7 +877,10 @@ begin
   if (not Ran) or (Rc <> 0) or (not EndSeen) or Unknown then
   begin
     WriteLog('preflight result: helper failed');
-    PreflightMemo.Text := FmtMessage(CustomMessage('MsgPreflightHelperFailed'), [LogPath]);
+    if LogPath = '' then
+      PreflightMemo.Text := CustomMessage('MsgPreflightHelperFailedNoLog')
+    else
+      PreflightMemo.Text := FmtMessage(CustomMessage('MsgPreflightHelperFailed'), [LogPath]);
     PreflightRetryButton.Visible := True;
   end
   else if Blocks <> '' then
@@ -980,9 +1063,52 @@ begin
     DetailsMemo.Lines.Delete(0);
   T := Trim(S);
   if Copy(T, 1, 8) = '[STAGE] ' then
-    HandleStage(Trim(Copy(T, 9, Length(T))))
+  begin
+    { pip check output follows "[STAGE] engine 4/4" / "gui 4/4" (T16 finding 27). }
+    InCheckStage := (T = '[STAGE] engine 4/4') or (T = '[STAGE] gui 4/4');
+    if InCheckStage then
+    begin
+      CheckLines := '';
+      CheckLineCount := 0;
+      PackagesDamaged := False;
+    end;
+    HandleStage(Trim(Copy(T, 9, Length(T))));
+  end
   else if Copy(T, 1, 7) = '[FAIL] ' then
+  begin
+    InCheckStage := False;
     LastFail := Trim(Copy(T, 8, Length(T)));
+  end
+  else if Copy(T, 1, 13) = '[BROKEN-ENV] ' then
+  begin
+    { Only the two known names ever reach a setup.ps1 command line. }
+    T := Trim(Copy(T, 14, Length(T)));
+    if (T = 'venv312') or (T = 'venv_gui') then
+      BrokenEnv := T
+    else
+      WriteLog('unknown environment ignored: ' + T);
+  end
+  else if InCheckStage then
+  begin
+    if Copy(T, 1, 1) = '[' then
+    begin
+      { "[..] Step 4/4" stays; any other marker ("[ok] ...") ends the check output. }
+      if Copy(T, 1, 4) <> '[..]' then
+        InCheckStage := False;
+    end
+    else if (T <> '') and (Pos('No broken requirements', T) <> 1) then
+    begin
+      CheckLineCount := CheckLineCount + 1;
+      if CheckLineCount <= 3 then
+      begin
+        if CheckLines <> '' then
+          CheckLines := CheckLines + #13#10;
+        CheckLines := CheckLines + T;
+      end;
+      if Pos('is not supported on this platform', T) > 0 then
+        PackagesDamaged := True;
+    end;
+  end;
 end;
 
 procedure DetailsClick(Sender: TObject);
@@ -994,19 +1120,48 @@ begin
     DetailsButton.Caption := CustomMessage('MsgBtnShowDetails');
 end;
 
+{ Up to 3 "pip check" lines under "Details:", then the log location; either
+  part may be empty, and an empty part leaves no blank line behind. }
+function CheckDetailsAndLog: String;
+begin
+  Result := '';
+  if CheckLines <> '' then
+    Result := FmtMessage(CustomMessage('MsgErrDetails'), [CheckLines]);
+  if LogLocation <> '' then
+  begin
+    if Result <> '' then
+      Result := Result + #13#10#13#10;
+    Result := Result + LogLocation;
+  end;
+end;
+
 function SetupExitText(Rc: Integer): String;
 begin
   case Rc of
     2: Result := FmtMessage(CustomMessage('MsgErrExit2'), [LogLocation, LastFail]);
     3: Result := FmtMessage(CustomMessage('MsgErrExit3'), [LogLocation]);
     4: Result := FmtMessage(CustomMessage('MsgErrExit4'), [LogLocation]);
-    5: Result := FmtMessage(CustomMessage('MsgErrExit5'), [LogLocation]);
+    5: Result := FmtMessage(CustomMessage('MsgErrExit5'), [CheckDetailsAndLog]);
   else
     Result := FmtMessage(CustomMessage('MsgErrExitOther'), [LogLocation, IntToStr(Rc)]);
   end;
+  Result := Trim(Result);
 end;
 
-function RunSetupOnce(RecreateStale: Boolean; var Rc: Integer): Boolean;
+{ The finish page's own text after a failure: it has no Retry button, so it
+  never says "press Retry" (T16 finding 28). After exit 5 a plain re-run
+  repeats the same check, so it does not promise to continue where it stopped. }
+function FinishFailText(Rc: Integer): String;
+begin
+  if Rc = 5 then
+    Result := FmtMessage(CustomMessage('MsgFinishFailBodyDamaged'), [CheckDetailsAndLog])
+  else
+    Result := FmtMessage(CustomMessage('MsgFinishFailBody'), [LogLocation]);
+  Result := Trim(Result);
+end;
+
+{ CleanEnv: '' or the one venv the user asked to reinstall cleanly. }
+function RunSetupOnce(RecreateStale: Boolean; const CleanEnv: String; var Rc: Integer): Boolean;
 var
   Params: String;
 begin
@@ -1019,6 +1174,15 @@ begin
   end
   else
     WriteLog('run setup.ps1');
+  { "Reinstall cleanly" only: a run killed midway can leave package files
+    truncated that pip still counts as installed, so finishing the venv
+    (NET-5) repeats the same exit 5. Never automatic: rebuilding venv312
+    downloads torch (~2.5 GB) again (T16 finding 26, user decision 1 = b). }
+  if (CleanEnv = 'venv312') or (CleanEnv = 'venv_gui') then
+  begin
+    Params := Params + ' -RecreateVenv ' + CleanEnv;
+    WriteLog('run setup.ps1 with -RecreateVenv ' + CleanEnv);
+  end;
   Rc := -1;
   try
     // Working folder = Setup's temp folder: no child inherits the folder Setup was started from.
@@ -1042,9 +1206,9 @@ end;
 
 procedure DoPostInstallSteps;
 var
-  Rc: Integer;
+  Rc, Choice: Integer;
   Ok: Boolean;
-  Body: String;
+  Body, CleanEnv: String;
 begin
   SetupOk := False;
   PythonReplaced := False;
@@ -1061,10 +1225,11 @@ begin
         PythonReplaced := True;
         Break;
       end;
-      Body := FmtMessage(CustomMessage('MsgErrPyInstall'), [LogLocation]);
+      Body := Trim(FmtMessage(CustomMessage('MsgErrPyInstall'), [LogLocation]));
       if not ErrorScreen(CustomMessage('MsgErrTitle'), Body) then
       begin
-        FailText := Body;
+        { -1: not a setup.ps1 exit code; a re-run continues from here. }
+        FailText := FinishFailText(-1);
         Exit;
       end;
     until False;
@@ -1074,22 +1239,38 @@ begin
     not create (each venv records its base Python), so a retry keeps what a
     failed run already built and finishes it via -RepairBroken and the venv
     markers (task 15, NET-5: plain -Recreate on a retry deleted a venv312
-    with torch already in it). }
+    with torch already in it).
+    That premise fails for a run that was killed midway (T16 finding 26):
+    the venv is ours and unfinished, but some package files may be
+    truncated while pip still counts them as installed, so every Retry ends
+    in the same exit 5. setup.ps1 then names the venv ([BROKEN-ENV]) and the
+    error screen offers "Reinstall cleanly" for that one venv. }
+  CleanEnv := '';
   repeat
     LastFail := '';
+    BrokenEnv := '';
+    InCheckStage := False;
+    CheckLines := '';
+    CheckLineCount := 0;
+    PackagesDamaged := False;
     SetStatus(CustomMessage('MsgStageStarting'));
-    Ok := RunSetupOnce(PythonReplaced, Rc);
+    Ok := RunSetupOnce(PythonReplaced, CleanEnv, Rc);
+    CleanEnv := '';
     if Ok and (Rc = 0) then
     begin
       SetupOk := True;
       Break;
     end;
     Body := SetupExitText(Rc);
-    if not ErrorScreen(CustomMessage('MsgErrTitle'), Body) then
+    Choice := ErrorScreenChoice(CustomMessage('MsgErrTitle'), Body,
+      (Rc = 5) and (BrokenEnv <> ''), PackagesDamaged);
+    if Choice = ErrChoiceClose then
     begin
-      FailText := Body;
+      FailText := FinishFailText(Rc);
       Exit;
     end;
+    if Choice = ErrChoiceClean then
+      CleanEnv := BrokenEnv;
   until False;
   SetProgress(100);
 end;
@@ -1318,7 +1499,14 @@ begin
 
   FinishLogButton.Left := WizardForm.FinishedLabel.Left;
   FinishLogButton.Top := WizardForm.FinishedPage.Height - FinishLogButton.Height - ScaleY(8);
-  FinishLogButton.Visible := (not SetupOk) or (WarnTexts <> '');
+  { After a failure there is no Launch check box: put the button right under
+    the text. At the page bottom it covered the text's last line, the log
+    path (T16 finding 28: "The installation log is here:" with no path). }
+  if (not SetupOk) and
+     (WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(8) + FinishLogButton.Height
+       <= WizardForm.FinishedPage.Height - ScaleY(8)) then
+    FinishLogButton.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(8);
+  FinishLogButton.Visible := (LogPath <> '') and ((not SetupOk) or (WarnTexts <> ''));
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

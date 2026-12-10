@@ -111,7 +111,18 @@ param(
     # Without it, -FromInstaller still rebuilds a venv whose record names another
     # Python (see Test-VenvStale).
     [Parameter(DontShow)]
-    [switch]$RecreateStale
+    [switch]$RecreateStale,
+    # Set by the installer's "Reinstall cleanly" button only (installer T16,
+    # finding 26): delete these environments and build them again, like
+    # -Recreate but per environment. A run killed midway (power loss, hang)
+    # can leave package files truncated while their metadata is intact; pip
+    # then reports them as "already satisfied" and only "pip check" or the
+    # import check fails (exit 5), so finishing the venv (NET-5) cannot repair
+    # it. Never passed automatically: a clean rebuild of venv312 downloads
+    # torch (~2.5 GB) again, which an ordinary retry must not do.
+    [Parameter(DontShow)]
+    [ValidateSet('venv312', 'venv_gui')]
+    [string[]]$RecreateVenv = @()
 )
 
 Set-StrictMode -Version 2.0
@@ -199,6 +210,25 @@ function Stop-Setup {
     foreach ($h in $Hints) { Say ('       ' + $h) 'Red' }
     $script:ExitCode = $Code
     throw (New-Object System.InvalidOperationException('setup-stopped'))
+}
+
+# "<Prefix><log path>" as a one-element hint list, or no hint at all when
+# there is no log file (dry run, or it could not be created): never a line
+# that ends in an empty path (installer T16, finding 28).
+function Get-LogHint {
+    param([string]$Prefix = 'The log has the details: ')
+    if ($script:LogFile) { return @($Prefix + $script:LogFile) }
+    return @()
+}
+
+# Exit 5 for one environment: the packages are installed, but a check on them
+# failed. With -FromInstaller it first names that environment in a
+# machine-readable "[BROKEN-ENV] <name>" line; the installer then offers
+# "Reinstall cleanly" for it (-RecreateVenv <name>).
+function Stop-EnvCheckFailed {
+    param([string]$Name, [string]$Message, [string[]]$Hints = @())
+    if ($FromInstaller) { Say ('[BROKEN-ENV] ' + $Name) }
+    Stop-Setup 5 $Message $Hints
 }
 
 # Runs a native command without letting its stderr turn into a terminating
@@ -651,6 +681,12 @@ function Test-VenvStale {
     return ($by -eq 'other')
 }
 
+# True if -RecreateVenv names this environment.
+function Test-VenvRecreateRequested {
+    param([string]$Name)
+    return (@($RecreateVenv) -contains $Name)
+}
+
 # Returns one of: 'ready' (marker matches, nothing to do), 'install'.
 function Initialize-Venv {
     param([string]$Name, [string]$BasePython, [string]$ReqFile)
@@ -661,6 +697,16 @@ function Initialize-Venv {
 
     if ($Recreate -and (Test-Path -LiteralPath $venv)) {
         Remove-Venv $venv $Name
+        if ($DryRun) {
+            Say-Dry ('would run: ' + $BasePython + ' -m venv ' + $venv)
+            return 'install'
+        }
+    }
+
+    # -RecreateVenv (installer, "Reinstall cleanly"): only the named venv(s).
+    if ((Test-VenvRecreateRequested $Name) -and (Test-Path -LiteralPath $venv)) {
+        Say-Info ($Name + ': reinstalling from scratch as requested; deleting it and building it again.')
+        Remove-Venv $venv $Name '-RecreateVenv' -AllowNoCfg:$RepairBroken
         if ($DryRun) {
             Say-Dry ('would run: ' + $BasePython + ' -m venv ' + $venv)
             return 'install'
@@ -781,7 +827,7 @@ function Install-Engine {
     Say-Stage 'engine 4/4'
     Say-Info 'Step 4/4: consistency check'
     if ((Invoke-Pip $vpy @('check')) -ne 0) {
-        Stop-Setup 5 'pip check reported conflicting packages in the engine environment (see above).' @('The log has the details: ' + $script:LogFile)
+        Stop-EnvCheckFailed $EngineVenvName 'pip check reported conflicting packages in the engine environment (see above).' @(Get-LogHint)
     }
     Test-EngineInstall $vpy
     Write-Marker $EngineVenvName $EngineReq
@@ -793,10 +839,9 @@ function Test-EngineInstall {
     if ($DryRun) { Say-Dry 'would run: python -c "import torch; ..." (import and CUDA check)'; return }
     $r = Invoke-Capture $Vpy @('-c', 'import torch; print(torch.__version__, torch.cuda.is_available())')
     if ($r.ExitCode -ne 0) {
-        Stop-Setup 5 'The engine environment installed, but "import torch" fails.' @(
-            ('The log has the details: ' + $script:LogFile),
+        Stop-EnvCheckFailed $EngineVenvName 'The engine environment installed, but "import torch" fails.' (@(Get-LogHint) + @(
             'Common causes: the Microsoft Visual C++ Redistributable (x64) is missing (install "vc_redist.x64.exe" from Microsoft), or antivirus quarantined a DLL.'
-        )
+        ))
     }
     $tv = @($r.Text.Split(' '))
     Say-Ok ('PyTorch ' + $tv[0] + ' imports; CUDA available: ' + $tv[$tv.Count - 1])
@@ -883,7 +928,7 @@ function Install-Gui {
         Say-Stage 'gui 4/4'
         Say-Info 'Step 4/4: consistency check'
         if ((Invoke-Pip $vpy @('check')) -ne 0) {
-            Stop-Setup 5 'pip check reported conflicting packages in the GUI environment (see above).' @('The log has the details: ' + $script:LogFile)
+            Stop-EnvCheckFailed $GuiVenvName 'pip check reported conflicting packages in the GUI environment (see above).' @(Get-LogHint)
         }
     } finally {
         foreach ($f in @($tmpRest, $tmpLlama)) {
@@ -902,10 +947,9 @@ function Test-GuiInstall {
     if ($DryRun) { Say-Dry ('would run: python -c "import PySide6.QtWidgets, qfluentwidgets" and "import llama_cpp"; would check that ' + ($CuBlasDlls -join ' and ') + ' exist in ' + $CuBlasDllDir); return }
     $r = Invoke-Capture $Vpy @('-c', 'import PySide6.QtWidgets, qfluentwidgets')
     if ($r.ExitCode -ne 0) {
-        Stop-Setup 5 'The GUI environment installed, but importing PySide6 / qfluentwidgets fails.' @(
-            ('The log has the details: ' + $script:LogFile),
+        Stop-EnvCheckFailed $GuiVenvName 'The GUI environment installed, but importing PySide6 / qfluentwidgets fails.' (@(Get-LogHint) + @(
             'A missing Microsoft Visual C++ Redistributable (x64) is the usual cause: install vc_redist.x64.exe from Microsoft.'
-        )
+        ))
     }
     Say-Ok 'GUI libraries import fine (PySide6, qfluentwidgets)'
     # The CUDA build of llama-cpp-python needs NVIDIA's cuBLAS 13 DLLs. They
@@ -936,8 +980,9 @@ function Test-GuiInstall {
 
 function Stop-PipFailed {
     param([string]$What)
+    $readPip = if ($script:LogFile) { 'Read the pip error above; the full log is in: ' + $script:LogFile } else { 'Read the pip error above.' }
     Stop-Setup 4 ('Installing ' + $What + ' failed.') @(
-        ('Read the pip error above; the full log is in: ' + $script:LogFile),
+        $readPip,
         'No internet, a proxy, or a firewall? Set $env:HTTPS_PROXY (and $env:SSL_CERT_FILE for a company certificate) and run .\setup.ps1 again: it resumes where it stopped.',
         'A blocked file or antivirus interference can also cause this; the log says which file.'
     )
@@ -1233,8 +1278,8 @@ try {
         $guiVenv = Join-Path $Root $GuiVenvName
         # A venv that -RepairBroken or Test-VenvStale will rebuild needs the space of a new one.
         $pyId = if ($RecreateStale -or $FromInstaller) { Get-BasePythonId $python } else { '' }
-        if (-not $SkipEngine -and ($Recreate -or -not (Test-Path -LiteralPath $engVenv) -or (Test-VenvStale $engVenv $pyId) -or ($RepairBroken -and -not (Test-VenvWorks $engVenv)))) { $need += $MinFreeGbEngine }
-        if (-not $SkipGui    -and ($Recreate -or -not (Test-Path -LiteralPath $guiVenv) -or (Test-VenvStale $guiVenv $pyId) -or ($RepairBroken -and -not (Test-VenvWorks $guiVenv)))) { $need += $MinFreeGbGui }
+        if (-not $SkipEngine -and ($Recreate -or (Test-VenvRecreateRequested $EngineVenvName) -or -not (Test-Path -LiteralPath $engVenv) -or (Test-VenvStale $engVenv $pyId) -or ($RepairBroken -and -not (Test-VenvWorks $engVenv)))) { $need += $MinFreeGbEngine }
+        if (-not $SkipGui    -and ($Recreate -or (Test-VenvRecreateRequested $GuiVenvName) -or -not (Test-Path -LiteralPath $guiVenv) -or (Test-VenvStale $guiVenv $pyId) -or ($RepairBroken -and -not (Test-VenvWorks $guiVenv)))) { $need += $MinFreeGbGui }
         if ($need -gt 0) { Test-DiskSpace $need } else { Say-Ok 'Environments already exist; no extra disk space check needed' }
         if (-not $SkipGui) {
             Say-Info 'The GUI environment includes NVIDIA''s cuBLAS 13 libraries for summaries (pip packages nvidia-cublas and nvidia-cuda-nvrtc from PyPI, NVIDIA proprietary licence): an extra download of about 430 MB, about 586 MB on disk. No CUDA Toolkit is needed.'
