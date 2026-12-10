@@ -558,7 +558,13 @@ def test_iss_detached_cleanup_of_the_temp_copy(iss):
     assert "'_unins-done.tmp'" in _cleanup_command(iss)
     assert "Wait-Process" in _cleanup_command(iss)
     # Only a copy inside an is-*.tmp folder directly in %TEMP% is touched.
-    assert "GetTempDir" in body and "'is-'" in body
+    shape = _routine(code, "IsInnoTempDir")
+    assert "GetTempDir" in body and "IsInnoTempDir(Dir, Temp)" in body
+    assert "'is-'" in shape and "'.tmp'" in shape and "ExtractFileDir(Dir), Temp" in shape
+    # The uninstaller's own temp folder (finding 32) goes only with the same shape, never = Dir.
+    tmp = _routine(code, "UninstallTmpDir")
+    assert "ExpandConstant('{tmp}')" in tmp and "except" in tmp
+    assert "IsInnoTempDir(Result, Temp)" in tmp and "CompareText(Result, Own) = 0" in tmp
     assert len(re.findall(r"\bExec\(", code)) == 1
 
 
@@ -723,8 +729,10 @@ def test_iss_temp_cleanup_passes_paths_outside_the_command_text(iss):
     # they were set, so no later Exec inherits them.
     assert "external 'SetEnvironmentVariableW@kernel32.dll stdcall'" in code
     clear = _routine(code, "ClearTempCleanupEnv")
-    for var in ("SCRIBBY_UNINS_PID", "SCRIBBY_UNINS_FILE", "SCRIBBY_UNINS_DIR"):
+    for var in ("SCRIBBY_UNINS_PID", "SCRIBBY_UNINS_FILE", "SCRIBBY_UNINS_DIR", "SCRIBBY_UNINS_TMP"):
         assert f"RemoveEnvironmentVariable('{var}', 0)" in clear, var
+    assert "SetEnvironmentVariable('SCRIBBY_UNINS_TMP', InnoTmp)" in body
+    assert "$env:SCRIBBY_UNINS_TMP" in _cleanup_command(iss)
     assert re.search(r"function RemoveEnvironmentVariable\(lpName: String; lpValue: Cardinal\): Integer;\s*"
                      r"external 'SetEnvironmentVariableW@kernel32\.dll stdcall';", code)
     assert body.count("ClearTempCleanupEnv;") == 2
@@ -777,6 +785,73 @@ def test_temp_cleanup_command_with_quotes_and_cyrillic_in_the_path(iss, tmp_path
         assert (folder / "other.txt").is_file()
     else:
         assert not folder.exists()
+
+
+def _hold_dir(path, seconds):
+    """Open the folder without FILE_SHARE_DELETE for `seconds` (as an antivirus
+    scan would), so RemoveDirectory fails until then. Returns the thread."""
+    import ctypes
+    import threading
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateFileW.restype = wintypes.HANDLE
+    k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    # GENERIC_READ, FILE_SHARE_READ|WRITE (no DELETE), OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS
+    h = k32.CreateFileW(str(path), 0x80000000, 0x1 | 0x2, None, 3, 0x02000000, None)
+    assert h not in (None, wintypes.HANDLE(-1).value), ctypes.get_last_error()
+    t = threading.Timer(seconds, lambda: k32.CloseHandle(h))
+    t.start()
+    return t
+
+
+@pytest.mark.parametrize("inno_tmp_state", ["held-empty", "not-empty", "unset"])
+def test_temp_cleanup_retries_the_folders_and_spares_a_non_empty_one(iss, tmp_path, inno_tmp_state):
+    """T16 finding 32: both is-*.tmp folders stayed behind empty after an
+    uninstall. The copy's folder and the uninstaller's own temp folder
+    (SCRIBBY_UNINS_TMP) are retried while busy, and only ever deleted empty."""
+    import os
+    cmd = _cleanup_command(iss)
+    temp = tmp_path / "Temp"
+    folder = temp / "is-AAAA-uninstall.tmp"
+    folder.mkdir(parents=True)
+    copy = folder / "_unins.tmp"
+    copy.write_bytes(b"MZ")
+    inno_tmp = temp / "is-BBBB.tmp"
+    inno_tmp.mkdir()
+    if inno_tmp_state == "not-empty":
+        (inno_tmp / "left.txt").write_text("x", encoding="ascii")
+    env = {k: v for k, v in os.environ.items() if "TOKEN" not in k.upper()}
+    if inno_tmp_state != "unset":
+        env["SCRIBBY_UNINS_TMP"] = str(inno_tmp)
+    waiter = subprocess.Popen([r"C:\Windows\System32\PING.EXE", "-n", "2", "127.0.0.1"],
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    env.update({"SCRIBBY_UNINS_PID": str(waiter.pid), "SCRIBBY_UNINS_FILE": str(copy),
+                "SCRIBBY_UNINS_DIR": str(folder)})
+    holds = [_hold_dir(folder, 4)]
+    if inno_tmp_state == "held-empty":
+        holds.append(_hold_dir(inno_tmp, 4))
+        # The hold is real: a single delete attempt (the old code) fails now.
+        with pytest.raises(OSError):
+            os.rmdir(inno_tmp)
+    try:
+        r = subprocess.run(POWERSHELL + ["-NonInteractive", "-Command", cmd], capture_output=True,
+                           encoding="utf-8", errors="replace", env=env, cwd=str(tmp_path),
+                           stdin=subprocess.DEVNULL, timeout=120)
+    finally:
+        waiter.kill()
+        waiter.wait(timeout=30)
+        for t in holds:
+            t.join(timeout=30)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert not folder.exists(), "the copy's folder was not retried while it was busy"
+    if inno_tmp_state == "held-empty":
+        assert not inno_tmp.exists()
+    elif inno_tmp_state == "not-empty":
+        assert (inno_tmp / "left.txt").is_file()
+    else:
+        assert inno_tmp.is_dir()      # not named: not touched
 
 
 def test_iss_log_is_parked_until_the_deleting_run(iss):

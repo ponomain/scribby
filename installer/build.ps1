@@ -10,7 +10,9 @@
     3. Stages EXACTLY the files listed in that tree's uninstall-manifest.txt
        (no .git, no venv, no private files). A file the manifest lists but the
        tree lacks is an error; files in the tree but not in the manifest are
-       dropped.
+       dropped. Development-only files ($DevOnlyPrefixes / $DevOnlyFiles:
+       tests, CI, pytest config) are left out of the stage and of the staged
+       manifest.
     4. Reads the single sources of truth from that tree:
          - AppVersion     = __version__ of scribby_version.py
          - MinDriverMajor = $MinDriverMajor of setup.ps1
@@ -21,7 +23,8 @@
     Writes only to the temp folder (removed at the end, also on failure) and
     to -OutDir. No network, no registry, no elevation.
 
-    -DryRun prints Commit=, AppVersion=, MinDriverMajor=, Files= and Dropped=
+    -DryRun prints Commit=, AppVersion=, MinDriverMajor=, Files= (staged),
+    DevOnly= (listed, not shipped) and Dropped=
     and does not call ISCC (no -Iscc or -OutDir needed).
 
     Exit codes: 0 ok; 1 usage / ref / manifest / tree problem; 2 ISCC missing
@@ -43,6 +46,13 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 $ManifestName = 'uninstall-manifest.txt'
+# Development-only files: in the repository and its manifest, never in the
+# installer (T16 finding 11). Neither setup.ps1 nor the program reads them.
+# The staged uninstall-manifest.txt leaves them out too, so it lists exactly
+# what is installed, and an update removes them (PruneStale) from an install
+# that still has them.
+$DevOnlyPrefixes = @('tests/', 'gui_pyside/tests/', '.github/')
+$DevOnlyFiles = @('pytest.ini', 'gui_pyside/pytest.ini')
 $VersionFile = 'scribby_version.py'
 $SetupFile = 'setup.ps1'
 $IssFile = 'installer/scribby.iss'
@@ -76,6 +86,12 @@ function Read-EntryText($Entry) {
     } finally {
         $stream.Dispose()
     }
+}
+
+function Test-DevOnly([string]$Name) {
+    foreach ($p in $DevOnlyPrefixes) { if ($Name.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
+    foreach ($f in $DevOnlyFiles) { if ([string]::Equals($Name, $f, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
+    return $false
 }
 
 function Test-ManifestEntry([string]$Name) {
@@ -243,6 +259,14 @@ try {
         exit 1
     }
     $dropped = $entries.Count - $manifest.Count
+    $shipped = @($manifest | Where-Object { -not (Test-DevOnly $_) })
+    $devOnly = $manifest.Count - $shipped.Count
+    foreach ($required in @($ManifestName, $IssFile, 'installer/installer-helper.ps1')) {
+        if ($shipped -notcontains $required) {
+            Write-Problem "${ManifestName} does not list $required."
+            exit 1
+        }
+    }
 
     # --- single sources of truth --------------------------------------------------------------
     $versionText = Read-EntryText $entries[$VersionFile]
@@ -264,7 +288,8 @@ try {
     Write-Info "Commit=$Commit"
     Write-Info "AppVersion=$AppVersion"
     Write-Info "MinDriverMajor=$MinDriverMajor"
-    Write-Info "Files=$($manifest.Count)"
+    Write-Info "Files=$($shipped.Count)"
+    Write-Info "DevOnly=$devOnly"
     Write-Info "Dropped=$dropped"
 
     if ($DryRun) {
@@ -274,9 +299,15 @@ try {
 
     # --- stage ----------------------------------------------------------------------------------
     [void][IO.Directory]::CreateDirectory($stage)
-    foreach ($name in $manifest) {
+    foreach ($name in $shipped) {
         $dest = [IO.Path]::Combine($stage, $name.Replace('/', '\'))
         [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
+        if ($name -eq $ManifestName) {
+            # The manifest as committed, minus the development-only lines.
+            $kept = @(((Read-EntryText $entries[$name]) -split "`r?`n") | Where-Object { -not (Test-DevOnly $_.Trim()) })
+            [IO.File]::WriteAllText($dest, ($kept -join "`n"), (New-Object Text.UTF8Encoding($false)))
+            continue
+        }
         [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[$name], $dest, $false)
     }
     $zip.Dispose()

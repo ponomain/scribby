@@ -263,18 +263,38 @@ function Invoke-Capture {
     }
 }
 
-# Runs "python -m pip ..." for a given interpreter. pip writes its own verbose
-# log to the same log file (--log), so the console keeps pip's live progress.
+# Same as Invoke-Native, but every line the program prints (stdout and
+# stderr) is shown on the console AND appended to the log, so a failure's
+# own text is in the log, as it is on the screen.
+function Invoke-NativeLogged {
+    param([string]$Exe, [string[]]$Arguments)
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $Exe @Arguments 2>&1 | ForEach-Object {
+            $line = [string]$_
+            Write-Host $line
+            Write-Log $line
+        }
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $old
+    }
+}
+
+# Runs "python -m pip ..." for a given interpreter. No --log option: pip's own log
+# file is always DEBUG level (one ~50 MB log per install, T16 finding 19).
+# pip's normal output (what the console shows, errors included) goes to the
+# setup log instead, via Invoke-NativeLogged.
 function Invoke-Pip {
     param([string]$Python, [string[]]$PipArgs)
     $full = @('-m', 'pip') + $PipArgs + @('--disable-pip-version-check', '--retries', '3', '--timeout', '60')
-    if ($script:LogFile) { $full += @('--log', $script:LogFile) }
     Write-Log ('> ' + $Python + ' ' + ($full -join ' '))
     if ($DryRun) {
-        Say-Dry ('would run: python ' + (($full | Where-Object { $_ -ne '--log' -and $_ -ne $script:LogFile }) -join ' '))
+        Say-Dry ('would run: python ' + ($full -join ' '))
         return 0
     }
-    return (Invoke-Native $Python $full)
+    return (Invoke-NativeLogged $Python $full)
 }
 
 # --------------------------------------------------------------------------

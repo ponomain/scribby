@@ -696,3 +696,31 @@ def test_no_hint_ends_in_an_empty_log_path():
                        stdin=subprocess.DEVNULL, timeout=120)
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == "0|The log has the details: C:\\x.log", r.stdout
+
+
+# --- T16 package 5 -------------------------------------------------------------
+
+def test_pip_writes_no_log_file_but_its_output_reaches_the_setup_log(tmp_path):
+    """Finding 19: "--log" made pip write a DEBUG log (~50 MB) into the setup
+    log. Without it, pip's own stdout AND stderr lines (a failure's text) are
+    still on the console (the installer reads them there: [STAGE], pip check
+    "Details:") and in the setup log; the exit code is passed through."""
+    assert "'--log'" not in SETUP_SRC and '"--log"' not in SETUP_SRC
+    fake = tmp_path / "fake py" / "python.cmd"
+    fake.parent.mkdir()
+    fake.write_text("@echo ARGS %*\r\n@echo pip-error-line 1>&2\r\n@exit /b 3\r\n", encoding="ascii")
+    log = tmp_path / "setup log.log"
+    log.write_text("start\n", encoding="utf-8")
+    funcs = "\n".join(_routine_ps(n) for n in ("Write-Log", "Invoke-NativeLogged", "Invoke-Pip"))
+    command = (funcs + f"\n$DryRun = $false; $script:LogFile = {ps_quote(log)}; "
+               f"$rc = Invoke-Pip {ps_quote(fake)} @('install', 'x'); [Console]::Out.WriteLine('RC=' + $rc)")
+    r = subprocess.run(POWERSHELL + ["-Command", command], capture_output=True, text=True,
+                       stdin=subprocess.DEVNULL, timeout=120)
+    assert r.returncode == 0, r.stderr
+    out = r.stdout
+    assert "RC=3" in out and "pip-error-line" in out and "ARGS -m pip install x" in out, out
+    text = log.read_text(encoding="utf-8-sig")
+    assert "ARGS -m pip install x --disable-pip-version-check --retries 3 --timeout 60" in text, text
+    assert "pip-error-line" in text, text
+    assert "--log" not in text
+    assert [p.name for p in log.parent.iterdir()] == ["fake py", "setup log.log"]

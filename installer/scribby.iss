@@ -87,8 +87,8 @@ Name: "{app}"; Flags: uninsalwaysuninstall
 [Registry]
 ; "Installed apps" entry. Removal is uninstall.ps1, which deletes this key
 ; only when its InstallLocation is its own folder (Inno leaves it: no
-; uninsdelete flags). EstimatedSize is in KB
-; (program + python + venv312 + venv_gui, about 7.3 GB; models not included).
+; uninsdelete flags). No EstimatedSize here: WriteEstimatedSize measures the
+; Scribby folder after setup.ps1 and writes the real size (T16 finding 31).
 ; UninstallString opens the windowed uninstaller (/SILENT: no Inno question;
 ; /SCRIBBYUI: the [Code] windows); QuietUninstallString shows nothing.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "DisplayName"; ValueData: "Scribby"
@@ -96,7 +96,6 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "Publisher"; ValueData: "Scribby"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "DisplayIcon"; ValueData: "{app}\assets\icon\scribby.ico"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: dword; ValueName: "EstimatedSize"; ValueData: 7700000
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: dword; ValueName: "NoModify"; ValueData: 1
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: dword; ValueName: "NoRepair"; ValueData: 1
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"; ValueType: string; ValueName: "UninstallString"; ValueData: """{uninstallexe}"" /SILENT /SCRIBBYUI"
@@ -118,13 +117,13 @@ ru.ConfirmUninstall=Начать удаление %1?%n%nЭто последни
 ; %n = line break, %1..%3 = FmtMessage arguments.
 en.MsgBtnRetry=Retry
 en.MsgBtnClose=Close
-en.MsgBtnInstallAnyway=Install anyway
+en.MsgBtnInstallAnyway=&Install anyway
 en.MsgBtnOpenLog=Open log
 en.MsgBtnShowDetails=Show details
 en.MsgBtnHideDetails=Hide details
 en.MsgLogLocation=The installation log is here:%n%1
 en.MsgWelcomeTitle=Install Scribby %1
-en.MsgWelcomeBody=Scribby transcribes audio on your own computer and marks who is speaking. Your audio never leaves this computer.%n%nWhat this installer does:%n• Installs Scribby for your Windows account only, in %2. No administrator rights are needed.%n• Downloads Python and the program's packages from the internet (several GB). This takes about 15–30 minutes.%n%nYou will need:%n• An NVIDIA graphics card (recommended).%n• About 13 GB of free space now, plus up to 9 GB more later for speech and summary models.%n• An internet connection.%n%nModels are not downloaded now. Scribby downloads the speech model the first time you transcribe.
+en.MsgWelcomeBody=Scribby transcribes audio on your own computer and marks who is speaking. Your audio never leaves this computer.%n%nThis installer:%n• installs Scribby for your Windows account only, in %2 — no administrator rights needed;%n• downloads Python and the program's packages: several GB, about 15–30 minutes.%n%nYou need an internet connection and about 13 GB of free space (models later take up to 9 GB more). An NVIDIA graphics card is recommended.
 en.MsgUpdateTitle=Update Scribby to %2
 en.MsgUpdateBody=Scribby %1 is installed on this computer. This installer will update it to version %2.%n%nYour settings, saved transcripts and downloaded models stay as they are. Only the program files and packages are updated. Close Scribby before you continue.
 en.MsgRepairTitle=Repair Scribby %1
@@ -159,8 +158,9 @@ en.MsgInstallNote=This is the longest part: it downloads several GB and may take
 en.MsgStageStarting=Starting installation...
 en.MsgStageCheck=Checking this computer...
 en.MsgStageShortcuts=Checking shortcuts...
-en.MsgStageEngine=Installing the speech engine (part %1 of 4). This is the largest download and can take many minutes...
-en.MsgStageGui=Installing the program window (part %1 of 4). This can take several minutes...
+en.MsgStageEngine=Installing the speech engine. This is the largest download and can take many minutes...
+en.MsgStageGui=Installing the program window. This can take several minutes...
+en.MsgStageVerify=Checking the installed packages...
 en.MsgStageShortcutsFinal=Creating shortcuts in Start and on the desktop...
 en.MsgStageSummary=Finishing up...
 en.MsgErrTitle=Scribby wasn't installed completely
@@ -230,13 +230,13 @@ en.UnSizeKB=%1 KB
 
 ru.MsgBtnRetry=Повторить
 ru.MsgBtnClose=Закрыть
-ru.MsgBtnInstallAnyway=Установить всё равно
+ru.MsgBtnInstallAnyway=&Установить всё равно
 ru.MsgBtnOpenLog=Открыть лог
 ru.MsgBtnShowDetails=Показать подробности
 ru.MsgBtnHideDetails=Скрыть подробности
 ru.MsgLogLocation=Лог установки лежит здесь:%n%1
 ru.MsgWelcomeTitle=Установка Scribby %1
-ru.MsgWelcomeBody=Scribby расшифровывает аудио прямо на вашем компьютере и отмечает, кто говорит. Аудио никуда не отправляется.%n%nЧто сделает установщик:%n• Установит Scribby только для вашей учётной записи Windows, в папку %2. Права администратора не нужны.%n• Скачает из интернета Python и пакеты программы (несколько ГБ). Это займёт примерно 15–30 минут.%n%nЧто понадобится:%n• Видеокарта NVIDIA (рекомендуется).%n• Около 13 ГБ свободного места сейчас и до 9 ГБ позже — для моделей распознавания и пересказа.%n• Интернет.%n%nМодели сейчас не скачиваются. Модель распознавания Scribby скачает сам, при первой расшифровке.
+ru.MsgWelcomeBody=Scribby расшифровывает аудио прямо на вашем компьютере и отмечает, кто говорит. Аудио никуда не отправляется.%n%nУстановщик:%n• установит Scribby только для вашей учётной записи Windows, в %2 — права администратора не нужны;%n• скачает Python и пакеты программы: несколько ГБ, примерно 15–30 минут.%n%nНужны интернет и около 13 ГБ свободного места (позже модели займут ещё до 9 ГБ). Рекомендуется видеокарта NVIDIA.
 ru.MsgUpdateTitle=Обновление Scribby до версии %2
 ru.MsgUpdateBody=На компьютере установлен Scribby %1. Установщик обновит его до версии %2.%n%nНастройки, сохранённые расшифровки и скачанные модели не меняются — обновляются только файлы программы и пакеты. Перед продолжением закройте Scribby.
 ru.MsgRepairTitle=Восстановление Scribby %1
@@ -271,8 +271,9 @@ ru.MsgInstallNote=Это самая долгая часть: скачивает�
 ru.MsgStageStarting=Начинаю установку...
 ru.MsgStageCheck=Проверяю компьютер...
 ru.MsgStageShortcuts=Проверяю ярлыки...
-ru.MsgStageEngine=Устанавливаю движок распознавания (часть %1 из 4). Это самая большая загрузка, может занять много минут...
-ru.MsgStageGui=Устанавливаю окно программы (часть %1 из 4). Это может занять несколько минут...
+ru.MsgStageEngine=Устанавливаю движок распознавания. Это самая большая загрузка, может занять много минут...
+ru.MsgStageGui=Устанавливаю окно программы. Это может занять несколько минут...
+ru.MsgStageVerify=Проверяю установленные пакеты...
 ru.MsgStageShortcutsFinal=Создаю ярлыки в «Пуске» и на рабочем столе...
 ru.MsgStageSummary=Завершаю...
 ru.MsgErrTitle=Scribby установлен не полностью
@@ -352,6 +353,7 @@ var
   PreflightRetryButton: TNewButton;
   PreflightPassed: Boolean;
   WarnTexts: String;            { WARN texts for the finish page }
+  NextWidth0: Integer;          { Inno's own Next width (ShowInstallAnyway widens it) }
 
   DownloadPage: TDownloadWizardPage;
   NeedPython: Boolean;
@@ -784,6 +786,46 @@ end;
   Preflight page
   --------------------------------------------------------------------------- }
 
+{ Next/Back back to Inno's own size and place (every page change and every
+  preflight run). }
+{ Relative moves only: the modern wizard is resizable and its buttons are
+  anchored to the right edge, so absolute positions saved earlier go stale. }
+procedure SetNextButtonWidth(W: Integer);
+var
+  D: Integer;
+begin
+  D := W - WizardForm.NextButton.Width;
+  if D = 0 then
+    Exit;
+  WizardForm.NextButton.Left := WizardForm.NextButton.Left - D;
+  WizardForm.NextButton.Width := W;
+  WizardForm.BackButton.Left := WizardForm.BackButton.Left - D;
+end;
+
+procedure RestoreNavButtons;
+begin
+  if NextWidth0 > 0 then
+    SetNextButtonWidth(NextWidth0);
+end;
+
+{ "Install anyway" in place of Next (T16 findings 1+29): the standard width
+  cut the caption off ("nstall anyway", "іновить всё ра"). A wider caption
+  widens Next to the left and moves Back left by the same amount; the right
+  edge and Cancel stay. Next gets the focus, so Enter installs; the memo
+  stays in the Tab order for reading and screen readers. }
+procedure ShowInstallAnyway;
+var
+  W: Integer;
+begin
+  RestoreNavButtons;
+  WizardForm.NextButton.Caption := CustomMessage('MsgBtnInstallAnyway');
+  W := WizardForm.CalculateButtonWidth([WizardForm.NextButton.Caption]);
+  if W > NextWidth0 then
+    SetNextButtonWidth(W);
+  WizardForm.NextButton.Enabled := True;
+  WizardForm.ActiveControl := WizardForm.NextButton;
+end;
+
 procedure RunPreflight;
 var
   Rc, I: Integer;
@@ -794,6 +836,7 @@ begin
   WarnTexts := '';
   PreflightRetryButton.Visible := False;
   WizardForm.NextButton.Enabled := False;
+  RestoreNavButtons;
   WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
   PreflightMemo.Text := CustomMessage('MsgPreflightRunning');
   WriteLog('preflight');
@@ -894,8 +937,7 @@ begin
     WriteLog('preflight result: warnings');
     PreflightMemo.Text := CustomMessage('MsgPreflightWarnTitle') + #13#10#13#10 + Warns;
     PreflightPassed := True;
-    WizardForm.NextButton.Caption := CustomMessage('MsgBtnInstallAnyway');
-    WizardForm.NextButton.Enabled := True;
+    ShowInstallAnyway;
   end
   else
   begin
@@ -998,6 +1040,16 @@ begin
   end;
 end;
 
+{ One scale for everything after the file copy (T16 finding 30): each stage
+  puts the bar where it STARTS, in proportion to how long the stages before
+  it usually take (the PyTorch download, "engine 2/4", is by far the
+  longest; then the other engine packages and the summarization wheels,
+  "gui 3/4"). setup.ps1's two "N/4" counters stay machine-readable only: the
+  status line shows no part numbers, and both "4/4" steps (pip check) read
+  "Checking the installed packages". SetProgress only moves forward, so a
+  Retry or "Reinstall cleanly", which repeat stages, never move the bar back.
+  Order: Python 2, start 3, check 4, shortcuts 6, engine 8/10/45/62,
+  gui 65/67/80/90, shortcuts-final 94, summary 97, done 100. }
 procedure HandleStage(const Name: String);
 var
   N: Integer;
@@ -1005,29 +1057,31 @@ begin
   if Name = 'check' then
   begin
     SetStatus(CustomMessage('MsgStageCheck'));
-    SetProgress(5);
+    SetProgress(4);
   end
   else if Name = 'shortcuts' then
   begin
     SetStatus(CustomMessage('MsgStageShortcuts'));
-    SetProgress(8);
+    SetProgress(6);
   end
   else if (Length(Name) = 10) and (Copy(Name, 1, 7) = 'engine ') and (Copy(Name, 9, 2) = '/4') then
   begin
     N := StrToIntDef(Copy(Name, 8, 1), 0);
-    if (N >= 1) and (N <= 4) then
-    begin
-      SetStatus(FmtMessage(CustomMessage('MsgStageEngine'), [IntToStr(N)]));
-      SetProgress(10 + 15 * N);
+    case N of
+      1: begin SetStatus(CustomMessage('MsgStageEngine')); SetProgress(8); end;
+      2: begin SetStatus(CustomMessage('MsgStageEngine')); SetProgress(10); end;
+      3: begin SetStatus(CustomMessage('MsgStageEngine')); SetProgress(45); end;
+      4: begin SetStatus(CustomMessage('MsgStageVerify')); SetProgress(62); end;
     end;
   end
   else if (Length(Name) = 7) and (Copy(Name, 1, 4) = 'gui ') and (Copy(Name, 6, 2) = '/4') then
   begin
     N := StrToIntDef(Copy(Name, 5, 1), 0);
-    if (N >= 1) and (N <= 4) then
-    begin
-      SetStatus(FmtMessage(CustomMessage('MsgStageGui'), [IntToStr(N)]));
-      SetProgress(70 + 5 * N);
+    case N of
+      1: begin SetStatus(CustomMessage('MsgStageGui')); SetProgress(65); end;
+      2: begin SetStatus(CustomMessage('MsgStageGui')); SetProgress(67); end;
+      3: begin SetStatus(CustomMessage('MsgStageGui')); SetProgress(80); end;
+      4: begin SetStatus(CustomMessage('MsgStageVerify')); SetProgress(90); end;
     end;
   end
   else if Name = 'shortcuts-final' then
@@ -1217,6 +1271,7 @@ begin
   if NeedPython then
     repeat
       SetStatus(CustomMessage('MsgPyUnpacking'));
+      SetProgress(2);
       Ok := RunHelper('-Action InstallPython -Root ' + Q(AppRoot) +
         ' -Archive ' + Q(ExpandConstant('{tmp}\python.tar.gz')) +
         ' -Version {#PyVersion} -Sha256 {#PySha256}', Rc);
@@ -1254,6 +1309,7 @@ begin
     CheckLineCount := 0;
     PackagesDamaged := False;
     SetStatus(CustomMessage('MsgStageStarting'));
+    SetProgress(3);
     Ok := RunSetupOnce(PythonReplaced, CleanEnv, Rc);
     CleanEnv := '';
     if Ok and (Rc = 0) then
@@ -1275,6 +1331,56 @@ begin
   SetProgress(100);
 end;
 
+{ Bytes of the files in Dir and below. A junction or symbolic link
+  (FILE_ATTRIBUTE_REPARSE_POINT) is neither entered nor counted: setup.ps1
+  never makes one, and following one could count another folder or loop. }
+function TreeBytes(const Dir: String): Int64;
+var
+  FindRec: TFindRec;
+begin
+  Result := 0;
+  if FindFirst(Dir + '\*', FindRec) then
+  try
+    repeat
+      if (FindRec.Name <> '.') and (FindRec.Name <> '..') and ((FindRec.Attributes and $400) = 0) then
+      begin
+        if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+          Result := Result + TreeBytes(Dir + '\' + FindRec.Name)
+        else
+          Result := Result + Int64(FindRec.SizeHigh) * 65536 * 65536 + Int64(FindRec.SizeLow);
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
+{ "Installed apps" size (T16 finding 31): the Scribby folder as it is now,
+  measured after setup.ps1, whatever its result: the program files, the
+  private Python, venv312, venv_gui and unins000.*. NOT included (outside the
+  folder): speech and summary models (downloaded later by Scribby into the
+  user's model cache), settings, transcripts, pip's cache. EstimatedSize is
+  in KB. Nothing is written if the folder cannot be read. }
+procedure WriteEstimatedSize;
+var
+  Kb: Int64;
+  Value: Cardinal;
+begin
+  { Only into the entry [Registry] wrote: never a key of its own. }
+  if (not DirExists(AppRoot)) or (not RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby')) then
+    Exit;
+  Kb := TreeBytes(AppRoot) div 1024;
+  if Kb <= 0 then
+    Exit;
+  if Kb > 2147483647 then
+    Kb := 2147483647;
+  Value := Kb;
+  if RegWriteDWordValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby', 'EstimatedSize', Value) then
+    WriteLog('EstimatedSize: ' + IntToStr(Kb) + ' KB')
+  else
+    WriteLog('EstimatedSize not written');
+end;
+
 { Python + setup.ps1 cannot be cancelled midway (Inno ignores Cancel during
   Exec, task 6), so the button is off for the whole phase and says so via
   MsgInstallNote; CancelButtonClick refuses it on wpInstalling as well. }
@@ -1286,6 +1392,7 @@ begin
   WizardForm.CancelButton.Enabled := False;
   try
     DoPostInstallSteps;
+    WriteEstimatedSize;
   finally
     WizardForm.CancelButton.Enabled := WasEnabled;
   end;
@@ -1378,6 +1485,12 @@ begin
   end;
   FitWelcomeText;
 
+  { Ready page (UpdateReadyMemo): the long lines, the install path above all
+    and the Russian text, wrap instead of running past the box's right edge
+    (T16 finding 2a). A path without spaces wraps at the box edge. }
+  WizardForm.ReadyMemo.WordWrap := True;
+  WizardForm.ReadyMemo.ScrollBars := ssVertical;
+
   { License page: what gets downloaded, above the GPL text. }
   WizardForm.LicenseLabel1.Caption := CustomMessage('MsgLicenseNote');
   Delta := WizardForm.AdjustLabelHeight(WizardForm.LicenseLabel1);
@@ -1385,6 +1498,7 @@ begin
   WizardForm.LicenseMemo.Height := WizardForm.LicenseMemo.Height - Delta;
 
   { Preflight page }
+  NextWidth0 := WizardForm.NextButton.Width;
   PreflightPage := CreateCustomPage(wpLicense, CustomMessage('MsgPreflightTitle'), '');
   PreflightRetryButton := TNewButton.Create(PreflightPage);
   PreflightRetryButton.Parent := PreflightPage.Surface;
@@ -1511,6 +1625,8 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  { Inno sets each page's captions itself, but not the widths. }
+  RestoreNavButtons;
   if CurPageID = PreflightPage.ID then
     RunPreflight
   else if CurPageID = wpFinished then
@@ -2184,7 +2300,11 @@ end;
   through the command text, so no path character (a quote, U+2018-U+201B,
   "$(...)") is ever parsed as code. Waits for the uninstaller to end, then
   deletes exactly the copy, _unins-done.tmp next to it and the folder if it
-  is empty then. }
+  is empty then; and the uninstaller's own temp folder (SCRIBBY_UNINS_TMP,
+  optional) if Inno left it behind empty. Each folder delete is retried for
+  up to 30 s while the folder is still there and empty (an antivirus scan or
+  the ending process can hold it a moment: T16 finding 32); a folder with
+  anything in it is never touched. }
 function TempCleanupCommand: String;
 begin
   Result :=
@@ -2194,7 +2314,10 @@ begin
     'try{Wait-Process -Id $p -Timeout 3600 -ErrorAction Stop}catch{};' +
     'for($i=0;$i -lt 60;$i++){try{if([IO.File]::Exists($f)){[IO.File]::Delete($f)};break}catch{Start-Sleep -Seconds 1}};' +
     '$m=[IO.Path]::Combine($d,''_unins-done.tmp'');try{if([IO.File]::Exists($m)){[IO.File]::Delete($m)}}catch{};' +
-    'try{[IO.Directory]::Delete($d,$false)}catch{};exit 0';
+    'foreach($x in @($d,[string]$env:SCRIBBY_UNINS_TMP)){if($x -eq ''''){continue};' +
+    'for($i=0;$i -lt 30;$i++){try{if(-not [IO.Directory]::Exists($x)){break};' +
+    'if(@([IO.Directory]::GetFileSystemEntries($x)).Count -gt 0){break};' +
+    '[IO.Directory]::Delete($x,$false);break}catch{Start-Sleep -Seconds 1}}};exit 0';
 end;
 
 { The real uninstall.ps1 run (usUninstall) comes after StartTempCleanup:
@@ -2206,6 +2329,30 @@ begin
   RemoveEnvironmentVariable('SCRIBBY_UNINS_PID', 0);
   RemoveEnvironmentVariable('SCRIBBY_UNINS_FILE', 0);
   RemoveEnvironmentVariable('SCRIBBY_UNINS_DIR', 0);
+  RemoveEnvironmentVariable('SCRIBBY_UNINS_TMP', 0);
+end;
+
+{ True for a folder directly in %TEMP% (Temp: long form, no backslash) whose
+  name is is-*.tmp: the only shape of folder the cleanup may delete. }
+function IsInnoTempDir(const Dir, Temp: String): Boolean;
+begin
+  Result := (CompareText(ExtractFileDir(Dir), Temp) = 0) and (Lowercase(Copy(ExtractFileName(Dir), 1, 3)) = 'is-') and
+            (Lowercase(ExtractFileExt(Dir)) = '.tmp');
+end;
+
+{ The uninstaller's own temp folder, the tmp constant (Inno deletes it on
+  exit; T16 saw it left behind empty), or '' when it cannot be named or has
+  another shape. }
+function UninstallTmpDir(const Temp, Own: String): String;
+begin
+  Result := '';
+  try
+    Result := RemoveBackslashUnlessRoot(LongPathOf(ExpandConstant('{tmp}')));
+  except
+    Result := '';
+  end;
+  if (Result <> '') and ((not IsInnoTempDir(Result, Temp)) or (CompareText(Result, Own) = 0)) then
+    Result := '';
 end;
 
 { The running copy of the uninstaller (%TEMP%\is-<x>-uninstall.tmp\_unins.tmp)
@@ -2220,7 +2367,7 @@ end;
   for an elevated run. }
 procedure StartTempCleanup;
 var
-  Self_, Dir, Temp: String;
+  Self_, Dir, Temp, InnoTmp: String;
   Rc: Integer;
 begin
   if CleanupStarted or IsAdmin then
@@ -2229,16 +2376,17 @@ begin
   Self_ := LongPathOf(ParamStr(0));
   Dir := ExtractFileDir(Self_);
   Temp := RemoveBackslashUnlessRoot(LongPathOf(GetTempDir));
-  if (CompareText(ExtractFileDir(Dir), Temp) <> 0) or (Lowercase(Copy(ExtractFileName(Dir), 1, 3)) <> 'is-') or
-     (Lowercase(ExtractFileExt(Dir)) <> '.tmp') or (Lowercase(Copy(ExtractFileName(Self_), 1, 6)) <> '_unins') then
+  if (not IsInnoTempDir(Dir, Temp)) or (Lowercase(Copy(ExtractFileName(Self_), 1, 6)) <> '_unins') then
   begin
     WriteLog('temporary uninstaller copy not cleaned: unexpected location ' + Self_);
     Exit;
   end;
+  InnoTmp := UninstallTmpDir(Temp, Dir);
   { Inherited by this child only (ClearTempCleanupEnv below). }
   if (SetEnvironmentVariable('SCRIBBY_UNINS_PID', IntToStr(GetCurrentProcessId)) = 0) or
      (SetEnvironmentVariable('SCRIBBY_UNINS_FILE', Self_) = 0) or
-     (SetEnvironmentVariable('SCRIBBY_UNINS_DIR', Dir) = 0) then
+     (SetEnvironmentVariable('SCRIBBY_UNINS_DIR', Dir) = 0) or
+     ((InnoTmp <> '') and (SetEnvironmentVariable('SCRIBBY_UNINS_TMP', InnoTmp) = 0)) then
   begin
     WriteLog('temporary uninstaller copy: cleanup not started (environment)');
     ClearTempCleanupEnv;

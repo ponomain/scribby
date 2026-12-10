@@ -185,9 +185,10 @@ def test_iss_writes_only_the_hkcu_uninstall_key(iss):
     for ln in lines:
         assert ln.startswith(f'Root: HKCU; Subkey: "{UNINSTALL_KEY}";'), ln
     names = set(re.findall(r'ValueName: "(\w+)"', "\n".join(lines)))
+    # EstimatedSize is measured after setup.ps1 ([Code] WriteEstimatedSize), not a constant here.
     assert names == {
         "DisplayName", "DisplayVersion", "Publisher", "DisplayIcon", "InstallLocation",
-        "EstimatedSize", "NoModify", "NoRepair", "UninstallString", "QuietUninstallString",
+        "NoModify", "NoRepair", "UninstallString", "QuietUninstallString",
     }
     assert 'ValueName: "DisplayVersion"; ValueData: "{#AppVersion}"' in iss
     assert 'ValueName: "InstallLocation"; ValueData: "{app}"' in iss
@@ -588,3 +589,110 @@ def test_iss_never_shows_an_empty_log_path(iss):
     # After a failure the button sits under the text instead of over its last line.
     assert "FinishLogButton.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(8);" in finish
     assert "if LogPath = '' then\n    Exit;" in _routine(code, "OpenLogClick").replace("\r\n", "\n")
+
+
+# --- T16 package 5 ------------------------------------------------------------
+
+
+def test_iss_one_stage_scale_without_part_numbers(iss):
+    """Finding 30: "part 3 of 4" appeared for the engine and the program
+    window. One forward-only scale; no part numbers; both pip checks read
+    MsgStageVerify."""
+    messages = _messages(iss)
+    for lang in ("en", "ru"):
+        for name in ("MsgStageEngine", "MsgStageGui", "MsgStageVerify"):
+            text = messages[(lang, name)]
+            assert "%1" not in text and " of 4" not in text and " из 4" not in text, (lang, name)
+    code = _sections(iss)["code"]
+    stage = _routine(code, "HandleStage")
+    assert "FmtMessage" not in stage
+    # Each stage's start value, in the order setup.ps1 prints the stages.
+    values = [int(v) for v in re.findall(r"SetProgress\((\d+)\)", stage)]
+    assert values == [4, 6, 8, 10, 45, 62, 65, 67, 80, 90, 94, 97], values
+    assert stage.count("CustomMessage('MsgStageVerify')") == 2
+    assert re.search(r"4: begin SetStatus\(CustomMessage\('MsgStageVerify'\)\); SetProgress\(62\)", stage)
+    assert re.search(r"4: begin SetStatus\(CustomMessage\('MsgStageVerify'\)\); SetProgress\(90\)", stage)
+    steps = _routine(code, "DoPostInstallSteps")
+    assert re.search(r"CustomMessage\('MsgPyUnpacking'\)\);\s*SetProgress\(2\);", steps)
+    assert re.search(r"CustomMessage\('MsgStageStarting'\)\);\s*SetProgress\(3\);", steps)
+    assert re.search(r"until False;\s*SetProgress\(100\);\s*end;", steps)
+    # Forward only, and reset once per installing phase (not per Retry /
+    # "Reinstall cleanly", which loop inside DoPostInstallSteps).
+    assert "if P > ProgressPos then" in _routine(code, "SetProgress")
+    assert len(re.findall(r"(?<!Un)ProgressPos := 0;", code)) == 1
+    assert "ProgressPos := 0;" in _routine(code, "PrepareInstallingPage")
+    assert steps.index("PrepareInstallingPage;") < steps.index("repeat")
+
+
+def test_iss_estimated_size_is_measured_after_setup(iss):
+    """Finding 31: EstimatedSize was the constant 7700000 KB."""
+    entries = [ln for ln in _sections(iss)["registry"].splitlines() if not ln.startswith(";")]
+    assert not [ln for ln in entries if "EstimatedSize" in ln]
+    assert "7700000" not in iss
+    code = _sections(iss)["code"]
+    post = _routine(code, "DoPostInstall")
+    assert re.search(r"DoPostInstallSteps;\s*WriteEstimatedSize;", post)
+    write = _routine(code, "WriteEstimatedSize")
+    assert "TreeBytes(AppRoot) div 1024" in write
+    assert f"RegKeyExists(HKCU, '{UNINSTALL_KEY}')" in write
+    assert f"RegWriteDWordValue(HKCU, '{UNINSTALL_KEY}', 'EstimatedSize', Value)" in write
+    assert "if Kb <= 0 then\n    Exit;" in write
+    tree = _routine(code, "TreeBytes")
+    assert "(FindRec.Attributes and $400) = 0" in tree        # no junction / symlink followed
+    assert "FindClose(FindRec)" in tree
+    assert "Int64(FindRec.SizeHigh) * 65536 * 65536" in tree
+
+
+def test_iss_install_anyway_is_wide_focused_and_has_an_access_key(iss):
+    """Findings 1+29: the caption was cut off, Enter went to the memo, no Alt key."""
+    messages = _messages(iss)
+    assert messages[("en", "MsgBtnInstallAnyway")] == "&Install anyway"
+    assert messages[("ru", "MsgBtnInstallAnyway")] == "&Установить всё равно"
+    # Other buttons on that page: Inno's Back ("< &Back" / "< &Назад"), Cancel
+    # (no key), our Retry (hidden while the warnings are shown, no key).
+    for lang, back_key in (("en", "b"), ("ru", "н")):
+        key = messages[(lang, "MsgBtnInstallAnyway")][1].lower()
+        assert key != back_key, lang
+        assert "&" not in messages[(lang, "MsgBtnRetry")]
+    code = _sections(iss)["code"]
+    show = _routine(code, "ShowInstallAnyway")
+    assert "WizardForm.CalculateButtonWidth([WizardForm.NextButton.Caption])" in show
+    assert "if W > NextWidth0 then\n    SetNextButtonWidth(W);" in show
+    assert "WizardForm.ActiveControl := WizardForm.NextButton;" in show
+    assert show.index("RestoreNavButtons;") < show.index("CalculateButtonWidth")
+    width = _routine(code, "SetNextButtonWidth")
+    # Grows to the left: right edge and Cancel stay, Back moves by the same amount.
+    assert "WizardForm.NextButton.Left := WizardForm.NextButton.Left - D;" in width
+    assert "WizardForm.BackButton.Left := WizardForm.BackButton.Left - D;" in width
+    assert "CancelButton" not in width
+    assert "if NextWidth0 > 0 then" in _routine(code, "RestoreNavButtons")
+    pre = _routine(code, "RunPreflight")
+    assert pre.index("RestoreNavButtons;") < pre.index("SetupMessage(msgButtonNext)")
+    assert "ShowInstallAnyway;" in pre and "CustomMessage('MsgBtnInstallAnyway')" not in pre
+    assert _routine(code, "CurPageChanged").split("begin", 1)[1].lstrip().startswith("{")
+    assert "RestoreNavButtons;" in _routine(code, "CurPageChanged")
+    init = _routine(code, "InitializeWizard")
+    assert "NextWidth0 := WizardForm.NextButton.Width;" in init
+
+
+def test_iss_welcome_text_is_short_and_keeps_the_required_statements(iss):
+    """Finding 2: the welcome page needed scrolling."""
+    messages = _messages(iss)
+    en, ru = messages[("en", "MsgWelcomeBody")], messages[("ru", "MsgWelcomeBody")]
+    for text in (en, ru):
+        assert text.count("%n") <= 7, text
+        assert "%2" in text and "NVIDIA" in text and "15–30" in text
+    assert len(en) <= 480 and len(ru) <= 520, (len(en), len(ru))
+    for needed in ("never leaves this computer", "for your Windows account only", "no administrator rights",
+                   "internet connection", "13 GB", "9 GB"):
+        assert needed in en, needed
+    for needed in ("никуда не отправляется", "только для вашей учётной записи Windows",
+                   "права администратора не нужны", "интернет", "13 ГБ", "9 ГБ"):
+        assert needed in ru, needed
+
+
+def test_iss_ready_memo_wraps(iss):
+    """Finding 2a: long lines of the Ready page ran past the box."""
+    init = _routine(_sections(iss)["code"], "InitializeWizard")
+    assert "WizardForm.ReadyMemo.WordWrap := True;" in init
+    assert "WizardForm.ReadyMemo.ScrollBars := ssVertical;" in init

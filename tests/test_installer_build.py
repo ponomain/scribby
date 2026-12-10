@@ -47,6 +47,9 @@ if ($stage -and (Test-Path -LiteralPath $stage)) {
         $_.FullName.Substring($stage.Length).TrimStart('\').Replace('\', '/')
     })
 }
+if ($env:FAKE_ISCC_COPY_MANIFEST -and $stage) {
+    Copy-Item -LiteralPath (Join-Path $stage 'uninstall-manifest.txt') -Destination $env:FAKE_ISCC_COPY_MANIFEST
+}
 $record = [ordered]@{ args = @($args); defines = $defines; outDir = $outDir; script = $script; files = $files;
                       temp = $env:TEMP }
 [IO.File]::WriteAllText($log, ($record | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
@@ -151,7 +154,37 @@ def test_build_dry_run_reads_single_sources(env):
                                    capture_output=True, check=True).stdout.decode("utf-8")
     manifest = [l for l in head_manifest.splitlines() if l and not l.startswith("#")]
     assert len(manifest) == len(head)
-    assert re.search(rf"Files={len(manifest)}\b", out), out
+    # Tests, CI and pytest config are listed but not shipped (T16 finding 11).
+    dev_only = [m for m in manifest if m.startswith(("tests/", "gui_pyside/tests/", ".github/"))
+                or m in ("pytest.ini", "gui_pyside/pytest.ini")]
+    assert dev_only, "the repository has tests; the filter must have something to drop"
+    assert re.search(rf"Files={len(manifest) - len(dev_only)}\b", out), out
+    assert re.search(rf"DevOnly={len(dev_only)}\b", out), out
+    assert temp_leftovers(env) == []
+
+
+def test_build_leaves_dev_only_files_out_of_stage_and_staged_manifest(tmp_path, env, fake_iscc):
+    """T16 finding 11: tests/, gui_pyside/tests/, .github/ and pytest.ini are
+    in the repository manifest but not in the installer; the staged manifest
+    (installed as {app}\\uninstall-manifest.txt) lists exactly the staged files."""
+    dev = {"tests/test_x.py": "x\n", "gui_pyside/tests/conftest.py": "x\n", ".github/workflows/ci.yml": "x\n",
+           "pytest.ini": "[pytest]\n", "gui_pyside/pytest.ini": "[pytest]\n", "app/tests_helper.py": "kept\n"}
+    manifest = TINY_MANIFEST + sorted(dev)
+    script = make_repo(tmp_path / "repo", manifest=manifest, files=dict(TINY_FILES, **dev))
+    rc, out = run_build(script, env, "-DryRun")
+    assert rc == 0, out
+    assert re.search(rf"Files={len(TINY_MANIFEST) + 1}\b", out) and "DevOnly=5" in out, out
+    # The fake ISCC records the stage; copy the staged manifest out before it is cleaned.
+    env["FAKE_ISCC_COPY_MANIFEST"] = str(tmp_path / "staged-manifest.txt")
+    rc, out = run_build(script, env, "-Iscc", fake_iscc, "-OutDir", tmp_path / "out")
+    assert rc == 0, out
+    staged = sorted(iscc_log(fake_iscc)["files"])
+    assert staged == sorted(TINY_MANIFEST + ["app/tests_helper.py"])
+    text = (tmp_path / "staged-manifest.txt").read_bytes().decode("utf-8")
+    assert not text.startswith("﻿")
+    lines = text.split("\n")
+    assert lines[0] == MANIFEST_HEADER and lines[-1] == ""
+    assert sorted(l for l in lines[1:] if l) == staged
     assert temp_leftovers(env) == []
 
 
