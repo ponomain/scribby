@@ -221,6 +221,7 @@ tests/test_uninstall_flow.py
 tests/test_uninstall_guards.py
 tests/test_uninstall_gui.py
 tests/test_uninstall_hardening.py
+tests/test_uninstall_progress.py
 tests/test_uninstall_rules.py
 tests/test_uninstall_sync.py
 tests/test_uninstall_walker.py
