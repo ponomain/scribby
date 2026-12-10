@@ -5,9 +5,14 @@ identification (diarization). It runs speech recognition and speaker detection
 on your own NVIDIA GPU, with a desktop GUI and a command-line engine. Your
 audio and transcripts are not sent anywhere.
 
-> **Status: v0.1.0, the first public release. Expect rough edges.** It is
-> developed and tested on one machine (see [Requirements](#requirements)).
-> The command-line flags and the `_result.json` format may change before 1.0.
+> [!WARNING]
+> **Scribby is not ready for use yet. Please do not download or install it.**
+> There is no release: the Releases page is empty, the installer is still
+> being finished and has not been verified on a clean machine, and the
+> command-line flags and the `_result.json` format will change. The code is
+> public only because it is developed in the open. Nothing here is supported
+> yet. It is developed and tested on one machine (see
+> [Requirements](#requirements)). Check back when a release is published.
 
 ## What it does
 
@@ -102,6 +107,11 @@ folder, `python`, with its own private Python that both environments are built
 on.
 
 ## Installation
+
+> [!NOTE]
+> Scribby is not ready for use yet (see the warning at the top). The steps
+> below describe how installation is meant to work once there is a release;
+> they are not an invitation to install it today.
 
 There are two ways to install. Most people want the installer.
 
