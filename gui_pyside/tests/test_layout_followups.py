@@ -300,3 +300,74 @@ def test_speakers_segment_stays_put_and_unclipped_in_a_long_locale(qapp):
         qapp.removeTranslator(tr)
         sc.retranslate_ui()
         host.close()
+
+
+# ------------------------------------------- 5. taskbar identity (T16 finding 21)
+# The process sets the same AppUserModelID as setup.ps1's Scribby.lnk (pinned
+# equal by tests/test_setup_shortcuts.py), before any window exists; a failed
+# call never stops the app.
+
+def _run_main_with_fakes(monkeypatch, main_module, events):
+    class FakeApp:
+        def __init__(self, argv):
+            events.append("app")
+
+        def exec(self):
+            return 0
+
+    class FakeTaskTab:
+        def start_live_retention_checks(self):
+            pass
+
+    class FakeWindow:
+        task_tab = FakeTaskTab()
+
+        def show(self):
+            events.append("show")
+
+    monkeypatch.setattr(main_module, "QApplication", FakeApp)
+    monkeypatch.setattr(main_module, "MainWindow", FakeWindow)
+    monkeypatch.setattr(main_module, "place_on_screen", lambda win: None)
+    monkeypatch.setattr(main_module.live_capture, "sweep_stale_live_leftovers", lambda *a, **k: None)
+    monkeypatch.setattr(main_module.sys, "exit", lambda code=0: None)
+    main_module.main()
+
+
+@pytest.mark.skipif(__import__("sys").platform != "win32", reason="Windows taskbar API")
+def test_main_sets_the_app_user_model_id_before_the_application(monkeypatch):
+    import ctypes
+    import main as main_module
+    events = []
+
+    def fake_set(app_id):
+        events.append(("aumid", app_id))
+        return 0
+
+    monkeypatch.setattr(ctypes.windll.shell32, "SetCurrentProcessExplicitAppUserModelID", fake_set)
+    _run_main_with_fakes(monkeypatch, main_module, events)
+    assert events[:2] == [("aumid", "Scribby.GUI.1"), "app"], events
+    assert main_module.APP_USER_MODEL_ID == "Scribby.GUI.1"
+
+
+@pytest.mark.skipif(__import__("sys").platform != "win32", reason="Windows taskbar API")
+@pytest.mark.parametrize("failure", ["raises", "hresult"])
+def test_a_failed_app_user_model_id_does_not_stop_startup(monkeypatch, failure):
+    import ctypes
+    import main as main_module
+
+    def fake_set(app_id):
+        if failure == "raises":
+            raise OSError("refused")
+        return -2147024809  # E_INVALIDARG
+
+    monkeypatch.setattr(ctypes.windll.shell32, "SetCurrentProcessExplicitAppUserModelID", fake_set)
+    assert main_module.set_process_app_user_model_id() is False
+    events = []
+    _run_main_with_fakes(monkeypatch, main_module, events)
+    assert events == ["app", "show"], events
+
+
+def test_app_user_model_id_is_a_no_op_off_windows(monkeypatch):
+    import main as main_module
+    monkeypatch.setattr(main_module.sys, "platform", "linux")
+    assert main_module.set_process_app_user_model_id() is False

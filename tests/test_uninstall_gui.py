@@ -1046,3 +1046,119 @@ def test_iss_progress_window_has_a_status_at_once(iss):
     # Finding 25: the first seconds of the progress window were empty.
     prep = _routine(_section(iss, "Code"), "PrepareUnProgress")
     assert prep.rstrip().endswith("SetUnStatus(CustomMessage('UnStStart'));\nend;")
+
+
+# --- T16 package 7: a taskbar pin outlives its .lnk (finding 24) ------------
+# User decision 3 (option b): the summary asks the user to unpin by hand;
+# nothing edits Explorer's Taskband records. The pin folder is a sandbox
+# folder with the real folder's tail (Test-IsTaskbarPinDir looks at the tail).
+
+TASKBAR_TAIL = Path("Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar")
+
+
+def _pin_dir(sb):
+    pins = sb.appdata / TASKBAR_TAIL
+    pins.mkdir(parents=True, exist_ok=True)
+    return pins
+
+
+def _with_pins(sb, pins):
+    return {"ShortcutDirs": [sb.programs, sb.desktop, pins]}
+
+
+def _gui_target(sb):
+    return sb.root / "venv_gui" / "Scripts" / "pythonw.exe"
+
+
+def test_real_run_with_a_pinned_scribby_reports_the_pin(sb):
+    pins = _pin_dir(sb)
+    make_shortcut(sb, pins / "Scribby.lnk", _gui_target(sb), f'"{sb.root}\\gui_pyside\\main.py"')
+    r = run_uninstall(sb, "-FromUninstaller", overrides=_with_pins(sb, pins))
+    assert r.returncode == 0, _out(r)
+    assert not (pins / "Scribby.lnk").exists()  # removed as before
+    assert _tagged(r.stdout, "LEFT") == ["pin||0"], r.stdout
+    lines = r.stdout.splitlines()
+    assert lines.index("[LEFT] pin||0") < lines.index("[RESULT] 0")
+
+
+def test_real_run_without_a_pin_reports_no_pin(sb):
+    pins = _pin_dir(sb)  # the folder exists, no Scribby pin in it
+    make_shortcut(sb, pins / "Other.lnk", "C:\\Other\\app.exe")
+    r = run_uninstall(sb, "-FromUninstaller", overrides=_with_pins(sb, pins))
+    assert r.returncode == 0, _out(r)
+    assert "[LEFT] pin" not in r.stdout
+    assert (pins / "Other.lnk").is_file()
+
+
+def test_scribby_lnk_outside_the_pin_folder_is_no_pin(sb):
+    # fake_install made Start menu and desktop Scribby.lnk: not pins.
+    r = run_uninstall(sb, "-FromUninstaller")
+    assert r.returncode == 0, _out(r)
+    assert "[LEFT] pin" not in r.stdout
+
+
+def test_other_pin_into_the_scribby_folder_is_reported_but_not_deleted(sb):
+    # A pin with another name that starts something inside the Scribby folder
+    # (e.g. made from the running window): reported, never deleted (only
+    # Scribby.lnk is Scribby's own name; uninstall semantics unchanged).
+    pins = _pin_dir(sb)
+    make_shortcut(sb, pins / "pythonw.lnk", _gui_target(sb))
+    r = run_uninstall(sb, "-FromUninstaller", overrides=_with_pins(sb, pins))
+    assert r.returncode == 0, _out(r)
+    assert _tagged(r.stdout, "LEFT") == ["pin||0"], r.stdout
+    assert (pins / "pythonw.lnk").is_file()
+
+
+def test_dry_run_prints_no_pin_line(sb):
+    pins = _pin_dir(sb)
+    make_shortcut(sb, pins / "Scribby.lnk", _gui_target(sb), f'"{sb.root}\\gui_pyside\\main.py"')
+    r = run_uninstall(sb, "-DryRun", "-FromUninstaller", overrides=_with_pins(sb, pins))
+    assert r.returncode == 0, _out(r)
+    assert "[LEFT]" not in r.stdout
+    assert (pins / "Scribby.lnk").is_file()
+
+
+def test_console_summary_tells_to_unpin(sb):
+    pins = _pin_dir(sb)
+    make_shortcut(sb, pins / "Scribby.lnk", _gui_target(sb), f'"{sb.root}\\gui_pyside\\main.py"')
+    r = run_uninstall(sb, "-Yes", overrides=_with_pins(sb, pins))
+    assert r.returncode == 0, _out(r)
+    assert "[LEFT]" not in r.stdout  # machine lines only for the windowed uninstaller
+    assert "  The Scribby icon pinned to the taskbar: right-click it and choose Unpin from taskbar." in r.stdout
+
+
+def test_console_summary_without_a_pin_has_no_unpin_line(sb):
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert "Unpin from taskbar" not in r.stdout
+
+
+def test_iss_pin_left_reaches_the_done_screen(iss):
+    code = _section(iss, "Code")
+    parse = _routine(code, "ParseResult")
+    assert "PinLeft := False;" in parse
+    assert re.search(r"else if FieldOf\(P, 0\) = 'pin' then\s+PinLeft := True;", parse), parse
+    done = _routine(code, "ShowDoneScreen")
+    assert re.search(r"if PinLeft then\s+Body := Body \+ #13#10 \+ '• ' \+ CustomMessage\('UnLeftPin'\);", done), done
+    # Inside the "Left on purpose" list, before the log line is added.
+    assert done.index("CustomMessage('UnLeftHead')") < done.index("UnLeftPin") < done.index("WithLog(Body)")
+
+
+def test_iss_unpin_texts_in_en_and_ru(iss):
+    messages = _messages(iss)
+    assert messages[("en", "UnLeftPin")] == (
+        "If you pinned Scribby to the taskbar, right-click its icon and choose Unpin from taskbar.")
+    assert messages[("ru", "UnLeftPin")] == (
+        "Если вы закрепляли Scribby на панели задач, щёлкните значок правой кнопкой и выберите "
+        "«Открепить от панели задач».")
+
+
+def test_nothing_edits_explorers_taskband_records():
+    # User decision 3: the Taskband blob holds the user's other pins.
+    for path in (PROJECT_ROOT / "uninstall.ps1", PROJECT_ROOT / "setup.ps1"):
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            if "taskband" in line.lower():
+                assert line.lstrip().startswith("#"), line  # only in comments
+    for line in ISS.read_text(encoding="utf-8-sig").splitlines():
+        if "taskband" in line.lower():
+            assert not re.search(r"\bReg\w*\(|^Root:", line.strip()), line

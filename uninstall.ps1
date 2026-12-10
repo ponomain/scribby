@@ -795,6 +795,35 @@ function Test-ShortcutPointsInside([string]$LnkPath, [string]$Root) {
     }
 }
 
+# The folder Explorer copies a taskbar pin's .lnk into. Removing that .lnk does
+# not remove the taskbar button (Explorer keeps the pin in its own records, the
+# undocumented HKCU ...\Explorer\Taskband blob, which Scribby never edits: it
+# holds the user's other pins too). T16 finding 24, user decision 3 (option b):
+# the summary tells the user to unpin it by hand.
+$script:TaskbarPinTail = '\User Pinned\TaskBar'
+
+function Test-IsTaskbarPinDir([string]$Dir) {
+    try { $p = Get-CanonicalPath $Dir } catch { return $false }
+    return $p.EndsWith($script:TaskbarPinTail, [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Test-PinnedOtherShortcut([string]$Dir, [string]$Root) {
+    # Read-only: another .lnk in the pin folder that starts something inside
+    # the Scribby folder (for example a pin made from the running window
+    # before the shortcuts had Scribby's taskbar identity). Only reported; the
+    # file is not deleted (not one of the names Scribby creates).
+    try {
+        $files = @([IO.Directory]::GetFiles($Dir, '*.lnk'))
+    } catch {
+        return $false
+    }
+    foreach ($file in $files) {
+        if ([IO.Path]::GetFileName($file) -ieq $script:OutsideShortcutName) { continue }
+        if (Test-ShortcutPointsInside $file $Root) { return $true }
+    }
+    return $false
+}
+
 function Select-ScribbyRegistryValues([string[]]$Names, [string]$Root) {
     # Value names that start exactly with <root>\venv312\, <root>\venv_gui\
     # or <root>\python\ (plain prefix test, case-insensitive, no wildcards).
@@ -1669,11 +1698,19 @@ function New-UninstallPlan($Roots) {
     $temps = @(foreach ($dir in @($Roots.Temps)) { New-TempPlan $dir $kept })
     $models = New-ModelPlan $Roots $kept
     $shortcuts = New-Object System.Collections.Generic.List[string]
+    $pinned = $false
     foreach ($dir in @($Roots.ShortcutDirs)) {
         if (-not $dir) { continue }
         $lnk = Get-CanonicalPath (Join-Path $dir $script:OutsideShortcutName)
+        $isPinDir = Test-IsTaskbarPinDir $dir
+        if ($isPinDir -and (Test-PinnedOtherShortcut $dir $root)) { $pinned = $true }
         if (-not (Test-IsPlainFile $lnk)) { continue }
-        if (Test-ShortcutPointsInside $lnk $root) { $shortcuts.Add($lnk) } else { $kept.Add($lnk) }
+        if (Test-ShortcutPointsInside $lnk $root) {
+            $shortcuts.Add($lnk)
+            if ($isPinDir) { $pinned = $true }
+        } else {
+            $kept.Add($lnk)
+        }
     }
     $registry = @(Remove-RegistryValues $null $Roots -ListOnly)
     $uninstallEntry = [bool](Remove-UninstallEntry $Roots -ListOnly)
@@ -1708,6 +1745,7 @@ function New-UninstallPlan($Roots) {
         Registry        = $registry
         UninstallEntry  = $uninstallEntry
         Shortcuts      = $shortcuts.ToArray()
+        PinnedTaskbar   = $pinned
         LiveFiles       = $liveFiles
         LiveDestination = $destination
         Kept            = $kept
@@ -1819,6 +1857,11 @@ function Write-MachinePlan($Plan) {
     foreach ($item in @($Plan.Kept)) { if ($seen.Add($item)) { Write-Machine 'KEPT' $item } }
 }
 
+function Test-PlanPinned($Plan) {
+    # Read without StrictMode errors: a partial plan may lack the field.
+    return ($null -ne $Plan -and $Plan.PSObject.Properties['PinnedTaskbar'] -and $Plan.PinnedTaskbar)
+}
+
 function Write-MachineResult($Plan, $Live) {
     # After a run: what was moved, what could not go, what was left on purpose.
     # Live folders without a safe destination are [STRANDED], not [FAILED]:
@@ -1832,6 +1875,9 @@ function Write-MachineResult($Plan, $Live) {
     if ($KeepModels -and @($Plan.Models.Items | Where-Object { $_.Path }).Count -gt 0) {
         Write-Machine 'LEFT' "models|$($Plan.Models.Hub)|$($Plan.Sizes.Models)"
     }
+    # A taskbar pin outlives its .lnk (finding 24): the done window asks the
+    # user to unpin it.
+    if (Test-PlanPinned $Plan) { Write-Machine 'LEFT' 'pin||0' }
     # What was kept because Scribby did not create it: the same list as the
     # console summary (Format-Summary), so the done window can show it and the
     # uninstaller keeps its log (T16 finding 22).
@@ -2289,6 +2335,9 @@ function Format-Summary($State) {
         $lines.Add("  Python 3.12, pip's download cache and the NVIDIA driver's cache: shared with other programs.")
     }
     $lines.Add('  Windows microphone permission for Python (Settings > Privacy > Microphone).')
+    if (Test-PlanPinned $plan) {
+        $lines.Add('  The Scribby icon pinned to the taskbar: right-click it and choose Unpin from taskbar.')
+    }
     $kept = New-Object System.Collections.Generic.List[string]
     $seen = New-PathSet
     foreach ($item in @($plan.Kept) + @($script:SkippedLinks)) { if ($seen.Add($item)) { $kept.Add($item) } }

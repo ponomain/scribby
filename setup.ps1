@@ -135,7 +135,12 @@ $global:LASTEXITCODE = 0
 $Root           = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 $EngineVenvName = 'venv312'
 $GuiVenvName    = 'venv_gui'
-$EngineReq      = Join-Path $Root 'requirements-engine.txt'
+# Taskbar identity of Scribby.lnk: must equal APP_USER_MODEL_ID in
+# gui_pyside\main.py (the running window sets it), or the window and its
+# pinned shortcut show as two taskbar icons (T16 finding 21). Pinned equal by
+# tests\test_setup_shortcuts.py.
+$ScribbyAppUserModelId = 'Scribby.GUI.1'
+$EngineReq     = Join-Path $Root 'requirements-engine.txt'
 $GuiReq         = Join-Path $Root 'requirements-gui.txt'
 $PipVersion     = '26.2.1'
 $TorchIndexUrl  = 'https://download.pytorch.org/whl/cu130'
@@ -1109,9 +1114,94 @@ function Get-ShortcutState([string]$LnkPath, [string]$Kind) {
     return 'foreign'
 }
 
+function Set-ShortcutAppUserModelId([string]$LnkPath, [string]$AppId) {
+    # Writes System.AppUserModel.ID into a saved .lnk (WScript.Shell cannot):
+    # the shell's own ShellLink object loads the file, sets the property
+    # through IPropertyStore and saves it back; target, arguments, working
+    # folder and icon stay as they are. Throws on failure: the caller decides.
+    if (-not ('ScribbySetup.ShortcutAppId' -as [type])) {
+        Add-Type -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
+namespace ScribbySetup {
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    internal struct PropertyKey { public Guid FormatId; public int PropertyId; }
+    // PROPVARIANT: 24 bytes on x64; only VT_LPWSTR (31) is used here.
+    [StructLayout(LayoutKind.Explicit, Size = 24)]
+    internal struct PropVariant {
+        [FieldOffset(0)] public ushort VarType;
+        [FieldOffset(8)] public IntPtr Pointer;
+    }
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IPropertyStore {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int GetAt(uint index, out PropertyKey key);
+        [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
+        [PreserveSig] int SetValue(ref PropertyKey key, ref PropVariant value);
+        [PreserveSig] int Commit();
+    }
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    internal class ShellLinkObject { }
+    public static class ShortcutAppId {
+        [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
+        // PKEY_AppUserModel_ID
+        private static PropertyKey AppIdKey() {
+            PropertyKey key = new PropertyKey();
+            key.FormatId = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+            key.PropertyId = 5;
+            return key;
+        }
+        public static void Set(string lnkPath, string appId) {
+            object link = new ShellLinkObject();
+            try {
+                IPersistFile file = (IPersistFile)link;
+                file.Load(lnkPath, 2);  // STGM_READWRITE
+                IPropertyStore store = (IPropertyStore)link;
+                PropertyKey key = AppIdKey();
+                PropVariant value = new PropVariant();
+                value.VarType = 31;
+                value.Pointer = Marshal.StringToCoTaskMemUni(appId);
+                try {
+                    Marshal.ThrowExceptionForHR(store.SetValue(ref key, ref value));
+                    Marshal.ThrowExceptionForHR(store.Commit());
+                } finally {
+                    Marshal.FreeCoTaskMem(value.Pointer);
+                }
+                file.Save(lnkPath, true);
+            } finally {
+                Marshal.FinalReleaseComObject(link);
+            }
+        }
+        public static string Get(string lnkPath) {
+            object link = new ShellLinkObject();
+            try {
+                ((IPersistFile)link).Load(lnkPath, 0);  // STGM_READ
+                IPropertyStore store = (IPropertyStore)link;
+                PropertyKey key = AppIdKey();
+                PropVariant value;
+                Marshal.ThrowExceptionForHR(store.GetValue(ref key, out value));
+                try {
+                    return value.VarType == 31 ? Marshal.PtrToStringUni(value.Pointer) : null;
+                } finally {
+                    PropVariantClear(ref value);
+                }
+            } finally {
+                Marshal.FinalReleaseComObject(link);
+            }
+        }
+    }
+}
+'@
+    }
+    [ScribbySetup.ShortcutAppId]::Set($LnkPath, $AppId)
+}
+
 # Creates or refreshes one shortcut; keeps (and warns about) a foreign one.
+# -AppUserModelId: the taskbar identity (only Scribby.lnk carries one).
 function Set-OwnShortcut {
-    param([string]$Path, [string]$Kind, [string]$Target, [string]$Arguments, [string]$WorkDir, [string]$Description)
+    param([string]$Path, [string]$Kind, [string]$Target, [string]$Arguments, [string]$WorkDir, [string]$Description,
+          [string]$AppUserModelId = '')
     if ((Get-ShortcutState $Path $Kind) -eq 'foreign') {
         Say-Warn ('Not replaced: ' + $Path + ' already exists and is not a Scribby shortcut. Move it away and run setup.ps1 again to create it.')
         return
@@ -1128,6 +1218,16 @@ function Set-OwnShortcut {
     if ([IO.File]::Exists($icon)) { $lnk.IconLocation = $icon + ',0' }
     $lnk.Description      = $Description
     $lnk.Save()
+    if ($AppUserModelId) {
+        # Without it the shortcut still works; only the running window shows
+        # as a second taskbar icon next to a pinned Scribby (finding 21).
+        # Add-Type can be blocked (constrained language mode): not fatal.
+        try {
+            Set-ShortcutAppUserModelId $Path $AppUserModelId
+        } catch {
+            Say-Warn ('Shortcut ' + $Path + ' works, but its taskbar identity was not set (' + $_.Exception.Message + '). A pinned Scribby may show as a second taskbar icon while Scribby runs.')
+        }
+    }
     Say-Ok ('Created ' + $Path)
 }
 
@@ -1186,7 +1286,7 @@ function New-ScribbyShortcuts {
     }
     try {
         foreach ($p in $places) {
-            Set-OwnShortcut $p 'Scribby' $target ('"' + $main + '"') $Root 'Scribby - local transcription with speaker labels'
+            Set-OwnShortcut $p 'Scribby' $target ('"' + $main + '"') $Root 'Scribby - local transcription with speaker labels' $ScribbyAppUserModelId
         }
         Say-Info 'To remove Scribby and these shortcuts, double-click "Uninstall Scribby" in this folder.'
     } catch {

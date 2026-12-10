@@ -94,6 +94,15 @@ from scribby_version import version_text  # noqa: E402
 
 ICON_ICO_PATH = os.path.join(BASE_DIR, "assets", "icon", "scribby.ico")
 
+# Scribby's Windows taskbar identity. Windows groups the running window with a
+# pinned or Start menu shortcut only when both carry the same AppUserModelID
+# (T16 finding 21): setup.ps1 writes this same text into the
+# System.AppUserModel.ID property of the Scribby.lnk shortcuts it creates
+# ($ScribbyAppUserModelId). The two cannot import each other, so
+# tests/test_setup_shortcuts.py pins them equal. Fixed text, no user name,
+# path or release version; changing it splits existing pins from the window.
+APP_USER_MODEL_ID = "Scribby.GUI.1"
+
 # 560 was the mockup's originally-documented width
 # (the redesign's "Окно настроек (560 px)" settings-window spec),
 # from before SettingsTab grew its own Recognition/Privacy/Summarization/
@@ -638,10 +647,32 @@ def place_on_screen(win, preferred=DEFAULT_WINDOW_SIZE, available=None):
     win.move(client.left() - frame.left(), client.top() - frame.top())
 
 
-def main():
-    if sys.platform == "win32":
+def set_process_app_user_model_id(app_id: str = APP_USER_MODEL_ID) -> bool:
+    """Give this process its taskbar identity; call before any window exists.
+
+    True when Windows accepted it. Off Windows, or when the call fails, it
+    returns False and changes nothing: the only cost is a separate taskbar
+    icon, so a failure must never stop the app from starting.
+    """
+    if sys.platform != "win32":
+        return False
+    try:
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Scribby.GUI.1")
+        result = ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+    except Exception as exc:  # noqa: BLE001 -- cosmetic, must never block startup
+        logger.debug("AppUserModelID not set: %s", type(exc).__name__)
+        return False
+    # An HRESULT: negative means failure.
+    if isinstance(result, int) and result < 0:
+        logger.debug("AppUserModelID not set: HRESULT %#010x", result & 0xFFFFFFFF)
+        return False
+    return True
+
+
+def main():
+    # Before any window exists: the same ID as the Scribby.lnk shortcuts, so
+    # the window groups with them on the taskbar (T16 finding 21).
+    set_process_app_user_model_id()
     app = QApplication(sys.argv)
     # Previous sessions' raw live audio (consent text: kept only to produce
     # that session's transcript, or up to LIVE_FAILED_RETENTION_HOURS after

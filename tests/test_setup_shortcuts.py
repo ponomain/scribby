@@ -8,6 +8,7 @@ and desktop are never written (the conftest guard checks that too).
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -162,6 +163,92 @@ def test_hook_needs_sandbox_dirs(sb):
     assert r.returncode == 6, _out(r)
     assert "-ShortcutsOnly needs -ShortcutDirs." in r.stdout
     assert snapshot(sb.base) == before
+
+
+# --- T16 finding 21: one taskbar identity for the shortcuts and the window ---
+
+def _main_py_app_id():
+    # Text, not an import: gui_pyside\main.py needs Qt (venv_gui).
+    text = (PROJECT_ROOT / "gui_pyside" / "main.py").read_text(encoding="utf-8")
+    found = re.findall(r'^APP_USER_MODEL_ID = "([^"]+)"$', text, re.M)
+    assert len(found) == 1, found
+    return found[0]
+
+
+def _setup_app_id():
+    text = (PROJECT_ROOT / "setup.ps1").read_text(encoding="utf-8-sig")
+    found = re.findall(r"^\$ScribbyAppUserModelId = '([^']+)'$", text, re.M)
+    assert len(found) == 1, found
+    return found[0]
+
+
+def _read_app_id(sb, lnk):
+    # Read through the shell (Shell.Application), not setup.ps1's own helper.
+    command = (f"$f = (New-Object -ComObject Shell.Application).NameSpace({ps_quote(lnk.parent)}); "
+               f"[string]$f.ParseName({ps_quote(lnk.name)}).ExtendedProperty('System.AppUserModel.ID')")
+    proc = subprocess.run(POWERSHELL + ["-Command", command], capture_output=True, encoding="utf-8",
+                          env=sandbox_env(sb, test_mode=False), cwd=str(sb.base),
+                          stdin=subprocess.DEVNULL, timeout=60, check=True)
+    return proc.stdout.strip()
+
+
+def test_app_user_model_id_is_the_same_in_setup_and_the_gui():
+    app_id = _setup_app_id()
+    assert app_id == _main_py_app_id()
+    # Fixed text: no user name, path or version; Windows' limits (<= 128
+    # characters, no spaces).
+    assert re.fullmatch(r"[A-Za-z0-9]+(\.[A-Za-z0-9]+){1,3}", app_id) and len(app_id) <= 128, app_id
+    assert app_id == "Scribby.GUI.1"  # changing it splits existing pins from the window
+
+
+def test_scribby_shortcuts_carry_the_app_user_model_id(sb):
+    r = _run_setup(sb, "-CreateShortcut")
+    assert r.returncode == 0, _out(r)
+    assert "taskbar identity was not set" not in r.stdout, r.stdout
+    for folder in (sb.programs, sb.desktop):
+        lnk_path = folder / "Scribby.lnk"
+        assert _read_app_id(sb, lnk_path) == _main_py_app_id(), lnk_path
+        # Same target, arguments, working folder and icon as before.
+        lnk = _read_lnk(sb, lnk_path)
+        assert _norm(lnk["Target"]) == _norm(sb.root / "venv_gui" / "Scripts" / "pythonw.exe"), lnk
+        assert lnk["Arguments"] == f'"{sb.root}\\gui_pyside\\main.py"', lnk
+        assert _norm(lnk["WorkDir"]) == _norm(sb.root), lnk
+        assert _norm(lnk["Icon"].rsplit(",", 1)[0]) == _norm(sb.root / "assets" / "icon" / "scribby.ico"), lnk
+    # The uninstall shortcut is not Scribby's window: no identity.
+    assert _read_app_id(sb, sb.root / UNINSTALL_LNK) == ""
+
+
+def test_refreshed_shortcut_gets_the_app_user_model_id(sb):
+    # A Scribby.lnk from an older setup (no identity) is refreshed with it.
+    lnk_path = sb.desktop / "Scribby.lnk"
+    make_shortcut(sb, lnk_path, sb.root / "venv_gui" / "Scripts" / "pythonw.exe", f'"{sb.root}\\gui_pyside\\main.py"')
+    assert _read_app_id(sb, lnk_path) == ""
+    r = _run_setup(sb, "-CreateShortcut")
+    assert r.returncode == 0, _out(r)
+    assert _read_app_id(sb, lnk_path) == _main_py_app_id()
+
+
+def test_foreign_scribby_lnk_gets_no_app_user_model_id(sb):
+    foreign = sb.desktop / "Scribby.lnk"
+    make_shortcut(sb, foreign, "C:\\Other\\app.exe", "--open")
+    r = _run_setup(sb, "-CreateShortcut")
+    assert r.returncode == 0, _out(r)
+    assert _read_app_id(sb, foreign) == ""
+
+
+def test_a_failed_app_user_model_id_is_only_a_warning():
+    # Add-Type can be blocked (constrained language mode): the shortcut is
+    # already saved and setup.ps1 goes on with a warning, never stops.
+    text = (PROJECT_ROOT / "setup.ps1").read_text(encoding="utf-8-sig")
+    body = text[text.index("function Set-OwnShortcut {"):text.index("# Start menu and desktop, or the -ShortcutDirs")]
+    m = re.search(r"\$lnk\.Save\(\)\s+if \(\$AppUserModelId\) \{.*?try \{\s+Set-ShortcutAppUserModelId \$Path "
+                  r"\$AppUserModelId\s+\} catch \{\s+Say-Warn \(", body, re.S)
+    assert m, body
+    # Only Scribby.lnk passes an identity.
+    calls = re.findall(r"^\s*Set-OwnShortcut .*$", text, re.M)
+    assert [c for c in calls if c.rstrip().endswith("$ScribbyAppUserModelId")] == [
+        c for c in calls if "'Scribby'" in c], calls
+    assert len([c for c in calls if "$ScribbyAppUserModelId" in c]) == 1, calls
 
 
 def test_shortcut_dirs_without_hook_refused(sb):

@@ -216,6 +216,7 @@ en.UnBtnToken=Open token page
 en.UnLeftCaches=pip's download cache and the NVIDIA driver's cache — other programs use them too.
 en.UnLeftMic=Microphone permission: Settings → Privacy & security → Microphone.
 en.UnLeftModels=Speech models (%1) in the shared Hugging Face folder.
+en.UnLeftPin=If you pinned Scribby to the taskbar, right-click its icon and choose Unpin from taskbar.
 en.UnKeptHead=Kept on purpose — Scribby did not create these files and folders, so it did not delete them:
 en.UnKeptMore=…and %1 more. The full list is in the log.
 en.UnPartTitle=Scribby was only partly removed
@@ -329,6 +330,7 @@ ru.UnBtnToken=Открыть страницу токенов
 ru.UnLeftCaches=Кэш загрузок pip и кэш драйвера NVIDIA — ими пользуются и другие программы.
 ru.UnLeftMic=Доступ к микрофону: Параметры → Конфиденциальность и защита → Микрофон.
 ru.UnLeftModels=Модели распознавания (%1) в общей папке Hugging Face.
+ru.UnLeftPin=Если вы закрепляли Scribby на панели задач, щёлкните значок правой кнопкой и выберите «Открепить от панели задач».
 ru.UnKeptHead=Оставлено намеренно — эти файлы и папки создал не Scribby, поэтому он их не удалял:
 ru.UnKeptMore=…и ещё %1. Полный список — в логе.
 ru.UnPartTitle=Scribby удалён не полностью
@@ -392,6 +394,7 @@ var
   PlanShortcuts, PlanRecords, PlanEntry: Boolean;
   StrandedDir: String;          { [STRANDED] of the real run: Live folder left in place }
   RunFailed: Boolean;           { the real run printed [FAILED] lines }
+  PinLeft: Boolean;             { [LEFT] pin: a taskbar pin outlives its .lnk (T16 finding 24) }
   KeptItems: TStringList;       { [KEPT] of the real run: not Scribby's, left in place }
   LogBuffer: TStringList;       { the log's lines while it is parked (ParkUninstallLog) }
   ParkedLogPath: String;
@@ -1969,6 +1972,7 @@ begin
   ModelsLeft := '';
   StrandedDir := '';
   RunFailed := False;
+  PinLeft := False;
   if KeptItems = nil then
     KeptItems := TStringList.Create;
   KeptItems.Clear;
@@ -1979,7 +1983,9 @@ begin
     begin
       P := Copy(UnLines[I], 8, Length(UnLines[I]));
       if FieldOf(P, 0) = 'models' then
-        ModelsLeft := FormatBytes(FieldOf(P, 2));
+        ModelsLeft := FormatBytes(FieldOf(P, 2))
+      else if FieldOf(P, 0) = 'pin' then
+        PinLeft := True;
     end
     else if Copy(UnLines[I], 1, 9) = '[FAILED] ' then
       RunFailed := True
@@ -2574,6 +2580,10 @@ begin
     '• ' + CustomMessage('UnLeftMic');
   if ModelsLeft <> '' then
     Body := Body + #13#10 + '• ' + FmtMessage(CustomMessage('UnLeftModels'), [ModelsLeft]);
+  { Removing the pinned .lnk does not remove the taskbar button (T16
+    finding 24, user decision 3: tell the user, never edit Taskband). }
+  if PinLeft then
+    Body := Body + #13#10 + '• ' + CustomMessage('UnLeftPin');
   { LogPath is set only when the log was kept (FinishUninstall). }
   UnScreen(CustomMessage('UnDoneTitle'), WithLog(Body), UnScreenDone);
 end;
