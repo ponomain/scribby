@@ -107,6 +107,12 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby
 ; setup.ps1 finished with exit code 0.
 Filename: "{app}\venv_gui\Scripts\pythonw.exe"; Parameters: """{app}\gui_pyside\main.py"""; WorkingDir: "{app}"; Description: "{cm:MsgFinishLaunch}"; Flags: postinstall nowait skipifsilent; Check: SetupSucceeded
 
+[Messages]
+; Inno's own question when unins000.exe is started directly (no /SILENT); its
+; Yes/No buttons follow the Windows language. Texts: T16 UX triage, finding 33.
+en.ConfirmUninstall=Start removing %1 now?%n%nThis is the last question: once removal starts, it can't be cancelled.
+ru.ConfirmUninstall=Начать удаление %1?%n%nЭто последний вопрос: после начала удаление нельзя отменить.
+
 [CustomMessages]
 ; Texts: local-ai-app-ux-designer, installer plan "Тексты задачи 10".
 ; %n = line break, %1..%3 = FmtMessage arguments.
@@ -203,6 +209,8 @@ en.UnBtnToken=Open token page
 en.UnLeftCaches=pip's download cache and the NVIDIA driver's cache — other programs use them too.
 en.UnLeftMic=Microphone permission: Settings → Privacy & security → Microphone.
 en.UnLeftModels=Speech models (%1) in the shared Hugging Face folder.
+en.UnKeptHead=Kept on purpose — Scribby did not create these files and folders, so it did not delete them:
+en.UnKeptMore=…and %1 more. The full list is in the log.
 en.UnPartTitle=Scribby was only partly removed
 en.UnPartBody=Some items couldn't be removed (for example, a file is in use). Close programs that may use them, then press Retry. You can also finish later: Settings → Apps → Installed apps → Scribby → Uninstall. Your transcripts are not affected.
 en.UnFailTitle=Scribby wasn't removed
@@ -306,6 +314,8 @@ ru.UnBtnToken=Открыть страницу токенов
 ru.UnLeftCaches=Кэш загрузок pip и кэш драйвера NVIDIA — ими пользуются и другие программы.
 ru.UnLeftMic=Доступ к микрофону: Параметры → Конфиденциальность и защита → Микрофон.
 ru.UnLeftModels=Модели распознавания (%1) в общей папке Hugging Face.
+ru.UnKeptHead=Оставлено намеренно — эти файлы и папки создал не Scribby, поэтому он их не удалял:
+ru.UnKeptMore=…и ещё %1. Полный список — в логе.
 ru.UnPartTitle=Scribby удалён не полностью
 ru.UnPartBody=Часть файлов удалить не удалось (например, файл занят). Закройте программы, которые могут их использовать, и нажмите «Повторить». Можно закончить и позже: Параметры → Приложения → Установленные приложения → Scribby → Удалить. Расшифровки не затронуты.
 ru.UnFailTitle=Scribby не удалён
@@ -361,6 +371,7 @@ var
   PlanShortcuts, PlanRecords, PlanEntry: Boolean;
   StrandedDir: String;          { [STRANDED] of the real run: Live folder left in place }
   RunFailed: Boolean;           { the real run printed [FAILED] lines }
+  KeptItems: TStringList;       { [KEPT] of the real run: not Scribby's, left in place }
   LogBuffer: TStringList;       { the log's lines while it is parked (ParkUninstallLog) }
   ParkedLogPath: String;
   CleanupStarted: Boolean;      { StartTempCleanup ran (it runs once) }
@@ -1357,7 +1368,8 @@ end;
   entry as "/SILENT /SCRIBBYUI" (no Inno question, our windows) or
   "/VERYSILENT" (no windows, models deleted). The language is the one the
   install used. Log: %TEMP%\scribby-uninstall-<stamp>.log, deleted after a
-  full removal and kept (and shown) otherwise.
+  full removal with nothing kept ([KEPT] lines) and kept (and shown)
+  otherwise.
   =========================================================================== }
 
 const
@@ -1365,6 +1377,7 @@ const
   UnScreenPart = 1;
   UnScreenFail = 2;
   UnScreenStay = 3;   { Live recordings had no safe folder: no Retry (it cannot help) }
+  KeptShown = 5;      { kept paths listed on the done screen; the log has all }
   TokenPageUrl = 'https://huggingface.co/settings/tokens';
 
 function HasParam(const Name: String): Boolean;
@@ -1606,8 +1619,13 @@ begin
   ModelsLeft := '';
   StrandedDir := '';
   RunFailed := False;
+  if KeptItems = nil then
+    KeptItems := TStringList.Create;
+  KeptItems.Clear;
   for I := 0 to UnLines.Count - 1 do
-    if Copy(UnLines[I], 1, 7) = '[LEFT] ' then
+    if Copy(UnLines[I], 1, 7) = '[KEPT] ' then
+      KeptItems.Add(Copy(UnLines[I], 8, Length(UnLines[I])))
+    else if Copy(UnLines[I], 1, 7) = '[LEFT] ' then
     begin
       P := Copy(UnLines[I], 8, Length(UnLines[I]));
       if FieldOf(P, 0) = 'models' then
@@ -2051,27 +2069,56 @@ begin
   ClearTempCleanupEnv;
 end;
 
+function HasKeptItems: Boolean;
+begin
+  Result := (KeptItems <> nil) and (KeptItems.Count > 0);
+end;
+
 procedure ShowDoneScreen;
 var
   Body: String;
+  I: Integer;
 begin
-  Body := CustomMessage('UnLeftHead') + #13#10 +
+  Body := '';
+  { What this run left because Scribby did not create it (T16 finding 22):
+    first, it is about the user's own files. }
+  if HasKeptItems then
+  begin
+    Body := CustomMessage('UnKeptHead');
+    for I := 0 to KeptItems.Count - 1 do
+      if I < KeptShown then
+        Body := Body + #13#10 + '• ' + KeptItems[I];
+    if KeptItems.Count > KeptShown then
+      Body := Body + #13#10 + FmtMessage(CustomMessage('UnKeptMore'), [IntToStr(KeptItems.Count - KeptShown)]);
+    Body := Body + #13#10#13#10;
+  end;
+  Body := Body + CustomMessage('UnLeftHead') + #13#10 +
     '• ' + CustomMessage('UnLeftToken') + #13#10 +
     '• ' + CustomMessage('UnLeftCaches') + #13#10 +
     '• ' + CustomMessage('UnLeftMic');
   if ModelsLeft <> '' then
     Body := Body + #13#10 + '• ' + FmtMessage(CustomMessage('UnLeftModels'), [ModelsLeft]);
-  UnScreen(CustomMessage('UnDoneTitle'), Body, UnScreenDone);
+  { LogPath is set only when the log was kept (FinishUninstall). }
+  UnScreen(CustomMessage('UnDoneTitle'), WithLog(Body), UnScreenDone);
 end;
 
+{ usPostUninstall: before Inno's own "successfully removed" message of a
+  direct unins000.exe start (no /SILENT), so the done screen shows in every
+  windowed start (T16 finding 33, user decision 2026-12-08: option b). }
 procedure FinishUninstall;
 begin
-  WriteLog('finished: removed');
-  { User decision 5: no log is left behind after a full removal. }
-  if LogPath <> '' then
+  if HasKeptItems then
+    { Something was left in place: the log keeps the full list. }
+    WriteLog('finished: removed; kept ' + IntToStr(KeptItems.Count) + ' item(s) Scribby did not create; log kept')
+  else
   begin
-    DeleteFile(LogPath);
-    LogPath := '';
+    WriteLog('finished: removed');
+    { User decision 5: no log is left behind after a full removal. }
+    if LogPath <> '' then
+    begin
+      DeleteFile(LogPath);
+      LogPath := '';
+    end;
   end;
   if ShowUi then
     ShowDoneScreen;
@@ -2222,7 +2269,7 @@ begin
     { From here Inno owns the progress bar (its own unins000.* and the folder). }
     UnUiProgress := False;
   end
-  else if CurUninstallStep = usDone then
+  else if CurUninstallStep = usPostUninstall then
     FinishUninstall;
 end;
 
@@ -2232,6 +2279,8 @@ begin
   StartTempCleanup;
   if UnLines <> nil then
     UnLines.Free;
+  if KeptItems <> nil then
+    KeptItems.Free;
   if LogBuffer <> nil then
   begin
     LogBuffer.Free;

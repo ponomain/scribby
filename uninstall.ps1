@@ -18,7 +18,8 @@
 #            folder) and "[KEPT] <item>";
 #   a run:   "[STAGE] live|data|models|program|entries", "[MOVED] n|folder",
 #            "[FAILED] <path>", "[STRANDED] <Live folder left in place>",
-#            "[LEFT] models|<hub>|bytes";
+#            "[LEFT] models|<hub>|bytes", "[KEPT] <item>" (also the links
+#            skipped while deleting);
 #   always:  "[RESULT] <exit code>" last.
 # -LogName names the uninstaller's own log in %TEMP% (scribby-uninstall-*.log),
 # which is kept while older uninstall logs are deleted. Inno's own files in
@@ -1656,6 +1657,11 @@ function Write-MachineResult($Plan, $Live) {
     if ($KeepModels -and @($Plan.Models.Items | Where-Object { $_.Path }).Count -gt 0) {
         Write-Machine 'LEFT' "models|$($Plan.Models.Hub)|$($Plan.Sizes.Models)"
     }
+    # What was kept because Scribby did not create it: the same list as the
+    # console summary (Format-Summary), so the done window can show it and the
+    # uninstaller keeps its log (T16 finding 22).
+    $seen = New-PathSet
+    foreach ($item in @($Plan.Kept) + @($script:SkippedLinks)) { if ($seen.Add($item)) { Write-Machine 'KEPT' $item } }
 }
 
 function Test-IsElevated {

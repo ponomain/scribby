@@ -5,7 +5,7 @@ with -FromUninstaller, still does every delete. These tests pin:
 
 - uninstall.ps1's -FromUninstaller contract: no question, no pause, the
   machine lines ([PLAN]/[KEPT] for -DryRun; [STAGE]/[MOVED]/[FAILED]/[LEFT]/
-  [RESULT] for a real run), -KeepModels, -LogName, unins000.* left to Inno
+  [KEPT]/[RESULT] for a real run), -KeepModels, -LogName, unins000.* left to Inno
   (but removed as part of the kit by a console run);
 - setup.ps1's "Uninstall Scribby" shortcut pointing at unins000.exe when the
   installer put one there;
@@ -203,6 +203,35 @@ def test_keep_models_leaves_the_models_and_reports_them(sb):
     left = _tagged(r.stdout, "LEFT")
     assert len(left) == 1 and left[0].startswith(f"models|{sb.hub}|"), left
     assert int(left[0].rsplit("|", 1)[1]) >= 2048
+
+
+def test_real_run_reports_kept_items_for_the_done_window(sb):
+    # T16 finding 22: the real run lists what it kept (not only -DryRun), so
+    # the done window can show it and the uninstaller keeps its log.
+    (sb.root / "notes.txt").write_text("mine", encoding="ascii")
+    r = run_uninstall(sb, "-FromUninstaller")
+    assert r.returncode == 0, _out(r)
+    assert (sb.root / "notes.txt").is_file()
+    kept = _tagged(r.stdout, "KEPT")
+    assert kept.count(str(sb.root / "notes.txt")) == 1, kept
+    for name in INNO_FILES:
+        assert str(sb.root / name) not in kept
+    lines = r.stdout.splitlines()
+    assert lines.index(f"[KEPT] {sb.root / 'notes.txt'}") < lines.index("[RESULT] 0")
+
+
+def test_real_run_without_foreign_files_reports_nothing_kept(sb):
+    r = run_uninstall(sb, "-FromUninstaller")
+    assert r.returncode == 0, _out(r)
+    assert not _tagged(r.stdout, "KEPT"), r.stdout
+
+
+def test_console_run_prints_no_machine_kept_lines(sb):
+    (sb.root / "notes.txt").write_text("mine", encoding="ascii")
+    r = run_uninstall(sb, "-Yes")
+    assert r.returncode == 0, _out(r)
+    assert not _tagged(r.stdout, "KEPT")
+    assert "Kept because Scribby did not create them:" in r.stdout
 
 
 def test_keep_models_with_only_lock_entries_reports_nothing_left(sb):
@@ -498,7 +527,7 @@ def test_iss_dry_run_and_running_retry(iss):
 def test_iss_uninstall_step_aborts_on_failure(iss):
     code = _section(iss, "Code")
     step = _routine(code, "CurUninstallStepChanged")
-    m = re.search(r"if CurUninstallStep = usUninstall then(.*?)else if CurUninstallStep = usDone then", step, re.S)
+    m = re.search(r"if CurUninstallStep = usUninstall then(.*?)else if CurUninstallStep = usPostUninstall then", step, re.S)
     assert m, step
     assert "RunUninstallReal" in m.group(1)
     assert "Abort;" in m.group(1)
@@ -820,3 +849,63 @@ def test_iss_progress_form_is_never_touched_after_inno_frees_it(iss):
     # (UnUiProgress is set only from ProgressFormReady and cleared after usUninstall).
     for name in ("SetUnStatus", "SetUnProgress", "OnUninstallLine"):
         assert "if UnUiProgress then" in _routine(code, name) or "if UnUiProgress and" in _routine(code, name), name
+
+
+# --- T16 package 3: an honest summary (findings 22 and 33) ------------------
+
+def _iss_messages_section(text):
+    found = {}
+    for line in _section(text, "Messages").splitlines():
+        m = re.match(r"^(en|ru)\.(\w+)=(.*)$", line)
+        if m:
+            found[(m.group(1), m.group(2))] = m.group(3)
+    return found
+
+
+def test_iss_done_screen_comes_before_innos_own_message(iss):
+    # A direct unins000.exe start (no /SILENT) shows Inno's "successfully
+    # removed" after usPostUninstall; the done screen must come first, so it
+    # shows in every windowed start (user decision 2026-12-08: option b, no
+    # restart with /SILENT).
+    step = _routine(_section(iss, "Code"), "CurUninstallStepChanged")
+    assert re.search(r"else if CurUninstallStep = usPostUninstall then\s+FinishUninstall;", step), step
+    assert "usDone then" not in step
+    assert "{uninstallexe}" not in _section(iss, "Code")  # never restarts itself
+
+
+def test_iss_real_run_kept_items_reach_the_done_screen_and_keep_the_log(iss):
+    code = _section(iss, "Code")
+    parse = _routine(code, "ParseResult")
+    assert "'[KEPT] '" in parse and "KeptItems.Add(" in parse and "KeptItems.Clear;" in parse
+    done = _routine(code, "ShowDoneScreen")
+    assert "CustomMessage('UnKeptHead')" in done and "CustomMessage('UnKeptMore')" in done
+    assert "KeptShown" in done and "WithLog(Body)" in done
+    finish = _routine(code, "FinishUninstall")
+    # The log is deleted only when nothing was kept.
+    m = re.search(r"if HasKeptItems then(.*?)else(.*?)if ShowUi then", finish, re.S)
+    assert m, finish
+    assert "DeleteFile(LogPath)" not in m.group(1) and "DeleteFile(LogPath)" in m.group(2)
+    assert "KeptItems.Free;" in _routine(code, "DeinitializeUninstall")
+
+
+T16_TEXTS = {
+    ("en", "UnKeptHead"): "Kept on purpose — Scribby did not create these files and folders, so it did not "
+                          "delete them:",
+    ("ru", "UnKeptHead"): "Оставлено намеренно — эти файлы и папки создал не Scribby, поэтому он их не удалял:",
+    ("en", "UnKeptMore"): "…and %1 more. The full list is in the log.",
+    ("ru", "UnKeptMore"): "…и ещё %1. Полный список — в логе.",
+}
+
+
+def test_iss_kept_texts(iss):
+    messages = _messages(iss)
+    for key, text in T16_TEXTS.items():
+        assert messages.get(key) == text, key
+
+
+def test_iss_inno_confirm_question_is_ours_in_en_and_ru(iss):
+    messages = _iss_messages_section(iss)
+    assert messages[("en", "ConfirmUninstall")] == (
+        "Start removing %1 now?%n%nThis is the last question: once removal starts, it can't be cancelled.")
+    assert messages[("ru", "ConfirmUninstall")] == (
+        "Начать удаление %1?%n%nЭто последний вопрос: после начала удаление нельзя отменить.")
