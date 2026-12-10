@@ -984,3 +984,65 @@ def test_iss_inno_confirm_question_is_ours_in_en_and_ru(iss):
         "Start removing %1 now?%n%nThis is the last question: once removal starts, it can't be cancelled.")
     assert messages[("ru", "ConfirmUninstall")] == (
         "Начать удаление %1?%n%nЭто последний вопрос: после начала удаление нельзя отменить.")
+
+
+# --- T16 package 6: the uninstall flow feels alive (findings 23, 34, 25) ----
+
+T16_PKG6_TEXTS = {
+    ("en", "UnPreparing"): "Getting ready to uninstall Scribby...%nCounting the files to remove. "
+                           "This can take up to a minute.",
+    ("ru", "UnPreparing"): "Подготовка к удалению Scribby...%nПодсчитываем файлы для удаления. "
+                           "Это может занять до минуты.",
+    ("en", "UnStStart"): "Starting to uninstall...",
+    ("ru", "UnStStart"): "Начинаю удаление...",
+}
+
+
+def test_iss_pkg6_texts(iss):
+    messages = _messages(iss)
+    for key, text in T16_PKG6_TEXTS.items():
+        assert messages.get(key) == text, key
+
+
+def test_iss_preparing_window_shows_before_the_dry_run(iss):
+    # Finding 23: 35-90 s without any window before the confirm window.
+    code = _section(iss, "Code")
+    dry = _routine(code, "RunUninstallDryRun")
+    assert dry.index("ShowPreparing;") < dry.index("RunUninstallScript(")
+    # Closed before any other screen of a failed dry run; on success it stays
+    # until the confirm window is active.
+    assert dry.index("ClosePreparing;") < dry.index("RunningRetry") < dry.index("UnScreen(")
+    assert dry.index("ParsePlan;") < dry.index("ClosePreparing;")
+    show = _routine(code, "ShowPreparing")
+    assert "if (not ShowUi) or (PrepForm <> nil) then" in show  # never under /VERYSILENT
+    assert "CustomMessage('UnPreparing')" in show and "npbstMarquee" in show
+    assert show.index("PrepForm.Show;") < show.index("BringUnFormForward(PrepForm);")
+    assert "except" in show and "ClosePreparing;" in show[show.index("except"):]
+    assert "ShowModal" not in show  # modeless: the dry run runs while it shows
+    confirm = _routine(code, "ShowConfirm")
+    assert confirm.index("Form.OnActivate := @ConfirmActivate;") < confirm.index("Form.ShowModal")
+    assert "ClosePreparing;" in confirm[confirm.index("finally"):]
+    assert "ClosePreparing;" in _routine(code, "ConfirmActivate")
+    flow = _routine(code, "RunInitializeUninstall")
+    assert flow.index("if not ShowConfirm then") < flow.index("ClosePreparing;") < flow.index("ParkUninstallLog;")
+    assert "ClosePreparing;" in _routine(code, "DeinitializeUninstall")
+
+
+def test_iss_windows_come_to_the_front_or_flash(iss):
+    # Finding 34: the window opened behind a console (only a taskbar button).
+    code = _section(iss, "Code")
+    for api in ("SetForegroundWindow", "GetForegroundWindow", "GetAncestor", "FlashWindowEx"):
+        assert f"external '{api}@user32.dll stdcall'" in code, api
+    assert re.search(r"TFlashWInfo = record\s+cbSize: Cardinal;\s+hwnd: HWND;\s+dwFlags: Cardinal;\s+"
+                     r"uCount: Cardinal;\s+dwTimeout: Cardinal;\s+end;", code)
+    fwd = _routine(code, "BringUnFormForward")
+    assert fwd.index("SetForegroundWindow(Form.Handle)") < fwd.index("if GetForegroundWindow = Form.Handle then")
+    assert "Info.cbSize := 20;" in fwd and "FLASHW_ALL or FLASHW_TIMERNOFG" in fwd
+    assert "GetAncestor(Form.Handle, GA_ROOTOWNER)" in fwd
+    assert "except" in fwd  # a refused call never stops the uninstaller
+
+
+def test_iss_progress_window_has_a_status_at_once(iss):
+    # Finding 25: the first seconds of the progress window were empty.
+    prep = _routine(_section(iss, "Code"), "PrepareUnProgress")
+    assert prep.rstrip().endswith("SetUnStatus(CustomMessage('UnStStart'));\nend;")

@@ -16,7 +16,9 @@
 #            records, entry, models, live = destination|file count; no safe
 #            destination: "live||count" plus "live-stranded|folder|count" per
 #            folder) and "[KEPT] <item>";
-#   a run:   "[STAGE] live|data|models|program|entries", "[MOVED] n|folder",
+#   a run:   "[STAGE] live|data|models|program|entries",
+#            "[PROGRESS] program <percent>" (0-100, while the program files
+#            go; no program size is counted in this run), "[MOVED] n|folder",
 #            "[FAILED] <path>", "[STRANDED] <Live folder left in place>",
 #            "[LEFT] models|<hub>|bytes", "[KEPT] <item>" (also the links
 #            skipped while deleting);
@@ -336,50 +338,162 @@ function Test-IsReparsePoint([string]$Path) {
     return (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0)
 }
 
-$script:ReparseTagReader = $null
+$script:NativeHelpers = $null
 
-function Get-ReparseTag([string]$Path) {
-    # The reparse tag of the entry itself: 0 when it is not a reparse point,
-    # -1 when the tag cannot be read. FindFirstFileW reports the tag without
-    # opening the entry, so a OneDrive placeholder is not downloaded.
-    if ($null -eq $script:ReparseTagReader) {
+function Test-NativeHelpers {
+    # Compiles the C# helpers once: ReparseTag and TreeWalk. $false when
+    # Add-Type is not allowed (for example constrained language mode); the
+    # callers then use their slower PowerShell way.
+    if ($null -eq $script:NativeHelpers) {
         try {
-            if (-not ('ScribbyUninstall.ReparseTag' -as [type])) {
+            if (-not ('ScribbyUninstall.TreeWalk' -as [type])) {
                 Add-Type -ErrorAction Stop -TypeDefinition @'
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
 namespace ScribbyUninstall {
-    public static class ReparseTag {
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct FindData {
-            public uint Attributes;
-            public uint CreatedLow, CreatedHigh, AccessedLow, AccessedHigh, WrittenLow, WrittenHigh;
-            public uint SizeHigh, SizeLow, Reserved0, Reserved1;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string ShortName;
-        }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    internal struct FindData {
+        public uint Attributes;
+        public uint CreatedLow, CreatedHigh, AccessedLow, AccessedHigh, WrittenLow, WrittenHigh;
+        public uint SizeHigh, SizeLow, Reserved0, Reserved1;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string ShortName;
+    }
+    internal static class Native {
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern IntPtr FindFirstFileW(string path, out FindData data);
+        internal static extern IntPtr FindFirstFileW(string path, out FindData data);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        internal static extern IntPtr FindFirstFileExW(string path, int infoLevel, out FindData data,
+                                                       int searchOp, IntPtr filter, int flags);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        internal static extern bool FindNextFileW(IntPtr handle, out FindData data);
         [DllImport("kernel32.dll")]
-        private static extern bool FindClose(IntPtr handle);
+        internal static extern bool FindClose(IntPtr handle);
+        internal static readonly IntPtr Invalid = new IntPtr(-1);
+    }
+    public static class ReparseTag {
         public static long Get(string path) {
             FindData data;
-            IntPtr handle = FindFirstFileW(path, out data);
-            if (handle == new IntPtr(-1)) { return -1; }
-            FindClose(handle);
+            IntPtr handle = Native.FindFirstFileW(path, out data);
+            if (handle == Native.Invalid) { return -1; }
+            Native.FindClose(handle);
             if ((data.Attributes & 0x400) == 0) { return 0; }
             return (long)data.Reserved0;
+        }
+    }
+    public sealed class TreeEntry {
+        public string Path { get; private set; }
+        public bool IsDir { get; private set; }
+        public bool IsReparse { get; private set; }
+        public long Length { get; private set; }
+        internal TreeEntry(string path, bool isDir, bool isReparse, long length) {
+            Path = path; IsDir = isDir; IsReparse = isReparse; Length = length;
+        }
+    }
+    // Get-TreeEntries in one call. The attributes and sizes come from the
+    // folder listing itself (FindFirstFileExW), so no entry is opened and a
+    // link is never entered: only a real folder (directory bit set, reparse
+    // bit clear) is listed in turn.
+    public static class TreeWalk {
+        private static string LongForm(string path) {
+            if (path.StartsWith(@"\\?\")) { return path; }
+            if (path.StartsWith(@"\\")) { return @"\\?\UNC\" + path.Substring(2); }
+            return @"\\?\" + path;
+        }
+        private static string Join(string folder, string name) {
+            return folder.EndsWith(@"\") ? folder + name : folder + @"\" + name;
+        }
+        // One folder's entries; null when it cannot be listed (error in code).
+        private static List<TreeEntry> ListFolder(string folder, out int code) {
+            List<TreeEntry> found = new List<TreeEntry>();
+            FindData data;
+            // 1 = FindExInfoBasic, 0 = FindExSearchNameMatch, 2 = FIND_FIRST_EX_LARGE_FETCH
+            IntPtr handle = Native.FindFirstFileExW(Join(LongForm(folder), "*"), 1, out data, 0, IntPtr.Zero, 2);
+            if (handle == Native.Invalid) {
+                code = Marshal.GetLastWin32Error();
+                // 2 = ERROR_FILE_NOT_FOUND: nothing in it.
+                if (code == 2) { code = 0; return found; }
+                return null;
+            }
+            try {
+                do {
+                    if (data.Name == "." || data.Name == "..") { continue; }
+                    bool isDir = (data.Attributes & 0x10) != 0;
+                    bool isReparse = (data.Attributes & 0x400) != 0;
+                    long length = 0;
+                    if (!isDir && !isReparse) { length = ((long)data.SizeHigh << 32) | data.SizeLow; }
+                    found.Add(new TreeEntry(Join(folder, data.Name), isDir, isReparse, length));
+                } while (Native.FindNextFileW(handle, out data));
+                code = Marshal.GetLastWin32Error();
+            } finally {
+                Native.FindClose(handle);
+            }
+            // 18 = ERROR_NO_MORE_FILES: the listing is complete.
+            if (code != 18) { return null; }
+            code = 0;
+            return found;
+        }
+        // Everything below root (not root itself), children before their
+        // parent. A sub-folder that vanished is left out; one that cannot be
+        // listed throws, or with skipUnreadable is listed but not entered.
+        // The root itself must be listable.
+        public static TreeEntry[] List(string root, bool skipUnreadable) {
+            List<TreeEntry> preOrder = new List<TreeEntry>();
+            Stack<string> pending = new Stack<string>();
+            pending.Push(root);
+            bool atRoot = true;
+            while (pending.Count > 0) {
+                string folder = pending.Pop();
+                bool isRoot = atRoot;
+                atRoot = false;
+                int code;
+                List<TreeEntry> listing = ListFolder(folder, out code);
+                if (listing == null) {
+                    // 3 = ERROR_PATH_NOT_FOUND
+                    if (isRoot) {
+                        if (code == 3) { throw new DirectoryNotFoundException("not found: " + root); }
+                        throw new IOException("cannot list " + root + " (error " + code + ")");
+                    }
+                    if (code == 3 || skipUnreadable) { continue; }
+                    throw new IOException("cannot list " + folder + " (error " + code + ")");
+                }
+                foreach (TreeEntry entry in listing) {
+                    preOrder.Add(entry);
+                    if (entry.IsDir && !entry.IsReparse) { pending.Push(entry.Path); }
+                }
+            }
+            preOrder.Reverse();
+            return preOrder.ToArray();
+        }
+        // {bytes, files} below root: links count as files of 0 bytes, folders
+        // that cannot be listed are not entered.
+        public static long[] Measure(string root) {
+            long bytes = 0, files = 0;
+            foreach (TreeEntry entry in List(root, true)) {
+                bytes += entry.Length;
+                if (!entry.IsDir || entry.IsReparse) { files++; }
+            }
+            return new long[] { bytes, files };
         }
     }
 }
 '@
             }
-            $script:ReparseTagReader = $true
+            $script:NativeHelpers = $true
         } catch {
-            $script:ReparseTagReader = $false
+            $script:NativeHelpers = $false
         }
     }
-    if (-not $script:ReparseTagReader) { return [long]-1 }
+    return $script:NativeHelpers
+}
+
+function Get-ReparseTag([string]$Path) {
+    # The reparse tag of the entry itself: 0 when it is not a reparse point,
+    # -1 when the tag cannot be read. FindFirstFileW reports the tag without
+    # opening the entry, so a OneDrive placeholder is not downloaded.
+    if (-not (Test-NativeHelpers)) { return [long]-1 }
     try {
         return [ScribbyUninstall.ReparseTag]::Get((ConvertTo-LongPath (Get-CanonicalPath $Path)))
     } catch {
@@ -453,7 +567,19 @@ function Get-TreeEntries([string]$Dir, [bool]$SkipUnreadable = $false) {
     # Entries that vanish while listed are left out. A sub-folder that cannot
     # be listed stops the walk, or with $SkipUnreadable is listed but not
     # entered (for sizes and plans; the delete walk never skips).
+    # [ScribbyUninstall.TreeWalk]::List does the same in C# (T16 finding 23:
+    # this PowerShell loop took about a minute for a 7 GB install); the loop
+    # below stays for when Add-Type is not allowed.
     $root = Get-CanonicalPath $Dir
+    if (Test-NativeHelpers) {
+        try {
+            return [ScribbyUninstall.TreeWalk]::List($root, $SkipUnreadable)
+        } catch {
+            # A .NET exception reaches PowerShell wrapped: rethrow the real one.
+            if ($null -ne $_.Exception.InnerException) { throw $_.Exception.InnerException }
+            throw
+        }
+    }
     $preOrder = New-Object System.Collections.Generic.List[object]
     $pending = New-Object System.Collections.Generic.Stack[string]
     $pending.Push($root)
@@ -480,11 +606,41 @@ function Get-TreeEntries([string]$Dir, [bool]$SkipUnreadable = $false) {
     return $preOrder.ToArray()
 }
 
+$script:Progress = $null
+
+function Start-DeleteProgress([string]$Stage, [long]$Total) {
+    # "[PROGRESS] <stage> <percent>" lines for the windowed uninstaller while
+    # one long stage deletes (T16 finding 25: the bar stood still for minutes
+    # on the program files). Percent = share of the $Total entries handed to
+    # Remove-OwnedEntry so far, a line every 2 % and at 100.
+    $script:Progress = $null
+    if ($FromUninstaller -and $Total -gt 0) {
+        $script:Progress = @{ Stage = $Stage; Total = [double]$Total; Done = 0; Shown = 0 }
+        Write-Machine 'PROGRESS' "$Stage 0"
+    }
+}
+
+function Step-DeleteProgress {
+    $p = $script:Progress
+    if ($null -eq $p) { return }
+    $p.Done++
+    $percent = [int][Math]::Min(100, [Math]::Floor($p.Done * 100 / $p.Total))
+    if ($percent -ge $p.Shown + 2 -or ($percent -eq 100 -and $p.Shown -lt 100)) {
+        $p.Shown = $percent
+        Write-Machine 'PROGRESS' "$($p.Stage) $percent"
+    }
+}
+
+function Stop-DeleteProgress {
+    $script:Progress = $null
+}
+
 function Remove-OwnedEntry([string]$Path, [string]$Base) {
     # The ONLY place in this script that deletes. One entry at a time:
     # a link is unlinked (its target is untouched), a folder must already be
     # empty. $true = gone (or was never there); $false = kept and recorded.
     if ($DryRun) { throw 'Remove-OwnedEntry must never run in -DryRun' }
+    Step-DeleteProgress
     if (-not (Test-StrictlyInside $Path $Base)) {
         $script:CouldNotDelete.Add($Path)
         return $false
@@ -1175,12 +1331,22 @@ function Get-TreeSize([string]$Path) {
     if ($null -eq $attrs -or ($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return [long]0 }
     $long = ConvertTo-LongPath (Get-CanonicalPath $Path)
     if (($attrs -band [IO.FileAttributes]::Directory) -eq 0) { return [long](New-Object IO.FileInfo($long)).Length }
+    if (Test-NativeHelpers) { return [long]([ScribbyUninstall.TreeWalk]::Measure((Get-CanonicalPath $Path))[0]) }
     $total = [long]0
     foreach ($entry in @(Get-TreeEntries $Path $true)) { $total += $entry.Length }
     return $total
 }
 
+function Test-CountSizes {
+    # The program folder's size is counted for the screens that show it: the
+    # plan of a console run (before its question) and of -DryRun (the
+    # uninstaller's confirm window). The uninstaller's deleting run skips it
+    # (T16 finding 23: it counted 7 GB a second time, ~30 s, for nothing).
+    return ($DryRun -or -not $FromUninstaller)
+}
+
 function Get-FileCount([string]$Dir) {
+    if (Test-NativeHelpers) { return [int]([ScribbyUninstall.TreeWalk]::Measure((Get-CanonicalPath $Dir))[1]) }
     $count = 0
     foreach ($entry in @(Get-TreeEntries $Dir $true)) { if (-not $entry.IsDir -or $entry.IsReparse) { $count++ } }
     return $count
@@ -1315,8 +1481,13 @@ function New-ProgramPlan([string]$Root, $Kept) {
     $haveScript = $false
     $nowSize = [long]0
     $sourceSize = [long]0
+    # Sizes only where someone reads them (Test-CountSizes): the windowed
+    # deleting run has shown its sizes already, from the -DryRun before it.
+    $countSizes = Test-CountSizes
+    if (-not $countSizes) { $nowSize = [long]-1; $sourceSize = [long]-1 }
     foreach ($file in $found) {
-        $size = Get-TreeSize $file
+        $size = [long]0
+        if ($countSizes) { $size = Get-TreeSize $file }
         if ([string]::Equals($file, $scriptPath, [StringComparison]::OrdinalIgnoreCase)) {
             $haveScript = $true
             $sourceSize += $size
@@ -1331,8 +1502,10 @@ function New-ProgramPlan([string]$Root, $Kept) {
             $sourceSize += $size
         }
     }
-    foreach ($dir in @($venvs) + @($caches) + @($leftovers)) { $nowSize += (Get-TreeSize $dir) }
-    if ($python) { $nowSize += (Get-TreeSize $python) }
+    if ($countSizes) {
+        foreach ($dir in @($venvs) + @($caches) + @($leftovers)) { $nowSize += (Get-TreeSize $dir) }
+        if ($python) { $nowSize += (Get-TreeSize $python) }
+    }
     if (-not $haveScript) { $scriptPath = $null }
     return [pscustomobject]@{
         Root = $Root; Venvs = $venvs.ToArray(); Python = $python; Leftovers = $leftovers.ToArray()
@@ -1518,7 +1691,8 @@ function New-UninstallPlan($Roots) {
     $programSize = [long]0
     if ($null -ne $program) {
         $programSize = $program.Size
-        if (-not $hasGit) { $programSize += $program.SourceSize }
+        if ($programSize -lt 0) { $programSize = [long]-1 }  # not counted (Test-CountSizes)
+        elseif (-not $hasGit) { $programSize += $program.SourceSize }
     }
     # Scribby's own folders: plain folders now, and Remove-OwnedEntry checks
     # at each delete that they still are. Not %APPDATA%, %TEMP%, the hub or
@@ -1552,7 +1726,8 @@ function Format-PlanScreen($Plan) {
     $lines.Add('Scribby uninstaller')
     $lines.Add('The following will be deleted:')
     if ($null -ne $Plan.Program) {
-        $where = $Plan.Program.Root + '  ' + (Format-Size $Plan.Sizes.Program)
+        $where = $Plan.Program.Root
+        if ($Plan.Sizes.Program -ge 0) { $where += '  ' + (Format-Size $Plan.Sizes.Program) }
         if ($Plan.HasGit) {
             $lines.Add('  Python environments and caches'.PadRight(43) + $where)
             if (@($Plan.Program.Leftovers).Count -gt 0) { $lines.Add($script:LeftoversLine) }
@@ -1957,7 +2132,38 @@ function Remove-EmptyDirsBelow([string]$Dir, [string]$Root, $NoTouch) {
     }
 }
 
+function Get-ProgramEntryCount($Plan, [bool]$IncludeSource) {
+    # How many entries Remove-ProgramFilesNow hands to Remove-OwnedEntry, near
+    # enough for a progress bar: the venvs, python\, leftovers and caches
+    # (everything below them, and they themselves) and the source files.
+    # 0 (no progress lines) without the C# walker: the PowerShell walk would
+    # take as long as a second deleting pass.
+    $program = $Plan.Program
+    if ($null -eq $program -or -not (Test-NativeHelpers)) { return [long]0 }
+    $total = [long]0
+    foreach ($dir in @($program.Venvs) + @($program.Python) + @($program.Leftovers) + @($program.Caches)) {
+        if (-not $dir -or -not (Test-IsPlainDir $dir)) { continue }
+        try {
+            $total += [ScribbyUninstall.TreeWalk]::List((Get-CanonicalPath $dir), $true).Length + 1
+        } catch {
+            $total += 1
+        }
+    }
+    if (-not $Plan.HasGit -or $IncludeSource) { $total += @($program.Source).Count }
+    return $total
+}
+
 function Remove-ProgramFiles($Plan, [bool]$IncludeSource) {
+    # Remove-ProgramFilesNow with "[PROGRESS] program <percent>" lines.
+    Start-DeleteProgress 'program' (Get-ProgramEntryCount $Plan $IncludeSource)
+    try {
+        Remove-ProgramFilesNow $Plan $IncludeSource
+    } finally {
+        Stop-DeleteProgress
+    }
+}
+
+function Remove-ProgramFilesNow($Plan, [bool]$IncludeSource) {
     # Step 1: venvs, then the installer's python\ (their base interpreter),
     # caches, the drag-and-drop shortcut. Without git (or
     # with the source included): manifest files and .git, empty folders,

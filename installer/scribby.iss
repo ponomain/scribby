@@ -207,6 +207,8 @@ en.UnStData=Deleting your Scribby data and temporary files...
 en.UnStModels=Deleting speech models (%1)...
 en.UnStProgram=Deleting program files (%1). This may take a few minutes...
 en.UnStFinish=Removing shortcuts and Windows records...
+en.UnPreparing=Getting ready to uninstall Scribby...%nCounting the files to remove. This can take up to a minute.
+en.UnStStart=Starting to uninstall...
 en.UnDoneTitle=Scribby has been removed
 en.UnLeftHead=Left on purpose — remove them yourself if you no longer need them:
 en.UnLeftToken=If you added a Hugging Face token, revoke it on the Hugging Face website.
@@ -318,6 +320,8 @@ ru.UnStData=Удаляю данные Scribby и временные файлы..
 ru.UnStModels=Удаляю модели распознавания (%1)...
 ru.UnStProgram=Удаляю файлы программы (%1). Это может занять несколько минут...
 ru.UnStFinish=Удаляю ярлыки и записи Windows...
+ru.UnPreparing=Подготовка к удалению Scribby...%nПодсчитываем файлы для удаления. Это может занять до минуты.
+ru.UnStStart=Начинаю удаление...
 ru.UnDoneTitle=Scribby удалён
 ru.UnLeftHead=Оставлено намеренно — удалите сами, если больше не нужно:
 ru.UnLeftToken=Если вы добавляли токен Hugging Face, отзовите его на сайте Hugging Face.
@@ -392,6 +396,7 @@ var
   LogBuffer: TStringList;       { the log's lines while it is parked (ParkUninstallLog) }
   ParkedLogPath: String;
   CleanupStarted: Boolean;      { StartTempCleanup ran (it runs once) }
+  PrepForm: TSetupForm;         { "Getting ready" window while the dry run counts (T16 finding 23) }
 
 { ---------------------------------------------------------------------------
   Windows API
@@ -409,6 +414,31 @@ function SetEnvironmentVariable(lpName, lpValue: String): Integer;
   is pointer-sized here: Inno 6's Setup/uninstaller is 32-bit (Setup.e32). }
 function RemoveEnvironmentVariable(lpName: String; lpValue: Cardinal): Integer;
   external 'SetEnvironmentVariableW@kernel32.dll stdcall';
+
+{ Bringing the uninstaller's window to the front (T16 finding 34). FLASHWINFO:
+  every field is 32 bits in this 32-bit process, cbSize = 20. }
+type
+  TFlashWInfo = record
+    cbSize: Cardinal;
+    hwnd: HWND;
+    dwFlags: Cardinal;
+    uCount: Cardinal;
+    dwTimeout: Cardinal;
+  end;
+
+const
+  FLASHW_ALL = 3;               { caption and taskbar button }
+  FLASHW_TIMERNOFG = 12;        { until the window comes to the foreground }
+  GA_ROOTOWNER = 3;
+
+function SetForegroundWindow(hWnd: HWND): Integer;
+  external 'SetForegroundWindow@user32.dll stdcall';
+function GetForegroundWindow: HWND;
+  external 'GetForegroundWindow@user32.dll stdcall';
+function GetAncestor(hWnd: HWND; gaFlags: Cardinal): HWND;
+  external 'GetAncestor@user32.dll stdcall';
+function FlashWindowEx(var pfwi: TFlashWInfo): Integer;
+  external 'FlashWindowEx@user32.dll stdcall';
 
 { The long form of an existing path. %TEMP% is the 8.3 form when the account
   name has a space (C:\Users\SCRIBB~1\...), and the log path shown to the
@@ -1794,6 +1824,20 @@ begin
     WriteLog('unknown stage ignored: ' + Name);
 end;
 
+{ "[PROGRESS] program <percent>" while uninstall.ps1 deletes the program
+  files: the bar moves from that stage's 55 to the next one's 90 (T16
+  finding 25: it stood still for minutes). Anything else is ignored. }
+procedure HandleUnProgress(const Rest: String);
+var
+  P: Integer;
+begin
+  if Copy(Rest, 1, 8) <> 'program ' then
+    Exit;
+  P := StrToIntDef(Trim(Copy(Rest, 9, Length(Rest))), -1);
+  if (P >= 0) and (P <= 100) then
+    SetUnProgress(55 + (P * 35) div 100);
+end;
+
 procedure OnUninstallLine(const S: String; const Error, FirstLine: Boolean);
 var
   T: String;
@@ -1813,6 +1857,8 @@ begin
   T := Trim(S);
   if Copy(T, 1, 8) = '[STAGE] ' then
     HandleUnStage(Trim(Copy(T, 9, Length(T))))
+  else if Copy(T, 1, 11) = '[PROGRESS] ' then
+    HandleUnProgress(Trim(Copy(T, 12, Length(T))))
   else if (Copy(T, 1, 7) = '[PLAN] ') or (Copy(T, 1, 7) = '[KEPT] ') or (Copy(T, 1, 7) = '[LEFT] ') or
           (Copy(T, 1, 9) = '[FAILED] ') or (Copy(T, 1, 8) = '[MOVED] ') or (Copy(T, 1, 9) = '[RESULT] ') or
           (Copy(T, 1, 11) = '[STRANDED] ') then
@@ -1994,6 +2040,92 @@ begin
   Result.Caption := Caption;
   Result.ModalResult := Result_;
   Result.Height := ScaleY(23);
+end;
+
+{ One of our windows to the front. Windows may refuse that to a process it
+  started in the background (T16 finding 34: the window opened behind a
+  console, only a taskbar button showed); then the window and its taskbar
+  button flash until the user brings it up. }
+procedure BringUnFormForward(Form: TSetupForm);
+var
+  Info: TFlashWInfo;
+  Owner: HWND;
+begin
+  try
+    Form.BringToFront;
+    SetForegroundWindow(Form.Handle);
+    if GetForegroundWindow = Form.Handle then
+      WriteLog('window in front')
+    else
+    begin
+      WriteLog('window not in front: its taskbar button flashes');
+      Info.cbSize := 20;
+      Info.hwnd := Form.Handle;
+      Info.dwFlags := FLASHW_ALL or FLASHW_TIMERNOFG;
+      Info.uCount := 0;
+      Info.dwTimeout := 0;
+      FlashWindowEx(Info);
+      { The taskbar button may belong to the (hidden) application window. }
+      Owner := GetAncestor(Form.Handle, GA_ROOTOWNER);
+      if (Owner <> 0) and (Owner <> Form.Handle) then
+      begin
+        Info.hwnd := Owner;
+        FlashWindowEx(Info);
+      end;
+    end;
+  except
+    WriteLog('could not bring a window to the front: ' + GetExceptionMessage);
+  end;
+end;
+
+procedure ClosePreparing;
+begin
+  if PrepForm <> nil then
+  begin
+    PrepForm.Free;
+    PrepForm := nil;
+  end;
+end;
+
+{ The "Getting ready" window, shown at once while the dry run counts
+  (T16 finding 23: 35-90 s without any window before). No buttons: the dry
+  run deletes nothing, and Inno disables our windows while it runs. Closed
+  by ShowConfirm once the confirm window is up (so the foreground passes from
+  one window of ours to the next), or before any other screen. }
+procedure ShowPreparing;
+var
+  Lbl: TNewStaticText;
+  Bar: TNewProgressBar;
+begin
+  if (not ShowUi) or (PrepForm <> nil) then
+    Exit;
+  try
+    PrepForm := CreateCustomForm(ScaleX(420), ScaleY(130), False, False);
+    PrepForm.Caption := CustomMessage('UnTitle');
+    Lbl := NewUnLabel(PrepForm, ScaleX(12), ScaleY(16), PrepForm.ClientWidth - ScaleX(24),
+      CustomMessage('UnPreparing'), False);
+    Bar := TNewProgressBar.Create(PrepForm);
+    Bar.Parent := PrepForm;
+    Bar.Left := ScaleX(12);
+    Bar.Top := Lbl.Top + Lbl.Height + ScaleY(14);
+    Bar.Width := Lbl.Width;
+    Bar.Height := ScaleY(16);
+    Bar.Style := npbstMarquee;
+    PrepForm.ClientHeight := Bar.Top + Bar.Height + ScaleY(18);
+    PrepForm.Cursor := crHourGlass;
+    PrepForm.Show;
+    PrepForm.Update;
+    BringUnFormForward(PrepForm);
+    WriteLog('preparing window shown');
+  except
+    WriteLog('preparing window not shown: ' + GetExceptionMessage);
+    ClosePreparing;
+  end;
+end;
+
+procedure ConfirmActivate(Sender: TObject);
+begin
+  ClosePreparing;
 end;
 
 procedure TokenPageClick(Sender: TObject);
@@ -2201,11 +2333,16 @@ begin
 
     Form.ActiveControl := OkBtn;
     PlaceUnForm(Form);
+    { The "Getting ready" window goes once this one is active, not before:
+      closed earlier, the foreground could pass to another program's window
+      and this one would open behind it (T16 finding 34). }
+    Form.OnActivate := @ConfirmActivate;
     Result := Form.ShowModal = mrOk;
     if Result and (Check <> nil) then
       DeleteModels := Check.Checked;
   finally
     Form.Free;
+    ClosePreparing;
   end;
   if Result then
   begin
@@ -2225,15 +2362,18 @@ var
 begin
   Result := False;
   repeat
+    ShowPreparing;
     WriteLog('run uninstall.ps1 -DryRun');
     RunUninstallScript(UninstallScriptParams(True), Rc);
     Res := ScriptResult(Rc);
     if Res = 0 then
     begin
+      { The preparing window stays until the confirm window is up. }
       ParsePlan;
       Result := True;
       Exit;
     end;
+    ClosePreparing;
     if not ShowUi then
       Exit;
     if Res = 2 then
@@ -2545,6 +2685,7 @@ begin
       LogPath := '';
       Exit;
     end;
+  ClosePreparing;
   ParkUninstallLog;
   Result := True;
 end;
@@ -2583,6 +2724,9 @@ begin
       WriteLog('progress window not usable: ' + GetExceptionMessage);
       UnUiProgress := False;
     end;
+  { A status at once, not an empty window until the first [STAGE] line
+    (T16 finding 25). }
+  SetUnStatus(CustomMessage('UnStStart'));
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -2612,6 +2756,7 @@ end;
 procedure DeinitializeUninstall;
 begin
   WriteLog('uninstaller closed');
+  ClosePreparing;
   StartTempCleanup;
   if UnLines <> nil then
     UnLines.Free;
