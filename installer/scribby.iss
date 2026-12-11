@@ -110,7 +110,7 @@ Filename: "{app}\venv_gui\Scripts\pythonw.exe"; Parameters: """{app}\gui_pyside\
 ; Inno's own question when unins000.exe is started directly (no /SILENT); its
 ; Yes/No buttons follow the Windows language. Texts: T16 UX triage, finding 33.
 en.ConfirmUninstall=Start removing %1 now?%n%nThis is the last question: once removal starts, it can't be cancelled.
-ru.ConfirmUninstall=Начать удаление %1?%n%nЭто последний вопрос: после начала удаление нельзя отменить.
+ru.ConfirmUninstall=Начать удаление %1?%n%nЭто последний вопрос. Начатое удаление отменить нельзя.
 
 [CustomMessages]
 ; Texts: local-ai-app-ux-designer, installer plan "Тексты задачи 10".
@@ -158,8 +158,8 @@ en.MsgInstallNote=This is the longest part: it downloads several GB and may take
 en.MsgStageStarting=Starting installation...
 en.MsgStageCheck=Checking this computer...
 en.MsgStageShortcuts=Checking shortcuts...
-en.MsgStageEngine=Installing the speech engine. This is the largest download and can take many minutes...
-en.MsgStageGui=Installing the program window. This can take several minutes...
+en.MsgStageEngine=Installing the speech engine — the longest step...
+en.MsgStageGui=Installing the program window — a few minutes...
 en.MsgStageVerify=Checking the installed packages...
 en.MsgStageShortcutsFinal=Creating shortcuts in Start and on the desktop...
 en.MsgStageSummary=Finishing up...
@@ -168,12 +168,13 @@ en.MsgErrTitleNotStarted=The installation didn't finish
 en.MsgErrExit2=Installation stopped because something this computer needs is missing:%n%2%n%nFix it, then press Retry.%n%n%1
 en.MsgErrExit3=Scribby couldn't create its working environment in the program folder. Press Retry — the installer will rebuild it. If it fails again, restart the computer and try once more.%n%n%1
 en.MsgErrExit4=The packages Scribby needs couldn't be downloaded. Check the internet connection (and your proxy or VPN, if you use one), then press Retry.%n%n%1
-en.MsgErrExit5=Scribby's files are in place, but its final self-check failed, so Scribby may not start.%n%nPress Retry once. If you see this message again, some program files are damaged: press Reinstall cleanly. It removes the program's Python packages and downloads them again; your settings and transcripts are kept.%n%n%1
+en.MsgErrExit5=Scribby's files are in place, but its final self-check failed, so Scribby may not start.%n%nPress Retry once. If this message appears again, some program files are damaged: press Reinstall cleanly. It deletes Scribby's Python packages and downloads them again (up to about 2.5 GB, roughly as long as the first installation). Your settings, transcripts and speech models are kept.%n%n%1
+en.MsgErrExit5Damaged=Scribby's files are in place, but some of its Python packages are damaged, so Scribby may not start. Retry won't fix this.%n%nPress Reinstall cleanly. It deletes Scribby's Python packages and downloads them again (up to about 2.5 GB, roughly as long as the first installation). Your settings, transcripts and speech models are kept.%n%n%1
 en.MsgBtnReinstallClean=Reinstall &cleanly
-en.MsgErrDetails=Details:%n%1
+en.MsgErrDetails=Technical details:%n%1
 en.MsgFinishFailBody=Scribby wasn't installed completely.%n%nTo try again, run this installer again — it continues from where it stopped.%n%n%1
-en.MsgFinishFailBodyDamaged=Scribby wasn't installed completely.%n%nTo try again, run this installer again.%n%n%1
-en.MsgPreflightHelperFailedNoLog=The installer couldn't finish checking your computer. Press Retry.
+en.MsgFinishFailBodyDamaged=Scribby wasn't installed completely: some program files failed the final check.%n%nRun this installer again. If it stops at the same check, press Reinstall cleanly in its window.%n%n%1
+en.MsgPreflightHelperFailedNoLog=The installer couldn't finish checking your computer. Press Retry. If it happens again, restart the computer and run the installer again.
 en.MsgErrExitOther=Something unexpected went wrong during installation (code %2). Press Retry. If it happens again, the log has the details.%n%n%1
 en.MsgErrElevated=Please run the Scribby installer as a normal user, not as administrator. Close this window and double-click the installer again.
 en.MsgErrCustomDir=This installer always installs Scribby into this folder:%n%1%n%nA different folder (for example from the /DIR= command-line option) is not supported. Nothing was installed. Run the installer again without that option.
@@ -207,7 +208,7 @@ en.UnStData=Deleting your Scribby data and temporary files...
 en.UnStModels=Deleting speech models (%1)...
 en.UnStProgram=Deleting program files (%1). This may take a few minutes...
 en.UnStFinish=Removing shortcuts and Windows records...
-en.UnPreparing=Getting ready to uninstall Scribby...%nCounting the files to remove. This can take up to a minute.
+en.UnPreparing=Getting ready to uninstall Scribby...%nCounting the files to remove. This usually takes a few seconds.
 en.UnStStart=Starting to uninstall...
 en.UnDoneTitle=Scribby has been removed
 en.UnLeftHead=Left on purpose — remove them yourself if you no longer need them:
@@ -216,8 +217,9 @@ en.UnBtnToken=Open token page
 en.UnLeftCaches=pip's download cache and the NVIDIA driver's cache — other programs use them too.
 en.UnLeftMic=Microphone permission: Settings → Privacy & security → Microphone.
 en.UnLeftModels=Speech models (%1) in the shared Hugging Face folder.
-en.UnLeftPin=If you pinned Scribby to the taskbar, right-click its icon and choose Unpin from taskbar.
-en.UnKeptHead=Kept on purpose — Scribby did not create these files and folders, so it did not delete them:
+en.UnLeftPin=Scribby is still pinned to the taskbar: right-click its icon and choose Unpin from taskbar.
+en.UnKeptHead=Not deleted — Scribby couldn't confirm these are its own files, so it left them alone:
+en.UnKeptModelsNotTouched=Speech models were not touched: the Hugging Face folder setting is not a full path.
 en.UnKeptMore=…and %1 more. The full list is in the log.
 en.UnPartTitle=Scribby was only partly removed
 en.UnPartBody=Some items couldn't be removed (for example, a file is in use). Close programs that may use them, then press Retry. You can also finish later: Settings → Apps → Installed apps → Scribby → Uninstall. Your transcripts are not affected.
@@ -274,8 +276,8 @@ ru.MsgInstallNote=Это самая долгая часть: скачивает�
 ru.MsgStageStarting=Начинаю установку...
 ru.MsgStageCheck=Проверяю компьютер...
 ru.MsgStageShortcuts=Проверяю ярлыки...
-ru.MsgStageEngine=Устанавливаю движок распознавания. Это самая большая загрузка, может занять много минут...
-ru.MsgStageGui=Устанавливаю окно программы. Это может занять несколько минут...
+ru.MsgStageEngine=Устанавливаю движок распознавания — это самый долгий шаг...
+ru.MsgStageGui=Устанавливаю окно программы — несколько минут...
 ru.MsgStageVerify=Проверяю установленные пакеты...
 ru.MsgStageShortcutsFinal=Создаю ярлыки в «Пуске» и на рабочем столе...
 ru.MsgStageSummary=Завершаю...
@@ -284,12 +286,13 @@ ru.MsgErrTitleNotStarted=Установка не завершена
 ru.MsgErrExit2=Установка остановлена: на компьютере не хватает нужного условия:%n%2%n%nУстраните его и нажмите «Повторить».%n%n%1
 ru.MsgErrExit3=Scribby не смог создать своё рабочее окружение в папке программы. Нажмите «Повторить» — установщик пересоздаст его. Если не получится снова, перезагрузите компьютер и попробуйте ещё раз.%n%n%1
 ru.MsgErrExit4=Не удалось скачать пакеты, нужные Scribby. Проверьте интернет (а также прокси или VPN, если вы их используете) и нажмите «Повторить».%n%n%1
-ru.MsgErrExit5=Файлы Scribby на месте, но финальная самопроверка не прошла, поэтому Scribby может не запуститься.%n%nНажмите «Повторить» один раз. Если это сообщение появится снова, часть файлов программы повреждена: нажмите «Переустановить начисто». Установщик удалит пакеты Python программы и скачает их заново; ваши настройки и расшифровки сохранятся.%n%n%1
+ru.MsgErrExit5=Файлы Scribby на месте, но финальная самопроверка не прошла — Scribby может не запуститься.%n%nНажмите «Повторить» один раз. Если сообщение появится снова, часть файлов программы повреждена: нажмите «Переустановить начисто». Установщик удалит пакеты Python программы и скачает их заново (до 2,5 ГБ, примерно столько же времени, сколько первая установка). Настройки, расшифровки и модели распознавания сохранятся.%n%n%1
+ru.MsgErrExit5Damaged=Файлы Scribby на месте, но часть пакетов Python повреждена — Scribby может не запуститься. «Повторить» здесь не поможет.%n%nНажмите «Переустановить начисто». Установщик удалит пакеты Python программы и скачает их заново (до 2,5 ГБ, примерно столько же времени, сколько первая установка). Настройки, расшифровки и модели распознавания сохранятся.%n%n%1
 ru.MsgBtnReinstallClean=Переустановить &начисто
-ru.MsgErrDetails=Подробности:%n%1
+ru.MsgErrDetails=Технические подробности:%n%1
 ru.MsgFinishFailBody=Scribby установлен не полностью.%n%nЧтобы попробовать ещё раз, снова запустите этот установщик — он продолжит с того места, где остановился.%n%n%1
-ru.MsgFinishFailBodyDamaged=Scribby установлен не полностью.%n%nЧтобы попробовать ещё раз, снова запустите этот установщик.%n%n%1
-ru.MsgPreflightHelperFailedNoLog=Установщику не удалось проверить компьютер. Нажмите «Повторить».
+ru.MsgFinishFailBodyDamaged=Scribby установлен не полностью: часть файлов программы не прошла финальную проверку.%n%nЗапустите этот установщик ещё раз. Если он снова остановится на этой проверке, нажмите в его окне «Переустановить начисто».%n%n%1
+ru.MsgPreflightHelperFailedNoLog=Установщику не удалось проверить компьютер. Нажмите «Повторить». Если ошибка повторится, перезагрузите компьютер и снова запустите установщик.
 ru.MsgErrExitOther=Во время установки произошла непредвиденная ошибка (код %2). Нажмите «Повторить». Если она повторится, подробности — в логе.%n%n%1
 ru.MsgErrElevated=Запустите установщик Scribby как обычный пользователь, не от имени администратора. Закройте это окно и снова дважды щёлкните по установщику.
 ru.MsgErrCustomDir=Этот установщик всегда ставит Scribby в папку:%n%1%n%nДругая папка (например, через параметр командной строки /DIR=) не поддерживается. Ничего не установлено. Запустите установщик снова без этого параметра.
@@ -321,7 +324,7 @@ ru.UnStData=Удаляю данные Scribby и временные файлы..
 ru.UnStModels=Удаляю модели распознавания (%1)...
 ru.UnStProgram=Удаляю файлы программы (%1). Это может занять несколько минут...
 ru.UnStFinish=Удаляю ярлыки и записи Windows...
-ru.UnPreparing=Подготовка к удалению Scribby...%nПодсчитываем файлы для удаления. Это может занять до минуты.
+ru.UnPreparing=Готовлюсь к удалению Scribby...%nСчитаю файлы, которые нужно удалить. Обычно это занимает несколько секунд.
 ru.UnStStart=Начинаю удаление...
 ru.UnDoneTitle=Scribby удалён
 ru.UnLeftHead=Оставлено намеренно — удалите сами, если больше не нужно:
@@ -330,8 +333,9 @@ ru.UnBtnToken=Открыть страницу токенов
 ru.UnLeftCaches=Кэш загрузок pip и кэш драйвера NVIDIA — ими пользуются и другие программы.
 ru.UnLeftMic=Доступ к микрофону: Параметры → Конфиденциальность и защита → Микрофон.
 ru.UnLeftModels=Модели распознавания (%1) в общей папке Hugging Face.
-ru.UnLeftPin=Если вы закрепляли Scribby на панели задач, щёлкните значок правой кнопкой и выберите «Открепить от панели задач».
-ru.UnKeptHead=Оставлено намеренно — эти файлы и папки создал не Scribby, поэтому он их не удалял:
+ru.UnLeftPin=Значок Scribby остался на панели задач: щёлкните его правой кнопкой и выберите «Открепить от панели задач».
+ru.UnKeptHead=Не удалено — Scribby не смог убедиться, что это его файлы, поэтому не тронул их:
+ru.UnKeptModelsNotTouched=Модели распознавания не тронуты: путь к папке Hugging Face указан не полностью.
 ru.UnKeptMore=…и ещё %1. Полный список — в логе.
 ru.UnPartTitle=Scribby удалён не полностью
 ru.UnPartBody=Часть файлов удалить не удалось (например, файл занят). Закройте программы, которые могут их использовать, и нажмите «Повторить». Можно закончить и позже: Параметры → Приложения → Установленные приложения → Scribby → Удалить. Расшифровки не затронуты.
@@ -1228,7 +1232,14 @@ begin
     2: Result := FmtMessage(CustomMessage('MsgErrExit2'), [LogLocation, LastFail]);
     3: Result := FmtMessage(CustomMessage('MsgErrExit3'), [LogLocation]);
     4: Result := FmtMessage(CustomMessage('MsgErrExit4'), [LogLocation]);
-    5: Result := FmtMessage(CustomMessage('MsgErrExit5'), [CheckDetailsAndLog]);
+    5:
+      { Damaged packages (pip check "not supported on this platform") make
+        "Reinstall cleanly" the default button; Retry cannot help then. Same
+        condition as the error screen's CleanDefault argument. }
+      if PackagesDamaged and (BrokenEnv <> '') then
+        Result := FmtMessage(CustomMessage('MsgErrExit5Damaged'), [CheckDetailsAndLog])
+      else
+        Result := FmtMessage(CustomMessage('MsgErrExit5'), [CheckDetailsAndLog]);
   else
     Result := FmtMessage(CustomMessage('MsgErrExitOther'), [LogLocation, IntToStr(Rc)]);
   end;
@@ -1864,7 +1875,7 @@ begin
     HandleUnProgress(Trim(Copy(T, 12, Length(T))))
   else if (Copy(T, 1, 7) = '[PLAN] ') or (Copy(T, 1, 7) = '[KEPT] ') or (Copy(T, 1, 7) = '[LEFT] ') or
           (Copy(T, 1, 9) = '[FAILED] ') or (Copy(T, 1, 8) = '[MOVED] ') or (Copy(T, 1, 9) = '[RESULT] ') or
-          (Copy(T, 1, 11) = '[STRANDED] ') then
+          (Copy(T, 1, 11) = '[STRANDED] ') or (Copy(T, 1, 7) = '[NOTE] ') then
     UnLines.Add(T);
 end;
 
@@ -1979,6 +1990,10 @@ begin
   for I := 0 to UnLines.Count - 1 do
     if Copy(UnLines[I], 1, 7) = '[KEPT] ' then
       KeptItems.Add(Copy(UnLines[I], 8, Length(UnLines[I])))
+    else if UnLines[I] = '[NOTE] models-not-touched' then
+      { uninstall.ps1's English sentence, sent as a marker: shown translated
+        in the same place of the kept list. }
+      KeptItems.Add(CustomMessage('UnKeptModelsNotTouched'))
     else if Copy(UnLines[I], 1, 7) = '[LEFT] ' then
     begin
       P := Copy(UnLines[I], 8, Length(UnLines[I]));

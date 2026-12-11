@@ -155,7 +155,9 @@ def test_iss_maps_every_setup_exit_code(iss):
     for rc in (2, 3, 4, 5):
         name = f"MsgErrExit{rc}"
         assert ("en", name) in messages and ("ru", name) in messages
-        assert re.search(rf"^\s*{rc}:.*CustomMessage\('{name}'\)", code, re.M), name
+        # The branch may span lines (exit 5 picks MsgErrExit5Damaged or MsgErrExit5),
+        # but must not reach into the next case label.
+        assert re.search(rf"^\s*{rc}:(?:(?!^\s*\d+:).)*?CustomMessage\('{name}'\)", code, re.M | re.S), name
     assert "CustomMessage('MsgErrExitOther')" in code  # 1, 6 and anything else
 
 
@@ -545,11 +547,40 @@ def test_iss_shows_up_to_three_pip_check_lines(iss):
     assert "InCheckStage := (T = '[STAGE] engine 4/4') or (T = '[STAGE] gui 4/4');" in line
     assert "if CheckLineCount <= 3 then" in line
     assert "Pos('No broken requirements', T) <> 1" in line
-    assert "5: Result := FmtMessage(CustomMessage('MsgErrExit5'), [CheckDetailsAndLog]);" in _routine(code, "SetupExitText")
+    exit_text = _routine(code, "SetupExitText")
+    assert "Result := FmtMessage(CustomMessage('MsgErrExit5'), [CheckDetailsAndLog]);" in exit_text
+    assert "Result := FmtMessage(CustomMessage('MsgErrExit5Damaged'), [CheckDetailsAndLog])" in exit_text
     assert "FmtMessage(CustomMessage('MsgErrDetails'), [CheckLines])" in _routine(code, "CheckDetailsAndLog")
     messages = _messages(iss)
-    assert messages[("en", "MsgErrDetails")] == "Details:%n%1"
-    assert messages[("ru", "MsgErrDetails")] == "Подробности:%n%1"
+    assert messages[("en", "MsgErrDetails")] == "Technical details:%n%1"
+    assert messages[("ru", "MsgErrDetails")] == "Технические подробности:%n%1"
+
+
+def test_iss_damaged_packages_get_their_own_exit5_text(iss):
+    """UX review: when damaged packages make "Reinstall cleanly" the default
+    button, the text must not ask for a Retry first (MsgErrExit5Damaged).
+    Same condition as ErrorScreenChoice's CleanDefault (exit 5 + a named venv
+    + PackagesDamaged)."""
+    code = _sections(iss)["code"]
+    exit_text = _routine(code, "SetupExitText")
+    m = re.search(r"if PackagesDamaged and \(BrokenEnv <> ''\) then\s*\n"
+                  r"\s*Result := FmtMessage\(CustomMessage\('MsgErrExit5Damaged'\), \[CheckDetailsAndLog\]\)\s*\n"
+                  r"\s*else\s*\n"
+                  r"\s*Result := FmtMessage\(CustomMessage\('MsgErrExit5'\), \[CheckDetailsAndLog\]\);", exit_text)
+    assert m, exit_text
+    # The text is chosen with the same flags the error screen gets.
+    post = _routine(code, "DoPostInstallSteps")
+    assert "(Rc = 5) and (BrokenEnv <> ''), PackagesDamaged);" in post
+    assert post.index("Body := SetupExitText(Rc);") < post.index("ErrorScreenChoice(")
+    messages = _messages(iss)
+    for lang in ("en", "ru"):
+        for name in ("MsgErrExit5", "MsgErrExit5Damaged"):
+            assert re.findall(r"%\d", messages[(lang, name)]) == ["%1"], (lang, name)
+    assert "Retry won't fix this." in messages[("en", "MsgErrExit5Damaged")]
+    assert "Press Retry" not in messages[("en", "MsgErrExit5Damaged")]
+    assert "«Повторить» здесь не поможет." in messages[("ru", "MsgErrExit5Damaged")]
+    assert "Нажмите «Повторить»" not in messages[("ru", "MsgErrExit5Damaged")]
+    assert "Press Retry once." in messages[("en", "MsgErrExit5")]
 
 
 def test_iss_finish_page_after_failure_has_its_own_text(iss):

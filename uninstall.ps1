@@ -22,6 +22,8 @@
 #            "[FAILED] <path>", "[STRANDED] <Live folder left in place>",
 #            "[LEFT] models|<hub>|bytes", "[KEPT] <item>" (also the links
 #            skipped while deleting);
+#   -DryRun and a run: "[NOTE] models-not-touched" in the place of the kept
+#            item "models were not touched" (the window translates it);
 #   always:  "[RESULT] <exit code>" last.
 # -LogName names the uninstaller's own log in %TEMP% (scribby-uninstall-*.log),
 # which is kept while older uninstall logs are deleted. Inno's own files in
@@ -1824,6 +1826,14 @@ function Write-Machine([string]$Tag, [string]$Text) {
     if ($FromUninstaller) { Write-Host ("[$Tag] " + ($Text -replace '[\r\n]', ' ')) }
 }
 
+function Write-MachineKept([string]$Item) {
+    # One kept item. The models-not-touched sentence is English text, not a
+    # path: it goes as "[NOTE] models-not-touched" so the window shows its own
+    # translation in the same place of the kept list.
+    if ($Item -ceq $script:ModelsNotTouched) { Write-Machine 'NOTE' 'models-not-touched' }
+    else { Write-Machine 'KEPT' $Item }
+}
+
 function Write-MachinePlan($Plan) {
     # The plan as "[PLAN] kind|path|bytes" lines and the kept items as
     # "[KEPT] <item>": what the confirm window lists. Same choices as
@@ -1854,7 +1864,7 @@ function Write-MachinePlan($Plan) {
         }
     }
     $seen = New-PathSet
-    foreach ($item in @($Plan.Kept)) { if ($seen.Add($item)) { Write-Machine 'KEPT' $item } }
+    foreach ($item in @($Plan.Kept)) { if ($seen.Add($item)) { Write-MachineKept $item } }
 }
 
 function Test-PlanPinned($Plan) {
@@ -1882,7 +1892,7 @@ function Write-MachineResult($Plan, $Live) {
     # console summary (Format-Summary), so the done window can show it and the
     # uninstaller keeps its log (T16 finding 22).
     $seen = New-PathSet
-    foreach ($item in @($Plan.Kept) + @($script:SkippedLinks)) { if ($seen.Add($item)) { Write-Machine 'KEPT' $item } }
+    foreach ($item in @($Plan.Kept) + @($script:SkippedLinks)) { if ($seen.Add($item)) { Write-MachineKept $item } }
 }
 
 function Test-IsElevated {
@@ -2342,7 +2352,7 @@ function Format-Summary($State) {
     $seen = New-PathSet
     foreach ($item in @($plan.Kept) + @($script:SkippedLinks)) { if ($seen.Add($item)) { $kept.Add($item) } }
     if ($kept.Count -gt 0) {
-        $lines.Add('Kept because Scribby did not create them:')
+        $lines.Add("Not deleted (Scribby couldn't confirm it created them):")
         foreach ($item in $kept) { $lines.Add('  ' + $item) }
     }
     if ($State.GitFileRemoved) {

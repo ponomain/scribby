@@ -44,7 +44,7 @@ LONG_FILE_BYTES = 4096
 MIN_LEN = 300
 DONE = "Scribby has been removed."
 PARTLY = "Scribby was only partly removed."
-KEPT_HEADING = "Kept because Scribby did not create them:"
+KEPT_HEADING = "Not deleted (Scribby couldn't confirm it created them):"
 
 
 def _lp(path) -> str:

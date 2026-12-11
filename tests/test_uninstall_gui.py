@@ -231,7 +231,62 @@ def test_console_run_prints_no_machine_kept_lines(sb):
     r = run_uninstall(sb, "-Yes")
     assert r.returncode == 0, _out(r)
     assert not _tagged(r.stdout, "KEPT")
-    assert "Kept because Scribby did not create them:" in r.stdout
+    assert "Not deleted (Scribby couldn't confirm it created them):" in r.stdout
+
+
+# "Models were not touched" (UX review): the sentence is English text, so the
+# windowed run sends "[NOTE] models-not-touched" in its place in the kept list
+# and the window shows UnKeptModelsNotTouched there. The sandbox refuses a
+# missing or relative -HubCache (its own guard), so the end-to-end path that
+# adds the sentence cannot run here: the machine-line functions are run alone.
+UNINSTALL_SRC = (PROJECT_ROOT / "uninstall.ps1").read_text(encoding="utf-8")
+
+
+def _ps_function(name):
+    body = UNINSTALL_SRC[UNINSTALL_SRC.index(f"\nfunction {name}(") + 1:]
+    return body[:body.index("\nfunction ")]
+
+
+def _models_not_touched_line():
+    m = re.search(r"^\$script:ModelsNotTouched\s*=.*$", UNINSTALL_SRC, re.M)
+    assert m
+    return m.group(0)
+
+
+@pytest.mark.parametrize("windowed", [True, False])
+def test_models_not_touched_goes_as_a_marker_only_in_the_windowed_run(tmp_path, windowed):
+    script = "\r\n".join([
+        f"$FromUninstaller = ${str(windowed).lower()}",
+        _models_not_touched_line(),
+        _ps_function("Write-Machine"),
+        _ps_function("Write-MachineKept"),
+        r"Write-MachineKept 'C:\x\notes.txt'",
+        "Write-MachineKept $script:ModelsNotTouched",
+        r"Write-MachineKept 'C:\x\more.txt'",
+    ])
+    path = tmp_path / "kept.ps1"
+    path.write_text(script, encoding="ascii")
+    r = subprocess.run(POWERSHELL + ["-File", str(path)], capture_output=True, encoding="utf-8",
+                       stdin=subprocess.DEVNULL, cwd=str(tmp_path), timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    if windowed:
+        # Same list place as the old [KEPT] sentence.
+        assert r.stdout.splitlines() == [r"[KEPT] C:\x\notes.txt", "[NOTE] models-not-touched",
+                                         r"[KEPT] C:\x\more.txt"], r.stdout
+    else:
+        assert r.stdout == "", r.stdout
+
+
+def test_models_not_touched_wiring_in_uninstall_ps1():
+    # New-ModelPlan still puts the sentence into the kept list (the console
+    # summary prints it as before); both machine lists go through the marker.
+    assert "if (-not $Roots.Hub) { $Kept.Add($script:ModelsNotTouched); return $plan }" in \
+        _ps_function("New-ModelPlan")
+    for name in ("Write-MachinePlan", "Write-MachineResult"):
+        body = _ps_function(name)
+        assert "Write-MachineKept $item" in body and "Write-Machine 'KEPT'" not in body, name
+    assert "Write-Machine 'NOTE' 'models-not-touched'" in _ps_function("Write-MachineKept")
+    assert "$lines.Add('  ' + $item)" in _ps_function("Format-Summary")
 
 
 def test_keep_models_with_only_lock_entries_reports_nothing_left(sb):
@@ -964,9 +1019,12 @@ def test_iss_real_run_kept_items_reach_the_done_screen_and_keep_the_log(iss):
 
 
 T16_TEXTS = {
-    ("en", "UnKeptHead"): "Kept on purpose — Scribby did not create these files and folders, so it did not "
-                          "delete them:",
-    ("ru", "UnKeptHead"): "Оставлено намеренно — эти файлы и папки создал не Scribby, поэтому он их не удалял:",
+    ("en", "UnKeptHead"): "Not deleted — Scribby couldn't confirm these are its own files, so it left them alone:",
+    ("ru", "UnKeptHead"): "Не удалено — Scribby не смог убедиться, что это его файлы, поэтому не тронул их:",
+    ("en", "UnKeptModelsNotTouched"): "Speech models were not touched: the Hugging Face folder setting is not "
+                                      "a full path.",
+    ("ru", "UnKeptModelsNotTouched"): "Модели распознавания не тронуты: путь к папке Hugging Face указан "
+                                      "не полностью.",
     ("en", "UnKeptMore"): "…and %1 more. The full list is in the log.",
     ("ru", "UnKeptMore"): "…и ещё %1. Полный список — в логе.",
 }
@@ -983,16 +1041,31 @@ def test_iss_inno_confirm_question_is_ours_in_en_and_ru(iss):
     assert messages[("en", "ConfirmUninstall")] == (
         "Start removing %1 now?%n%nThis is the last question: once removal starts, it can't be cancelled.")
     assert messages[("ru", "ConfirmUninstall")] == (
-        "Начать удаление %1?%n%nЭто последний вопрос: после начала удаление нельзя отменить.")
+        "Начать удаление %1?%n%nЭто последний вопрос. Начатое удаление отменить нельзя.")
+
+
+def test_iss_models_not_touched_marker_is_shown_translated_in_the_kept_list(iss):
+    code = _section(iss, "Code")
+    # The output handler keeps the line; ParseResult turns it into a kept item
+    # in the order it came (the same list place as the old [KEPT] sentence).
+    assert "(Copy(T, 1, 7) = '[NOTE] ')" in _routine(code, "OnUninstallLine")
+    parse = _routine(code, "ParseResult")
+    assert re.search(r"else if UnLines\[I\] = '\[NOTE\] models-not-touched' then\s*\n(?:\s*\{[^}]*\}\s*\n)?"
+                     r"\s*KeptItems\.Add\(CustomMessage\('UnKeptModelsNotTouched'\)\)", parse), parse
+    messages = _messages(iss)
+    for key in ("UnKeptHead", "UnKeptModelsNotTouched", "MsgErrExit5Damaged"):
+        assert re.findall(r"%\d", messages[("en", key)]) == re.findall(r"%\d", messages[("ru", key)]), key
+    # Never the English sentence of uninstall.ps1 in the window's own texts.
+    assert "not an absolute path" not in iss
 
 
 # --- T16 package 6: the uninstall flow feels alive (findings 23, 34, 25) ----
 
 T16_PKG6_TEXTS = {
     ("en", "UnPreparing"): "Getting ready to uninstall Scribby...%nCounting the files to remove. "
-                           "This can take up to a minute.",
-    ("ru", "UnPreparing"): "Подготовка к удалению Scribby...%nПодсчитываем файлы для удаления. "
-                           "Это может занять до минуты.",
+                           "This usually takes a few seconds.",
+    ("ru", "UnPreparing"): "Готовлюсь к удалению Scribby...%nСчитаю файлы, которые нужно удалить. "
+                           "Обычно это занимает несколько секунд.",
     ("en", "UnStStart"): "Starting to uninstall...",
     ("ru", "UnStStart"): "Начинаю удаление...",
 }
@@ -1147,9 +1220,9 @@ def test_iss_pin_left_reaches_the_done_screen(iss):
 def test_iss_unpin_texts_in_en_and_ru(iss):
     messages = _messages(iss)
     assert messages[("en", "UnLeftPin")] == (
-        "If you pinned Scribby to the taskbar, right-click its icon and choose Unpin from taskbar.")
+        "Scribby is still pinned to the taskbar: right-click its icon and choose Unpin from taskbar.")
     assert messages[("ru", "UnLeftPin")] == (
-        "Если вы закрепляли Scribby на панели задач, щёлкните значок правой кнопкой и выберите "
+        "Значок Scribby остался на панели задач: щёлкните его правой кнопкой и выберите "
         "«Открепить от панели задач».")
 
 

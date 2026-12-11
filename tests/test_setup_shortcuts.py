@@ -204,7 +204,7 @@ def test_app_user_model_id_is_the_same_in_setup_and_the_gui():
 def test_scribby_shortcuts_carry_the_app_user_model_id(sb):
     r = _run_setup(sb, "-CreateShortcut")
     assert r.returncode == 0, _out(r)
-    assert "taskbar identity was not set" not in r.stdout, r.stdout
+    assert "one of its settings could not be written" not in r.stdout, r.stdout
     for folder in (sb.programs, sb.desktop):
         lnk_path = folder / "Scribby.lnk"
         assert _read_app_id(sb, lnk_path) == _main_py_app_id(), lnk_path

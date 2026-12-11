@@ -1225,7 +1225,7 @@ function Set-OwnShortcut {
         try {
             Set-ShortcutAppUserModelId $Path $AppUserModelId
         } catch {
-            Say-Warn ('Shortcut ' + $Path + ' works, but its taskbar identity was not set (' + $_.Exception.Message + '). A pinned Scribby may show as a second taskbar icon while Scribby runs.')
+            Say-Warn ('Shortcut ' + $Path + ' was created and works, but one of its settings could not be written (' + $_.Exception.Message + '). If you pin Scribby to the taskbar, the open window may show as a second icon. Scribby itself is not affected.')
         }
     }
     Say-Ok ('Created ' + $Path)

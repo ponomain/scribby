@@ -175,7 +175,7 @@ def test_unreadable_folders_are_listed_as_kept(installed, denied):
     r = run_uninstall(sb, "-Yes")
     out = _out(r)
     assert r.returncode == 0, out
-    assert "Kept because Scribby did not create them:" in out
+    assert "Not deleted (Scribby couldn't confirm it created them):" in out
     assert f"  {mine}" in out.splitlines()
     assert f"  {backup}" in out.splitlines()
     assert not (sb.root / "venv312").exists()

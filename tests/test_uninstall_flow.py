@@ -76,11 +76,14 @@ def _hold_open(sb, path):
     return proc
 
 
+KEPT_HEADING = "Not deleted (Scribby couldn't confirm it created them):"
+
+
 def _kept_block(stdout):
     lines = stdout.splitlines()
-    if "Kept because Scribby did not create them:" not in lines:
+    if KEPT_HEADING not in lines:
         return []
-    start = lines.index("Kept because Scribby did not create them:") + 1
+    start = lines.index(KEPT_HEADING) + 1
     block = []
     for line in lines[start:]:
         if not line.startswith("  "):
@@ -487,7 +490,7 @@ def test_full_install_without_git_removes_root(sb):  # spec case 1
     assert not (sb.hub / FAKE_MODEL).exists()
     assert not (sb.programs / "Scribby.lnk").exists() and not (sb.desktop / "Scribby.lnk").exists()
     assert "Scribby has been removed." in r.stdout and "Left on purpose:" in r.stdout
-    assert "Kept because" not in r.stdout and "Could not delete" not in r.stdout
+    assert KEPT_HEADING not in r.stdout and "Could not delete" not in r.stdout
     assert "Press Enter to close." not in r.stdout
 
 
@@ -698,7 +701,7 @@ def test_python_dir_with_marker_is_removed(git_sb):
     assert r.returncode == 0, _out(r)
     assert not (git_sb.root / "python").exists()
     assert (git_sb.root / "setup.ps1").is_file()
-    assert "Kept because" not in r.stdout
+    assert KEPT_HEADING not in r.stdout
 
 
 def test_python_dir_counts_in_the_program_size(tmp_path):
