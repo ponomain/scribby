@@ -128,8 +128,9 @@ SUPPORTED_FORMATS_TEXT = " · ".join(
 # version and fails until you do. 1 = the text acknowledged as a bare
 # boolean before 2026-11-07; 2 = the 2026-11-07 accuracy rewrite (D1-D7);
 # 3 = the in-app security check was removed, so the network sentence no
-# longer names it (2026-11-22).
-LIVE_CONSENT_VERSION = 3
+# longer names it (2026-11-22); 4 = the network sentence also names
+# update checks (api.github.com) (2026-12-13).
+LIVE_CONSENT_VERSION = 4
 
 # True until the first summary generation in THIS process has got past model
 # loading (TaskTab._on_summary_progress): only then is the first-run GPU
@@ -3392,7 +3393,8 @@ class TaskTab(QWidget):
             "after recording ended (checked only while Scribby is open, at start "
             "and every {minutes} minutes, so it can stay longer). "
             "Audio and transcripts never leave this device; Scribby goes online "
-            "only for model downloads and their integrity checks (huggingface.co). "
+            "only for model downloads and their integrity checks (huggingface.co) "
+            "and for update checks (api.github.com). "
             "Shown once (again if it changes).",
             "", live_capture.LIVE_FAILED_RETENTION_HOURS).format(
                 minutes=self.LIVE_RETENTION_CHECK_INTERVAL_MS // 60000)

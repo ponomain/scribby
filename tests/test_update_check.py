@@ -4,8 +4,11 @@ No test here touches the network: `_fetch` is replaced per test, and an
 autouse fixture makes every urllib open raise.
 """
 import ast
+import http.client
 import io
 import json
+import socket
+import ssl
 import sys
 import types
 import urllib.error
@@ -158,6 +161,28 @@ def test_fetch_sends_only_fixed_headers(monkeypatch):
     assert not any(type(h) is urllib.request.HTTPRedirectHandler for h in seen["handlers"])
 
 
+def test_fetch_tls_context_keeps_defaults_and_carries_the_deadline(monkeypatch):
+    clock = {"now": 500.0}
+    monkeypatch.setattr(update_check, "time", types.SimpleNamespace(monotonic=lambda: clock["now"]))
+    seen = {}
+
+    def fake_open(self, request, data=None, timeout=None):
+        seen["handlers"] = list(self.handlers)
+        return _FakeResponse(b"{}")
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", fake_open)
+
+    update_check._fetch(update_check.RELEASES_API_URL)
+
+    https = [h for h in seen["handlers"] if isinstance(h, urllib.request.HTTPSHandler)]
+    assert len(https) == 1
+    context = https[0]._context
+    assert context.verify_mode is ssl.CERT_REQUIRED
+    assert context.check_hostname is True
+    socket_class = context.sslsocket_class
+    assert issubclass(socket_class, update_check._DeadlineSSLSocket)
+    assert socket_class.deadline == 500.0 + update_check.TOTAL_DEADLINE_SECONDS
+
+
 def test_fetch_reads_at_most_limit_plus_one(monkeypatch):
     big = b"x" * (update_check.MAX_RESPONSE_BYTES + 100)
     monkeypatch.setattr(urllib.request.OpenerDirector, "open",
@@ -167,43 +192,154 @@ def test_fetch_reads_at_most_limit_plus_one(monkeypatch):
     assert len(body) == update_check.MAX_RESPONSE_BYTES + 1
 
 
-class _TrickleResponse:
-    """A reply that never ends: one byte per read, each read "takes" 1 s of
-    the fake monotonic clock -- every single read is well inside the socket
-    timeout, only an overall deadline can stop it."""
-    status = 200
+class _TrickleRaw(io.RawIOBase):
+    """An in-memory socket stream: `head` arrives at once, then the reply
+    never ends -- one byte per read, each read "taking" 1 s of the fake
+    monotonic clock, well inside the per-read socket timeout, so only an
+    overall deadline can stop it."""
 
-    def __init__(self, clock):
+    def __init__(self, head, clock):
+        self.head = head
         self.clock = clock
         self.reads = 0
 
-    def read(self, n=-1):
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        if self.head:
+            n = min(len(buffer), len(self.head))
+            buffer[:n] = self.head[:n]
+            self.head = self.head[n:]
+            return n
         self.reads += 1
         self.clock["now"] += 1.0
-        return b"x"
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
+        buffer[:1] = b"x"
+        return 1
 
 
-def test_fetch_slow_reply_hits_overall_deadline(monkeypatch):
+class _StreamSocket:
+    """Just enough of a socket for a real `http.client.HTTPResponse`."""
+
+    def __init__(self, raw):
+        self.raw = raw
+
+    def makefile(self, mode):
+        return io.BufferedReader(self.raw)
+
+
+_TRICKLE_HEADS = {
+    "content-length": b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n",
+    "chunked": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nf4240\r\n",
+}
+
+
+@pytest.mark.parametrize("framing", sorted(_TRICKLE_HEADS))
+def test_fetch_slow_reply_hits_overall_deadline(monkeypatch, framing):
     clock = {"now": 1000.0}
     # Only update_check's view of the clock (not the global time module).
     monkeypatch.setattr(update_check, "time", types.SimpleNamespace(monotonic=lambda: clock["now"]))
-    response = _TrickleResponse(clock)
+    raw = _TrickleRaw(_TRICKLE_HEADS[framing], clock)
+    # A real HTTPResponse: its read(n) loops over socket reads until it has
+    # n bytes, so a fake whose read() returns one byte would hide that.
+    response = http.client.HTTPResponse(_StreamSocket(raw), method="GET")
+    response.begin()
     monkeypatch.setattr(urllib.request.OpenerDirector, "open",
                         lambda self, request, data=None, timeout=None: response)
 
     with pytest.raises(OSError):  # TimeoutError is an OSError
         update_check._fetch(update_check.RELEASES_API_URL)
     assert update_check.TOTAL_DEADLINE_SECONDS <= 20
-    assert response.reads <= update_check.TOTAL_DEADLINE_SECONDS + 1
+    assert raw.reads <= update_check.TOTAL_DEADLINE_SECONDS + 1
     # ...and check_latest turns it into FAILED, never raising.
     clock["now"] = 2000.0
     assert update_check.check_latest("0.1.0") == CheckResult(Outcome.FAILED, None)
+
+
+class _TrickleTLS:
+    """Stands in for the TLS object under an SSLSocket: `head` arrives at
+    once, then one byte per read, 1 s of fake clock each."""
+
+    def __init__(self, head, clock):
+        self.head = head
+        self.clock = clock
+        self.reads = 0
+
+    def read(self, n, buffer=None):
+        if self.head:
+            data, self.head = self.head[:n], self.head[n:]
+        else:
+            self.reads += 1
+            self.clock["now"] += 1.0
+            data = b"x"
+        if buffer is None:
+            return data
+        buffer[:len(data)] = data
+        return len(data)
+
+    def write(self, data):
+        self.clock["now"] += 1.0
+        return len(data)
+
+
+def _deadline_socket(deadline, tls):
+    """A `_DeadlineSSLSocket` with no OS socket: the TLS layer is `tls`, and
+    `settimeout` only records what it was given."""
+
+    class Recorded(update_check._DeadlineSSLSocket):
+        timeouts = []
+
+        def settimeout(self, value):
+            self.timeouts.append(value)
+
+    Recorded.deadline = deadline
+    sock = socket.socket.__new__(Recorded)  # no OS socket behind it
+    sock._sslobj = tls
+    sock._io_refs = 0
+    sock._closed = False
+    sock.suppress_ragged_eofs = True
+    return sock
+
+
+@pytest.mark.parametrize("head", [
+    b"HTTP/1.1 200 OK\r\nX-Slow: ",                       # trickled header line
+    _TRICKLE_HEADS["content-length"],                     # trickled body
+    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n",  # trickled chunk size
+], ids=["headers", "body", "chunk-size"])
+def test_deadline_socket_bounds_every_read(monkeypatch, head):
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(update_check, "time", types.SimpleNamespace(monotonic=lambda: clock["now"]))
+    tls = _TrickleTLS(head, clock)
+    sock = _deadline_socket(1000.0 + update_check.TOTAL_DEADLINE_SECONDS, tls)
+    response = http.client.HTTPResponse(sock, method="GET")
+
+    with pytest.raises(TimeoutError):
+        response.begin()
+        response.read()
+    assert tls.reads <= update_check.TOTAL_DEADLINE_SECONDS + 1
+    timeouts = type(sock).timeouts
+    assert timeouts and all(0 < t <= update_check.TIMEOUT_SECONDS for t in timeouts)
+    assert timeouts[-1] <= 1.0  # shrinks with the time left, not a fresh 10 s per read
+
+
+def test_deadline_socket_arms_send_and_handshake(monkeypatch):
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(update_check, "time", types.SimpleNamespace(monotonic=lambda: clock["now"]))
+    handshakes = []
+    monkeypatch.setattr(ssl.SSLSocket, "do_handshake",
+                        lambda self, block=False: handshakes.append(block))
+    sock = _deadline_socket(1004.0, _TrickleTLS(b"", clock))
+
+    sock.do_handshake()
+    sock.sendall(b"GET / HTTP/1.1\r\n\r\n")  # the fake write "takes" 1 s
+    assert handshakes == [False]
+    assert type(sock).timeouts == [4.0, 4.0]
+    clock["now"] = 1004.0
+    with pytest.raises(TimeoutError):
+        sock.sendall(b"x")
+    with pytest.raises(TimeoutError):
+        sock.do_handshake()
+    assert handshakes == [False]
 
 
 def test_fetch_fast_chunked_reply_is_read_whole(monkeypatch):

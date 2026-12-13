@@ -198,12 +198,14 @@ def _real_load():
     ({}, False),
     ({"live_consent_acknowledged": True}, False),  # pre-2026-11-07 boolean only: ask once more
     ({"live_consent_acknowledged": True, "live_consent_version": 1}, False),
-    ({"live_consent_acknowledged": True, "live_consent_version": "3"}, False),
+    ({"live_consent_acknowledged": True, "live_consent_version": "4"}, False),
     ({"live_consent_acknowledged": True, "live_consent_version": True}, False),
-    ({"live_consent_acknowledged": False, "live_consent_version": 3}, False),
+    ({"live_consent_acknowledged": False, "live_consent_version": 4}, False),
     # 2 = the wording before the security check's removal (2026-11-22): ask once more
     ({"live_consent_acknowledged": True, "live_consent_version": 2}, False),
-    ({"live_consent_acknowledged": True, "live_consent_version": 3}, True),
+    # 3 = the wording before the update check was named (2026-12-13): ask once more
+    ({"live_consent_acknowledged": True, "live_consent_version": 3}, False),
+    ({"live_consent_acknowledged": True, "live_consent_version": 4}, True),
     ({"live_consent_acknowledged": True, "live_consent_version": 99}, True),
 ])
 def test_only_the_current_wording_counts_as_acknowledged(main_window, saved, acknowledged):

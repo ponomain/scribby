@@ -5,9 +5,10 @@ approved 2026-12-12). Notify only: nothing is downloaded or run.
 
 Root module, Qt-free, standard library only, importable from both venvs like
 `hf_access.py`. Call `check_latest()` only from a worker thread
-(`gui_pyside/workers.py` `UpdateCheckWorker`): it blocks for several seconds
-(`TIMEOUT_SECONDS` per socket operation; reading the reply stops at
-`TOTAL_DEADLINE_SECONDS` after the start).
+(`gui_pyside/workers.py` `UpdateCheckWorker`): it can block for several
+seconds (`TIMEOUT_SECONDS` per socket operation; from the TLS handshake on,
+the request stops at `TOTAL_DEADLINE_SECONDS` after the start -- see
+`_fetch()` for the DNS/connect part outside that deadline).
 
 What leaves the machine: one HTTPS request (a same-host redirect, at most
 `_SameHostRedirectHandler.max_redirections`, adds one each), made only by
@@ -42,6 +43,7 @@ import enum
 import json
 import logging
 import re
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -59,8 +61,8 @@ RELEASES_API_URL = "https://api.github.com/repos/ponomain/scribby/releases/lates
 RELEASES_PAGE_URL = "https://github.com/ponomain/scribby/releases/latest"
 USER_AGENT = "Scribby-update-check"
 ACCEPT = "application/vnd.github+json"
-TIMEOUT_SECONDS = 10        # per socket operation (connect, each read)
-TOTAL_DEADLINE_SECONDS = 15  # the whole request incl. reading the reply; over it = FAILED
+TIMEOUT_SECONDS = 10        # per socket operation (connect, each read), at most
+TOTAL_DEADLINE_SECONDS = 15  # from start; binds from the TLS handshake on (see _fetch); over it = FAILED
 _READ_CHUNK_BYTES = 65_536
 MAX_RESPONSE_BYTES = 1_048_576  # a real reply is a few KB; larger = failure
 CHECK_INTERVAL = timedelta(days=7)   # after any answer (newer / current / no releases)
@@ -125,17 +127,62 @@ class _SameHostRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _socket_timeout(deadline: float) -> float:
+    """The timeout for the next socket operation: `TIMEOUT_SECONDS`, or less
+    when `deadline` (`time.monotonic()`) is nearer; past it = TimeoutError."""
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise TimeoutError("update check took too long")
+    return min(TIMEOUT_SECONDS, left)
+
+
+class _DeadlineSSLSocket(ssl.SSLSocket):
+    """The TLS socket `_fetch` uses (via `SSLContext.sslsocket_class`, set on
+    a per-request subclass that carries `deadline`). Before the handshake and
+    before every encrypted read and write, the socket timeout is re-armed to
+    the time left until `deadline`, so a server that trickles its handshake,
+    status line, headers, chunk sizes or body cannot hold the worker past it:
+    a socket timeout alone restarts with every byte that arrives. (`read` is
+    what `recv`/`recv_into` call; `sendall` calls `send`.)"""
+
+    deadline = 0.0
+
+    def do_handshake(self, block=False):
+        self.settimeout(_socket_timeout(self.deadline))
+        return super().do_handshake(block)
+
+    def read(self, len=1024, buffer=None):  # noqa: A002 -- SSLSocket's signature
+        self.settimeout(_socket_timeout(self.deadline))
+        return super().read(len, buffer)
+
+    def send(self, data, flags=0):
+        self.settimeout(_socket_timeout(self.deadline))
+        return super().send(data, flags)
+
+
+def _tls_context(deadline: float) -> ssl.SSLContext:
+    """What urllib's own HTTPSHandler uses (certificate and host name checked,
+    ALPN http/1.1), plus the deadline socket."""
+    context = ssl.create_default_context()
+    context.set_alpn_protocols(["http/1.1"])
+    context.sslsocket_class = type(
+        "_DeadlineSSLSocketForRequest", (_DeadlineSSLSocket,), {"deadline": deadline})
+    return context
+
+
 def _read_capped(response, deadline: float) -> bytes:
     """Reads the body in chunks: at most `MAX_RESPONSE_BYTES + 1` bytes, and
-    only until `deadline` (`time.monotonic()`). `TIMEOUT_SECONDS` limits each
-    socket read, not the whole reply -- a server trickling a byte every few
-    seconds would otherwise hold the worker for as long as it likes."""
+    only until `deadline` (`time.monotonic()`). `read1()`, not `read()`:
+    `HTTPResponse.read(n)` loops over socket reads until it has n bytes, so a
+    trickling server would never let this loop reach its deadline check (the
+    socket in `_fetch` enforces the deadline too; this check is the second
+    line and covers any response object)."""
     chunks = []
     remaining = MAX_RESPONSE_BYTES + 1
     while remaining > 0:
         if time.monotonic() > deadline:
             raise TimeoutError("update check reply took too long")
-        chunk = response.read(min(_READ_CHUNK_BYTES, remaining))
+        chunk = response.read1(min(_READ_CHUNK_BYTES, remaining))
         if not chunk:
             break
         chunks.append(chunk)
@@ -150,11 +197,20 @@ def _fetch(url: str) -> tuple[int, bytes]:
     `(status, body)` with at most `MAX_RESPONSE_BYTES + 1` bytes read (so the
     caller can tell an oversized reply), `(code, b"")` for an HTTP error
     status. Connection problems raise OSError (also for a refused redirect
-    and for a reply not read within `TOTAL_DEADLINE_SECONDS`)."""
+    and for a request not finished within `TOTAL_DEADLINE_SECONDS`).
+
+    The deadline covers everything from the TLS handshake on, redirects
+    included (`_DeadlineSSLSocket`). Not covered: the DNS lookup (the OS
+    resolver has no timeout here), the TCP connect (`TIMEOUT_SECONDS` per
+    address tried) and, with a system proxy, the proxy's reply to CONNECT
+    (`TIMEOUT_SECONDS` per read); once those are over, whatever is left of
+    the deadline applies."""
     deadline = time.monotonic() + TOTAL_DEADLINE_SECONDS
     request = urllib.request.Request(
         url, method="GET", headers={"Accept": ACCEPT, "User-Agent": USER_AGENT})
-    opener = urllib.request.build_opener(_SameHostRedirectHandler())
+    opener = urllib.request.build_opener(
+        _SameHostRedirectHandler(),
+        urllib.request.HTTPSHandler(context=_tls_context(deadline)))
     try:
         with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
             return response.status, _read_capped(response, deadline)

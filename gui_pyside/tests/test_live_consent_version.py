@@ -23,6 +23,7 @@ CONSENT_METHODS = ("_live_consent_title", "_live_consent_text")
 PINNED_CONSENT_HASHES = {
     2: "b9c154af88e8db46424b9a7a29ab669dcfabebac4b7470e52e468b41f2223c09",  # 2026-11-07 rewrite
     3: "52fed82448c6c8b74041f257ab49461faa5137d7c49e376b2f02b42024978eea",  # 2026-11-22: security check removed
+    4: "d8ebd5723b4329bc0f7c8cdb3e1e6cdea04563b3d4dfabd9061c1753be8547f5",  # 2026-12-13: update check named
 }
 
 
@@ -62,6 +63,14 @@ def test_changing_the_consent_text_requires_a_new_version():
         "(never edit an existing line);\n"
         "  3. re-translate the changed messages in all 8 non-en catalogs (draft legal wording).\n"
         "If you did NOT mean to change it, undo the edit to those tr() strings.")
+
+
+def test_network_promise_names_every_host_the_app_contacts():
+    # The consent text promises where Scribby goes online; update_check.py
+    # (api.github.com) made the huggingface.co-only promise false.
+    text = " ".join(consent_source_strings())
+    assert "huggingface.co" in text
+    assert "api.github.com" in text
 
 
 def test_versions_only_ever_go_up():

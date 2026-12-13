@@ -1534,3 +1534,32 @@ tooltip (now names GitHub and the update check). `en` keeps them `unfinished` (s
   before `:` (`Version installée : {version}`) and `;` in the privacy caption.
 - `hi` वर्शन is the first "version" term in the `hi` catalog (loanword, like मॉडल/टोकन; the formal
   संस्करण was not used). `[VERIFY]` native review, as for the rest of the catalog.
+
+### Live consent network sentence names update checks (translated 2026-12-13, consent version 4)
+
+`[TaskTab]` retention paragraph (numerus, DRAFT LEGAL WORDING): the network sentence now adds
+"and for update checks (api.github.com)" (shortened 2026-12-13, still version 4: the longer
+draft "and to check for new releases (api.github.com; you can turn the weekly check off in
+Settings)" made es/de scroll on a 1366x768 laptop at 125 % and was never committed).
+Every locale keeps its HEAD paragraph word for word and only extends the network sentence,
+except `es` (below); `en` got its hour/hours forms again. No locale mentions downloading or
+installing updates.
+
+| Term | ru | de | es | fr | pt_BR | zh_CN | hi | ar |
+|---|---|---|---|---|---|---|---|---|
+| for update checks | для проверки обновлений | für die Suche nach Updates | para buscar actualizaciones | pour rechercher des mises à jour | para verificar se há atualizações | 检查更新 | अपडेट की जांच | للتحقق من وجود تحديثات |
+
+- Each rendering follows that locale's `Check for updates` button in the Update-check table above,
+  so the consent text names the same action the user sees in Settings.
+- `es` only: the network sentence's `se conecta a internet` became `usa internet` ("uses the
+  internet", same "only" claim) so the paragraph fits 457 px (456 measured; 472 with the longer
+  verb). `de` fits as is (456 px). Do not lengthen either sentence without re-running
+  `test_consent_dialog.py::test_a_locale_that_fits_a_1366x768_laptop_at_125_percent_does_not_scroll`.
+- `zh_CN` restructures to keep 仅……才会联网 ("only ... goes online") around both purposes.
+- `ar`: neither host name is wrapped in LRI/PDI (as before for huggingface.co). Logical order is
+  `(huggingface.co)، وللتحقق ... (api.github.com).`: each `(` sits between Arabic and Latin, each
+  `)` between Latin and punctuation, so in the RTL paragraph they resolve to the embedding
+  direction and mirror correctly; the dotted host names are pure L runs. `[VERIFY]` on screen with
+  the native review.
+- `[VERIFY]` native review of the new sentence in all 8 locales (mainly `hi`, `ar`), and legal
+  review of the wording as a whole.
