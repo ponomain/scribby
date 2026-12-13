@@ -1,20 +1,16 @@
 # Contributing to Scribby
 
-Thank you for considering a contribution. Scribby is a small, volunteer-run
-project, so please read this page first: it saves both of us time.
-
 By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
 
-- **Bug reports and feature ideas:** open an issue using the templates. Search
-  the existing issues first. For anything larger than a small fix, please open
-  an issue and wait for a reply before writing code, so you do not spend time on
-  something that will not be merged.
-- **Security problems:** do **not** open a public issue. Follow
-  [SECURITY.md](SECURITY.md) and report privately.
-- **Never attach recordings, transcripts or Hugging Face tokens** to an issue
-  or pull request. Use a short synthetic example, or describe the file (format,
+- Report bugs and suggest features through the issue templates, after searching
+  the existing issues. For anything larger than a small fix, open an issue and
+  wait for a reply before writing code: the change might not be merged.
+- Do not open a public issue for a security problem. Report it privately, as
+  [SECURITY.md](SECURITY.md) describes.
+- Never attach recordings, transcripts or Hugging Face tokens to an issue or
+  pull request. Use a short synthetic example, or describe the file (format,
   length, number of speakers).
 
 ## Licence and sign-off (DCO)
@@ -45,10 +41,10 @@ A pull request with unsigned commits will be asked to fix them before merge.
 
 ## Hardware reality: read this before you bump anything
 
-- Scribby supports **Windows 11 and NVIDIA GPUs only**, and has been tested on a
-  single machine (RTX 5070 Ti Laptop GPU, 12 GB, Python 3.12.16). Please say in
-  your pull request what you tested on. Changes that cannot be checked on that
-  kind of setup are hard to review.
+- Scribby supports Windows 11 and NVIDIA GPUs only, and has been tested on one
+  machine (RTX 5070 Ti Laptop GPU, 12 GB, Python 3.12.16). Say in your pull
+  request what you tested on. Changes that cannot be checked on that kind of
+  setup are hard to review.
 - **The dependency pins are deliberate.** `requirements-engine.txt` and
   `requirements-gui.txt` pin exact versions, and the packages tied to the
   GPU/CUDA stack (PyTorch `cu130`, `ctranslate2`, the NVIDIA cuBLAS wheels, the
@@ -64,31 +60,18 @@ A pull request with unsigned commits will be asked to fix them before merge.
 
 ## Setting up a development environment
 
-You need Windows 11, an NVIDIA GPU with a recent driver, and Python 3.12 (64-bit)
-available through the `py` launcher.
-
-```powershell
-git clone <your fork>
-cd scribby
-powershell -ExecutionPolicy Bypass -File .\setup.ps1
-```
-
-`setup.ps1` creates two environments next to itself, `venv312` (engine) and
-`venv_gui` (GUI), and installs the pinned requirements into them. It needs about
-13 GB of free disk space and no administrator rights. Read the script (and the
-[Installation](README.md#installation) section) before running it; `-DryRun`
-prints every step without changing anything. The two environments are not
-interchangeable and both include `pytest`.
-
-The code looks for exactly the folder names `venv312` and `venv_gui`. Diarization
-needs a Hugging Face token for a gated model; see the README's
-[Hugging Face token section](README.md#hugging-face-token-for-diarization). Most
-tests do not need it.
+Clone your fork and follow
+[Installation from source](README.md#option-2-from-source): read `setup.ps1`,
+then run it (`-DryRun` prints the steps without changing anything). It creates
+`venv312` (engine) and `venv_gui` (GUI), both with `pytest`; the code looks for
+exactly these folder names. Diarization needs a
+[Hugging Face token](README.md#hugging-face-token-for-diarization), but most
+tests do not.
 
 Always call a project environment's own interpreter, as in
-`venv312\Scripts\python.exe -m pytest`. Do not use a bare `python` or `pytest`:
-the system Python has none of the dependencies. Prefer `python -m <module>` over
-the launcher executables in `Scripts\`.
+`venv312\Scripts\python.exe -m pytest`. A bare `python` or `pytest` is the system
+Python, which has none of the dependencies. Prefer `python -m <module>` over the
+launcher executables in `Scripts\`.
 
 ## Running the tests
 
@@ -107,22 +90,21 @@ cd gui_pyside
 
 - `QT_QPA_PLATFORM=offscreen` lets the GUI tests run without opening real
   windows.
-- **The GUI suite takes about 6 minutes** on the development machine. Run it in
-  the background or in a second terminal while you do something else.
+- The GUI suite takes about 6 minutes on the development machine, so run it in
+  the background or in a second terminal.
 - By default the engine suite skips tests marked `hardware` and the GUI suite
   skips tests marked `slow`. Some tests are also skipped when your machine
-  cannot run them, for example tests that need symbolic links if your account
-  lacks that privilege; that is expected.
-- Run both suites before you open a pull request, and say in the description
-  what you ran. Counts change with every commit, so compare against a fresh run
-  on `main` rather than a number quoted anywhere.
+  cannot run them (for example, symbolic link tests if your account lacks that
+  privilege); that is expected.
+- Run both suites before you open a pull request and say what you ran. Test
+  counts change with every commit, so compare against a fresh run on `main`.
 - GUI tests must never open a real microphone or start the live engine. Inject a
   fake instead (see the existing `test_live_*` tests).
-- Some tests guard the documentation: they check README and SECURITY.md claims
-  (for example the list of network hosts) against the code, and check that
-  no private file name or developer-machine path leaks into shipped code. If one
-  fails, fix the file or the claim; do not loosen the test. If you add a network
-  call, update the README's network table in the same change.
+- Some tests check README and SECURITY.md claims (for example the list of network
+  hosts) against the code, and check that no private file name or
+  developer-machine path leaks into shipped code. If one fails, fix the file or
+  the claim; do not loosen the test. If you add a network call, update the
+  README's network table in the same change.
 - The tests are not set up to run on a generic CI runner: they need the two
   environments and, for a few, a GPU.
 
@@ -166,9 +148,9 @@ and `de`.
 - Terminology decisions per language are recorded in
   [I18N-GLOSSARY.md](I18N-GLOSSARY.md). Check it before translating a term, and
   update it when you make a new decision.
-- All current translations are machine-written and have **not** been reviewed
-  by native speakers. Corrections from native speakers are very welcome; say in
-  the pull request that you are one.
+- All current translations are machine-written and have not been reviewed by
+  native speakers. Corrections from native speakers are welcome; say in the pull
+  request that you are one.
 - To update the catalogs and compile them, use the real Qt tools inside the GUI
   environment, from `gui_pyside`, and **always pass the complete file list**:
 
@@ -189,16 +171,7 @@ and `de`.
   its text is the source), and a pre-filled `unfinished` message is still
   compiled into the `.qm`, so it would ship as it is.
 
-## Pull request checklist
+## Pull requests
 
-The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) repeats this list:
-
-1. Both test suites were run and pass (say which).
-2. Every commit is signed off (`git commit -s`).
-3. New user-visible strings are wrapped in `tr()` and the catalogs are updated.
-4. The diff contains no personal paths, user names, tokens, recordings or
-   transcripts.
-5. No dependency was changed, or the change was agreed in an issue first.
-
-Maintainers review in their spare time. Replies can take a while; a short,
-focused pull request gets through faster.
+Fill in the [pull request template](.github/PULL_REQUEST_TEMPLATE.md), including
+its checklist.
