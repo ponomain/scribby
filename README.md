@@ -123,104 +123,24 @@ needed and how to revoke it are in
 
 ## Starting the GUI
 
-From the project folder:
+Open "Scribby" from the Start menu or the desktop, or run this in the project
+folder:
 
 ```powershell
 venv_gui\Scripts\pythonw.exe gui_pyside\main.py
 ```
 
-(`pythonw.exe` starts it without a console window; use `python.exe` instead if
-you want to see error output.) A copy set up by the installer already has
-Start menu and desktop shortcuts. From source, for those shortcuts, run
-`setup.ps1 -CreateShortcut` (safe to re-run; delete the two `Scribby.lnk`
-files to undo it; [uninstalling](#how-to-uninstall) removes them too). To make
-one by hand: right-click the desktop, New,
-Shortcut, and set the target to the full path of `venv_gui\Scripts\pythonw.exe`
-followed by the full path of `gui_pyside\main.py`; set "Start in" to the project
-folder. The icon is `assets\icon\scribby.ico`. The uninstaller looks only for
-shortcuts named `Scribby.lnk` in the Start menu, on the Desktop and among the
-taskbar pins, so delete one you named differently yourself.
-
-Things worth knowing about the GUI defaults on a first run: after the first
-hardware scan, the Whisper model is chosen from your GPU's memory (`large-v3`
-with 7 GB or more, `medium` with 5 to 7 GB, `small` with 3.5 to 5 GB, `base`
-below that; without a working CUDA GPU, `small` with 16 GB of RAM or more and
-`base` otherwise), and no terminology preset is selected. You can change the
-model in Settings, Recognition. The spoken language is
-"automatic": it follows the interface language (for example a German
-interface starts with German speech; an interface language with no matching
-Whisper language falls back to English) and keeps following it if you change
-the interface language, until you pick a spoken language yourself in Settings,
-Recognition. Check it before your first run if your recordings are in another
-language. A `settings.json` saved by an earlier version keeps the values it
-already has (previously Russian and the `android` preset).
+First-run defaults, processing a file and the result files are in
+[docs/using.md](docs/using.md).
 
 ## Command line
 
-`transcribe_with_speakers.py` is the engine and has its own CLI. Run it with
-the engine environment. `--help` is the reference for every flag:
-
 ```powershell
-venv312\Scripts\python.exe transcribe_with_speakers.py --help
-```
-
-Examples:
-
-```powershell
-# Two or more speakers, speakers detected automatically, English speech
 venv312\Scripts\python.exe transcribe_with_speakers.py meeting.mp3 --language en
-
-# Exactly 3 speakers, a specific model, results into a chosen folder
-venv312\Scripts\python.exe transcribe_with_speakers.py interview.wav --speakers 3 --language en --model large-v3 --output-dir C:\transcripts
-
-# One speaker: no diarization, no Hugging Face token needed
-venv312\Scripts\python.exe transcribe_with_speakers.py lecture.mp4 --speakers 1 --language en
 ```
 
-Notes:
-
-- The CLI defaults are `--model large-v3` and `--language ru`; these differ
-  from the GUI's first-run defaults. Pass `--language en` (or another code, or
-  `auto`) for non-Russian speech. No terminology preset is used unless you pass
-  `--prompt-preset`.
-- Results are written next to the input file unless `--output-dir` is given:
-  `<name>_transcript_speakers.txt`, `.srt`, `.vtt` and `<name>_result.json`.
-  DOCX and PDF export are GUI features.
-- `--detect-hardware` prints the detected GPU, VRAM and RAM as JSON without
-  transcribing anything.
-- `--live-session` is an internal mode used by the GUI's Live window; do not
-  call it directly.
-- Summaries are produced only from the GUI.
-
-### Launcher script
-
-`run_transcribe.ps1` is a small wrapper around the engine for quick runs and
-drag and drop. It passes only the file and, optionally, the number of speakers
-(it asks for it if you do not give one; Enter means automatic), so the language
-and model are the engine's defaults (`ru`, `large-v3`). When the run succeeds
-it opens `<name>_transcript_speakers.txt` in Notepad.
-
-```powershell
-powershell -File .\run_transcribe.ps1 C:\path\to\recording.mp3 2
-```
-
-No shortcut for it is shipped; if you create one whose target runs
-`powershell.exe -ExecutionPolicy Bypass -File <path>\run_transcribe.ps1`, a file
-dropped on it is passed as the first argument (per the script's own usage
-text; not re-tested for this README **[unverified]**). For `--language` and the other
-flags, call `transcribe_with_speakers.py` directly.
-
-## Supported input
-
-Audio: `.wav`, `.mp3`, `.m4a`, `.flac`, `.ogg`, `.aac`, `.wma`.
-Video containers: `.mp4`, `.mov`, `.mkv`, `.webm`, `.avi`, `.m4v`.
-
-Audio is decoded directly from the file; no separate extraction step and no
-system FFmpeg are needed. If a file has several audio tracks, Scribby always
-uses the **first** one (there is no track selection). A video without an audio
-track, or a file that decodes to no audio at all, stops with an explicit error.
-The file's extension is only a convenience filter in the GUI; the engine
-decides by the actual content and only accepts real audio/video containers.
+The defaults differ from the GUI's (`--language ru`). Options, examples and
+`run_transcribe.ps1` are in [docs/using.md](docs/using.md#command-line).
 
 ## Models and licences
 
@@ -235,84 +155,31 @@ when this was written; check the model pages for the current terms.
 | `Qwen2.5-7B-Instruct` (GGUF, Q4_K_M) | Summaries, best quality | Apache-2.0 | About 4.7 GB download |
 | `Vikhr-Qwen-2.5-1.5B-Instruct` (GGUF, Q4_K_M) | Summaries, small and fast | Apache-2.0 | About 1 GB download |
 
-Which summary model is used is chosen automatically from your GPU's memory:
-Qwen2.5-7B when the GPU has roughly 7.65 GB or more of VRAM, otherwise the
-Vikhr 1.5B model (also used when VRAM is unknown). You can pick one explicitly
-in Settings. The summary model downloads the first time you generate a summary.
+Which summary model Scribby picks is described in
+[docs/using.md](docs/using.md#summaries).
 
 Third-party software licences are listed in [NOTICE.md](NOTICE.md).
 
 ## Live mode warning
 
-**Live mode records your computer's default microphone.** That captures
-everyone who can be heard, not just you. Recording other people without their
-knowledge or consent may be restricted or illegal where you live, and the
-rules differ by country, state and situation. Getting consent from everyone
-who is recorded is your responsibility; Scribby does not check it.
-
-What happens to the data (as implemented in this version):
-
-- The raw recording is saved as a WAV in `%TEMP%\Scribby\live_recordings`.
-  It is deleted after it has been transcribed successfully.
-- If the transcription fails or is cancelled, the recording is kept so you can
-  retry. It is deleted when a retry succeeds, when you discard it (the
-  "Discard live recording" button), or 24 hours after it was last written.
-  This check only runs while Scribby is open (at start and every 10 minutes),
-  so a file can stay longer if the app is not running.
-- If you close Scribby while a Live recording is running, it asks first; if you
-  confirm, what was recorded so far is not transcribed and is kept in the same
-  temp folder under the same 24-hour limit.
-- **Transcripts and summaries are never deleted automatically.** If you do not
-  set a "Save to" folder, Live transcripts are written next to the recording
-  in the temp folder, so set a folder you will find again.
-- The first time you start Live mode, the app shows a consent dialog. **Its
-  wording is a draft that has not had legal review yet**, and its translations
-  are machine-written. Treat it as a reminder, not as legal advice.
+Live mode records everyone your microphone can hear; getting their consent is
+your responsibility, and Live transcripts are never deleted automatically.
+Read [docs/live-mode.md](docs/live-mode.md) before using it.
 
 ## Known limitations
 
-- **Windows 11 only**, NVIDIA GPU only in practice; tested on a single GPU
-  model.
-- **Input length cap: 6 hours.** The whole recording is decoded into memory
-  before transcription, and feature extraction was measured at roughly
-  3.35 GB of RAM per hour of audio on the development machine. Longer input is
-  refused before any model loads. The cap can be raised by setting the
-  environment variable `SCRIBBY_MAX_INPUT_HOURS`, at your own risk of running
-  out of memory.
-- **Do not feed it audio or video from sources you do not trust.** Media is
-  decoded by FFmpeg inside the PyAV wheel (FFmpeg 8.1.3), which has open CVEs
-  in some decoders, and Scribby does not yet use a PyAV release with a patched
-  FFmpeg. The
-  engine restricts decoding to real audio/video containers and local files, but
-  this is a risk that is accepted, not eliminated.
-- **Summary quality.** The small default-for-small-GPUs model (Vikhr 1.5B) was
-  measured to be clearly less faithful than Qwen2.5-7B: it can attribute a
-  name or a decision to the wrong person. Check a summary before relying on it.
-- **First summary after the app starts is slow** (about 20 to 30 s was
-  observed on the development GPU, up to about 36 s with a cold driver cache).
-  The summary runtime ships no native kernels for Blackwell (sm_120), so the
-  driver compiles them on the first call. Later summaries are fast.
-- **Summaries need NVIDIA's cuBLAS 13 libraries**, which `setup.ps1` installs
-  into `venv_gui` from the PyPI packages `nvidia-cublas==13.2.2.2` and
-  `nvidia-cuda-nvrtc==13.2.86` (no CUDA Toolkit needed). `setup.ps1` checks
-  that the DLLs are present and that `llama_cpp` loads. The requirements file
-  records a check on a simulated machine without the Toolkit; a real
-  clean-machine install has not been tested **[unverified]**. The minimum NVIDIA driver for cuBLAS 13.2 is not
-  confirmed **[unverified]** (`setup.ps1` warns below driver 580). If the
-  libraries are missing or do not load, only summaries are affected;
-  transcription and diarization use the libraries in `venv312`. Fallback: the
-  NVIDIA CUDA Toolkit 13.x.
-- Running out of GPU memory inside the summary runtime can abort the whole
-  GUI process in some cases. A pre-load VRAM estimate reduces the risk but does
-  not remove it.
-- **Translations are machine-written**, not reviewed by native speakers.
-- The diarization/Exact = 1 paths, Live mode and summaries have been exercised
-  on the development machine only. On a clean machine (a Windows 11 virtual
-  machine without an NVIDIA GPU), only setup and the GUI start have been
-  checked.
-- The Hugging Face account, the model's terms and the token itself are
-  still done by you on the Hugging Face website; the in-app dialog only
-  links to those pages, checks the token and saves it.
+- Windows 11 and NVIDIA GPUs only; tested on one GPU model.
+- Recordings longer than 6 hours are refused
+  ([details](docs/using.md#input-formats-and-limits)).
+- Do not open audio or video from sources you do not trust: the decoder has
+  known open CVEs ([details](docs/using.md#input-formats-and-limits)).
+- The small summary model can attribute a name or a decision to the wrong
+  person, and the first summary after start is slow
+  ([details](docs/troubleshooting.md#summaries)).
+- Translations are machine-written.
+
+More, and what to do when something goes wrong, is in
+[docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## How to uninstall
 

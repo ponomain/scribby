@@ -100,7 +100,7 @@ string does not contain `--enable-gpl`. At the same time the wheel contains
 normally only links with `--enable-gpl`. This could not be resolved from the
 installed files alone. Scribby only decodes audio and does not use those
 encoders. Either way (LGPL or GPL) the terms are compatible with Scribby's
-GPL-3.0-or-later licence. See also "Known limitations" in the README about
+GPL-3.0-or-later licence. See also "Input formats and limits" in docs/using.md about
 the security status of this FFmpeg version.
 
 ## Models (not part of this repository)

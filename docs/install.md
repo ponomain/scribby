@@ -73,7 +73,8 @@ to the Scribby folder:
 | Summary model Vikhr 1.5B (optional) | about 1 GB |
 
 The whole recording is decoded into memory: plan for about 3.5 GB of RAM per
-hour of audio. Recordings longer than 6 hours are refused.
+hour of audio. The length limit is in
+[using.md](using.md#input-formats-and-limits).
 
 ### Why two environments
 

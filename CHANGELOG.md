@@ -20,10 +20,10 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
 - Live mode: if its engine fails during a recording, the recording stops and
   what was recorded is transcribed. In Offline mode, Live does not start unless
   its model (`small`) is downloaded. For consent and retention, see the
-  [Live mode warning](README.md#live-mode-warning).
+  [Live mode page](docs/live-mode.md).
 - [Installer and `setup.ps1`](docs/install.md) and
   [`uninstall.ps1`](docs/uninstall.md).
-- [Audio and video input](README.md#supported-input).
+- [Audio and video input](docs/using.md#input-formats-and-limits).
 - Exports: TXT, SRT, VTT (engine), DOCX, PDF (GUI) and a JSON result file.
 - Optional local summaries with built-in and user Markdown templates
   ([models](README.md#models-and-licences)).
@@ -44,8 +44,8 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
   translations. Log lines, the engine's own messages, model, precision and
   device names, and quoted error text from Windows or libraries stay in English.
 - First-run model and language defaults in the
-  [GUI](README.md#starting-the-gui), which differ from the
-  [command line](README.md#command-line) defaults.
+  [GUI](docs/using.md#first-launch), which differ from the
+  [command line](docs/using.md#command-line) defaults.
 - `--version` and the main window title show the version.
 - Licence (GPL-3.0-or-later), `NOTICE.md`, `SECURITY.md`.
 

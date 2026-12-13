@@ -63,7 +63,7 @@ Out of scope:
   wheel (FFmpeg 8.1.3) has open CVEs in some decoders, and Scribby does not yet
   use a PyAV release with a patched FFmpeg. Scribby restricts decoding to real audio/video
   containers and local files, but processing media from untrusted sources is
-  not safe; this is documented in the README and will be revisited when a
+  not safe; this is documented in docs/using.md and will be revisited when a
   patched wheel is available. A new exploit path that gets around the
   restrictions Scribby applies is in scope.
 - Attacks that need an attacker who already controls your user account,
@@ -183,8 +183,8 @@ own machine. It has no server component and no accounts.
 - Use a **Read**-role token and keep it to yourself; do not share it between
   people.
 - Do not run Scribby on media from sources you do not trust.
-- Live mode records the default microphone: see the README for the legal
-  warning and what is kept on disk.
+- Live mode records the default microphone: see docs/live-mode.md for the
+  legal warning and what is kept on disk.
 - Keep the Python environments created by `setup.ps1` as they are; do not
   upgrade the pinned packages (especially `av`, `torch` and `ctranslate2`)
   unless you know why.

@@ -24,9 +24,12 @@ assets/icon/scribby-64.png
 assets/icon/scribby.ico
 assets/icon/scribby.svg
 docs/install.md
+docs/live-mode.md
 docs/privacy.md
 docs/speaker-labels.md
+docs/troubleshooting.md
 docs/uninstall.md
+docs/using.md
 gui_pyside/consent_dialog.py
 gui_pyside/dialog_dirs.py
 gui_pyside/glossaries.py
