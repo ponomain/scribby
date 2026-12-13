@@ -23,176 +23,41 @@ The main window title also shows it.
 1. WHAT YOU NEED
 -------------------------------------------------------------------------
 
- - Windows 11, 64-bit. Other systems are not supported.
+ - Windows 11, 64-bit.
+ - An NVIDIA graphics card with driver 580 or newer (to see the version, run
+   nvidia-smi in PowerShell). Scribby was tested only on an RTX 5070 Ti
+   Laptop GPU. Without an NVIDIA card it runs on the processor: much slower,
+   and not a supported setup.
+ - The Microsoft Visual C++ Redistributable (x64):
+   https://aka.ms/vs/17/release/vc_redist.x64.exe
+ - About 13 GB of free disk space, plus the AI models.
+ - Python 3.12 (64-bit) only if you install from source; the installer brings
+   its own private Python 3.12.16.
 
- - An NVIDIA graphics card with an up-to-date driver. The setup script
-   warns you if the driver is older than version 580 (the version the CUDA 13
-   build of PyTorch needs). Scribby was tested ONLY on an RTX 5070 Ti Laptop
-   GPU with 12 GB of video memory. Other cards are untested. Without an
-   NVIDIA card the installer warns you and lets you continue, and Scribby
-   then works on the processor (CPU only): it is much slower, it is NOT a
-   supported setup, and it is only partly tested (on a clean test computer
-   without an NVIDIA card, setup finished and the window started with CPU
-   settings; transcribing on the CPU was not tested).
-   To see your driver version, open PowerShell and run:  nvidia-smi
-
- - The Microsoft Visual C++ Redistributable (x64). A clean Windows may lack
-   it, and PyTorch does not load without it. The installer does not install
-   it (that needs administrator rights): it stops and shows the download
-   link, https://aka.ms/vs/17/release/vc_redist.x64.exe . Run that file,
-   then press Retry in the installer.
-
- - Python 3.12 (64-bit).
-     * With the installer you do not install anything: it sets up its own
-       private Python 3.12.16 inside the Scribby folder (a download of about
-       22 MB, checked against a SHA256 value built into the installer). Your
-       own Python, if you have one, is not used or changed. Scribby was
-       verified with 3.12.16.
-     * From source you need Python 3.12 yourself. The last 3.12 release with
-       a Windows installer on python.org is 3.12.10:
-           https://www.python.org/downloads/release/python-31210/
-       Pick the 64-bit Windows installer and keep the "py launcher" option
-       ticked. Later 3.12 releases are security fixes published as source
-       code only. Another 3.12.x release is expected to work but has NOT been
-       verified (only 3.12.16 has).
-       Only 3.12.x works: setup stops on any other version, including 3.13
-       and 3.14. Python 3.12 installs side by side with other versions.
-
- - Free disk space:
-     * Setup (and the installer) checks for about 13 GB free on the drive
-       where you put the Scribby folder. When it finishes, the Python
-       environments use about 7.5 GB (plus the small private Python of the
-       installer). pip also keeps a download cache under
-       %LOCALAPPDATA%\pip\Cache when you run setup.ps1 by hand (a few GB; it
-       can be deleted afterwards with:  pip cache purge).
-     * The AI models are NOT part of setup. Each one is a separate download,
-       made the first time you need it, and takes extra space (Hugging Face
-       cache, normally C:\Users\<you>\.cache\huggingface, not the Scribby
-       folder):
-           speech recognition, "small" model ...... about 0.5 GB
-           speech recognition, "medium" model ..... about 1.5 GB
-           speech recognition, "large-v3" model ... about 3 GB
-           speaker identification model ........... small (tens of MB)
-           summary model "Qwen2.5-7B" ............. about 4.7 GB (optional)
-           summary model "Vikhr 1.5B" ............. about 1 GB (optional)
-
- - Internet access for setup and for the first download of each model.
-   Afterwards you can switch the network off completely (see section 9).
-
- - Memory: the whole recording is decoded into RAM. Plan for roughly 3.35 GB
-   of RAM per hour of audio. Recordings longer than 6 hours are refused.
-
- - No administrator rights are needed, and you should NOT run setup as
-   administrator.
+Details, including where to get Python 3.12, model sizes and memory, are in
+docs\install.md. No administrator rights are needed; do not run setup as
+administrator.
 
 
 -------------------------------------------------------------------------
 2. INSTALL
 -------------------------------------------------------------------------
 
-2A. WITH THE INSTALLER (recommended)
+With the installer (recommended): download ScribbySetup-<version>.exe and
+ScribbySetup-<version>.exe.sha256 from the Releases page, compare the hashes
+(docs\install.md shows the two commands), then double-click the .exe as a
+normal user. The installer is not code-signed, so Windows SmartScreen will
+probably warn; a matching hash does not tell you who built the file. It
+downloads several GB and takes about 15 to 30 minutes.
 
- 1. Download ScribbySetup-<version>.exe and ScribbySetup-<version>.exe.sha256
-    from the Releases page of the Scribby repository.
+From source: in PowerShell, in the Scribby folder, run
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+Do not move the folder after setup; the environments inside it are not
+portable.
 
- 2. Check the download. The installer is NOT code-signed, so Windows
-    SmartScreen will probably say "Windows protected your PC". That means
-    Windows has no signature to check; it does not mean the file is bad, and
-    it does not prove the file is good. In PowerShell, in the folder with the
-    downloads, run:
-        Get-FileHash .\ScribbySetup-<version>.exe -Algorithm SHA256
-        Get-Content .\ScribbySetup-<version>.exe.sha256
-    The two hashes must be identical (letter case does not matter). This only
-    helps if the .sha256 came from the same trusted Releases page, and it
-    does not tell you who built the file.
-
- 3. Double-click the .exe (as a normal user: it refuses to run as
-    administrator). If SmartScreen appears and the hashes matched, choose
-    "More info", then "Run anyway". Follow the wizard. It installs for your
-    Windows account only, always into the Scribby folder in your per-user
-    Programs folder (normally %LOCALAPPDATA%\Programs\Scribby); a different
-    folder (the /DIR= option) is refused.
-
- 4. Wait. It downloads the private Python, then packages of several GB
-    (PyTorch alone is about 2 GB). The installer estimates 15 to 30 minutes.
-    It does not download any AI model: the speech model is downloaded the
-    first time you transcribe, the others when you first use them. If a step
-    fails, press Retry.
-
- 5. Open "Scribby" from the Start menu or the desktop. Section 4 continues.
-
-What the installer changes: the Scribby folder, the Start menu and desktop
-shortcuts, a log file in %TEMP% (scribby-installer-<date>-<time>-<random>.log)
-and exactly one registry key, which makes Scribby appear in Windows Settings,
-Apps, Installed apps:
-    HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby
-Nothing else in the registry, and not PATH or the PowerShell execution policy.
-If a "Scribby" shortcut already points at a copy you set up from source (2B),
-the installer redirects it to the installed copy; the source copy keeps
-working, but without that shortcut.
-
-If you post the installer log in an issue, first remove your Windows user name
-and folder paths from it.
-
-2B. FROM SOURCE (run setup.ps1 once)
-
- 1. Put the Scribby folder somewhere short and local, for example
-    C:\Scribby. Avoid OneDrive folders, network drives and very long paths:
-    setup warns about them, and they can make the install fail.
-    Do not move the folder after setup: the environments inside it are not
-    portable. If you must, run setup again from the new place with -Recreate
-    (see the options below). [VERIFY: on a clean machine, what happens when
-    the folder is moved after setup.]
-
- 2. If you downloaded the folder as a ZIP and Windows blocks the script, run
-    this in PowerShell first (inside the Scribby folder):
-        Unblock-File .\setup.ps1
-
- 3. Open PowerShell in the Scribby folder (for example: type "powershell"
-    in the File Explorer address bar while the folder is open [VERIFY:
-    wording on Windows 11]) and run:
-        powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
-    The -ExecutionPolicy Bypass part only affects this one run. It changes
-    no Windows setting.
-
-    Add -CreateShortcut to also get a "Scribby" icon in the Start menu and on
-    the desktop:
-        powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -CreateShortcut
-
- 4. Wait. Setup checks your computer, creates two folders inside the Scribby
-    folder (venv312 for the speech engine, venv_gui for the window) and
-    downloads about 2 GB for PyTorch plus many smaller packages.
-    [VERIFY: typical total time; measure on a clean machine.]
-    Setup changes nothing outside the Scribby folder, apart from a log file in
-    %TEMP% (scribby-setup-<date>-<time>.log) and the optional shortcuts.
-    Run by hand, setup.ps1 writes no registry key and does not touch PATH.
-    Setup also puts an "Uninstall Scribby" shortcut in the Scribby folder,
-    with or without -CreateShortcut (section 12). It is created before the
-    install steps, so it is there even if one of them fails.
-
- 5. At the end you should see "Setup finished." Warnings in yellow do not
-    mean setup failed; read them (section 11 explains the common ones).
-
-Setup options (add after setup.ps1):
-    -DryRun            show every step, change nothing
-    -CreateShortcut    create the Start menu and desktop shortcuts
-    -Recreate          delete and rebuild the environments from scratch
-    -SkipEngine        do not set up the speech engine (venv312)
-    -SkipGui           do not set up the window (venv_gui)
-    -PythonExe <path>  full path of a Python 3.12 python.exe, if the "py"
-                       launcher is not installed
-
-It is safe to run setup again: it continues where it stopped. If the
-summaries part (llama-cpp-python and NVIDIA's cuBLAS libraries, about 650 MB
-in total) fails to download, setup continues with a warning and only the
-optional summaries are unavailable; run setup again later to retry.
-
-If setup stops, its message says why. The exit code tells the category:
-    2 = something required is missing (Python 3.12, disk space, files)
-    3 = creating or removing an environment failed
-    4 = installing packages failed (internet, proxy, antivirus)
-    5 = installed, but a check failed
-    6 = invalid options
+Both put an "Uninstall Scribby" shortcut in the Scribby folder. What they
+write and change, the setup options and the exit codes are in
+docs\install.md.
 
 
 -------------------------------------------------------------------------
@@ -270,42 +135,18 @@ record other people.
 6. HUGGING FACE TOKEN (only for speaker labels with 2 or more speakers)
 -------------------------------------------------------------------------
 
-Transcription itself needs no account. Telling speakers apart uses a model
-called pyannote/speaker-diarization-community-1 from Hugging Face. It is
-"gated": every user has to create a free Hugging Face account, accept the
-model's terms on its page, and give Scribby their OWN access token. Scribby
-does not include any token and never sends your token anywhere except to
-Hugging Face for this one model.
+Telling speakers apart uses a gated model on Hugging Face, so you need your
+own free account and access token:
+ 1. Create an account at https://huggingface.co/join
+ 2. Accept the terms at
+    https://huggingface.co/pyannote/speaker-diarization-community-1
+ 3. Create a token with the "Read" role at https://huggingface.co/settings/tokens
+ 4. Press Start with speaker labels on. If no token is found, Scribby opens
+    the "Set up speaker identification" dialog: paste the token and click
+    "Save and check".
 
-[TODO: align with first-run flow - the first-run screen that explains the
-token (why it is needed, what to click, where to paste it) is being designed
-separately. Replace or shorten the steps below to match it, and mention the
-screen by its real name.]
-
-The steps, in short:
- 1. Create a free account at https://huggingface.co/join
- 2. Open https://huggingface.co/pyannote/speaker-diarization-community-1
-    and accept the terms. The form asks for some details about you and how
-    you will use the model; read it before you submit.
- 3. Create an access token with the "Read" role at
-    https://huggingface.co/settings/tokens
- 4. Give the token to Scribby in ONE of these ways:
-      a) In PowerShell, in the Scribby folder, run:
-             venv312\Scripts\hf.exe auth login
-         and paste the token when it asks for it. [VERIFY: on a clean
-         install, confirm that hf.exe exists in venv312\Scripts.]
-         It is saved in the standard Hugging Face token file and used from
-         the next run on; no restart needed.
-      b) Or in Windows: press Start, type "Edit environment variables for
-         your account", open it, click New under "User variables", enter
-         HF_TOKEN as the name and paste the token as the value. Then close
-         and restart Scribby.
-    Never type or paste the token into a command line (such as "setx" or
-    "hf auth login --token ..."): it would stay in your shell history. Never
-    post it anywhere, and never send it in a bug report.
-
-The token is needed only to download the speaker model the first time. If
-you already downloaded it and switched on Offline mode, no token is needed.
+Never type the token into a command line or post it anywhere. Other ways to
+give the token, and how to revoke it, are in docs\speaker-labels.md.
 
 
 -------------------------------------------------------------------------
@@ -486,6 +327,8 @@ folder, not the copy; the first screen shows which folder it is.
 -------------------------------------------------------------------------
 
 README.md      full description, limits and known issues
+docs\install.md  requirements and installation in detail
+docs\speaker-labels.md  the Hugging Face token for speaker labels
 docs\privacy.md  network use, Offline mode and where your data is stored
 docs\uninstall.md  what the uninstaller deletes, moves and keeps
 NOTICE.md      licences of the software and models Scribby uses

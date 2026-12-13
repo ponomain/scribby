@@ -52,21 +52,14 @@ and where your data is stored are in [docs/privacy.md](docs/privacy.md).
 
 | | |
 |---|---|
-| OS | Windows 11. Other systems are not supported yet: Linux and macOS versions are planned (no date yet). |
-| GPU | NVIDIA GPU with a driver that supports CUDA 13 (the PyTorch build is `cu130`); `setup.ps1` warns if the driver is older than 580. **Tested only on an RTX 5070 Ti Laptop GPU, 12 GB (Blackwell, sm_120).** Other GPUs are untested **[unverified]**. |
-| CPU-only | Without an NVIDIA GPU the installer warns and lets you continue, and Scribby then runs on the processor (the GUI picks CPU settings). **This is not a supported scenario**: it is much slower and only partly tested. On a clean Windows 11 virtual machine without an NVIDIA GPU, setup finished and the GUI started with CPU settings; transcription and summaries on the CPU were **not** tested. The engine has `--device cpu`. |
-| Visual C++ Redistributable | The Microsoft Visual C++ Redistributable (x64) must already be installed (PyTorch and CTranslate2 need it; the clean Windows 11 test machine lacked it). The installer does not install it, because that needs administrator rights: it stops and shows the download link (<https://aka.ms/vs/17/release/vc_redist.x64.exe>). With `setup.ps1` from source, install it yourself first. |
-| Python | **3.12 (64-bit) only.** The installer always sets up its own private Python 3.12.16 (a standalone build) inside the Scribby folder, SHA256-checked; it never touches a Python you already have, and Scribby was verified with 3.12.16. From source, `setup.ps1` stops on any Python that is not 3.12, because the pinned packages were verified on 3.12 only; a different 3.12.x patch release is expected to work but was not verified. The last 3.12 release with a Windows installer on python.org is [3.12.10](https://www.python.org/downloads/release/python-31210/) (later 3.12 security releases are source-only), and it has not been verified with Scribby either. |
-| Disk | About 7.5 GB for the Python environments (measured on the development machine: about 5.6 GB engine + 1.8 GB GUI, the GUI figure including about 586 MB of NVIDIA cuBLAS libraries for summaries), plus the installer's private Python (a download of about 22 MB), plus models. `setup.ps1` and the installer check for about 13 GB of free space on the drive of the Scribby folder (includes download scratch space). Models are separate downloads, made when you first need each one: Whisper `large-v3` about 2.9 GB, `medium` about 1.5 GB, `small` about 0.5 GB; the speaker pipeline (pyannote) is small (tens of MB) and gated; each summary model is optional and listed below. All of them go to the Hugging Face cache, not to the Scribby folder. |
-| Network | Needed for installation and for the first download of each model (see [docs/privacy.md](docs/privacy.md)). When the GUI starts it may run the weekly [update check](docs/privacy.md#update-check). With Offline mode on, Scribby makes no network requests at all. |
+| OS | Windows 11, 64-bit |
+| GPU | NVIDIA GPU with driver 580 or newer (CUDA 13). Tested only on an RTX 5070 Ti Laptop GPU, 12 GB. Without one, Scribby runs on the CPU: much slower and not supported. |
+| Visual C++ Redistributable | x64, installed before setup ([download](https://aka.ms/vs/17/release/vc_redist.x64.exe)); the installer does not install it |
+| Disk | About 13 GB free for setup, plus the models |
+| Python | 3.12, 64-bit. The installer brings its own Python 3.12.16; from source you install Python 3.12 yourself. |
 
-Why two environments: the engine runs in its own process using `venv312`, and
-the GUI runs in `venv_gui`. The code looks for exactly these folder names next
-to the source, so the setup script creates both there. The GUI environment
-contains no PyTorch; transcription and diarization run only in `venv312`, and
-only summaries run in `venv_gui`. A copy set up by the installer has a third
-folder, `python`, with its own private Python that both environments are built
-on.
+Details, including CPU-only use, disk space per model and memory, are in
+[docs/install.md](docs/install.md#requirements).
 
 ## Installation
 
@@ -75,167 +68,58 @@ on.
 > below describe how installation is meant to work once there is a release;
 > they are not an invitation to install it today.
 
-There are two ways to install. Most people want the installer.
+With the installer:
 
-### Option 1: the installer (`ScribbySetup-<version>.exe`)
+1. Download `ScribbySetup-<version>.exe` and `ScribbySetup-<version>.exe.sha256`
+   from the Releases page of this repository.
+2. In PowerShell, in the download folder, check that the two hashes are
+   identical (letter case does not matter):
 
-Download `ScribbySetup-<version>.exe` and its checksum file
-`ScribbySetup-<version>.exe.sha256` from the Releases page of this
-repository, then double-click the `.exe`.
+   ```powershell
+   Get-FileHash .\ScribbySetup-<version>.exe -Algorithm SHA256
+   Get-Content .\ScribbySetup-<version>.exe.sha256
+   ```
 
-**The installer is not code-signed, so Windows SmartScreen will probably warn
-you** ("Windows protected your PC", with the publisher shown as unknown). That
-warning means Windows has no signature to check and does not know the file
-yet. It does not mean the file is bad, and it does not prove the file is good.
-Before you run it, compare the file with its checksum: in PowerShell, in the
-download folder,
+   The installer is not code-signed, so Windows SmartScreen will probably warn
+   about it. A matching hash shows only that the file is the one on the
+   Releases page, not who built it.
+3. Double-click the `.exe` as a normal user. It installs into
+   `%LOCALAPPDATA%\Programs\Scribby` and downloads several GB, which takes
+   about 15 to 30 minutes.
 
-```powershell
-Get-FileHash .\ScribbySetup-<version>.exe -Algorithm SHA256
-Get-Content .\ScribbySetup-<version>.exe.sha256
-```
-
-The two hashes must be identical (letter case does not matter). This catches a
-damaged or swapped download only if you got the `.sha256` from the same trusted
-Releases page; it does not prove who built the file. If you would rather not run an
-unsigned program, use the source install below and read the scripts first.
-
-What the installer does (its first screen gives a short summary):
-
-- It installs for your Windows account only, needs no administrator rights,
-  and refuses to run elevated ("Run as administrator"). It always installs
-  into one fixed folder, `Scribby` in your per-user Programs folder (normally
-  `%LOCALAPPDATA%\Programs\Scribby`); a different folder (for example the
-  `/DIR=` option) is refused.
-- It checks the computer first. Missing Visual C++ Redistributable (x64) or too
-  little free disk space stops it and tells you what to do; no NVIDIA GPU is
-  only a warning (see [Requirements](#requirements): CPU-only).
-- It downloads a private Python 3.12.16 (a standalone build, about 22 MB) from
-  GitHub, checks its SHA256 against the value built into the installer, and
-  unpacks it into the `python` folder inside the Scribby folder. A Python you
-  already have is not used or changed.
-- It then runs `setup.ps1` with that Python, which builds `venv312` and
-  `venv_gui` and downloads several GB of packages (PyTorch alone is about
-  2 GB). The installer estimates 15 to 30 minutes. If a step fails, it shows a
-  Retry button.
-- It creates a `Scribby` shortcut in the Start menu and on the desktop and an
-  **Uninstall Scribby** shortcut in the Scribby folder. If a shortcut named
-  `Scribby.lnk` already points at a Scribby copy you set up from source, it is
-  silently redirected to the installed one (see
-  [docs/uninstall.md](docs/uninstall.md#what-is-deleted)).
-- It writes exactly one registry key, so that Scribby appears in Windows
-  Settings, Apps, Installed apps:
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby`. Nothing
-  else in the registry and nothing in `PATH` or the PowerShell execution
-  policy is changed. Removing Scribby from Installed apps runs the
-  uninstaller described below.
-- It does **not** download any model. The speech model is downloaded the first
-  time you transcribe, the speaker and summary models when you first use them.
-- It writes a log to `%TEMP%\scribby-installer-<date>-<time>-<random>.log`.
-  **Before you post a log in an issue, remove your Windows user name and
-  folder paths from it.**
-
-Running a newer installer over an existing installation updates it; an older
-installer is refused over a newer version.
-
-### Option 2: from source
-
-From PowerShell, in the folder you cloned or unpacked (you need Python 3.12
-and the Visual C++ Redistributable; see [Requirements](#requirements)):
+From source, read `setup.ps1`, then run it from PowerShell in the project
+folder (you need Python 3.12 and the Visual C++ Redistributable):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\setup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-What `setup.ps1` does (its header comment is the reference; read the script
-before running it):
-
-- It runs as a normal user, needs no administrator rights, and does not change
-  the PowerShell execution policy or `PATH`. Run by hand it writes no registry
-  key (the one key described above belongs to the installer). It only creates
-  files inside the project folder, plus a log in `%TEMP%` (and the shortcuts
-  if you pass `-CreateShortcut`).
-- It puts an **Uninstall Scribby** shortcut in the project folder, with or
-  without `-CreateShortcut` (see [How to uninstall](#how-to-uninstall)). The
-  shortcut is created before the install steps, so it is there even if one of
-  them fails.
-- It finds Python 3.12 through the `py` launcher (or the interpreter given with
-  `-PythonExe`), creates `venv312` and `venv_gui` next to the script, and
-  installs the exact pins from `requirements-engine.txt` and
-  `requirements-gui.txt`. PyTorch (CUDA 13.0 build, a download of about 2 GB)
-  comes from `download.pytorch.org` (the files themselves from
-  `download-r2.pytorch.org`); other packages come from PyPI.
-- The summarization step is separate and optional: the llama-cpp-python CUDA
-  wheel (about 220 MB, from the official GitHub release, SHA256-checked by pip)
-  and NVIDIA's cuBLAS 13 libraries (the PyPI packages `nvidia-cublas==13.2.2.2`
-  and `nvidia-cuda-nvrtc==13.2.86`, about 430 MB to download and about 586 MB
-  on disk, under NVIDIA's proprietary licence; see [NOTICE.md](NOTICE.md)). With
-  these packages the CUDA Toolkit is not needed for summaries. If that step
-  fails, setup continues with a warning and only summaries are unavailable;
-  run `setup.ps1` again to retry.
-- It checks Windows, Python, the NVIDIA driver, free disk space and
-  connectivity first, and verifies the installs afterwards (`pip check`,
-  importing PyTorch, PySide6, `llama_cpp`, and the two cuBLAS DLLs).
-- Options: `-DryRun` (print the steps, change nothing), `-SkipEngine`,
-  `-SkipGui`, `-Recreate` (delete and rebuild the selected environments),
-  `-CreateShortcut` (Start menu and desktop shortcuts, off by default),
-  `-PythonExe`. Re-running it resumes where it stopped.
-- It does **not** download any model; each model is fetched the first time you
-  use it.
-
-Then do the [Hugging Face token setup](#hugging-face-token-for-diarization)
-if you want speaker labels.
+What the installer and `setup.ps1` write and change, their options and exit
+codes are in [docs/install.md](docs/install.md).
 
 ## Hugging Face token for diarization
 
-The speaker-detection model, `pyannote/speaker-diarization-community-1`, is
-**gated** on Hugging Face: you must accept its terms before it can be
-downloaded. Scribby never ships a token; every user supplies their own.
+Speaker labels use a gated model on Hugging Face, so every user needs their own
+token. A recording with exactly one speaker needs none.
 
 1. Create a free account at <https://huggingface.co>.
-2. Open <https://huggingface.co/pyannote/speaker-diarization-community-1> and
-   accept the terms. The form asks for some details about you and your use
-   case; read it before submitting.
-3. Create an access token with the **Read** role at
+2. Accept the terms at
+   <https://huggingface.co/pyannote/speaker-diarization-community-1>.
+3. Create an access token with the Read role at
    <https://huggingface.co/settings/tokens>.
-4. Make the token available. Scribby reads the `HF_TOKEN`
-   environment variable first and, if it is not set, the standard Hugging Face
-   token file (`%HF_TOKEN_PATH%` if set, else `%HF_HOME%\token`, else
-   `~\.cache\huggingface\token`).
+4. Give it to Scribby. When you press Start with speaker labels on and no
+   token is found, Scribby opens the "Set up speaker identification" dialog:
+   paste the token and click "Save and check". Or sign in from PowerShell in the project folder and paste
+   the token at the prompt:
 
-Option A, in the app (easiest): when you press Start with speaker labels on and no
-working token is found, Scribby opens a "Set up speaker identification"
-dialog (you can also open it from the banner on the Task tab). It walks
-through steps 1-3 with link buttons and has a masked field: paste the token
-there and click "Save and check". Scribby first asks Hugging Face whether
-the token works; only if Hugging Face accepts it is it saved, through
-Hugging Face's own login code, to the same standard token file
-`hf auth login` uses (plus Hugging Face's list of saved tokens in the same
-folder). On Windows Scribby then limits both files to your user account. If
-`HF_TOKEN` is set, it still takes priority over the saved file.
+   ```powershell
+   venv312\Scripts\hf.exe auth login
+   ```
 
-Option B, from PowerShell:
-
-```powershell
-# Sign in once from the project folder. It asks for
-# the token at a prompt; paste it there. It is saved to the standard Hugging
-# Face token file and picked up on the next run, no restart needed.
-venv312\Scripts\hf.exe auth login
-```
-
-Option C: set the `HF_TOKEN` environment variable in Windows instead of in a
-command. Press Start, type "Edit environment variables for your account",
-open it, click New under "User variables", enter `HF_TOKEN` as the name and
-paste your token as the value, then restart the GUI (and any open terminals).
-
-Do not paste the token into a command line (for example `setx` or
-`hf auth login --token ...`): it would stay in your shell history. Never post
-it in an issue or anywhere else. A value that does not
-look like a token (for example a file with spaces or binary content) is
-treated as "no token". You do not need a token
-for recordings with **exactly one speaker** (Speakers set to "Exact = 1" in the
-GUI, or `--speakers 1` on the command line): speaker identification is skipped
-and the transcript has no speaker labels.
+Never type the token itself into a command (it would stay in your shell
+history) or post it anywhere. The `HF_TOKEN` variable, when the token is
+needed and how to revoke it are in
+[docs/speaker-labels.md](docs/speaker-labels.md).
 
 ## Starting the GUI
 
@@ -387,8 +271,8 @@ What happens to the data (as implemented in this version):
 
 ## Known limitations
 
-- **Windows 11 only** for now (Linux and macOS versions are planned), NVIDIA
-  GPU only in practice; tested on a single GPU model.
+- **Windows 11 only**, NVIDIA GPU only in practice; tested on a single GPU
+  model.
 - **Input length cap: 6 hours.** The whole recording is decoded into memory
   before transcription, and feature extraction was measured at roughly
   3.35 GB of RAM per hour of audio on the development machine. Longer input is

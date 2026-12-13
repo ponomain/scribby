@@ -100,9 +100,9 @@ own machine. It has no server component and no accounts.
 - **The installer (`ScribbySetup-<version>.exe`).** It is **not code-signed**
   (signing is undecided), so Windows SmartScreen warns about it; that warning
   is expected and says only that Windows has no signature to check. Compare
-  the file's SHA256 with the `.sha256` file from the same Releases page (the
-  README shows how); a matching hash does not prove who built the file, and a
-  hash taken from somewhere other than that page proves nothing. What it does
+  the file's SHA256 with the `.sha256` file from the same Releases page
+  ([docs/install.md](docs/install.md#installer) shows how); a matching hash
+  does not prove who built the file, and a hash taken from somewhere other than that page proves nothing. What it does
   and does not do:
   - It runs as a normal user and writes only to the Scribby folder, the Start
     menu and desktop shortcuts, logs in `%TEMP%` and one registry key (the

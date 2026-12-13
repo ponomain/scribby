@@ -117,7 +117,8 @@ again.
 - Your Hugging Face login: `HF_TOKEN`, or the token file
   `~\.cache\huggingface\token` and its neighbour `stored_tokens`, also when
   the token was saved from Scribby's dialog. Revoke it at
-  <https://huggingface.co/settings/tokens> if you no longer need it.
+  <https://huggingface.co/settings/tokens> if you no longer need it (see
+  [Revoking the token](speaker-labels.md#revoking-the-token)).
 - Everything else in the Hugging Face cache, including other models and its
   `xet` folder.
 - Python 3.12, pip's download cache and the NVIDIA driver's cache: they are

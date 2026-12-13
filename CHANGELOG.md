@@ -21,7 +21,7 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
   what was recorded is transcribed. In Offline mode, Live does not start unless
   its model (`small`) is downloaded. For consent and retention, see the
   [Live mode warning](README.md#live-mode-warning).
-- [Installer and `setup.ps1`](README.md#installation) and
+- [Installer and `setup.ps1`](docs/install.md) and
   [`uninstall.ps1`](docs/uninstall.md).
 - [Audio and video input](README.md#supported-input).
 - Exports: TXT, SRT, VTT (engine), DOCX, PDF (GUI) and a JSON result file.
@@ -35,7 +35,7 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
   locally, and regex-based PII redaction into a separate `.redacted.txt` file
   (phone, e-mail, card-, SSN- and passport-shaped patterns plus your own; not a
   guarantee that all personal data is found).
-- [Hugging Face token setup](README.md#hugging-face-token-for-diarization),
+- [Hugging Face token setup](docs/speaker-labels.md),
   including an in-app dialog and a one-run "Transcribe without speaker labels"
   option.
 - [Offline mode and an update check](docs/privacy.md) that only

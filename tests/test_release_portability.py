@@ -178,7 +178,7 @@ _TOKEN_ON_COMMAND_LINE_RE = re.compile(
 )
 
 
-@pytest.mark.parametrize("name", ["README.md", "setup.ps1", "summarize.py",
+@pytest.mark.parametrize("name", ["README.md", "docs/speaker-labels.md", "setup.ps1", "summarize.py",
                                   "transcribe_with_speakers.py", "hf_token.py"])
 def test_no_token_on_the_command_line_advice(name):
     text = (REPO_ROOT / name).read_text(encoding="utf-8")

@@ -254,13 +254,22 @@ def test_installer_hosts_are_in_the_network_table():
     assert hosts <= _network_table_hosts(), hosts - _network_table_hosts()
 
 
-@pytest.mark.parametrize("name", ["README.md", "QUICKSTART.txt"])
+INSTALL_DOC = "docs/install.md"
+
+
+@pytest.mark.parametrize("name", ["README.md", INSTALL_DOC, "QUICKSTART.txt"])
 def test_docs_name_the_installers_python_version(name):
     iss = (REPO_ROOT / "installer" / "scribby.iss").read_text(encoding="utf-8")
     match = re.search(r'^#define PyVersion "(\d+\.\d+\.\d+)"', iss, re.MULTILINE)
     assert match, "PyVersion not found in scribby.iss"
     flat = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
     assert f"Python {match.group(1)}" in flat, f"{name} does not name the installer's Python {match.group(1)}"
+
+
+@pytest.mark.parametrize("name", ["README.md", INSTALL_DOC, "QUICKSTART.txt",
+                                  "CONTRIBUTING.md", "CHANGELOG.md"])
+def test_docs_do_not_name_the_old_python_baseline(name):
+    flat = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
     assert "3.12.0" not in flat, f"{name} still names the old 3.12.0 baseline"
 
 
@@ -553,7 +562,9 @@ def test_uninstall_doc_names_every_model_the_uninstaller_deletes():
 
 
 @pytest.mark.parametrize("name, start, end", [
-    ("README.md", "## Installation", "## Hugging Face token for diarization"),
+    # The full installation description; README and QUICKSTART link to it.
+    (INSTALL_DOC, "## Installer", "## From source"),
+    (INSTALL_DOC, "## From source", "| Option |"),
     ("QUICKSTART.txt", "2. INSTALL\n", "3. START SCRIBBY"),
 ])
 def test_install_section_mentions_the_uninstall_shortcut(name, start, end):

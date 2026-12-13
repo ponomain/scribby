@@ -61,11 +61,11 @@ A pull request with unsigned commits will be asked to fix them before merge.
 ## Setting up a development environment
 
 Clone your fork and follow
-[Installation from source](README.md#option-2-from-source): read `setup.ps1`,
+[Installation from source](docs/install.md#from-source): read `setup.ps1`,
 then run it (`-DryRun` prints the steps without changing anything). It creates
 `venv312` (engine) and `venv_gui` (GUI), both with `pytest`; the code looks for
 exactly these folder names. Diarization needs a
-[Hugging Face token](README.md#hugging-face-token-for-diarization), but most
+[Hugging Face token](docs/speaker-labels.md), but most
 tests do not.
 
 Always call a project environment's own interpreter, as in

@@ -15,8 +15,8 @@ The network is used only for these things:
 | Download of the private Python (installer only) | `github.com`, which redirects to `release-assets.githubusercontent.com`; before it starts, the installer also checks that `pypi.org`, `download.pytorch.org`, `github.com` and `release-assets.githubusercontent.com` answer (it does not continue until they do) and that `download-r2.pytorch.org` answers (if not, it only warns that the speech engine download may fail) | Installation (the installer `.exe`) only; the download is SHA256-checked |
 | Update check (GUI only) | `api.github.com` | When the GUI starts, at most once a week (a failed check is tried again after a day), while "Check every week" is on; and when you press "Check for updates". Never in Offline mode |
 
-Your Hugging Face token is sent only to Hugging Face, for the gated pyannote
-pipeline and the checks in the table. The Whisper and summary models are
+Your Hugging Face token ([how to set it up](speaker-labels.md)) is sent only
+to Hugging Face, for the gated pyannote pipeline and the checks in the table. The Whisper and summary models are
 public and are downloaded without a token.
 
 The speaker-identification dialog has three link buttons (sign up, the model
