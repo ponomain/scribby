@@ -109,6 +109,7 @@ gui_pyside/tests/test_settings_language_section.py
 gui_pyside/tests/test_settings_pii_section.py
 gui_pyside/tests/test_settings_speaker_id_section.py
 gui_pyside/tests/test_settings_summary_template_section.py
+gui_pyside/tests/test_settings_updates_section.py
 gui_pyside/tests/test_single_speaker.py
 gui_pyside/tests/test_small_screen.py
 gui_pyside/tests/test_speaker_profiles.py
@@ -135,6 +136,8 @@ gui_pyside/tests/test_transcript_export.py
 gui_pyside/tests/test_transcript_rows.py
 gui_pyside/tests/test_transcript_window.py
 gui_pyside/tests/test_transcript_window_retranslate.py
+gui_pyside/tests/test_update_check_worker.py
+gui_pyside/tests/test_update_notice_bar.py
 gui_pyside/tests/test_version_title.py
 gui_pyside/tests/test_video_files.py
 gui_pyside/tests/test_warnings_summary.py
@@ -226,6 +229,7 @@ tests/test_uninstall_progress.py
 tests/test_uninstall_rules.py
 tests/test_uninstall_sync.py
 tests/test_uninstall_walker.py
+tests/test_update_check.py
 tests/test_version.py
 tests/test_video_input.py
 tests/test_word_timestamps.py
@@ -233,3 +237,4 @@ tests/uninstall_harness.py
 transcribe_with_speakers.py
 uninstall-manifest.txt
 uninstall.ps1
+update_check.py

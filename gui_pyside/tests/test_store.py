@@ -225,6 +225,31 @@ def test_load_settings_wrong_type_int_field_falls_back_to_default(isolated_setti
     assert store.load_settings()["beam_size"] == store.DEFAULT_SETTINGS["beam_size"]
 
 
+def test_update_keys_defaults_and_coercion(isolated_settings_path):
+    """The update-check keys (update_check.py): on by default, nothing
+    scheduled or seen yet; a wrong JSON type falls back to that default."""
+    write_raw(isolated_settings_path, json.dumps({"model": "small"}))
+    merged = store.load_settings()
+    assert merged["update_check_auto"] is True
+    assert merged["update_next_check"] == ""
+    assert merged["update_latest_seen"] == ""
+
+    write_raw(isolated_settings_path, json.dumps({
+        "update_check_auto": "yes", "update_next_check": 5, "update_latest_seen": ["0.2.0"]}))
+    merged = store.load_settings()
+    assert merged["update_check_auto"] is True
+    assert merged["update_next_check"] == ""
+    assert merged["update_latest_seen"] == ""
+
+    write_raw(isolated_settings_path, json.dumps({
+        "update_check_auto": False, "update_next_check": "2026-12-19T10:00:00+00:00",
+        "update_latest_seen": "0.2.0"}))
+    merged = store.load_settings()
+    assert merged["update_check_auto"] is False
+    assert merged["update_next_check"] == "2026-12-19T10:00:00+00:00"
+    assert merged["update_latest_seen"] == "0.2.0"
+
+
 def test_load_settings_bool_is_not_accepted_for_a_nullable_field(isolated_settings_path):
     """A bare true/false for "system" (dict-or-None) is reset to None."""
     write_raw(isolated_settings_path, json.dumps({"system": True}))

@@ -208,7 +208,10 @@ If setup stops, its message says why. The exit code tells the category:
    (pythonw.exe opens no console window. If nothing appears, run the same
    line with python.exe instead of pythonw.exe to see the error message.)
 
-Starting the window does not use the internet.
+When the window starts, it checks GitHub for a newer version of Scribby,
+at most once a week. Nothing is downloaded or installed. To turn this
+off, use "Check every week" (Settings -> General -> Updates); Offline
+mode (section 9) stops it too.
 
 
 -------------------------------------------------------------------------

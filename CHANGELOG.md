@@ -67,6 +67,12 @@ Distributed as source plus `setup.ps1`; there is no prebuilt binary.
   computer; a model that was never verified here is used unchecked, with a
   note. On the command line, the `HF_HUB_OFFLINE=1` environment variable does
   the same.
+- Update check (GUI): when the GUI starts, at most once a week (a failed check
+  is tried again after a day), and from "Check for updates" (Settings,
+  General), Scribby asks GitHub (`api.github.com`) for the latest release
+  version and says when a newer one exists. It only notifies: Scribby does not
+  download or install updates. The "Check every week" switch is on by default;
+  Offline mode stops the update check.
 - Nine UI languages: English, Russian, Simplified Chinese, Hindi, Spanish,
   French, Arabic (right-to-left), Brazilian Portuguese and German. The
   translations are machine-written and not reviewed by native speakers.

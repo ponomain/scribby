@@ -126,6 +126,20 @@ DEFAULT_SETTINGS = {
     # Start folder of the file dialogs (dialog_dirs.py, T16 #15): the folder
     # the user last picked a file/folder in. "" = never yet -> Documents.
     "last_open_dir": "",
+    # Update check (update_check.py, design 2026-12-12): notify only, never
+    # downloads. "update_check_auto" = the weekly check at start-up, on by
+    # default (Settings -> General -> Updates switch); it never runs in
+    # Offline mode. "update_next_check" = when the next start-up check is
+    # due, ISO 8601 UTC ("+00:00"); "" or anything unreadable = due now
+    # (update_check.is_due, which also treats a date more than 7 days ahead
+    # as due, so a bad value can't silence the check for good).
+    # "update_latest_seen" = the newer version a check found, stored as plain
+    # "X.Y.Z" so Settings can show it after a restart without a request; shown
+    # only through update_check.newer_seen(), never as raw text. Written only
+    # by the update check, read-modify-write like dialog_dirs.remember().
+    "update_check_auto": True,
+    "update_next_check": "",
+    "update_latest_seen": "",
 }
 
 

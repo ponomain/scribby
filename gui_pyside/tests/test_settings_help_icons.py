@@ -52,6 +52,18 @@ def test_all_settings_have_a_help_icon_with_nonempty_tooltip(qapp, no_live_worke
     tab.deleteLater()
 
 
+def test_offline_mode_help_mentions_the_update_check(qapp, no_live_workers):
+    """Offline mode also stops the GitHub update check, so its "?" says so
+    (update-check feature); the HELP_TEXT copy and the tr() copy match."""
+    text = HELP_TEXT["offline_mode"]
+    assert "Hugging Face" in text
+    assert "Hugging Face or GitHub" in text
+    assert "no update check" in text
+    tab = SettingsTab(lambda: "")
+    assert tab._help_texts["offline_mode"] == text
+    tab.deleteLater()
+
+
 def test_second_language_help_text_follows_ui_language_switch(qapp, no_live_workers):
     """The Second language "?" must be re-translated by retranslate_ui(),
     like every other row's icon (not left on the construction-time text)."""

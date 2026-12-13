@@ -1507,3 +1507,30 @@ Notes:
 `[VERIFY]` native-speaker review is pending for all 8 locales (written without a native reviewer);
 `hi` and `ar` need it most (टोकन/رمز, the gloss phrases for "gated", the Windows labels in step 4C,
 and bidi rendering of the Latin terms in `ar`).
+
+### Update check: Settings -> General -> Updates + notice bar (translated 2026-12-12)
+
+17 new strings (`[SettingsTab]` Updates block, `[UpdateNoticeBar]`) plus the changed Offline-mode
+tooltip (now names GitHub and the update check). `en` keeps them `unfinished` (source text).
+
+| Term | ru | de | es | fr | pt_BR | zh_CN | hi | ar |
+|---|---|---|---|---|---|---|---|---|
+| Updates (header) | Обновления | Updates | Actualizaciones | Mises à jour | Atualizações | 更新 | अपडेट | التحديثات |
+| Check for updates (button) | Проверить обновления | Nach Updates suchen | Buscar actualizaciones | Rechercher des mises à jour | Verificar atualizações | 检查更新 | अपडेट जांचें | التحقق من وجود تحديثات |
+| release (GitHub release) | релиз | Release | versión | version | versão | 发布 | रिलीज़ | إصدار |
+| version | версия | Version | versión | version | versão | 版本 | वर्शन | إصدار |
+| Open release page | Открыть страницу релиза | Release-Seite öffnen | Abrir la página de la versión | Ouvrir la page de la version | Abrir página da versão | 打开发布页面 | रिलीज़ पेज खोलें | فتح صفحة الإصدار |
+
+- `Open release page` is identical in `SettingsTab` and `UpdateNoticeBar`; change both together.
+- "release" vs "version": `ru`/`de`/`hi` keep a separate loanword for a GitHub release (релиз,
+  Release, रिलीज़); `es`/`fr`/`pt_BR`/`ar` use their "version" word for both, as GitHub's own
+  localized docs mostly do. `zh_CN` 发布 (verb/noun "publish"), 版本 for "version".
+- "Offline mode" mid-sentence reuses the label of the switch (`ru` офлайн-режим, `de` Offline-Modus,
+  `es` modo sin conexión, `fr` mode hors ligne, `pt_BR` modo off-line, `zh_CN` 离线模式, `hi` ऑफ़लाइन
+  मोड, `ar` وضع عدم الاتصال).
+- The privacy caption must stay literally true: GitHub sees the IP address and that the request
+  comes from Scribby; no files or settings are sent. No locale adds or drops a claim.
+- `{version}` stays in every locale; `ar` wraps it in LRI/PDI (U+2066 … U+2069). `fr` has U+00A0
+  before `:` (`Version installée : {version}`) and `;` in the privacy caption.
+- `hi` वर्शन is the first "version" term in the `hi` catalog (loanword, like मॉडल/टोकन; the formal
+  संस्करण was not used). `[VERIFY]` native review, as for the rest of the catalog.

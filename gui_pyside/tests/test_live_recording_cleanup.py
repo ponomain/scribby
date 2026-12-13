@@ -192,8 +192,13 @@ def test_main_runs_the_startup_sweep_against_scribby_temp_locations(monkeypatch)
         def start_live_retention_checks(self):
             retention_checks.append(True)
 
+    class FakeSettingsTab:
+        def start_update_check(self, auto=False):
+            return False  # main() also starts the weekly update check
+
     class FakeWindow:
         task_tab = FakeTaskTab()
+        settings_tab = FakeSettingsTab()
 
         def resize(self, *a):
             pass

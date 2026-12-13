@@ -383,6 +383,25 @@ def _hf_access_never_networks(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _update_check_never_networks(monkeypatch):
+    """The update check (update_check.py) must never reach GitHub from a
+    test: its only network seam, update_check._fetch, records the URL and
+    raises OSError instead, so check_latest() answers FAILED at once. Returns
+    the list of recorded URLs (a test asserting "no request" checks it stays
+    empty). Tests that need a reply patch _fetch or check_latest themselves."""
+    import update_check
+
+    calls = []
+
+    def no_fetch(url):
+        calls.append(url)
+        raise OSError("network access in a test")
+
+    monkeypatch.setattr(update_check, "_fetch", no_fetch)
+    return calls
+
+
+@pytest.fixture(autouse=True)
 def _no_real_summary_hash_stamps(monkeypatch, tmp_path):
     """summarize.download_model() records verified GGUF parts in
     %APPDATA%\\Scribby\\verified_summary_models.json. Point it at tmp_path so

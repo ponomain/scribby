@@ -134,3 +134,52 @@ def test_live_consent_confirmation_does_not_clobber_other_settings_on_disk(qapp,
 
     task_tab.deleteLater()
     settings_tab.deleteLater()
+
+
+UPDATE_KEYS_ON_DISK = {
+    "update_check_auto": False,
+    "update_next_check": "2026-12-19T10:00:00+00:00",
+    "update_latest_seen": "0.2.0",
+}
+
+
+def _assert_update_keys_on_disk(after):
+    on_disk = store.load_settings()
+    for key, value in UPDATE_KEYS_ON_DISK.items():
+        assert on_disk[key] == value, f"{after} clobbered {key}"
+
+
+def test_update_keys_survive_every_tab_save(qapp, seeded_settings, monkeypatch, tmp_path):
+    """The update-check keys are written by the update check alone; no other
+    writer of settings.json may reset them (read-modify-write everywhere)."""
+    from PySide6.QtWidgets import QDialog
+
+    import consent_dialog
+    import dialog_dirs
+
+    s = store.load_settings()
+    s.update(UPDATE_KEYS_ON_DISK)
+    store.save_settings(s)
+
+    settings_tab = SettingsTab(lambda: "", dark=True)
+    task_tab = TaskTab(settings_tab, lambda: None, dark=True)
+    _assert_update_keys_on_disk("constructing the tabs")
+
+    settings_tab.vad_switch.setChecked(not settings_tab.vad_switch.isChecked(), emit=True)
+    settings_tab._persist()
+    _assert_update_keys_on_disk("SettingsTab._persist()")
+
+    task_tab.speakers_control.segment.setCurrent("exact", emit=True)
+    task_tab._persist()
+    _assert_update_keys_on_disk("TaskTab._persist()")
+
+    monkeypatch.setattr(consent_dialog.ConsentDialog, "exec", lambda self: QDialog.DialogCode.Accepted)
+    assert task_tab._show_live_consent_dialog() is True
+    _assert_update_keys_on_disk("the Live consent confirmation")
+
+    dialog_dirs.remember(str(tmp_path))
+    assert store.load_settings()["last_open_dir"] != ""
+    _assert_update_keys_on_disk("dialog_dirs.remember()")
+
+    task_tab.deleteLater()
+    settings_tab.deleteLater()

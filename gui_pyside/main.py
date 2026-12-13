@@ -59,12 +59,13 @@ os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PySide6.QtCore import QEvent, QMargins, QRect, QSize, QThread, QTimer, Qt
-from PySide6.QtGui import QFont, QGuiApplication, QIcon
+from PySide6.QtGui import QAccessible, QAccessibleEvent, QFont, QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFrame,
     QHBoxLayout,
+    QLabel,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -91,6 +92,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 from scribby_version import version_text  # noqa: E402
+import update_check  # noqa: E402  -- project root, Qt-free
 
 ICON_ICO_PATH = os.path.join(BASE_DIR, "assets", "icon", "scribby.ico")
 
@@ -267,10 +269,101 @@ class _PageScrollArea(SingleDirectionScrollArea):
             if obj.layout() is not None:
                 obj.layout().activate()
             self.updateGeometry()
-            top = self.window().layout()
-            if top is not None:
-                top.activate()
+            # Every layout between here and the window, innermost first (the
+            # central widget is a container: update notice bar + this area).
+            widget = self.parentWidget()
+            while widget is not None:
+                if widget.layout() is not None:
+                    widget.layout().activate()
+                if widget.isWindow():
+                    break
+                widget = widget.parentWidget()
         return super().eventFilter(obj, event)
+
+
+class UpdateNoticeBar(QFrame):
+    """Non-blocking notice above the page when the START-UP update check
+    found a newer release (SettingsTab.updateAvailable; a manual check only
+    updates Settings). Text + "Open release page" (SettingsTab.
+    open_release_page: the fixed RELEASES_PAGE_URL) + "Close". Closing only
+    hides it and writes nothing; it comes back with the next automatic
+    check, never from the stored finding at start-up (Settings shows that).
+
+    Showing it never takes focus or activates the window, so a running
+    transcription or a typed field is not disturbed. The text wraps instead
+    of widening the window (long locales); in ar the version number is
+    isolated by the translation itself (LRI/PDI)."""
+
+    def __init__(self, on_open, dark, parent=None):
+        super().__init__(parent)
+        self._version = ""
+        self.setObjectName("UpdateNoticeBar")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(22, 8, 22, 8)
+        lay.setSpacing(12)
+        self.text_label = QLabel("")
+        # Plain text only; the version is reduced to digits before it gets here.
+        self.text_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.text_label.setWordWrap(True)
+        lay.addWidget(self.text_label, 1)
+        self.open_button = FocusRingButton("")
+        self.open_button.clicked.connect(lambda *_: on_open())
+        lay.addWidget(self.open_button)
+        self.close_button = FocusRingButton("")
+        self.close_button.clicked.connect(lambda *_: self.hide())
+        lay.addWidget(self.close_button)
+        self.retranslate_ui()
+        self.apply_theme(dark)
+        self.hide()
+
+    def show_version(self, version):
+        """Shows the bar for `version` ("X.Y.Z"); anything else is ignored."""
+        if update_check.parse_version(version) is None:
+            return
+        self._version = version
+        self.retranslate_ui()
+        self.show()
+        # Screen readers: the bar's accessible name is its message (set in
+        # retranslate_ui); an Alert event makes it announced without moving
+        # keyboard focus (focus stays where the user was).
+        try:
+            QAccessible.updateAccessibility(QAccessibleEvent(self, QAccessible.Event.Alert))
+        except Exception:  # noqa: BLE001 -- best effort, never verified with Narrator [VERIFY]
+            pass
+
+    def retranslate_ui(self):
+        #: Notice bar at the top of the main window after the weekly check.
+        #: {version} is the new version, digits and dots like 0.2.0.
+        message = self.tr("Scribby {version} is available.").format(version=self._version)
+        self.text_label.setText(message)
+        self.setAccessibleName(message)
+        #: Notice bar button: opens the Scribby releases page on GitHub.
+        self.open_button.setText(self.tr("Open release page"))
+        self.open_button.setAccessibleName(self.open_button.text())
+        #: Notice bar button: hides the notice (it returns after the next weekly check).
+        self.close_button.setText(self.tr("Close"))
+        #: Screen-reader name of the notice bar's "Close" button.
+        self.close_button.setAccessibleName(self.tr("Close the update notice"))
+
+    def apply_theme(self, dark):
+        self._dark = dark
+        tok = th.tokens(dark)
+        # The accent stripe marks where the text starts: QSS sides are
+        # physical, not mirrored, so in RTL (ar) it goes on the right.
+        side = "right" if self.layoutDirection() == Qt.LayoutDirection.RightToLeft else "left"
+        self.setStyleSheet(
+            f"QFrame#UpdateNoticeBar {{ background: {tok['card']}; border: none; "
+            f"border-bottom: 1px solid {tok['line']}; border-{side}: 3px solid {tok['acc']}; }}"
+            f"QLabel {{ color: {tok['fg']}; font-size: 13px; border: none; background: transparent; }}"
+            f"QPushButton {{ background: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']}; "
+            f"border-radius: 6px; padding: 4px 10px; font-size: 12px; }}"
+            f"QPushButton:hover {{ background: {tok['btnHi']}; }}")
+
+    def changeEvent(self, event):
+        # A language switch to/from ar flips the app's layout direction.
+        if event.type() == QEvent.Type.LayoutDirectionChange and hasattr(self, "_dark"):
+            self.apply_theme(self._dark)
+        super().changeEvent(event)
 
 
 class MainWindow(QMainWindow):
@@ -328,7 +421,18 @@ class MainWindow(QMainWindow):
 
         self.page_scroll = _PageScrollArea(self.task_tab)
         self.page_scroll.setAccessibleName(self.task_tab.page_title.text())
-        self.setCentralWidget(self.page_scroll)
+        # The update notice sits above the scrolling page, hidden until the
+        # start-up check (started by main(), never here) finds a newer
+        # release; the container adds no margins of its own.
+        self.update_bar = UpdateNoticeBar(self.settings_tab.open_release_page, self.dark)
+        self.settings_tab.updateAvailable.connect(self.update_bar.show_version)
+        central = QWidget()
+        central_lay = QVBoxLayout(central)
+        central_lay.setContentsMargins(0, 0, 0, 0)
+        central_lay.setSpacing(0)
+        central_lay.addWidget(self.update_bar)
+        central_lay.addWidget(self.page_scroll, 1)
+        self.setCentralWidget(central)
 
     # -------------------------------------------------------------- output dir plumbing
 
@@ -358,6 +462,7 @@ class MainWindow(QMainWindow):
         self.settings_tab.retranslate_ui()
         self.task_tab.retranslate_ui()
         self.settings_dialog.retranslate_ui()
+        self.update_bar.retranslate_ui()
         self.page_scroll.setAccessibleName(self.task_tab.page_title.text())
 
     # -------------------------------------------------------------- theme
@@ -368,6 +473,7 @@ class MainWindow(QMainWindow):
         self.settings_tab.apply_theme(dark)
         self.task_tab.apply_theme(dark)
         self.settings_dialog.apply_theme(dark)
+        self.update_bar.apply_theme(dark)
         tok = th.tokens(dark)
         self.setStyleSheet(f"background-color: {tok['bg']};")
 
@@ -691,6 +797,11 @@ def main():
     place_on_screen(win)
     win.show()
     place_on_screen(win)
+    # The weekly update check (update_check.py): here, not in MainWindow, so
+    # constructing a window in tests makes no request. Runs in a worker
+    # thread, never delays the window; off switch, Offline mode and the due
+    # date are checked inside (nothing is started then).
+    win.settings_tab.start_update_check(auto=True)
     sys.exit(app.exec())
 
 

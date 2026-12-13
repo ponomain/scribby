@@ -1052,6 +1052,32 @@ class HfAccessCheckWorker(QThread):
         self._cancel_event.set()
 
 
+class UpdateCheckWorker(QThread):
+    """ONE update check (update_check.check_latest(): a single GET to the
+    GitHub releases API) off the UI thread, in-process like
+    HfAccessCheckWorker. `auto=True` = the weekly start-up check (a failure
+    shows nothing), `False` = the Settings button; the worker itself does not
+    care, the owner reads `auto` when the result arrives. Offline mode and the
+    off switch are checked by the caller BEFORE creating it: nothing here
+    decides whether to go online.
+
+    Emits `result_ready(update_check.CheckResult)` exactly once
+    (check_latest() never raises). Ownership: SettingsTab keeps it in its
+    `_workers` list and releases it only on QThread.finished, so
+    MainWindow._running_background_threads() waits for it on close (the
+    request gives up after update_check.TIMEOUT_SECONDS)."""
+
+    result_ready = Signal(object)
+
+    def __init__(self, *, auto, parent=None):
+        super().__init__(parent)
+        self.auto = bool(auto)
+
+    def run(self):
+        import update_check
+        self.result_ready.emit(update_check.check_latest())
+
+
 class RedactionWorker(QThread):
     """Runs pii_redaction.export_redacted_txt() (built-in PII patterns plus
     any user-added custom ones) in a genuine child OS process with a hard

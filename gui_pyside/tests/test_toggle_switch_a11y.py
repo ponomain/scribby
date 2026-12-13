@@ -309,7 +309,13 @@ def _switch_rows(st):
         (st.pii_masking_row, st.pii_masking_switch, "pii_masking"),
         (st.summary_row, st.summary_switch, "generate_summary"),
         (st.offline_row, st.offline_switch, "offline_mode"),
+        # No "?" on this row (key None): the description is its caption.
+        (st.update_auto_row, st.update_auto_switch, None),
     ]
+
+
+def _description(st, row, key):
+    return st._help_texts[key] if key else row._sub_label.text()
 
 
 def test_every_settings_switch_is_named_after_its_row(main_window):
@@ -318,7 +324,7 @@ def test_every_settings_switch_is_named_after_its_row(main_window):
     assert len(found) == len(_switch_rows(st)), "a ToggleSwitch was added without a row/name entry here"
     for row, sw, key in _switch_rows(st):
         assert sw.accessibleName() == row._label.text() != ""
-        assert sw.accessibleDescription() == st._help_texts[key]
+        assert sw.accessibleDescription() == _description(st, row, key) != ""
         assert sw.focusPolicy() == Qt.FocusPolicy.StrongFocus
     for sw in found:
         assert sw.accessibleName().strip(), "unnamed ToggleSwitch"
@@ -333,7 +339,7 @@ def test_accessible_name_follows_a_language_switch(main_window):
         changed = 0
         for row, sw, key in _switch_rows(st):
             assert sw.accessibleName() == row._label.text()
-            assert sw.accessibleDescription() == st._help_texts[key]
+            assert sw.accessibleDescription() == _description(st, row, key)
             changed += sw.accessibleName() != english[key]
         assert changed >= 2, "accessible names did not follow the language switch"
         qname = QAccessible.queryAccessibleInterface(st.vad_switch).text(QAccessible.Text.Name)
@@ -382,7 +388,7 @@ def test_tab_order_in_settings_dialog_follows_visual_order(main_window):
             # allow that much jitter; rows themselves are 40+ px apart.
             assert all(b >= a - 12 for a, b in zip(ys, ys[1:])), (
                 f"{page}: focus chain jumps against the visual order: {[(r[0], r[1]) for r in rows]}")
-        assert total_switches == 6
+        assert total_switches == 7
     finally:
         dlg.hide()
 

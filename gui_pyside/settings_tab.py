@@ -25,10 +25,11 @@ settings.json via store.py) is unchanged from the previous tab-based build
 day/night toggle are new here.
 """
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QStringListModel, Signal
-from PySide6.QtGui import QFont, QFontMetrics
+from PySide6.QtCore import Qt, QStringListModel, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QComboBox,
     QCompleter,
@@ -64,7 +65,7 @@ from widgets import (
     Card, FocusRingButton, HelpIcon, LinkButton, SectionHeader, SegmentedControl, ThemeDayNightToggle, ToggleSwitch,
     row_divider, set_focus_ring_tokens, wrap_tooltip,
 )
-from workers import BASE_DIR, SystemScanWorker
+from workers import BASE_DIR, SystemScanWorker, UpdateCheckWorker
 
 # summarize.py lives at the project root (BASE_DIR, same one workers.py
 # computes for SCRIPT_PATH), parallel to transcribe_with_speakers.py, not
@@ -77,6 +78,9 @@ from workers import BASE_DIR, SystemScanWorker
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 import summarize
+import scribby_version  # project root: the single version source
+import update_check  # project root (BASE_DIR): the update check, Qt-free
+from update_check import CheckResult, Outcome
 
 # Per-row "?" tooltip text for the 7 Recognition/Parameters settings that
 # have one (Appearance/System rows don't). Kept as a single module-level
@@ -192,8 +196,8 @@ HELP_TEXT = {
     ),
     "offline_mode": (
         "Use only models that are already downloaded. Scribby will not "
-        "contact Hugging Face: no downloads and no online integrity "
-        "checks. A model that isn't downloaded yet stops the run with an "
+        "contact Hugging Face or GitHub: no downloads, no online integrity "
+        "checks and no update check. A model that isn't downloaded yet stops the run with an "
         "error until you turn this off."
     ),
 }
@@ -535,6 +539,9 @@ class SettingsTab(QWidget):
     paramsChanged = Signal()
     themeToggled = Signal(bool)  # emits the new `dark` value
     uiLanguageChanged = Signal(str)  # emits the new locale code (UI localization)
+    # The start-up (auto) update check found a newer release: "X.Y.Z".
+    # MainWindow shows its notice bar on it. A manual check never emits it.
+    updateAvailable = Signal(str)
 
     def __init__(self, get_output_dir, dark=True, parent=None):
         super().__init__(parent)
@@ -543,6 +550,12 @@ class SettingsTab(QWidget):
         self.settings = store.load_settings()
         self.system = self.settings.get("system")
         self._workers = []  # keep QThread refs alive while running
+        # Update check: the running UpdateCheckWorker (also in _workers, so
+        # MainWindow's close waits for it), and the result the Updates block
+        # shows, kept as a CheckResult so retranslate_ui() can re-render it.
+        self._update_worker = None
+        self._update_result = None
+        self._update_checking = False  # any check runs: "Checking…"
         # Bilingual mode (second language set): VAD is forced on and its
         # switch disabled; _vad_user remembers the user's own choice so it
         # is restored (and persisted) when bilingual mode ends.
@@ -570,6 +583,7 @@ class SettingsTab(QWidget):
         self._help_texts = self._build_help_text()
         self._build_ui()
         self._load_from_settings()
+        self._load_update_state()
         self._sync_accessibility()
 
         if not self.settings.get("first_run_done") or not self.system:
@@ -718,11 +732,12 @@ class SettingsTab(QWidget):
                 "markdown so you can inspect or edit it."
             ),
             #: Tooltip of Settings -> General -> "Offline mode". Hugging Face is
-            #: the model hosting site, keep the name as is.
+            #: the model hosting site, GitHub hosts Scribby's releases (the
+            #: update check); keep both names as is.
             "offline_mode": self.tr(
                 "Use only models that are already downloaded. Scribby will not "
-                "contact Hugging Face: no downloads and no online integrity "
-                "checks. A model that isn't downloaded yet stops the run with an "
+                "contact Hugging Face or GitHub: no downloads, no online integrity "
+                "checks and no update check. A model that isn't downloaded yet stops the run with an "
                 "error until you turn this off."
             ),
         }
@@ -1239,6 +1254,71 @@ class SettingsTab(QWidget):
         network_lay.addWidget(self.offline_row)
         network_col.addWidget(self.network_card)
         gen_page_lay.addLayout(network_col)
+        # Offline mode decides whether the update check may go online, so the
+        # Updates block follows the switch at once (also mid-check).
+        self.offline_switch.toggled.connect(self._sync_update_controls)
+
+        # ---- Updates (update_check.py; notify only, never downloads) ------
+        # Installed version + "Check for updates" (caption: what is asked, or
+        # why the button is off in Offline mode), the result line with the
+        # fixed release-page link, and the weekly start-up check switch. The
+        # three settings keys are written only here, read-modify-write
+        # (_save_update_keys); _persist()/collect() never carry them.
+        updates_col = QVBoxLayout()
+        updates_col.setSpacing(8)
+        #: Settings -> General section header: the installed version and the
+        #: check for a newer Scribby release.
+        self.hdr_updates = SectionHeader(self.tr("Updates"), tok)
+        updates_col.addWidget(self.hdr_updates)
+
+        self.updates_card = Card(tok)
+        updates_lay = QVBoxLayout(self.updates_card)
+        updates_lay.setContentsMargins(0, 0, 0, 0)
+        updates_lay.setSpacing(0)
+
+        #: Settings -> General -> Updates button: asks GitHub whether a newer
+        #: Scribby release exists.
+        self.update_check_button = FocusRingButton(self.tr("Check for updates"))
+        self.update_check_button.clicked.connect(lambda *_: self.start_update_check())
+        self.update_version_row = self._param_row(
+            self._update_version_text(), self.update_check_button, sub=self._update_caption_text())
+        self.update_version_label = self.update_version_row._label
+        # Short ("Installed version: 0.1.0"): unwrapped, so the number never
+        # drops alone onto a second line.
+        self.update_version_label.setWordWrap(False)
+        self.update_check_caption = self.update_version_row._sub_label
+        updates_lay.addWidget(self.update_version_row)
+
+        self.update_result_row = QWidget()
+        result_lay = QHBoxLayout(self.update_result_row)
+        result_lay.setContentsMargins(18, 0, 18, 10)
+        result_lay.setSpacing(14)
+        self.update_result_label = QLabel("")
+        # Plain text only: the line shows our own sentences and a version
+        # reduced to digits (update_check), never markup from anywhere.
+        self.update_result_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.update_result_label.setWordWrap(True)
+        result_lay.addWidget(self.update_result_label, 1)
+        #: Settings -> General -> Updates link shown with a newer version:
+        #: opens the Scribby releases page on GitHub in the browser.
+        self.update_open_button = LinkButton(self.tr("Open release page"))
+        self.update_open_button.clicked.connect(lambda *_: self.open_release_page())
+        result_lay.addWidget(self.update_open_button)
+        updates_lay.addWidget(self.update_result_row)
+
+        self._update_divider = row_divider(tok)
+        updates_lay.addWidget(self._update_divider)
+        self.update_auto_switch = ToggleSwitch(tok)
+        self.update_auto_switch.toggled.connect(self._on_update_auto_toggled)
+        self.update_auto_row = self._param_row(
+            #: Settings -> General -> Updates switch: the automatic check.
+            self.tr("Check every week"), self.update_auto_switch,
+            #: Caption under "Check every week".
+            sub=self.tr("When Scribby starts, at most once a week. Never in Offline mode."))
+        updates_lay.addWidget(self.update_auto_row)
+
+        updates_col.addWidget(self.updates_card)
+        gen_page_lay.addLayout(updates_col)
 
         # ---- System -------------------------------------------------
         sys_col = QVBoxLayout()
@@ -1369,9 +1449,16 @@ class SettingsTab(QWidget):
             (self.pii_masking_row, self.pii_masking_switch, "pii_masking"),
             (self.summary_row, self.summary_switch, "generate_summary"),
             (self.offline_row, self.offline_switch, "offline_mode"),
+            (self.update_auto_row, self.update_auto_switch, None),
         ):
             switch.setAccessibleName(row._label.text())
             switch.setAccessibleDescription(self._help_texts.get(help_key) or row._sub_label.text())
+        # Updates: the buttons are named after their own text; the check
+        # button's description is its row (version + caption).
+        self.update_check_button.setAccessibleName(self.update_check_button.text())
+        self.update_check_button.setAccessibleDescription(
+            self.update_version_label.text() + ". " + self.update_check_caption.text())
+        self.update_open_button.setAccessibleName(self.update_open_button.text())
         #: Screen-reader name of the Appearance switch ("checked" means dark).
         self.theme_toggle.setAccessibleName(self.tr("Dark theme"))
         self.theme_toggle.setAccessibleDescription(self.appearance_row._label.text())
@@ -2189,6 +2276,170 @@ class SettingsTab(QWidget):
             self._persist()
             self.paramsChanged.emit()
 
+    # -------------------------------------------------------------- update check
+
+    def _update_version_text(self):
+        #: Settings -> General -> Updates, first row. {version} is the
+        #: installed Scribby version, digits and dots like 0.1.0.
+        return self.tr("Installed version: {version}").format(version=scribby_version.__version__)
+
+    def _update_caption_text(self):
+        if self.offline_switch.isChecked():
+            #: Caption under the installed version while Offline mode is on
+            #: (the "Check for updates" button is disabled then).
+            return self.tr("Turn off Offline mode to check for updates.")
+        #: Caption under the installed version: what the check sends.
+        #: GitHub is the site that hosts Scribby, keep the name as is. Must
+        #: stay literally true: the request carries the IP address (as every
+        #: connection does) and a fixed "Scribby" User-Agent, nothing else.
+        return self.tr("Asks GitHub for the latest version number. GitHub sees your IP address "
+                       "and that the request is from Scribby; no files or settings are sent.")
+
+    def _update_result_text(self, result):
+        outcome = result.outcome
+        if outcome is Outcome.NEWER:
+            #: Settings -> General -> Updates result. {version} is the newer
+            #: version, digits and dots like 0.2.0.
+            return self.tr("Version {version} is available.").format(version=result.latest)
+        if outcome is Outcome.CURRENT:
+            #: Settings -> General -> Updates result: nothing newer exists.
+            return self.tr("You have the latest version.")
+        if outcome is Outcome.NO_RELEASES:
+            #: Settings -> General -> Updates result: the project has not
+            #: published any release on GitHub yet.
+            return self.tr("No releases have been published yet.")
+        #: Settings -> General -> Updates result: no network, GitHub did not
+        #: answer, or the answer could not be read.
+        return self.tr("Couldn't check for updates. Try again later.")
+
+    def _found_update_version(self):
+        """The newer version the block offers to open: the last result if it
+        was NEWER, else the stored one -- only through newer_seen(), so a
+        hand-edited or outdated value is never shown."""
+        result = self._update_result
+        if result is not None and result.outcome is Outcome.NEWER and result.latest:
+            return result.latest
+        return update_check.newer_seen(self.settings.get("update_latest_seen", ""))
+
+    def _load_update_state(self):
+        """Start-up state of the Updates block, from settings.json only (no
+        request): the switch, and a newer version an earlier check found."""
+        self.update_auto_switch.setChecked(self.settings.get("update_check_auto", True) is True)
+        seen = update_check.newer_seen(self.settings.get("update_latest_seen", ""))
+        self._update_result = CheckResult(Outcome.NEWER, seen) if seen else None
+        self._update_checking = False
+        self._sync_update_controls()
+
+    def _sync_update_controls(self, *_args):
+        """Button enabled only online and with no check running; caption
+        explains Offline mode; then the result line and the link."""
+        offline = self.offline_switch.isChecked()
+        self.update_check_button.setEnabled(not offline and self._update_worker is None)
+        self.update_check_caption.setText(self._update_caption_text())
+        self.update_check_button.setAccessibleDescription(
+            self.update_version_label.text() + ". " + self.update_check_caption.text())
+        self._render_update_state()
+
+    def _render_update_state(self):
+        if self._update_checking:
+            #: Settings -> General -> Updates, while a check the user started runs.
+            text = self.tr("Checking for updates…")
+            found = None
+        else:
+            text = self._update_result_text(self._update_result) if self._update_result is not None else ""
+            found = self._found_update_version()
+            if (found is not None and self._update_result is not None
+                    and self._update_result.outcome is Outcome.FAILED):
+                # A failed check keeps an earlier finding: say which version
+                # the "Open release page" link next to the failure is about.
+                text += "\n" + self._update_result_text(CheckResult(Outcome.NEWER, found))
+        self.update_result_label.setText(text)
+        self.update_result_label.setHidden(not text)
+        self.update_open_button.setHidden(found is None)
+        self.update_result_row.setHidden(not text and found is None)
+
+    def _save_update_keys(self, **values):
+        """Writes only the given update-check keys: read-modify-write against
+        the file (like dialog_dirs.remember()), so no other component's keys
+        are clobbered; self.settings follows."""
+        s = store.load_settings()
+        s.update(values)
+        store.save_settings(s)
+        self.settings.update(values)
+
+    def _on_update_auto_toggled(self, checked):
+        self._save_update_keys(update_check_auto=bool(checked))
+
+    def start_update_check(self, auto=False):
+        """Starts one check in an UpdateCheckWorker. Returns False without
+        starting anything when a check is already running, in Offline mode,
+        and -- for the start-up check (`auto`) -- when the weekly switch is off
+        or the check isn't due (update_check.auto_check_wanted). main() calls
+        it with auto=True after the window exists; MainWindow() never does,
+        so constructing a window (tests) makes no request."""
+        if self._update_worker is not None or self.offline_switch.isChecked():
+            return False
+        if auto and not update_check.auto_check_wanted(store.load_settings(), datetime.now(timezone.utc)):
+            return False
+        worker = UpdateCheckWorker(auto=auto)
+        # Bound methods (no lambda capturing the worker): queued to this
+        # thread. Released only on its own QThread.finished.
+        worker.result_ready.connect(self._on_update_result)
+        worker.finished.connect(self._on_update_worker_finished)
+        self._update_worker = worker
+        self._workers.append(worker)
+        # Any running check (the start-up one too) shows "Checking…": the
+        # disabled button needs an explanation. A failed automatic check
+        # then restores the previous line (_on_update_result keeps the old
+        # result), so it stays silent.
+        self._update_checking = True
+        worker.start()
+        self._sync_update_controls()
+        return True
+
+    def _on_update_result(self, result):
+        worker = self._update_worker
+        auto = worker.auto if worker is not None else False
+        if not isinstance(result, CheckResult):
+            result = CheckResult(Outcome.FAILED)
+        self._update_checking = False
+        values = {}
+        # Every answer moves the next start-up check a week out, a failed
+        # start-up check one day; a failed manual check changes nothing.
+        if result.outcome is not Outcome.FAILED or auto:
+            values["update_next_check"] = update_check.next_check_after(result.outcome, datetime.now(timezone.utc))
+        if result.outcome is Outcome.NEWER:
+            values["update_latest_seen"] = result.latest
+        elif result.outcome in (Outcome.CURRENT, Outcome.NO_RELEASES):
+            values["update_latest_seen"] = ""
+        if values:
+            self._save_update_keys(**values)
+        if not (auto and result.outcome is Outcome.FAILED):  # a failed auto check shows nothing
+            self._update_result = result
+        self._render_update_state()
+        # The result above is still stored: the request was already made
+        # while Offline mode was off, and dropping it would only repeat it.
+        # But Offline mode switched on meanwhile means no notice bar.
+        if auto and result.outcome is Outcome.NEWER and not self.offline_switch.isChecked():
+            self.updateAvailable.emit(result.latest)
+
+    def _on_update_worker_finished(self):
+        worker = self._update_worker
+        if worker is None:
+            return
+        worker.wait()
+        worker.result_ready.disconnect(self._on_update_result)
+        worker.finished.disconnect(self._on_update_worker_finished)
+        if worker in self._workers:
+            self._workers.remove(worker)
+        self._update_worker = None
+        self._update_checking = False
+        self._sync_update_controls()
+
+    def open_release_page(self):
+        """Opens the fixed releases page (never a URL from GitHub's reply)."""
+        QDesktopServices.openUrl(QUrl(update_check.RELEASES_PAGE_URL))
+
     # -------------------------------------------------------------- theme
 
     def apply_theme(self, dark):
@@ -2200,15 +2451,16 @@ class SettingsTab(QWidget):
 
         self.settings_seg.apply_theme(tok)
         for header in (self.hdr_recognition, self.hdr_appearance, self.hdr_system, self.hdr_summary,
-                       self.hdr_glossaries, self.hdr_speaker_id, self.hdr_pii, self.hdr_network):
+                       self.hdr_glossaries, self.hdr_speaker_id, self.hdr_pii, self.hdr_network,
+                       self.hdr_updates):
             header.apply_theme(tok)
         for slider in (self.model_slider, self.compute_slider, self.beam_slider):
             slider.apply_theme(tok)
-        for d in self._rec_dividers + self._sys_dividers:
+        for d in self._rec_dividers + self._sys_dividers + [self._update_divider]:
             d.setStyleSheet(f"background-color: {tok['sep']}; border: none;")
         for card in (self.recognition_card, self.params_card, self.appearance_card, self.system_card,
                      self.summary_card, self.glossaries_card, self.speaker_id_card, self.pii_card,
-                     self.network_card):
+                     self.network_card, self.updates_card):
             card.apply_theme(tok)
 
         for row in (self.lang_combo.parent(), self.second_lang_combo.parent(), self.translate_switch.parent(), self.preset_combo.parent(),
@@ -2216,7 +2468,8 @@ class SettingsTab(QWidget):
                     self.ui_lang_combo.parent(),
                     self.summary_switch.parent(), self.summary_model_combo.parent(),
                     self.summary_template_combo.parent(), self.speaker_id_switch.parent(),
-                    self.pii_masking_switch.parent(), self.offline_switch.parent()):
+                    self.pii_masking_switch.parent(), self.offline_switch.parent(),
+                    self.update_version_row, self.update_auto_row):
             row._label.setStyleSheet(f"color: {tok['fg']}; font-size: 13px; border: none; background: transparent;")
             if hasattr(row, "_sub_label"):
                 row._sub_label.setStyleSheet(f"color: {tok['fg2']}; font-size: 11.5px; border: none; background: transparent;")
@@ -2234,6 +2487,10 @@ class SettingsTab(QWidget):
         self.speaker_id_switch.apply_theme(tok)
         self.pii_masking_switch.apply_theme(tok)
         self.offline_switch.apply_theme(tok)
+        self.update_auto_switch.apply_theme(tok)
+        self.update_open_button.apply_theme(tok)
+        self.update_result_label.setStyleSheet(
+            f"color: {tok['fg']}; font-size: 12.5px; border: none; background: transparent;")
 
         for lst in (self.glossary_list, self.profiles_list, self.pii_patterns_list):
             lst.setStyleSheet(f"""
@@ -2249,7 +2506,8 @@ class SettingsTab(QWidget):
         for btn in (self.add_template_btn, self.export_template_btn,
                     self.new_glossary_btn, self.edit_glossary_btn, self.delete_glossary_btn,
                     self.rename_profile_btn, self.delete_profile_btn,
-                    self.new_pii_pattern_btn, self.edit_pii_pattern_btn, self.delete_pii_pattern_btn):
+                    self.new_pii_pattern_btn, self.edit_pii_pattern_btn, self.delete_pii_pattern_btn,
+                    self.update_check_button):
             btn.setStyleSheet(
                 f"QPushButton {{ background: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']}; "
                 f"border-radius: 6px; padding: 4px 10px; font-size: 12px; }}"
@@ -2365,6 +2623,14 @@ class SettingsTab(QWidget):
         self.offline_row._label.setText(self.tr("Offline mode"))
         self.offline_row._sub_label.setText(self.tr("Use only downloaded models, never go online"))
         self.offline_row._help_icon.setToolTip(self._help_texts["offline_mode"])
+
+        self.hdr_updates.title.setText(self.tr("Updates").upper())
+        self.update_version_label.setText(self._update_version_text())
+        self.update_check_button.setText(self.tr("Check for updates"))
+        self.update_open_button.setText(self.tr("Open release page"))
+        self.update_auto_row._label.setText(self.tr("Check every week"))
+        self.update_auto_row._sub_label.setText(self.tr("When Scribby starts, at most once a week. Never in Offline mode."))
+        self._sync_update_controls()  # caption and the result line, in the new language
 
         self.hdr_system.title.setText(self.tr("System").upper())
         self.hdr_system.link.setText(self.tr("Rescan"))

@@ -128,8 +128,14 @@ def test_main_places_the_window_before_and_after_showing_it(monkeypatch):
         def start_live_retention_checks(self):
             pass  # main() starts the in-app Live WAV retention timer
 
+    class FakeSettingsTab:
+        def start_update_check(self, auto=False):
+            events.append("update_check")  # main() starts the weekly update check last
+            return False
+
     class FakeWindow:
         task_tab = FakeTaskTab()
+        settings_tab = FakeSettingsTab()
 
         def resize(self, *a):
             events.append("resize")
@@ -148,7 +154,7 @@ def test_main_places_the_window_before_and_after_showing_it(monkeypatch):
 
     main_module.main()
 
-    assert events == ["place", "show", "place"]
+    assert events == ["place", "show", "place", "update_check"]
 
 
 # ------------------------------------------------------------------ 2. chips row
@@ -319,8 +325,13 @@ def _run_main_with_fakes(monkeypatch, main_module, events):
         def start_live_retention_checks(self):
             pass
 
+    class FakeSettingsTab:
+        def start_update_check(self, auto=False):
+            return False
+
     class FakeWindow:
         task_tab = FakeTaskTab()
+        settings_tab = FakeSettingsTab()
 
         def show(self):
             events.append("show")

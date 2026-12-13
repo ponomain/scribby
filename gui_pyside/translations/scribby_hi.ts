@@ -87,32 +87,32 @@
 <context>
     <name>GlossaryEditDialog</name>
     <message>
-        <location filename="../settings_tab.py" line="358"/>
+        <location filename="../settings_tab.py" line="362"/>
         <source>Edit terminology preset</source>
         <translation>शब्दावली प्रीसेट संपादित करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="358"/>
+        <location filename="../settings_tab.py" line="362"/>
         <source>New terminology preset</source>
         <translation>नया शब्दावली प्रीसेट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="368"/>
+        <location filename="../settings_tab.py" line="372"/>
         <source>Name</source>
         <translation>नाम</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="373"/>
+        <location filename="../settings_tab.py" line="377"/>
         <source>Terms</source>
         <translation>शब्द</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="388"/>
+        <location filename="../settings_tab.py" line="392"/>
         <source>Cancel</source>
         <translation>रद्द करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="392"/>
+        <location filename="../settings_tab.py" line="396"/>
         <source>Save</source>
         <translation>सहेजें</translation>
     </message>
@@ -1121,12 +1121,12 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../main.py" line="376"/>
+        <location filename="../main.py" line="491"/>
         <source>Stop recording?</source>
         <translation>रिकॉर्डिंग रोकें?</translation>
     </message>
     <message numerus="yes">
-        <location filename="../main.py" line="378"/>
+        <location filename="../main.py" line="493"/>
         <source>Scribby is still recording from your microphone. Closing Scribby stops the recording. What was recorded so far is not transcribed: it stays in the temp folder and is deleted automatically after %n hour(s).
 
 Stop recording and close Scribby?</source>
@@ -1140,22 +1140,22 @@ Stop recording and close Scribby?</source>
         </translation>
     </message>
     <message>
-        <location filename="../main.py" line="392"/>
+        <location filename="../main.py" line="507"/>
         <source>Transcription running</source>
         <translation>ट्रांसक्रिप्शन चल रहा है</translation>
     </message>
     <message>
-        <location filename="../main.py" line="393"/>
+        <location filename="../main.py" line="508"/>
         <source>Transcription is still running. Stop it and close?</source>
         <translation>ट्रांसक्रिप्शन अभी भी चल रहा है। इसे रोककर बंद करें?</translation>
     </message>
     <message>
-        <location filename="../main.py" line="403"/>
+        <location filename="../main.py" line="518"/>
         <source>Summary running</source>
         <translation>सारांश तैयार हो रहा है</translation>
     </message>
     <message>
-        <location filename="../main.py" line="405"/>
+        <location filename="../main.py" line="520"/>
         <source>Summary generation is still running. Stop it and close?
 
 It may take a few seconds to actually stop -- a single in-progress generation step can&apos;t be interrupted instantly (see SummarizeWorker.stop()).</source>
@@ -1167,32 +1167,32 @@ It may take a few seconds to actually stop -- a single in-progress generation st
 <context>
     <name>PIIPatternEditDialog</name>
     <message>
-        <location filename="../settings_tab.py" line="458"/>
+        <location filename="../settings_tab.py" line="462"/>
         <source>Edit PII pattern</source>
         <translation>PII पैटर्न संपादित करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="458"/>
+        <location filename="../settings_tab.py" line="462"/>
         <source>New PII pattern</source>
         <translation>नया PII पैटर्न</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="468"/>
+        <location filename="../settings_tab.py" line="472"/>
         <source>Label</source>
         <translation>लेबल</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="473"/>
+        <location filename="../settings_tab.py" line="477"/>
         <source>Pattern (regular expression)</source>
         <translation>पैटर्न (रेगुलर एक्सप्रेशन)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="487"/>
+        <location filename="../settings_tab.py" line="491"/>
         <source>Cancel</source>
         <translation>रद्द करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="491"/>
+        <location filename="../settings_tab.py" line="495"/>
         <source>Save</source>
         <translation>सहेजें</translation>
     </message>
@@ -1237,13 +1237,13 @@ It may take a few seconds to actually stop -- a single in-progress generation st
 <context>
     <name>RedactionWorker</name>
     <message>
-        <location filename="../workers.py" line="1123"/>
+        <location filename="../workers.py" line="1149"/>
         <source>Failed to start redaction: {error}</source>
         <extracomment>Quoted in the &quot;Couldn&apos;t export redacted transcript&quot; dialog. {error} is the operating system&apos;s error text.</extracomment>
         <translation>रिडैक्शन शुरू नहीं किया जा सका: {error}</translation>
     </message>
     <message>
-        <location filename="../workers.py" line="1140"/>
+        <location filename="../workers.py" line="1166"/>
         <source>exit code {code}</source>
         <extracomment>Quoted in the &quot;Couldn&apos;t export redacted transcript&quot; dialog when the redaction helper process failed without saying why. {code} is its numeric exit code.</extracomment>
         <translation>एग्ज़िट कोड {code}</translation>
@@ -1319,8 +1319,8 @@ This can happen if another Scribby window saved a profile with the same name at 
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="../main.py" line="198"/>
-        <location filename="../main.py" line="201"/>
+        <location filename="../main.py" line="209"/>
+        <location filename="../main.py" line="212"/>
         <source>Settings</source>
         <translation>सेटिंग्स</translation>
     </message>
@@ -1328,556 +1328,639 @@ This can happen if another Scribby window saved a profile with the same name at 
 <context>
     <name>SettingsTab</name>
     <message>
-        <location filename="../settings_tab.py" line="614"/>
+        <location filename="../settings_tab.py" line="628"/>
         <source>Speech recognition model size. Bigger = more accurate but slower and more memory-hungry. tiny/base = rough draft, small/medium = good balance, large-v2/large-v3 = max accuracy, needs a powerful GPU.</source>
         <translation>स्पीच रिकग्निशन मॉडल का आकार। बड़ा = अधिक सटीक लेकिन धीमा और अधिक मेमोरी लेने वाला। tiny/base = मोटा-मोटा ड्राफ्ट, small/medium = अच्छा संतुलन, large-v2/large-v3 = अधिकतम सटीकता, इसके लिए शक्तिशाली GPU चाहिए।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="620"/>
+        <location filename="../settings_tab.py" line="634"/>
         <source>Computation precision, trading quality for speed/memory. int8 = most economical, noticeable quality loss. int8_float16 = economical, minimal quality loss (usual GPU choice). float16 = more accurate, more VRAM. float32 = max accuracy, very memory-hungry. On CPU only int8 makes sense.</source>
         <translation>गणना की सटीकता, गुणवत्ता और गति/मेमोरी के बीच एक समझौता। int8 = सबसे किफ़ायती, स्पष्ट गुणवत्ता हानि। int8_float16 = किफ़ायती, न्यूनतम गुणवत्ता हानि (GPU के लिए सामान्य विकल्प)। float16 = अधिक सटीक, अधिक VRAM। float32 = अधिकतम सटीकता, बहुत अधिक मेमोरी लेने वाला। CPU पर केवल int8 ही उपयोगी है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="627"/>
+        <location filename="../settings_tab.py" line="641"/>
         <source>How many transcription candidates the model considers before picking the best one. 1 = fast but more errors. 5 = default, good balance. 8-10 = slightly more accurate but noticeably slower.</source>
         <translation>सबसे अच्छा चुनने से पहले मॉडल कितने ट्रांसक्रिप्शन विकल्पों पर विचार करता है। 1 = तेज़ लेकिन ज़्यादा गलतियां। 5 = डिफ़ॉल्ट मान, अच्छा संतुलन। 8-10 = थोड़ा अधिक सटीक लेकिन काफ़ी धीमा।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="632"/>
+        <location filename="../settings_tab.py" line="646"/>
         <source>Language spoken in the recording. Specifying it is more accurate than auto. auto = model detects it itself, useful when unknown in advance, but can be less accurate on mixed speech. Type to search the full list (faster-whisper&apos;s ~100 supported languages).</source>
         <translation>रिकॉर्डिंग में बोली गई भाषा। इसे बताना auto से ज़्यादा सटीक है। auto = मॉडल खुद इसका पता लगाता है, जब भाषा पहले से पता न हो तो उपयोगी, लेकिन मिली-जुली बोली पर कम सटीक हो सकता है। पूरी सूची में खोजने के लिए टाइप करें (faster-whisper द्वारा समर्थित लगभग 100 भाषाएं)।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="638"/>
+        <location filename="../settings_tab.py" line="652"/>
         <source>Hints the model about expected terminology, so English terms don&apos;t turn into phonetic mush. android = Android dev terms, java = Java/backend dev terms, none = no hint. Also used by summarization (see &apos;Summary model&apos; below) if enabled, so the summary doesn&apos;t mangle the same terms.</source>
         <translation>मॉडल को अपेक्षित शब्दावली का संकेत देता है, ताकि अंग्रेज़ी शब्द ध्वन्यात्मक गड़बड़ी में न बदल जाएं। android = Android डेवलपमेंट के शब्द, java = Java/बैकएंड डेवलपमेंट के शब्द, none = कोई संकेत नहीं। यदि सारांश तैयार करना चालू है (नीचे “सारांश मॉडल” देखें) तो इसका उपयोग वहां भी होता है, ताकि सारांश उन्हीं शब्दों को गलत न बनाए।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="645"/>
+        <location filename="../settings_tab.py" line="659"/>
         <source>Where to run computation. cuda = NVIDIA GPU, several times faster. cpu = works everywhere but slowly. If cuda is unavailable, no suitable GPU was found or drivers/libraries are misconfigured.</source>
         <translation>गणना कहां चलाई जाए। cuda = NVIDIA GPU, कई गुना तेज़। cpu = हर जगह काम करता है लेकिन धीरे। अगर cuda उपलब्ध नहीं है, तो इसका मतलब है कि कोई उपयुक्त GPU नहीं मिला या ड्राइवर/लाइब्रेरी सही तरह कॉन्फ़िगर नहीं हैं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="651"/>
+        <location filename="../settings_tab.py" line="665"/>
         <source>Cuts out silent stretches before recognition. Speeds up processing and removes hallucinated text during pauses. Usually best left on.</source>
         <translation>पहचान से पहले खामोश हिस्सों को हटा देता है। प्रोसेसिंग तेज़ करता है और रुकावटों के दौरान भ्रामक (hallucinated) टेक्स्ट हटा देता है। आमतौर पर इसे चालू ही रखना बेहतर है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="656"/>
+        <location filename="../settings_tab.py" line="670"/>
         <source>Use when the recording has speech in two languages: Scribby picks one of the two for each speech segment. Set the main language in &apos;Language&apos; (not auto). Needs the VAD filter (kept on automatically) and is slower, about 1.4x on large-v3, more on smaller models. Live mode uses only the main language.</source>
         <translation>जब रिकॉर्डिंग में दो भाषाओं में बोली गई बातें हों, तब इसका उपयोग करें: Scribby हर बोले गए हिस्से के लिए इन दोनों में से एक भाषा चुनता है। मुख्य भाषा “भाषा” में तय करें (स्वतः पहचान नहीं)। इसके लिए VAD फ़िल्टर ज़रूरी है (अपने-आप चालू रखा जाता है) और प्रोसेसिंग धीमी होती है: large-v3 पर लगभग 1.4 गुना, छोटे मॉडलों पर और ज़्यादा। लाइव मोड में केवल मुख्य भाषा का उपयोग होता है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="663"/>
+        <location filename="../settings_tab.py" line="677"/>
         <source>Translates the speech to English text instead of transcribing it in its original language (faster-whisper&apos;s own task=translate, not a separate translation pass). Output filenames get an &apos;_en&apos; suffix, so a translated run never overwrites a plain transcription of the same file.</source>
         <translation>बोली को उसकी मूल भाषा में ट्रांसक्राइब करने के बजाय अंग्रेज़ी टेक्स्ट में अनुवाद करता है (faster-whisper का अपना task=translate मोड, कोई अलग अनुवाद चरण नहीं)। आउटपुट फ़ाइल के नामों में “_en” प्रत्यय जुड़ जाता है, इसलिए अनुवाद वाला रन उसी फ़ाइल की सामान्य ट्रांसक्रिप्शन को कभी ओवरराइट नहीं करता।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="670"/>
+        <location filename="../settings_tab.py" line="684"/>
         <source>After a run, suggests renaming a detected speaker to a name you&apos;ve previously confirmed (e.g. &apos;Speaker 1&apos; -&gt; &apos;Nikolai&apos;), based on voice similarity -- never automatic, always a suggestion you confirm in the Rename speakers dialog. When on, the app computes and can save a voice profile for EVERY speaker in a recording you confirm, not just your own voice -- other participants may not know this is happening. Getting their consent is your responsibility, the same way it already is for recording the conversation at all. Off by default. Saved profiles are listed below and can be deleted at any time, including after turning this off.</source>
         <translation>रन के बाद, आवाज़ की समानता के आधार पर पहचाने गए किसी बोलने वाले का नाम उस नाम में बदलने का सुझाव देता है जिसे आप पहले पुष्टि कर चुके हैं (जैसे “Speaker 1” -&gt; “Nikolai”) — कभी भी अपने आप नहीं, हमेशा केवल एक सुझाव जिसकी पुष्टि आप “बोलने वालों का नाम बदलें” डायलॉग में करते हैं। चालू होने पर, ऐप आपकी पुष्टि की गई रिकॉर्डिंग के हर बोलने वाले के लिए आवाज़ प्रोफ़ाइल बना और सहेज सकता है, न कि सिर्फ़ आपकी अपनी आवाज़ के लिए — हो सकता है बाकी लोगों को इसकी जानकारी न हो। उनकी सहमति लेना आपकी ज़िम्मेदारी है, ठीक वैसे ही जैसे बातचीत रिकॉर्ड करने के लिए है। डिफ़ॉल्ट रूप से बंद। सहेजी गई प्रोफ़ाइलें नीचे सूचीबद्ध हैं और इसे बंद करने के बाद भी किसी भी समय हटाई जा सकती हैं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="696"/>
+        <location filename="../settings_tab.py" line="710"/>
         <source>After transcription finishes, also generate a text summary using a local LLM (llama.cpp). Runs after speech recognition/diarization are done and their GPU memory is freed, so it doesn&apos;t compete with them for VRAM. Needs a one-time model download (see &apos;Summary model&apos; below for sizes).</source>
         <translation>ट्रांसक्रिप्शन पूरा होने के बाद, एक लोकल LLM (llama.cpp) का उपयोग करके टेक्स्ट सारांश भी तैयार करता है। स्पीच रिकग्निशन/डायराइज़ेशन पूरा होने और उनकी GPU मेमोरी खाली होने के बाद चलता है, इसलिए VRAM के लिए उनसे प्रतिस्पर्धा नहीं करता। इसके लिए एक बार मॉडल डाउनलोड करना ज़रूरी है (आकार के लिए नीचे “सारांश मॉडल” देखें)।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="709"/>
+        <location filename="../settings_tab.py" line="723"/>
         <source>Which local LLM to use for the summary. Hover an item in the list for what it&apos;s best for.</source>
         <translation>सारांश के लिए कौन-सा लोकल LLM इस्तेमाल करना है। किसी आइटम पर सूची में होवर करें, यह देखने के लिए कि वह किस काम के लिए सबसे अच्छा है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="715"/>
+        <location filename="../settings_tab.py" line="729"/>
         <source>The section structure the summary is written to (Overview, Key topics, Decisions, ...). &apos;Add template...&apos; lets you use your own structure from a .md file; &apos;Export&apos; saves the selected template&apos;s markdown so you can inspect or edit it.</source>
         <translation>वह सेक्शन संरचना जिसमें सारांश लिखा जाता है (Overview, Key topics, Decisions, ...)। “टेम्पलेट जोड़ें…” से आप .md फ़ाइल से अपनी खुद की संरचना इस्तेमाल कर सकते हैं; “एक्सपोर्ट” चुने गए टेम्पलेट का markdown सहेजता है ताकि आप उसे देख या संपादित कर सकें।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="723"/>
-        <source>Use only models that are already downloaded. Scribby will not contact Hugging Face: no downloads and no online integrity checks. A model that isn&apos;t downloaded yet stops the run with an error until you turn this off.</source>
-        <extracomment>Tooltip of Settings -&gt; General -&gt; &quot;Offline mode&quot;. Hugging Face is the model hosting site, keep the name as is.</extracomment>
-        <translation>केवल वे मॉडल इस्तेमाल करें जो पहले से डाउनलोड हो चुके हैं। Scribby Hugging Face से संपर्क नहीं करेगा: न डाउनलोड होंगे, न ऑनलाइन अखंडता जांच। जो मॉडल अभी डाउनलोड नहीं हुआ है, वह इस मोड को बंद करने तक रन को त्रुटि के साथ रोक देता है।</translation>
-    </message>
-    <message>
-        <location filename="../settings_tab.py" line="736"/>
-        <location filename="../settings_tab.py" line="2282"/>
+        <location filename="../settings_tab.py" line="751"/>
+        <location filename="../settings_tab.py" line="2533"/>
         <source>Settings</source>
         <translation>सेटिंग्स</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="744"/>
-        <location filename="../settings_tab.py" line="779"/>
-        <location filename="../settings_tab.py" line="2284"/>
-        <location filename="../settings_tab.py" line="2289"/>
+        <location filename="../settings_tab.py" line="759"/>
+        <location filename="../settings_tab.py" line="794"/>
+        <location filename="../settings_tab.py" line="2535"/>
+        <location filename="../settings_tab.py" line="2540"/>
         <source>Recognition</source>
         <translation>रिकग्निशन</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="744"/>
-        <location filename="../settings_tab.py" line="2284"/>
+        <location filename="../settings_tab.py" line="759"/>
+        <location filename="../settings_tab.py" line="2535"/>
         <source>Privacy</source>
         <translation>निजता</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="745"/>
-        <location filename="../settings_tab.py" line="1067"/>
-        <location filename="../settings_tab.py" line="2285"/>
-        <location filename="../settings_tab.py" line="2348"/>
+        <location filename="../settings_tab.py" line="760"/>
+        <location filename="../settings_tab.py" line="1082"/>
+        <location filename="../settings_tab.py" line="2536"/>
+        <location filename="../settings_tab.py" line="2599"/>
         <source>Summarization</source>
         <translation>सारांश तैयार करना</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="745"/>
-        <location filename="../settings_tab.py" line="2285"/>
+        <location filename="../settings_tab.py" line="760"/>
+        <location filename="../settings_tab.py" line="2536"/>
         <source>General</source>
         <translation>सामान्य</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="786"/>
-        <location filename="../settings_tab.py" line="2290"/>
+        <location filename="../settings_tab.py" line="801"/>
+        <location filename="../settings_tab.py" line="2541"/>
         <source>Model</source>
         <translation>मॉडल</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="787"/>
-        <location filename="../settings_tab.py" line="2292"/>
+        <location filename="../settings_tab.py" line="802"/>
+        <location filename="../settings_tab.py" line="2543"/>
         <source>Precision</source>
         <translation>सटीकता</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="788"/>
-        <location filename="../settings_tab.py" line="2294"/>
+        <location filename="../settings_tab.py" line="803"/>
+        <location filename="../settings_tab.py" line="2545"/>
         <source>Beam size</source>
         <translation>बीम साइज़</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="843"/>
-        <location filename="../settings_tab.py" line="2297"/>
+        <location filename="../settings_tab.py" line="858"/>
+        <location filename="../settings_tab.py" line="2548"/>
         <source>Language</source>
         <translation>भाषा</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="852"/>
-        <location filename="../settings_tab.py" line="2299"/>
+        <location filename="../settings_tab.py" line="867"/>
+        <location filename="../settings_tab.py" line="2550"/>
         <source>Second language</source>
         <translation>दूसरी भाषा</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="862"/>
-        <location filename="../settings_tab.py" line="2303"/>
+        <location filename="../settings_tab.py" line="877"/>
+        <location filename="../settings_tab.py" line="2554"/>
         <source>Translate to English</source>
         <translation>अंग्रेज़ी में अनुवाद करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="863"/>
-        <location filename="../settings_tab.py" line="2304"/>
+        <location filename="../settings_tab.py" line="878"/>
+        <location filename="../settings_tab.py" line="2555"/>
         <source>Output text in English instead of the spoken language</source>
         <translation>बोली गई भाषा के बजाय अंग्रेज़ी में टेक्स्ट दिखाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="870"/>
-        <location filename="../settings_tab.py" line="2306"/>
+        <location filename="../settings_tab.py" line="885"/>
+        <location filename="../settings_tab.py" line="2557"/>
         <source>Terms glossary</source>
         <translation>शब्दावली ग्लॉसरी</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="874"/>
+        <location filename="../settings_tab.py" line="889"/>
         <source>GPU (cuda)</source>
         <translation>GPU (cuda)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="874"/>
-        <location filename="../settings_tab.py" line="1257"/>
-        <location filename="../settings_tab.py" line="2371"/>
+        <location filename="../settings_tab.py" line="889"/>
+        <location filename="../settings_tab.py" line="1337"/>
+        <location filename="../settings_tab.py" line="2630"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="876"/>
-        <location filename="../settings_tab.py" line="2308"/>
+        <location filename="../settings_tab.py" line="891"/>
+        <location filename="../settings_tab.py" line="2559"/>
         <source>Device</source>
         <translation>डिवाइस</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="883"/>
-        <location filename="../settings_tab.py" line="2311"/>
+        <location filename="../settings_tab.py" line="898"/>
+        <location filename="../settings_tab.py" line="2562"/>
         <source>VAD filter</source>
         <translation>VAD फ़िल्टर</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="883"/>
-        <location filename="../settings_tab.py" line="2312"/>
+        <location filename="../settings_tab.py" line="898"/>
+        <location filename="../settings_tab.py" line="2563"/>
         <source>Skip stretches without speech</source>
         <translation>बिना बोली वाले हिस्से छोड़ दें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="890"/>
-        <location filename="../settings_tab.py" line="2314"/>
+        <location filename="../settings_tab.py" line="905"/>
+        <location filename="../settings_tab.py" line="2565"/>
         <source>Reset to recommended</source>
         <translation>अनुशंसित मानों पर रीसेट करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="898"/>
-        <location filename="../settings_tab.py" line="1398"/>
-        <location filename="../settings_tab.py" line="2316"/>
+        <location filename="../settings_tab.py" line="913"/>
+        <location filename="../settings_tab.py" line="1485"/>
+        <location filename="../settings_tab.py" line="2567"/>
         <source>Terminology presets</source>
         <translation>शब्दावली प्रीसेट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="914"/>
-        <location filename="../settings_tab.py" line="1045"/>
-        <location filename="../settings_tab.py" line="2317"/>
-        <location filename="../settings_tab.py" line="2344"/>
+        <location filename="../settings_tab.py" line="929"/>
+        <location filename="../settings_tab.py" line="1060"/>
+        <location filename="../settings_tab.py" line="2568"/>
+        <location filename="../settings_tab.py" line="2595"/>
         <source>New…</source>
         <translation>नया…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="917"/>
-        <location filename="../settings_tab.py" line="1048"/>
-        <location filename="../settings_tab.py" line="2318"/>
-        <location filename="../settings_tab.py" line="2345"/>
+        <location filename="../settings_tab.py" line="932"/>
+        <location filename="../settings_tab.py" line="1063"/>
+        <location filename="../settings_tab.py" line="2569"/>
+        <location filename="../settings_tab.py" line="2596"/>
         <source>Edit…</source>
         <translation>संपादित करें…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="920"/>
-        <location filename="../settings_tab.py" line="988"/>
-        <location filename="../settings_tab.py" line="1051"/>
-        <location filename="../settings_tab.py" line="2319"/>
-        <location filename="../settings_tab.py" line="2334"/>
-        <location filename="../settings_tab.py" line="2346"/>
+        <location filename="../settings_tab.py" line="935"/>
+        <location filename="../settings_tab.py" line="1003"/>
+        <location filename="../settings_tab.py" line="1066"/>
+        <location filename="../settings_tab.py" line="2570"/>
+        <location filename="../settings_tab.py" line="2585"/>
+        <location filename="../settings_tab.py" line="2597"/>
         <source>Delete</source>
         <translation>हटाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="942"/>
-        <location filename="../settings_tab.py" line="1399"/>
-        <location filename="../settings_tab.py" line="2322"/>
+        <location filename="../settings_tab.py" line="957"/>
+        <location filename="../settings_tab.py" line="1486"/>
+        <location filename="../settings_tab.py" line="2573"/>
         <source>Voice identification</source>
         <translation>आवाज़ की पहचान</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="953"/>
-        <location filename="../settings_tab.py" line="2323"/>
+        <location filename="../settings_tab.py" line="968"/>
+        <location filename="../settings_tab.py" line="2574"/>
         <source>Recognize speakers across recordings</source>
         <translation>रिकॉर्डिंग्स में बोलने वालों को पहचानें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="954"/>
-        <location filename="../settings_tab.py" line="2324"/>
+        <location filename="../settings_tab.py" line="969"/>
+        <location filename="../settings_tab.py" line="2575"/>
         <source>Saves a voice profile for everyone in the recording, not just you</source>
         <translation>रिकॉर्डिंग में मौजूद हर व्यक्ति की आवाज़ प्रोफ़ाइल सहेजता है, न कि सिर्फ़ आपकी</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="985"/>
-        <location filename="../settings_tab.py" line="2333"/>
+        <location filename="../settings_tab.py" line="1000"/>
+        <location filename="../settings_tab.py" line="2584"/>
         <source>Rename…</source>
         <translation>नाम बदलें…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1010"/>
-        <location filename="../settings_tab.py" line="1400"/>
-        <location filename="../settings_tab.py" line="2337"/>
+        <location filename="../settings_tab.py" line="1025"/>
+        <location filename="../settings_tab.py" line="1487"/>
+        <location filename="../settings_tab.py" line="2588"/>
         <source>PII masking</source>
         <translation>PII मास्किंग</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1021"/>
-        <location filename="../settings_tab.py" line="2338"/>
+        <location filename="../settings_tab.py" line="1036"/>
+        <location filename="../settings_tab.py" line="2589"/>
         <source>Mask PII in redacted export</source>
         <translation>रिडैक्टेड एक्सपोर्ट में PII मास्क करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1022"/>
-        <location filename="../settings_tab.py" line="2339"/>
+        <location filename="../settings_tab.py" line="1037"/>
+        <location filename="../settings_tab.py" line="2590"/>
         <source>Phone/email/card/ID numbers -- built-in patterns plus your own</source>
         <translation>फ़ोन/ईमेल/कार्ड/ID नंबर — बिल्ट-इन पैटर्न प्लस आपके अपने</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1032"/>
-        <location filename="../settings_tab.py" line="2342"/>
+        <location filename="../settings_tab.py" line="1047"/>
+        <location filename="../settings_tab.py" line="2593"/>
         <source>Custom patterns (e.g. case numbers, patient IDs) applied in addition to the built-in detectors above.</source>
         <translation>कस्टम पैटर्न (जैसे केस नंबर, पेशेंट ID) जो ऊपर दिए बिल्ट-इन डिटेक्टरों के अलावा लागू होते हैं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1078"/>
-        <location filename="../settings_tab.py" line="2349"/>
+        <location filename="../settings_tab.py" line="1093"/>
+        <location filename="../settings_tab.py" line="2600"/>
         <location filename="../task_tab.py" line="1432"/>
         <source>Generate summary</source>
         <translation>सारांश तैयार करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1079"/>
-        <location filename="../settings_tab.py" line="2350"/>
+        <location filename="../settings_tab.py" line="1094"/>
+        <location filename="../settings_tab.py" line="2601"/>
         <source>Local LLM, runs after transcription</source>
         <translation>लोकल LLM, ट्रांसक्रिप्शन के बाद चलता है</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1126"/>
-        <location filename="../settings_tab.py" line="2352"/>
+        <location filename="../settings_tab.py" line="1141"/>
+        <location filename="../settings_tab.py" line="2603"/>
         <source>Summary model</source>
         <translation>सारांश मॉडल</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1127"/>
-        <location filename="../settings_tab.py" line="1688"/>
+        <location filename="../settings_tab.py" line="1142"/>
+        <location filename="../settings_tab.py" line="1775"/>
         <source>Picked automatically for this PC</source>
         <translation>इस पीसी के लिए स्वतः चुना गया</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1169"/>
-        <location filename="../settings_tab.py" line="2357"/>
+        <location filename="../settings_tab.py" line="1184"/>
+        <location filename="../settings_tab.py" line="2608"/>
         <source>Add template…</source>
         <translation>टेम्पलेट जोड़ें…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1172"/>
-        <location filename="../settings_tab.py" line="2358"/>
+        <location filename="../settings_tab.py" line="1187"/>
+        <location filename="../settings_tab.py" line="2609"/>
         <source>Export</source>
         <translation>एक्सपोर्ट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1158"/>
-        <location filename="../settings_tab.py" line="2355"/>
+        <location filename="../settings_tab.py" line="1173"/>
+        <location filename="../settings_tab.py" line="2606"/>
         <source>Summary template</source>
         <translation>सारांश टेम्पलेट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="683"/>
+        <location filename="../settings_tab.py" line="697"/>
         <source>Regex-only first pass over common, well-structured PII shapes -- phone numbers, email addresses, credit/debit card numbers, and SSN/passport-shaped national IDs -- plus any custom patterns you add below. This is a best-effort detector, not a guarantee: it can both miss real PII in an unusual format and flag ordinary numbers (a date, a case number) that happen to look like one of these shapes -- always review a redacted export before sharing it. When on, a new &apos;Export redacted&apos; button appears next to the other export buttons; it never changes the existing TXT/SRT/VTT/DOCX/PDF exports, which always stay the full, unredacted transcript.</source>
         <translation>सिर्फ़ रेगुलर एक्सप्रेशन पर आधारित पहला पास, जो आम और अच्छी तरह संरचित निजी जानकारी के रूपों — फ़ोन नंबर, ईमेल पते, क्रेडिट/डेबिट कार्ड नंबर, और SSN/पासपोर्ट जैसे राष्ट्रीय पहचान नंबर — के साथ-साथ नीचे आपके जोड़े गए किसी भी कस्टम पैटर्न पर भी काम करता है। यह पूरी कोशिश करने वाला डिटेक्टर है, कोई गारंटी नहीं: यह असामान्य फ़ॉर्मेट में असली निजी जानकारी को चूक भी सकता है और साधारण नंबरों (तारीख, केस नंबर) को गलती से इनमें से किसी रूप जैसा मानकर चिह्नित भी कर सकता है — शेयर करने से पहले हमेशा रिडैक्टेड एक्सपोर्ट की जांच करें। चालू होने पर, बाकी एक्सपोर्ट बटनों के साथ एक नया “रिडैक्टेड एक्सपोर्ट करें” बटन दिखाई देता है; यह मौजूदा TXT/SRT/VTT/DOCX/PDF एक्सपोर्ट को कभी नहीं बदलता, जो हमेशा पूरा, बिना रिडैक्ट किया हुआ ट्रांसक्रिप्ट ही रहते हैं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="968"/>
-        <location filename="../settings_tab.py" line="2327"/>
+        <location filename="../settings_tab.py" line="738"/>
+        <source>Use only models that are already downloaded. Scribby will not contact Hugging Face or GitHub: no downloads, no online integrity checks and no update check. A model that isn&apos;t downloaded yet stops the run with an error until you turn this off.</source>
+        <extracomment>Tooltip of Settings -&gt; General -&gt; &quot;Offline mode&quot;. Hugging Face is the model hosting site, GitHub hosts Scribby&apos;s releases (the update check); keep both names as is.</extracomment>
+        <translation>केवल वे मॉडल इस्तेमाल करें जो पहले से डाउनलोड हो चुके हैं। Scribby, Hugging Face या GitHub से संपर्क नहीं करेगा: न डाउनलोड होंगे, न ऑनलाइन अखंडता जांच, न अपडेट जांच। जो मॉडल अभी डाउनलोड नहीं हुआ है, वह इस मोड को बंद करने तक रन को त्रुटि के साथ रोक देता है।</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="983"/>
+        <location filename="../settings_tab.py" line="2578"/>
         <source>Saved voice profiles. These identify real people. Deleting a profile also removes that voice from the _speakers.json file it was saved from (if Scribby recorded that file). Other _speakers.json files next to your transcripts keep every speaker&apos;s voice until you delete them -- turning this feature off doesn&apos;t delete them.</source>
         <translation>सहेजी गई आवाज़ प्रोफ़ाइलें। ये असली लोगों की पहचान करती हैं। प्रोफ़ाइल हटाने पर वह आवाज़ उस _speakers.json फ़ाइल से भी हटा दी जाती है जिससे प्रोफ़ाइल सहेजी गई थी (यदि Scribby ने उस फ़ाइल का पथ दर्ज किया था)। आपके ट्रांसक्रिप्ट के पास मौजूद अन्य _speakers.json फ़ाइलें हर बोलने वाले की आवाज़ तब तक रखती हैं जब तक आप इन फ़ाइलों को हटा नहीं देते — यह सुविधा बंद करने से वे नहीं हटतीं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1191"/>
-        <location filename="../settings_tab.py" line="1201"/>
-        <location filename="../settings_tab.py" line="2360"/>
-        <location filename="../settings_tab.py" line="2361"/>
+        <location filename="../settings_tab.py" line="1206"/>
+        <location filename="../settings_tab.py" line="1216"/>
+        <location filename="../settings_tab.py" line="2611"/>
+        <location filename="../settings_tab.py" line="2612"/>
         <source>Appearance</source>
         <translation>दिखावट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1211"/>
-        <location filename="../settings_tab.py" line="2362"/>
+        <location filename="../settings_tab.py" line="1226"/>
+        <location filename="../settings_tab.py" line="2613"/>
         <source>Interface language</source>
         <translation>इंटरफ़ेस की भाषा</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1225"/>
-        <location filename="../settings_tab.py" line="2364"/>
+        <location filename="../settings_tab.py" line="1240"/>
+        <location filename="../settings_tab.py" line="2615"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
         <translation>नेटवर्क</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1235"/>
-        <location filename="../settings_tab.py" line="2365"/>
+        <location filename="../settings_tab.py" line="1250"/>
+        <location filename="../settings_tab.py" line="2616"/>
         <source>Offline mode</source>
         <translation>ऑफ़लाइन मोड</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1237"/>
-        <location filename="../settings_tab.py" line="2366"/>
+        <location filename="../settings_tab.py" line="1252"/>
+        <location filename="../settings_tab.py" line="2617"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
         <translation>केवल डाउनलोड किए गए मॉडल इस्तेमाल करें, कभी ऑनलाइन न जाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1247"/>
-        <location filename="../settings_tab.py" line="2369"/>
+        <location filename="../settings_tab.py" line="1271"/>
+        <location filename="../settings_tab.py" line="2620"/>
+        <source>Updates</source>
+        <extracomment>Settings -&gt; General section header: the installed version and the check for a newer Scribby release.</extracomment>
+        <translation>अपडेट</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="1281"/>
+        <location filename="../settings_tab.py" line="2622"/>
+        <source>Check for updates</source>
+        <extracomment>Settings -&gt; General -&gt; Updates button: asks GitHub whether a newer Scribby release exists.</extracomment>
+        <translation>अपडेट जांचें</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="1304"/>
+        <location filename="../settings_tab.py" line="2623"/>
+        <source>Open release page</source>
+        <extracomment>Settings -&gt; General -&gt; Updates link shown with a newer version: opens the Scribby releases page on GitHub in the browser.</extracomment>
+        <translation>रिलीज़ पेज खोलें</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="1315"/>
+        <location filename="../settings_tab.py" line="2624"/>
+        <source>Check every week</source>
+        <extracomment>Settings -&gt; General -&gt; Updates switch: the automatic check.</extracomment>
+        <translation>हर हफ़्ते जांचें</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="1317"/>
+        <location filename="../settings_tab.py" line="2625"/>
+        <source>When Scribby starts, at most once a week. Never in Offline mode.</source>
+        <extracomment>Caption under &quot;Check every week&quot;.</extracomment>
+        <translation>Scribby शुरू होने पर, हफ़्ते में अधिकतम एक बार। ऑफ़लाइन मोड में कभी नहीं।</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="1327"/>
+        <location filename="../settings_tab.py" line="2628"/>
         <source>System</source>
         <translation>सिस्टम</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1247"/>
-        <location filename="../settings_tab.py" line="2370"/>
+        <location filename="../settings_tab.py" line="1327"/>
+        <location filename="../settings_tab.py" line="2629"/>
         <source>Rescan</source>
         <translation>फिर से स्कैन करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1257"/>
-        <location filename="../settings_tab.py" line="2371"/>
+        <location filename="../settings_tab.py" line="1337"/>
+        <location filename="../settings_tab.py" line="2630"/>
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1257"/>
-        <location filename="../settings_tab.py" line="2371"/>
+        <location filename="../settings_tab.py" line="1337"/>
+        <location filename="../settings_tab.py" line="2630"/>
         <source>RAM</source>
         <translation>RAM</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1376"/>
+        <location filename="../settings_tab.py" line="1463"/>
         <source>Dark theme</source>
         <extracomment>Screen-reader name of the Appearance switch (&quot;checked&quot; means dark).</extracomment>
         <translation>डार्क थीम</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1382"/>
+        <location filename="../settings_tab.py" line="1469"/>
         <source>Help</source>
         <extracomment>Screen-reader name of the &quot;?&quot; help buttons next to setting labels; the button&apos;s description is the help text itself.</extracomment>
         <translation>सहायता</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1422"/>
-        <location filename="../settings_tab.py" line="1759"/>
+        <location filename="../settings_tab.py" line="1509"/>
+        <location filename="../settings_tab.py" line="1846"/>
         <source>None</source>
         <translation>कोई नहीं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1584"/>
+        <location filename="../settings_tab.py" line="1671"/>
         <source>Pick a specific Language first: two languages can&apos;t be combined with Auto-detect.</source>
         <translation>पहले कोई विशिष्ट भाषा चुनें: दूसरी भाषा को भाषा के स्वतः पहचान के साथ नहीं जोड़ा जा सकता।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1586"/>
+        <location filename="../settings_tab.py" line="1673"/>
         <source>A second language spoken in the recording. VAD filter stays on.</source>
         <translation>रिकॉर्डिंग में बोली जाने वाली दूसरी भाषा। VAD फ़िल्टर चालू रहता है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1588"/>
+        <location filename="../settings_tab.py" line="1675"/>
         <source>Always on while a second language is set.</source>
         <translation>दूसरी भाषा सेट होने पर हमेशा चालू रहता है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1692"/>
+        <location filename="../settings_tab.py" line="1779"/>
         <source>Recommended for this PC: {model}</source>
         <translation>इस पीसी के लिए अनुशंसित: {model}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1820"/>
+        <location filename="../settings_tab.py" line="1907"/>
         <source>Delete terminology preset</source>
         <translation>शब्दावली प्रीसेट हटाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1821"/>
-        <location filename="../settings_tab.py" line="1970"/>
+        <location filename="../settings_tab.py" line="1908"/>
+        <location filename="../settings_tab.py" line="2057"/>
         <source>Delete &quot;{name}&quot;? This can&apos;t be undone.</source>
         <translation>क्या “{name}” हटाएं? इसे पूर्ववत नहीं किया जा सकता।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1845"/>
+        <location filename="../settings_tab.py" line="1932"/>
         <source>{name}  ·  saved {date}</source>
         <translation>{name}  ·  सहेजा गया {date}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1879"/>
+        <location filename="../settings_tab.py" line="1966"/>
         <source>Rename voice profile</source>
         <translation>आवाज़ प्रोफ़ाइल का नाम बदलें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1879"/>
+        <location filename="../settings_tab.py" line="1966"/>
         <source>Name</source>
         <translation>नाम</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1885"/>
+        <location filename="../settings_tab.py" line="1972"/>
         <source>Couldn&apos;t rename profile</source>
         <translation>प्रोफ़ाइल का नाम नहीं बदला जा सका</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1896"/>
+        <location filename="../settings_tab.py" line="1983"/>
         <source>Delete voice profile</source>
         <translation>आवाज़ प्रोफ़ाइल हटाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1898"/>
+        <location filename="../settings_tab.py" line="1985"/>
         <source>Delete the saved voice profile &quot;{name}&quot;? This can&apos;t be undone -- the app will no longer suggest this name for that voice in future recordings.</source>
         <translation>क्या सहेजी गई आवाज़ प्रोफ़ाइल “{name}” हटाएं? इसे पूर्ववत नहीं किया जा सकता — ऐप भविष्य की रिकॉर्डिंग्स में इस आवाज़ के लिए अब यह नाम सुझाएगा नहीं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1969"/>
+        <location filename="../settings_tab.py" line="2056"/>
         <source>Delete PII pattern</source>
         <translation>PII पैटर्न हटाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2028"/>
+        <location filename="../settings_tab.py" line="2115"/>
         <source>Add summary template</source>
         <translation>सारांश टेम्पलेट जोड़ें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2028"/>
-        <location filename="../settings_tab.py" line="2054"/>
+        <location filename="../settings_tab.py" line="2115"/>
+        <location filename="../settings_tab.py" line="2141"/>
         <source>Markdown files (*.md)</source>
         <translation>Markdown फ़ाइलें (*.md)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2035"/>
+        <location filename="../settings_tab.py" line="2122"/>
         <source>Add template</source>
         <translation>टेम्पलेट जोड़ें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2047"/>
-        <location filename="../settings_tab.py" line="2065"/>
+        <location filename="../settings_tab.py" line="2134"/>
+        <location filename="../settings_tab.py" line="2152"/>
         <source>Export template</source>
         <translation>टेम्पलेट एक्सपोर्ट करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2052"/>
+        <location filename="../settings_tab.py" line="2139"/>
         <source>Export summary template</source>
         <translation>सारांश टेम्पलेट एक्सपोर्ट करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2065"/>
+        <location filename="../settings_tab.py" line="2152"/>
         <source>Couldn&apos;t save &apos;{path}&apos;: {error}</source>
         <translation>“{path}” सहेजा नहीं जा सका: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2096"/>
+        <location filename="../settings_tab.py" line="2183"/>
         <source>Scanning (first run, ~10s)…</source>
         <translation>स्कैन हो रहा है (पहली बार चलाने पर, लगभग 10 सेकंड)…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2096"/>
+        <location filename="../settings_tab.py" line="2183"/>
         <source>Scanning…</source>
         <translation>स्कैन हो रहा है…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2141"/>
+        <location filename="../settings_tab.py" line="2228"/>
         <source>Failed to run: {error}</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan could not be started. {error} is the operating system&apos;s error text.</extracomment>
         <translation>चलाना विफल रहा: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2145"/>
+        <location filename="../settings_tab.py" line="2232"/>
         <source>empty output</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan ended without printing a result. Shown after &quot;Error: &quot;.</extracomment>
         <translation>खाली आउटपुट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2148"/>
+        <location filename="../settings_tab.py" line="2235"/>
         <source>Error: {error}</source>
         <translation>त्रुटि: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2158"/>
+        <location filename="../settings_tab.py" line="2245"/>
         <source>{gpu} · CUDA not working</source>
         <translation>{gpu} · CUDA काम नहीं कर रहा</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2160"/>
+        <location filename="../settings_tab.py" line="2247"/>
         <source>No CUDA detected</source>
         <translation>कोई CUDA नहीं मिला</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2155"/>
-        <location filename="../settings_tab.py" line="2163"/>
+        <location filename="../settings_tab.py" line="2284"/>
+        <source>Installed version: {version}</source>
+        <extracomment>Settings -&gt; General -&gt; Updates, first row. {version} is the installed Scribby version, digits and dots like 0.1.0.</extracomment>
+        <translation>इंस्टॉल किया गया वर्शन: {version}</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="2290"/>
+        <source>Turn off Offline mode to check for updates.</source>
+        <extracomment>Caption under the installed version while Offline mode is on (the &quot;Check for updates&quot; button is disabled then).</extracomment>
+        <translation>अपडेट जांचने के लिए ऑफ़लाइन मोड बंद करें।</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="2295"/>
+        <source>Asks GitHub for the latest version number. GitHub sees your IP address and that the request is from Scribby; no files or settings are sent.</source>
+        <extracomment>Caption under the installed version: what the check sends. GitHub is the site that hosts Scribby, keep the name as is. Must stay literally true: the request carries the IP address (as every connection does) and a fixed &quot;Scribby&quot; User-Agent, nothing else.</extracomment>
+        <translation>GitHub से नवीनतम वर्शन नंबर पूछता है। GitHub आपका IP पता देखता है और यह भी कि अनुरोध Scribby से आया है; कोई फ़ाइल या सेटिंग नहीं भेजी जाती।</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="2303"/>
+        <source>Version {version} is available.</source>
+        <extracomment>Settings -&gt; General -&gt; Updates result. {version} is the newer version, digits and dots like 0.2.0.</extracomment>
+        <translation>वर्शन {version} उपलब्ध है।</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="2306"/>
+        <source>You have the latest version.</source>
+        <extracomment>Settings -&gt; General -&gt; Updates result: nothing newer exists.</extracomment>
+        <translation>आपके पास नवीनतम वर्शन है।</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="2310"/>
+        <source>No releases have been published yet.</source>
+        <extracomment>Settings -&gt; General -&gt; Updates result: the project has not published any release on GitHub yet.</extracomment>
+        <translation>अभी तक कोई रिलीज़ प्रकाशित नहीं हुई है।</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="2313"/>
+        <source>Couldn&apos;t check for updates. Try again later.</source>
+        <extracomment>Settings -&gt; General -&gt; Updates result: no network, GitHub did not answer, or the answer could not be read.</extracomment>
+        <translation>अपडेट की जांच नहीं हो सकी। बाद में फिर से कोशिश करें।</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="2346"/>
+        <source>Checking for updates…</source>
+        <extracomment>Settings -&gt; General -&gt; Updates, while a check the user started runs.</extracomment>
+        <translation>अपडेट की जांच हो रही है…</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="2242"/>
+        <location filename="../settings_tab.py" line="2250"/>
         <source>{gb} GB</source>
         <translation>{gb} GB</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2164"/>
+        <location filename="../settings_tab.py" line="2251"/>
         <source>{n} threads</source>
         <translation>{n} थ्रेड्स</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2169"/>
-        <location filename="../settings_tab.py" line="2310"/>
+        <location filename="../settings_tab.py" line="2256"/>
+        <location filename="../settings_tab.py" line="2561"/>
         <source>CUDA not detected</source>
         <translation>CUDA नहीं मिला</translation>
     </message>
@@ -3015,10 +3098,37 @@ This can take a while the first time (downloading and loading the model).</sourc
     </message>
 </context>
 <context>
+    <name>UpdateNoticeBar</name>
+    <message>
+        <location filename="../main.py" line="337"/>
+        <source>Scribby {version} is available.</source>
+        <extracomment>Notice bar at the top of the main window after the weekly check. {version} is the new version, digits and dots like 0.2.0.</extracomment>
+        <translation>Scribby {version} उपलब्ध है।</translation>
+    </message>
+    <message>
+        <location filename="../main.py" line="341"/>
+        <source>Open release page</source>
+        <extracomment>Notice bar button: opens the Scribby releases page on GitHub.</extracomment>
+        <translation>रिलीज़ पेज खोलें</translation>
+    </message>
+    <message>
+        <location filename="../main.py" line="344"/>
+        <source>Close</source>
+        <extracomment>Notice bar button: hides the notice (it returns after the next weekly check).</extracomment>
+        <translation>बंद करें</translation>
+    </message>
+    <message>
+        <location filename="../main.py" line="346"/>
+        <source>Close the update notice</source>
+        <extracomment>Screen-reader name of the notice bar&apos;s &quot;Close&quot; button.</extracomment>
+        <translation>अपडेट सूचना बंद करें</translation>
+    </message>
+</context>
+<context>
     <name>_ScrollableModalDialog</name>
     <message>
-        <location filename="../main.py" line="159"/>
-        <location filename="../main.py" line="171"/>
+        <location filename="../main.py" line="170"/>
+        <location filename="../main.py" line="182"/>
         <source>Done</source>
         <translation>हो गया</translation>
     </message>

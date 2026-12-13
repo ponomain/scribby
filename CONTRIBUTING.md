@@ -140,7 +140,8 @@ cd gui_pyside
 - Text that comes from the user (folder names, file names, glossary text) must
   reach a child process as `--option=value` or after `--`, never as a bare
   positional argument that could be read as an option.
-- Do not add a network call at GUI start-up, or any telemetry. Scribby's privacy
+- Do not add a network call at GUI start-up, or any telemetry. The one approved
+  exception is the weekly update check (`update_check.py`). Scribby's privacy
   claims in the README are tested.
 - Do not reword the Live mode consent text on your own. It is a draft awaiting
   legal review, is tracked by a test, and its translations depend on it. Open an

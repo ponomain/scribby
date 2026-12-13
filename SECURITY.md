@@ -80,11 +80,23 @@ own machine. It has no server component and no accounts.
 - **What it protects:** the content of your recordings and transcripts. They
   are processed locally and are not sent anywhere. There is no telemetry
   (pyannote.audio's usage metrics are forced off).
-- **Network use:** limited to model downloads and Hugging Face checks, plus
-  the installs that you start yourself (the installer or `setup.ps1`; the
-  hosts are listed in the README). Starting the GUI
-  does not go online. Offline mode (Settings, General) stops all network use
-  while Scribby runs; a model that is not downloaded yet then cannot be used.
+- **Network use:** limited to model downloads and Hugging Face checks, the
+  update check described below, plus the installs that you start yourself (the
+  installer or `setup.ps1`; the hosts are listed in the README). Offline mode
+  (Settings, General) stops all network use while Scribby runs; a model that is
+  not downloaded yet then cannot be used.
+- **Update check (GUI only).** When the GUI starts, at most once a week (a
+  failed check is tried again after a day), and when you press "Check for
+  updates" (Settings, General), Scribby sends one HTTPS request to
+  `api.github.com` (a redirect on the same host, e.g. after a repository
+  rename, adds a request), through your system proxy if one is set, with the
+  fixed `User-Agent: Scribby-update-check`. GitHub sees your IP address
+  and that the request is from Scribby; no files or settings are sent. Only the
+  version number in the reply is used. Scribby does not download or install
+  updates: "Open release page" opens the releases page on `github.com` in your
+  own web browser. The "Check every week" switch (on by default) turns off the
+  check at start. Offline mode stops the update check, both at start and from
+  the button.
 - **The installer (`ScribbySetup-<version>.exe`).** It is **not code-signed**
   (signing is undecided), so Windows SmartScreen warns about it; that warning
   is expected and says only that Windows has no signature to check. Compare
