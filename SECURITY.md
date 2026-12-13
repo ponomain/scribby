@@ -82,7 +82,7 @@ own machine. It has no server component and no accounts.
   (pyannote.audio's usage metrics are forced off).
 - **Network use:** limited to model downloads and Hugging Face checks, the
   update check described below, plus the installs that you start yourself (the
-  installer or `setup.ps1`; the hosts are listed in the README). Offline mode
+  installer or `setup.ps1`; the hosts are listed in [docs/privacy.md](docs/privacy.md)). Offline mode
   (Settings, General) stops all network use while Scribby runs; a model that is
   not downloaded yet then cannot be used.
 - **Update check (GUI only).** When the GUI starts, at most once a week (a

@@ -1,4 +1,4 @@
-"""The public README.md and SECURITY.md must describe the app's network use and
+"""The public docs/privacy.md and SECURITY.md must describe the app's network use and
 model pinning the way the code actually behaves (pre-publication security gate,
 2026-11-16; updated 2026-11-22 when the in-app security check was removed).
 
@@ -10,7 +10,7 @@ Claims guarded here:
   hosts;
 * the Offline mode setting added on 2026-11-22 (a different feature from
   the removed check's old "Offline" switch: it stops ALL runtime network
-  use) exists in the code exactly as the README describes it;
+  use) exists in the code exactly as docs/privacy.md describes it;
 * the network table names exactly the hosts the shipped code and setup.ps1
   can reach -- the Python sources talk to huggingface.co (through
   huggingface_hub) and, since 2026-12-12, to api.github.com for the update
@@ -35,7 +35,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PUBLIC_DOCS = ["README.md", "SECURITY.md"]
+PRIVACY_DOC = "docs/privacy.md"  # carries the network table, update check and Offline mode
+PUBLIC_DOCS = [PRIVACY_DOC, "SECURITY.md"]
+# The removed security check must not come back in any public doc.
+NO_REMOVED_CHECK_DOCS = ["README.md", PRIVACY_DOC, "SECURITY.md"]
 
 # Untracked developer harnesses, never shipped.
 _UNTRACKED_DEV_FILES = {"harness.py", "logic_check.py", "logic_check_task.py"}
@@ -54,7 +57,7 @@ REMOVED_FEATURE_PHRASES = [
     "security_check.py",
 ]
 
-# Every host the README's network table may name, and why it is reachable.
+# Every host the network table in docs/privacy.md may name, and why it is reachable.
 EXPECTED_NETWORK_HOSTS = {
     "huggingface.co",          # model downloads, token/access and hash checks (huggingface_hub)
     "pypi.org",                # setup.ps1: pip installs
@@ -100,15 +103,15 @@ def _whisper_sizes_and_pins():
 
 
 def _network_table_rows():
-    """Rows of the README's "network is used only for these things" table."""
-    lines = (REPO_ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+    """Rows of the "network is used only for these things" table in docs/privacy.md."""
+    lines = (REPO_ROOT / PRIVACY_DOC).read_text(encoding="utf-8").splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith("| What | Where | When |"))
     rows = []
     for line in lines[start + 2:]:
         if not line.startswith("|"):
             break
         rows.append(line)
-    assert rows, "README network table has no rows"
+    assert rows, f"{PRIVACY_DOC} network table has no rows"
     return rows
 
 
@@ -130,7 +133,7 @@ def test_the_security_check_code_is_gone():
     assert not (REPO_ROOT / "pinned-packages.lock.json").exists()
 
 
-@pytest.mark.parametrize("name", PUBLIC_DOCS)
+@pytest.mark.parametrize("name", NO_REMOVED_CHECK_DOCS)
 def test_docs_do_not_describe_the_removed_security_check(name):
     flat = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
     lowered = flat.lower()
@@ -231,15 +234,15 @@ def test_docs_qualify_the_one_request_claim(name):
     assert "one request to" not in flat, f"{name} still has the unqualified 'one request' claim"
 
 
-def test_readme_network_table_names_exactly_the_reachable_hosts():
+def test_network_table_names_exactly_the_reachable_hosts():
     assert _network_table_hosts() == EXPECTED_NETWORK_HOSTS
 
 
-def test_installer_hosts_are_in_the_readme_table():
+def test_installer_hosts_are_in_the_network_table():
     """installer\\installer-helper.ps1 probes (and the installer's Python
     download reaches) exactly the hosts in its NetworkHosts (blocking) and
-    WarnOnlyHosts lists; all of them must be named in the README network
-    table."""
+    WarnOnlyHosts lists; all of them must be named in the network table
+    of docs/privacy.md."""
     helper = (REPO_ROOT / "installer" / "installer-helper.ps1").read_text(encoding="utf-8")
     hosts = set()
     for name in ("NetworkHosts", "WarnOnlyHosts"):
@@ -367,7 +370,7 @@ def test_docs_describe_the_update_check_honestly(name):
 # ---------------------------------------------------------------- Offline mode
 
 def test_offline_mode_setting_exists_and_forces_hf_hub_offline_in_engine_children():
-    """Premise of the README's Offline mode claims: the persisted setting,
+    """Premise of the Offline mode claims in docs/privacy.md: the persisted setting,
     the env the GUI gives every engine child, and the engine honouring it."""
     store_src = (REPO_ROOT / "gui_pyside" / "store.py").read_text(encoding="utf-8")
     workers_src = (REPO_ROOT / "gui_pyside" / "workers.py").read_text(encoding="utf-8")
@@ -379,12 +382,12 @@ def test_offline_mode_setting_exists_and_forces_hf_hub_offline_in_engine_childre
     assert "offline: bool = False" in summarize_src
 
 
-def test_readme_hf_telemetry_claim_matches_the_code():
-    """README says Hugging Face's optional usage telemetry is off: the GUI
+def test_hf_telemetry_claim_matches_the_code():
+    """docs/privacy.md says Hugging Face's optional usage telemetry is off: the GUI
     process, every engine child and the engine itself must set it
     (behaviour pinned by tests/test_hf_telemetry.py and
     gui_pyside/tests/test_hf_telemetry_env.py)."""
-    flat = _flat((REPO_ROOT / "README.md").read_text(encoding="utf-8"))
+    flat = _flat((REPO_ROOT / PRIVACY_DOC).read_text(encoding="utf-8"))
     assert "turns off Hugging Face's optional usage-telemetry request" in flat
     line = 'setdefault("HF_HUB_DISABLE_TELEMETRY", "1")'
     for rel in (("gui_pyside", "main.py"), ("gui_pyside", "workers.py"),
@@ -392,8 +395,8 @@ def test_readme_hf_telemetry_claim_matches_the_code():
         assert line in REPO_ROOT.joinpath(*rel).read_text(encoding="utf-8"), rel
 
 
-def test_readme_says_offline_mode_stops_all_runtime_network_use():
-    flat = _flat((REPO_ROOT / "README.md").read_text(encoding="utf-8"))
+def test_privacy_doc_says_offline_mode_stops_all_runtime_network_use():
+    flat = _flat((REPO_ROOT / PRIVACY_DOC).read_text(encoding="utf-8"))
     assert "**Offline mode** (Settings, General; off by default) stops all network use while Scribby runs" in flat
     assert "`HF_HUB_OFFLINE=1`" in flat
     # The honest limit of the offline integrity check must stay stated.
@@ -436,15 +439,15 @@ def test_security_md_names_every_use_of_the_token():
     assert "token's role" not in flat
 
 
-def test_readme_describes_the_start_time_access_check_and_the_browser_links():
-    """Design first-run-token-flow-design.md §13 item 16: the README carries
+def test_privacy_doc_describes_the_start_time_access_check_and_the_browser_links():
+    """Design first-run-token-flow-design.md §13 item 16: docs/privacy.md carries
     the sentence about the one access check on Start (and when it is
     skipped) and says the dialog's link buttons open the user's own browser
     only on a click. Guarded only while the code still makes the check."""
     sources = "\n".join(p.read_text(encoding="utf-8") for p in _shipped_python_sources())
     if ".auth_check(" not in sources:
         pytest.skip("no access check in the shipped code")
-    flat = _flat((REPO_ROOT / "README.md").read_text(encoding="utf-8"))
+    flat = _flat((REPO_ROOT / PRIVACY_DOC).read_text(encoding="utf-8"))
     assert "one access check when you press Start with speaker labels on" in flat
     assert "skipped once the speaker model is downloaded" in flat
     assert "in your own web browser, only when you click them" in flat
@@ -568,7 +571,7 @@ def test_pytorch_file_host_is_probed_before_and_during_setup():
     files to download-r2.pytorch.org. An allow-list without that host must
     be caught by the installer preflight and by setup.ps1's own reachability
     check -- in both only as a WARNING (user decision 2026-12-07: if PyTorch
-    moves its file host, released installers must still install). The README
+    moves its file host, released installers must still install). docs/privacy.md
     must not claim the installer blocks on it."""
     helper = (REPO_ROOT / "installer" / "installer-helper.ps1").read_text(encoding="utf-8")
     warn = re.search(r"\$script:WarnOnlyHosts\s*=\s*@\(([^)]*)\)", helper)
@@ -576,8 +579,8 @@ def test_pytorch_file_host_is_probed_before_and_during_setup():
     block = re.search(r"\$script:NetworkHosts\s*=\s*@\(([^)]*)\)", helper)
     assert block and "download-r2" not in block.group(1)
     assert "re-check" in helper.lower() and "before each release" in helper
-    readme = _flat((REPO_ROOT / "README.md").read_text(encoding="utf-8"))
-    assert "`download-r2.pytorch.org` answers (if not, it only warns" in readme
+    privacy = _flat((REPO_ROOT / PRIVACY_DOC).read_text(encoding="utf-8"))
+    assert "`download-r2.pytorch.org` answers (if not, it only warns" in privacy
     setup = (REPO_ROOT / "setup.ps1").read_text(encoding="utf-8")
     assert "$TorchFilesHost = 'download-r2.pytorch.org'" in setup
     assert "Url = 'https://' + $TorchFilesHost + '/'" in setup

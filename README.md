@@ -42,62 +42,11 @@ audio and transcripts are not sent anywhere.
 
 ## Privacy model
 
-- **Audio and transcripts never leave your machine.** There is no cloud
-  transcription and no telemetry. pyannote.audio's own usage metrics are on by
-  default upstream; Scribby forces them off, in the engine and in every process
-  the GUI starts. Scribby also turns off Hugging Face's optional usage-telemetry
-  request (`HF_HUB_DISABLE_TELEMETRY=1`, unless you set that variable
-  yourself).
-- The network is used only for these things:
-
-| What | Where | When |
-|---|---|---|
-| Model downloads (Whisper, pyannote pipeline, summary models) | `huggingface.co` | First use of each model; later runs use the local cache |
-| Hugging Face token, access and model-hash checks | `huggingface.co` | Diarizing runs and model loads (a hash that was already verified is not re-checked online). In the GUI also: one access check when you press Start with speaker labels on and a token that has not been checked yet (skipped once the speaker model is downloaded), and the check (plus, for a pasted token, Hugging Face's own token validation) when you click "Check my setup" or "Save and check" in the speaker-identification dialog |
-| Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (the PyTorch index; its wheel files are served from `download-r2.pytorch.org`), `github.com` (the llama-cpp-python wheel; GitHub redirects the download to `release-assets.githubusercontent.com`) | Installation (`setup.ps1`, which the installer runs) only |
-| Download of the private Python (installer only) | `github.com`, which redirects to `release-assets.githubusercontent.com`; before it starts, the installer also checks that `pypi.org`, `download.pytorch.org`, `github.com` and `release-assets.githubusercontent.com` answer (it does not continue until they do) and that `download-r2.pytorch.org` answers (if not, it only warns that the speech engine download may fail) | Installation (the installer `.exe`) only; the download is SHA256-checked |
-| Update check (GUI only) | `api.github.com` | When the GUI starts, at most once a week (a failed check is tried again after a day), while "Check every week" is on; and when you press "Check for updates". Never in Offline mode |
-
-- **Update check.** Scribby asks GitHub whether a newer release exists: when
-  the GUI starts, at most once a week (a failed check is tried again after a
-  day), and when you press "Check for updates" (Settings, General). Each check
-  is one HTTPS request to `api.github.com` (a redirect on the same host, e.g.
-  after a repository rename, adds a request), sent through your system proxy
-  if one is set, with the fixed `User-Agent: Scribby-update-check`. GitHub sees your IP address and that the
-  request is from Scribby; no files or settings are sent. Only the version
-  number in the reply is used. Scribby does not download or install updates:
-  "Open release page" opens the releases page on `github.com` in your own web
-  browser. The "Check every week" switch (on by default) turns off the check
-  at start.
-- **Offline mode** (Settings, General; off by default) stops all network use
-  while Scribby runs: the two `huggingface.co` rows above no longer happen at
-  all, for transcription, Live mode and summaries. Offline mode also stops the
-  update check, both at start and from the button. Only models that are
-  already downloaded can be used. A model that is not downloaded yet stops
-  the run (or the summary) with a message that names it; turn Offline mode
-  off once to download it. No Hugging Face token is needed in Offline mode,
-  because a downloaded diarization pipeline loads without one. Model hashes
-  are still checked against the values recorded on this computer when the
-  model was first verified; a model that was never verified here (for
-  example a cache copied from another machine) is used unchecked, with a
-  note in the log, until the next run with Offline mode off. On the command
-  line the same switch is the `HF_HUB_OFFLINE=1` environment variable.
-
-- Your Hugging Face token is sent only to Hugging Face, for the gated
-  pyannote pipeline and the access check above. The Whisper and summary
-  models are public and are downloaded without a token.
-- The speaker-identification dialog has three link buttons (sign up, the
-  model page, your token settings). They open those `huggingface.co` pages in
-  your own web browser, only when you click them; that is your browser's
-  traffic, not Scribby's.
-- Downloaded model files are pinned to specific revisions and their SHA256
-  is verified against what Hugging Face reports. Exception: the Whisper
-  `base` and `large-v2` sizes are not pinned yet (they follow the repository's
-  latest revision).
-- Settings, glossaries and similar data live in `%APPDATA%\Scribby`. Models
-  are cached in the standard Hugging Face cache (`~\.cache\huggingface` unless
-  you changed `HF_HOME`). Transcripts are written next to the input file
-  unless you pick a "Save to" folder.
+Audio and transcripts never leave your machine, and there is no telemetry.
+Scribby goes online for model downloads and Hugging Face checks, for
+installation, and for a weekly update check; Offline mode (Settings, General)
+stops all network use while Scribby runs. The hosts, what each request sends
+and where your data is stored are in [docs/privacy.md](docs/privacy.md).
 
 ## Requirements
 
@@ -109,7 +58,7 @@ audio and transcripts are not sent anywhere.
 | Visual C++ Redistributable | The Microsoft Visual C++ Redistributable (x64) must already be installed (PyTorch and CTranslate2 need it; the clean Windows 11 test machine lacked it). The installer does not install it, because that needs administrator rights: it stops and shows the download link (<https://aka.ms/vs/17/release/vc_redist.x64.exe>). With `setup.ps1` from source, install it yourself first. |
 | Python | **3.12 (64-bit) only.** The installer always sets up its own private Python 3.12.16 (a standalone build) inside the Scribby folder, SHA256-checked; it never touches a Python you already have, and Scribby was verified with 3.12.16. From source, `setup.ps1` stops on any Python that is not 3.12, because the pinned packages were verified on 3.12 only; a different 3.12.x patch release is expected to work but was not verified. The last 3.12 release with a Windows installer on python.org is [3.12.10](https://www.python.org/downloads/release/python-31210/) (later 3.12 security releases are source-only), and it has not been verified with Scribby either. |
 | Disk | About 7.5 GB for the Python environments (measured on the development machine: about 5.6 GB engine + 1.8 GB GUI, the GUI figure including about 586 MB of NVIDIA cuBLAS libraries for summaries), plus the installer's private Python (a download of about 22 MB), plus models. `setup.ps1` and the installer check for about 13 GB of free space on the drive of the Scribby folder (includes download scratch space). Models are separate downloads, made when you first need each one: Whisper `large-v3` about 2.9 GB, `medium` about 1.5 GB, `small` about 0.5 GB; the speaker pipeline (pyannote) is small (tens of MB) and gated; each summary model is optional and listed below. All of them go to the Hugging Face cache, not to the Scribby folder. |
-| Network | Needed for installation and for the first download of each model (see [Privacy model](#privacy-model)). When the GUI starts it may run the weekly [update check](#privacy-model). With Offline mode on, Scribby makes no network requests at all. |
+| Network | Needed for installation and for the first download of each model (see [docs/privacy.md](docs/privacy.md)). When the GUI starts it may run the weekly [update check](docs/privacy.md#update-check). With Offline mode on, Scribby makes no network requests at all. |
 
 Why two environments: the engine runs in its own process using `venv312`, and
 the GUI runs in `venv_gui`. The code looks for exactly these folder names next

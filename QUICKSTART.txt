@@ -561,7 +561,8 @@ run the command above again.
 13. MORE INFORMATION
 -------------------------------------------------------------------------
 
-README.md      full description, privacy details, limits and known issues
+README.md      full description, limits and known issues
+docs\privacy.md  network use, Offline mode and where your data is stored
 NOTICE.md      licences of the software and models Scribby uses
 SECURITY.md    how to report a security problem
 CHANGELOG.md   what is in each version

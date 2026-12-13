@@ -38,7 +38,7 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
 - [Hugging Face token setup](README.md#hugging-face-token-for-diarization),
   including an in-app dialog and a one-run "Transcribe without speaker labels"
   option.
-- [Offline mode and an update check](README.md#privacy-model) that only
+- [Offline mode and an update check](docs/privacy.md) that only
   notifies.
 - [Nine interface languages](README.md#what-it-does) with machine-written
   translations. Log lines, the engine's own messages, model, precision and

@@ -100,11 +100,11 @@ cd gui_pyside
   counts change with every commit, so compare against a fresh run on `main`.
 - GUI tests must never open a real microphone or start the live engine. Inject a
   fake instead (see the existing `test_live_*` tests).
-- Some tests check README and SECURITY.md claims (for example the list of network
-  hosts) against the code, and check that no private file name or
-  developer-machine path leaks into shipped code. If one fails, fix the file or
-  the claim; do not loosen the test. If you add a network call, update the
-  README's network table in the same change.
+- Some tests check the claims in `docs/privacy.md` and SECURITY.md (for example
+  the list of network hosts) against the code, and check that no private file
+  name or developer-machine path leaks into shipped code. If one fails, fix the
+  file or the claim; do not loosen the test. If you add a network call, update
+  the network table in `docs/privacy.md` in the same change.
 - The tests are not set up to run on a generic CI runner: they need the two
   environments and, for a few, a GPU.
 
@@ -124,7 +124,7 @@ cd gui_pyside
   positional argument that could be read as an option.
 - Do not add a network call at GUI start-up, or any telemetry. The one approved
   exception is the weekly update check (`update_check.py`). Scribby's privacy
-  claims in the README are tested.
+  claims in `docs/privacy.md` are tested.
 - Do not reword the Live mode consent text on your own. It is a draft awaiting
   legal review, is tracked by a test, and its translations depend on it. Open an
   issue instead.

@@ -96,6 +96,8 @@ _PUBLIC_TEXT_FILES = (
     ("NOTICE.md", False),
     ("SECURITY.md", False),
     ("CHANGELOG.md", False),
+    ("CONTRIBUTING.md", False),
+    ("docs/*.md", False),
     (".github/ISSUE_TEMPLATE/*.yml", False),
     (".github/ISSUE_TEMPLATE/*.yaml", False),
     (".github/ISSUE_TEMPLATE/*.md", False),
