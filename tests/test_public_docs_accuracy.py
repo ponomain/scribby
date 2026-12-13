@@ -37,6 +37,8 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PRIVACY_DOC = "docs/privacy.md"  # carries the network table, update check and Offline mode
 PUBLIC_DOCS = [PRIVACY_DOC, "SECURITY.md"]
+# SECURITY.md links to docs/privacy.md for the update check instead of repeating it.
+UPDATE_CHECK_DOCS = [PRIVACY_DOC]
 # The removed security check must not come back in any public doc.
 NO_REMOVED_CHECK_DOCS = ["README.md", PRIVACY_DOC, "SECURITY.md"]
 
@@ -143,8 +145,8 @@ def test_docs_do_not_describe_the_removed_security_check(name):
 
 def test_security_md_says_the_in_app_check_is_gone():
     flat = _flat((REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8"))
-    assert "no longer ships an in-app" in flat, (
-        "SECURITY.md must say plainly that the in-app dependency check is gone")
+    assert "Scribby does not check its dependencies for vulnerabilities" in flat, (
+        "SECURITY.md must say plainly that Scribby makes no dependency check")
 
 
 # ---------------------------------------------------------------- network table vs code
@@ -211,7 +213,7 @@ def test_the_update_check_request_goes_only_to_api_github_com_from_one_seam():
     assert all(id(n) in inside for n in opens), [n.lineno for n in opens if id(n) not in inside]
 
 
-@pytest.mark.parametrize("name", PUBLIC_DOCS)
+@pytest.mark.parametrize("name", UPDATE_CHECK_DOCS)
 def test_docs_qualify_the_one_request_claim(name):
     """Review 2026-12-12: "one request" alone was not exact. The docs must
     also say that a same-host redirect adds a request (update_check.py
@@ -231,7 +233,6 @@ def test_docs_qualify_the_one_request_claim(name):
     claim = flat[flat.index(phrase):][:300]
     assert "redirect on the same host" in claim and "adds a request" in claim, claim
     assert "system proxy" in claim, claim
-    assert "one request to" not in flat, f"{name} still has the unqualified 'one request' claim"
 
 
 def test_network_table_names_exactly_the_reachable_hosts():
@@ -343,16 +344,12 @@ def test_main_starts_the_update_check_and_window_creation_does_not():
     assert calls_check(init_fn) == []
 
 
-@pytest.mark.parametrize("name", PUBLIC_DOCS)
+@pytest.mark.parametrize("name", UPDATE_CHECK_DOCS)
 def test_docs_describe_the_update_check_honestly(name):
     """Weekly, switched off by Offline mode and by its own switch, what GitHub
     sees (matching the Settings caption: IP address + the fixed User-Agent),
     and notify-only."""
     flat = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
-    lowered = flat.lower()
-    stale = [c for c in _OLD_NO_START_REQUEST_CLAIMS if c in lowered]
-    assert stale == [], f"{name} still promises no request at start: {stale}"
-
     sentences = _sentences(flat)
     about_check = [s for s in sentences if "update check" in s.lower()]
     assert about_check, f"{name} must name the update check (the words 'update check')"
@@ -369,7 +366,19 @@ def test_docs_describe_the_update_check_honestly(name):
     assert user_agent in flat, f"{name} must name the fixed User-Agent {user_agent!r}"
 
     assert NOTIFY_ONLY_PHRASE in flat, f"{name} must say the app {NOTIFY_ONLY_PHRASE!r} updates"
-    claims = [s for s in sentences
+
+
+@pytest.mark.parametrize("name", PUBLIC_DOCS)
+def test_docs_make_no_stale_or_overstated_update_check_claim(name):
+    """The negative half of the two update-check tests above, kept on every
+    public doc: SECURITY.md links to docs/privacy.md for the details but must
+    not bring back an unqualified, outdated or self-updating claim."""
+    flat = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
+    assert "one request to" not in flat, f"{name} still has the unqualified 'one request' claim"
+    lowered = flat.lower()
+    stale = [c for c in _OLD_NO_START_REQUEST_CLAIMS if c in lowered]
+    assert stale == [], f"{name} still promises no request at start: {stale}"
+    claims = [s for s in _sentences(flat)
               if _APP_ACTS_ON_UPDATE.search(s)
               or (_SELF_UPDATE.search(s) and not _NEGATION.search(s))]
     assert claims == [], f"{name} must not claim the app downloads or installs updates: {claims}"
