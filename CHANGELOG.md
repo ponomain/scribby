@@ -26,7 +26,7 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
 - [Audio and video input](docs/using.md#input-formats-and-limits).
 - Exports: TXT, SRT, VTT (engine), DOCX, PDF (GUI) and a JSON result file.
 - Optional local summaries with built-in and user Markdown templates
-  ([models](README.md#models-and-licences)).
+  ([models](NOTICE.md#models-not-part-of-this-repository)).
 - Glossary presets: editable terminology hints passed to the recogniser and to
   summaries.
 - Second-language mode (`--second-language`) and translation to English
@@ -95,7 +95,7 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
 
 ### Known issues
 
-See also [Known limitations](README.md#known-limitations) in the README.
+See also [Known limitations](docs/troubleshooting.md#known-limitations).
 
 - Windows 11 and NVIDIA GPUs only, tested on one GPU (RTX 5070 Ti Laptop,
   12 GB). CPU-only use is not supported and only partly tested.

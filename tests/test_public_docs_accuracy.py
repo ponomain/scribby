@@ -257,7 +257,7 @@ def test_installer_hosts_are_in_the_network_table():
 INSTALL_DOC = "docs/install.md"
 
 
-@pytest.mark.parametrize("name", ["README.md", INSTALL_DOC, "QUICKSTART.txt"])
+@pytest.mark.parametrize("name", ["README.md", INSTALL_DOC])
 def test_docs_name_the_installers_python_version(name):
     iss = (REPO_ROOT / "installer" / "scribby.iss").read_text(encoding="utf-8")
     match = re.search(r'^#define PyVersion "(\d+\.\d+\.\d+)"', iss, re.MULTILINE)
@@ -266,8 +266,7 @@ def test_docs_name_the_installers_python_version(name):
     assert f"Python {match.group(1)}" in flat, f"{name} does not name the installer's Python {match.group(1)}"
 
 
-@pytest.mark.parametrize("name", ["README.md", INSTALL_DOC, "QUICKSTART.txt",
-                                  "CONTRIBUTING.md", "CHANGELOG.md"])
+@pytest.mark.parametrize("name", ["README.md", INSTALL_DOC, "CONTRIBUTING.md", "CHANGELOG.md"])
 def test_docs_do_not_name_the_old_python_baseline(name):
     flat = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
     assert "3.12.0" not in flat, f"{name} still names the old 3.12.0 baseline"
@@ -466,10 +465,10 @@ def test_privacy_doc_describes_the_start_time_access_check_and_the_browser_links
 
 # ---------------------------------------------------------------- uninstalling
 
-# The whole uninstall description; README and QUICKSTART only link to it.
+# The whole uninstall description; the README only links to it.
 UNINSTALL_DOC = "docs/uninstall.md"
 # Docs that may not bring back the old "no registry entries" claim.
-REGISTRY_CLAIM_DOCS = [UNINSTALL_DOC, "README.md", "QUICKSTART.txt"]
+REGISTRY_CLAIM_DOCS = [UNINSTALL_DOC, "README.md"]
 UNINSTALL_COMMAND = r"powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1"
 # Since the installer: Inno writes exactly one HKCU Uninstall key (scribby.iss
 # [Registry], CreateUninstallRegKey=no); setup.ps1 itself writes none.
@@ -562,10 +561,9 @@ def test_uninstall_doc_names_every_model_the_uninstaller_deletes():
 
 
 @pytest.mark.parametrize("name, start, end", [
-    # The full installation description; README and QUICKSTART link to it.
+    # The full installation description; the README links to it.
     (INSTALL_DOC, "## Installer", "## From source"),
     (INSTALL_DOC, "## From source", "| Option |"),
-    ("QUICKSTART.txt", "2. INSTALL\n", "3. START SCRIBBY"),
 ])
 def test_install_section_mentions_the_uninstall_shortcut(name, start, end):
     text = (REPO_ROOT / name).read_text(encoding="utf-8")

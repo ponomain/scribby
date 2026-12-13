@@ -11,7 +11,6 @@ CONTRIBUTING.md
 I18N-GLOSSARY.md
 LICENSE
 NOTICE.md
-QUICKSTART.txt
 README.md
 SECURITY.md
 assets/icon/scribby-128.png
