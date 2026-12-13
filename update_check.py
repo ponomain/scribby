@@ -197,7 +197,9 @@ def _fetch(url: str) -> tuple[int, bytes]:
     `(status, body)` with at most `MAX_RESPONSE_BYTES + 1` bytes read (so the
     caller can tell an oversized reply), `(code, b"")` for an HTTP error
     status. Connection problems raise OSError (also for a refused redirect
-    and for a request not finished within `TOTAL_DEADLINE_SECONDS`).
+    and for a request not finished within `TOTAL_DEADLINE_SECONDS`); a
+    malformed reply can raise `http.client.HTTPException` (`IncompleteRead`,
+    `LineTooLong`) instead. `check_latest()` catches every `Exception`.
 
     The deadline covers everything from the TLS handshake on, redirects
     included (`_DeadlineSSLSocket`). Not covered: the DNS lookup (the OS

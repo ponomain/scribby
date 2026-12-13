@@ -1064,8 +1064,10 @@ class UpdateCheckWorker(QThread):
     Emits `result_ready(update_check.CheckResult)` exactly once
     (check_latest() never raises). Ownership: SettingsTab keeps it in its
     `_workers` list and releases it only on QThread.finished, so
-    MainWindow._running_background_threads() waits for it on close (the
-    request gives up after update_check.TIMEOUT_SECONDS)."""
+    MainWindow._running_background_threads() waits for it on close. The
+    request stops at update_check.TOTAL_DEADLINE_SECONDS, except the phases
+    listed in update_check._fetch's docstring; the deferred close has its own
+    cap (MainWindow.DEFERRED_CLOSE_TIMEOUT_MS)."""
 
     result_ready = Signal(object)
 

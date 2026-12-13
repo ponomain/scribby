@@ -13,6 +13,7 @@ import sys
 import types
 import urllib.error
 import urllib.request
+import warnings
 from datetime import datetime, timedelta, timezone
 from email.message import Message
 from pathlib import Path
@@ -181,6 +182,94 @@ def test_fetch_tls_context_keeps_defaults_and_carries_the_deadline(monkeypatch):
     socket_class = context.sslsocket_class
     assert issubclass(socket_class, update_check._DeadlineSSLSocket)
     assert socket_class.deadline == 500.0 + update_check.TOTAL_DEADLINE_SECONDS
+
+
+# Everything about a client TLS context that can be read back, except the two
+# known, intended differences: `sslsocket_class` (the deadline socket) and
+# `post_handshake_auth` (urllib turns it on; irrelevant without a client
+# certificate). ALPN cannot be read back; it is pinned via the call below.
+def _tls_profile(context):
+    return {
+        "protocol": context.protocol,
+        "verify_mode": context.verify_mode,
+        "check_hostname": context.check_hostname,
+        "hostname_checks_common_name": context.hostname_checks_common_name,
+        "minimum_version": context.minimum_version,
+        "maximum_version": context.maximum_version,
+        "options": context.options,
+        "verify_flags": context.verify_flags,
+        "security_level": context.security_level,
+        "ciphers": [cipher["name"] for cipher in context.get_ciphers()],
+        "cert_store_stats": context.cert_store_stats(),
+        "ca_certs": sorted(context.get_ca_certs(binary_form=True)),
+        "num_tickets": context.num_tickets,
+    }
+
+
+def _urllib_default_context():
+    return urllib.request.HTTPSHandler()._context
+
+
+def test_tls_context_matches_urllib_default(monkeypatch):
+    """U5: the context `_fetch` builds is urllib's default in this interpreter
+    (TLS versions, ciphers, security level, CA store, checks, ALPN), so a
+    weakened setting or an extra trusted CA cannot slip in unnoticed.
+    Offline: building a context opens no socket."""
+    alpn_calls = []
+    original = ssl.SSLContext.set_alpn_protocols
+
+    def spy(self, protocols):
+        alpn_calls.append((self, list(protocols)))
+        return original(self, protocols)
+    monkeypatch.setattr(ssl.SSLContext, "set_alpn_protocols", spy)
+
+    ours = update_check._tls_context(123.0)
+    ours_alpn = [protocols for ctx, protocols in alpn_calls if ctx is ours]
+    alpn_calls.clear()
+    reference = _urllib_default_context()
+    reference_alpn = [protocols for ctx, protocols in alpn_calls if ctx is reference]
+
+    assert _tls_profile(ours) == _tls_profile(reference)
+    assert ours.verify_mode is ssl.CERT_REQUIRED and ours.check_hostname is True
+    assert ours.minimum_version >= ssl.TLSVersion.TLSv1_2
+    assert _tls_profile(ours)["ca_certs"], "no trusted CA loaded"
+    assert ours_alpn == reference_alpn == [["http/1.1"]]
+
+
+def _store_ca_not_loaded_by_default():
+    """DER of a Windows ROOT/CA-store certificate that `load_default_certs`
+    skips (not trusted for server auth), or None: a real CA the profile must
+    notice when it is added."""
+    if not hasattr(ssl, "enum_certificates"):
+        return None
+    loaded = set(_urllib_default_context().get_ca_certs(binary_form=True))
+    for store in ("ROOT", "CA"):
+        for der, encoding, _trust in ssl.enum_certificates(store):
+            if encoding == "x509_asn" and der not in loaded:
+                return der
+    return None
+
+
+@pytest.mark.parametrize("mutation", ["minimum_version_tls1", "extra_ca"])
+def test_tls_profile_catches_a_weakened_context(mutation):
+    """The comparison above is not vacuous: lowering the minimum TLS version
+    or trusting one more CA changes the profile, at exactly that key."""
+    mutated = update_check._tls_context(123.0)
+    if mutation == "minimum_version_tls1":
+        with warnings.catch_warnings():  # TLSv1 is deprecated, which is the point
+            warnings.simplefilter("ignore", DeprecationWarning)
+            mutated.minimum_version = ssl.TLSVersion.TLSv1
+        expected_keys = {"minimum_version"}
+    else:
+        der = _store_ca_not_loaded_by_default()
+        if der is None:
+            pytest.skip("no extra CA certificate available in the OS store")
+        mutated.load_verify_locations(cadata=der)
+        # a v1 root without basicConstraints counts in the stats only
+        expected_keys = {"cert_store_stats", "ca_certs"}
+    reference = _tls_profile(_urllib_default_context())
+    changed = {key for key, value in _tls_profile(mutated).items() if reference[key] != value}
+    assert changed and changed <= expected_keys
 
 
 def test_fetch_reads_at_most_limit_plus_one(monkeypatch):
