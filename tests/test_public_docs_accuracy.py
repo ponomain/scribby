@@ -457,22 +457,18 @@ def test_privacy_doc_describes_the_start_time_access_check_and_the_browser_links
 
 # ---------------------------------------------------------------- uninstalling
 
-# Doc -> (heading that starts its uninstall section, heading that follows it).
-UNINSTALL_DOCS = {
-    "README.md": ("## How to uninstall", "## Security"),
-    "QUICKSTART.txt": ("12. UNINSTALL", "13. MORE INFORMATION"),
-}
+# The whole uninstall description; README and QUICKSTART only link to it.
+UNINSTALL_DOC = "docs/uninstall.md"
+# Docs that may not bring back the old "no registry entries" claim.
+REGISTRY_CLAIM_DOCS = [UNINSTALL_DOC, "README.md", "QUICKSTART.txt"]
 UNINSTALL_COMMAND = r"powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1"
 # Since the installer: Inno writes exactly one HKCU Uninstall key (scribby.iss
 # [Registry], CreateUninstallRegKey=no); setup.ps1 itself writes none.
 REGISTRY_SENTENCE = "The installer writes exactly one registry key"
 
 
-def _uninstall_section(name):
-    text = (REPO_ROOT / name).read_text(encoding="utf-8")
-    start, end = UNINSTALL_DOCS[name]
-    begin = text.index(start)
-    return _flat(text[begin:text.index(end, begin)])
+def _uninstall_section():
+    return _flat((REPO_ROOT / UNINSTALL_DOC).read_text(encoding="utf-8"))
 
 
 def _uninstaller_source():
@@ -487,7 +483,7 @@ def _uninstaller_model_repos():
 
 
 def test_uninstaller_premises_of_the_uninstall_docs():
-    """What both docs claim about uninstalling, checked against the scripts:
+    """What docs/uninstall.md claims about uninstalling, checked against the scripts:
     the shortcut setup.ps1 creates, the move destinations, the two questions
     and the "Left on purpose" list."""
     script = _uninstaller_source()
@@ -508,9 +504,8 @@ def test_uninstaller_premises_of_the_uninstall_docs():
         "the docs say setup.ps1 creates the Uninstall Scribby shortcut")
 
 
-@pytest.mark.parametrize("name", list(UNINSTALL_DOCS))
-def test_uninstall_section_matches_the_uninstaller(name):
-    section = _uninstall_section(name)
+def test_uninstall_section_matches_the_uninstaller():
+    section = _uninstall_section()
     for fragment in (
         "Uninstall Scribby",
         "uninstall.ps1",
@@ -537,16 +532,17 @@ def test_uninstall_section_matches_the_uninstaller(name):
         # the original folder's uninstaller (the first screen names that folder).
         "uninstalls the original",
     ):
-        assert fragment in section, f"{name}: uninstall section lacks {fragment!r}"
+        assert fragment in section, f"{UNINSTALL_DOC} lacks {fragment!r}"
     # The old manual procedure is gone.
-    assert "Delete the Scribby folder" not in section, name
+    assert "Delete the Scribby folder" not in section
     # The old blanket claim is gone; only the exact, narrower sentence stays.
-    whole = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
-    assert "no registry entries" not in whole.replace(REGISTRY_SENTENCE, ""), name
+    for name in REGISTRY_CLAIM_DOCS:
+        whole = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
+        assert "no registry entries" not in whole.replace(REGISTRY_SENTENCE, ""), name
 
 
-def test_readme_names_every_model_the_uninstaller_deletes():
-    section = _uninstall_section("README.md")
+def test_uninstall_doc_names_every_model_the_uninstaller_deletes():
+    section = _uninstall_section()
     whisper = "Systran/faster-whisper-"
     assert whisper in section
     for repo in _uninstaller_model_repos():

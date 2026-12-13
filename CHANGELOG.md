@@ -22,7 +22,7 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
   its model (`small`) is downloaded. For consent and retention, see the
   [Live mode warning](README.md#live-mode-warning).
 - [Installer and `setup.ps1`](README.md#installation) and
-  [`uninstall.ps1`](README.md#how-to-uninstall).
+  [`uninstall.ps1`](docs/uninstall.md).
 - [Audio and video input](README.md#supported-input).
 - Exports: TXT, SRT, VTT (engine), DOCX, PDF (GUI) and a JSON result file.
 - Optional local summaries with built-in and user Markdown templates
