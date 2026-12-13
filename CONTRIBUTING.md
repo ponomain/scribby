@@ -46,7 +46,7 @@ A pull request with unsigned commits will be asked to fix them before merge.
 ## Hardware reality: read this before you bump anything
 
 - Scribby supports **Windows 11 and NVIDIA GPUs only**, and has been tested on a
-  single machine (RTX 5070 Ti Laptop GPU, 12 GB, Python 3.12.0). Please say in
+  single machine (RTX 5070 Ti Laptop GPU, 12 GB, Python 3.12.16). Please say in
   your pull request what you tested on. Changes that cannot be checked on that
   kind of setup are hard to review.
 - **The dependency pins are deliberate.** `requirements-engine.txt` and
@@ -110,9 +110,9 @@ cd gui_pyside
 - **The GUI suite takes about 6 minutes** on the development machine. Run it in
   the background or in a second terminal while you do something else.
 - By default the engine suite skips tests marked `hardware` and the GUI suite
-  skips tests marked `slow`. Two GUI tests that need symbolic links are skipped
-  if your account lacks that privilege, and the engine suite has one skip too;
-  those are expected.
+  skips tests marked `slow`. Some tests are also skipped when your machine
+  cannot run them, for example tests that need symbolic links if your account
+  lacks that privilege; that is expected.
 - Run both suites before you open a pull request, and say in the description
   what you ran. Counts change with every commit, so compare against a fresh run
   on `main` rather than a number quoted anywhere.
@@ -174,14 +174,14 @@ and `de`.
 
   ```powershell
   cd gui_pyside
-  ..\venv_gui\Lib\site-packages\PySide6\lupdate.exe main.py settings_tab.py task_tab.py params.py workers.py glossaries.py pii_patterns.py speaker_profiles.py summary_errors.py -ts translations\scribby_de.ts -source-language en -no-obsolete
+  ..\venv_gui\Lib\site-packages\PySide6\lupdate.exe main.py settings_tab.py task_tab.py params.py workers.py glossaries.py pii_patterns.py speaker_profiles.py summary_errors.py hf_access_dialog.py -ts translations\scribby_de.ts -source-language en -no-obsolete
   ..\venv_gui\Lib\site-packages\PySide6\lrelease.exe translations\scribby_de.ts -qm translations\scribby_de.qm
   ```
 
-  Repeat for each locale. The file list is `SOURCE_FILES` in
-  `gui_pyside\tests\test_i18n.py`: keep the two in step when a module gains its
-  first `tr()` call. Running `-no-obsolete` with an incomplete list **deletes**
-  the messages that belong to the files you left out.
+  Repeat for each locale. The file list in the command comes from
+  `SOURCE_FILES` in `gui_pyside\tests\test_i18n.py`: keep the two in step when a
+  module gains its first `tr()` call. Running `-no-obsolete` with an incomplete
+  list **deletes** the messages that belong to the files you left out.
 - `lupdate` marks every new message `unfinished` and may pre-fill it with a
   translation of the same text from another context. Review each new entry by
   hand and finish it. No non-English catalog is left with `unfinished`

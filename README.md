@@ -313,12 +313,12 @@ hardware scan, the Whisper model is chosen from your GPU's memory (`large-v3`
 with 7 GB or more, `medium` with 5 to 7 GB, `small` with 3.5 to 5 GB, `base`
 below that; without a working CUDA GPU, `small` with 16 GB of RAM or more and
 `base` otherwise), and no terminology preset is selected. You can change the
-model in Settings, Parameters. The spoken language is
+model in Settings, Recognition. The spoken language is
 "automatic": it follows the interface language (for example a German
 interface starts with German speech; an interface language with no matching
 Whisper language falls back to English) and keeps following it if you change
 the interface language, until you pick a spoken language yourself in Settings,
-Parameters. Check it before your first run if your recordings are in another
+Recognition. Check it before your first run if your recordings are in another
 language. A `settings.json` saved by an earlier version keeps the values it
 already has (previously Russian and the `android` preset).
 
@@ -473,9 +473,10 @@ What happens to the data (as implemented in this version):
   GUI process in some cases. A pre-load VRAM estimate reduces the risk but does
   not remove it.
 - **Translations are machine-written**, not reviewed by native speakers.
-- Setup, the diarization/Exact = 1 paths, Live mode and summaries have been
-  exercised on the development machine only. Setup on a clean machine is the
-  least-tested part **[unverified]**.
+- The diarization/Exact = 1 paths, Live mode and summaries have been exercised
+  on the development machine only. On a clean machine (a Windows 11 virtual
+  machine without an NVIDIA GPU), only setup and the GUI start have been
+  checked.
 - The Hugging Face account, the model's terms and the token itself are
   still done by you on the Hugging Face website; the in-app dialog only
   links to those pages, checks the token and saves it.

@@ -8,7 +8,8 @@ may include breaking changes (command-line flags, the `_result.json` format).
 ## [0.1.0] - Unreleased
 
 First public release. The date is filled in when the version is tagged.
-Distributed as source plus `setup.ps1`; there is no prebuilt binary.
+Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
+`installer\scribby.iss`) or from source with `setup.ps1`.
 
 ### Added
 
@@ -205,13 +206,15 @@ issues for the gaps.
 ### Known issues
 
 - Windows 11 and NVIDIA GPUs only. Tested on a single GPU model (RTX 5070 Ti
-  Laptop, 12 GB, Blackwell). Other GPUs and CPU-only use are untested.
-- Setup on a clean machine has not been verified.
+  Laptop, 12 GB, Blackwell). Other GPUs are untested.
+- CPU-only use is not supported and only partly tested. On a clean Windows 11
+  virtual machine without an NVIDIA GPU, setup finished and the GUI started with
+  CPU settings; transcription and summaries on the CPU were not tested.
 - The "Uninstall Scribby" shortcut in a copied Scribby folder uninstalls the
   original folder (its first screen shows which); in a copy, run
   `uninstall.ps1` from PowerShell instead.
-- Only Python 3.12.0 has been verified; `setup.ps1` accepts any 3.12.x, and a
-  later 3.12 patch release is expected to work but was not tested.
+- Only Python 3.12.16 has been verified; `setup.ps1` accepts any 3.12.x, and a
+  different 3.12 patch release is expected to work but was not tested.
 - Accessibility gaps. Screen-reader use has not been verified with Narrator,
   NVDA or any other screen reader, and these are known: all "?" help icons are
   named just "Help" (not by topic); validation errors in dialogs are not
@@ -238,7 +241,9 @@ issues for the gaps.
   confirmed (`setup.ps1` warns below driver 580). If they fail to install or
   load, only summaries are unavailable.
 - Running out of GPU memory in the summary runtime can abort the GUI process.
-- No first-run setup screen for the Hugging Face token; it is configured by hand.
+- You create the Hugging Face account and token and accept the model's terms
+  yourself on the Hugging Face website; the in-app dialog links to those pages,
+  checks the token and saves it.
 - On the first run the GUI picks the Whisper model from the first hardware
   scan (`large-v3` with 7 GB of GPU memory or more, `medium` with 5 to 7 GB,
   `small` with 3.5 to 5 GB, `base` below that; without a working CUDA GPU,
