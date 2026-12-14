@@ -1,16 +1,14 @@
 """Adversarial input matrix, part 2: hostile audio files.
 
-These tests drive the REAL `decode_audio` (faster_whisper.audio.decode_audio)
-against hostile files, wired into main() via the diarization step (the one
-explicit decode_audio call visible in transcribe_with_speakers.py — step 1's
-internal decoding lives inside the real WhisperModel, which is faked here so
-we don't need GPU/model weights). Only WhisperModel/Pipeline are mocked;
-file I/O and audio decoding are real.
+main() runs the REAL decode_audio (faster_whisper/PyAV) on these files; only
+WhisperModel/Pipeline are faked, so file I/O and audio decoding are real.
 """
 import os
 
+import av
 import pytest
 
+from conftest import run_main
 from fixtures.audio import (
     write_zero_byte_file,
     write_text_as_wav,
@@ -28,70 +26,64 @@ def _happy_segments(engine):
     return [FakeSegment(0.0, 1.0, "hello"), FakeSegment(1.0, 2.0, "world")]
 
 
-def test_zero_byte_file_crashes_uncaught(engine, monkeypatch, patch_engine, tmp_path):
-    """FINDING (P1, fix: test-level / architectural): a 0-byte file passes
-    the only existence check in main() (`os.path.exists`), then blows up
-    with a raw av.error.InvalidDataError from inside the diarization decode
-    step. No user-facing message, no early validation."""
-    from conftest import run_main
-    import av
-
-    bad = write_zero_byte_file(tmp_path / "empty.wav")
-    real_decode_audio = engine.decode_audio
-    patch_engine(segments=_happy_segments(engine), decode_audio_fn=real_decode_audio)
-
-    with pytest.raises(av.error.InvalidDataError):
-        run_main(engine, monkeypatch, ["transcribe_with_speakers.py", str(bad)])
+def _zero_byte(tmp_path):
+    return write_zero_byte_file(tmp_path / "empty.wav")
 
 
-def test_text_file_renamed_wav_crashes_uncaught(engine, monkeypatch, patch_engine, tmp_path):
-    """FINDING (P1): same as the 0-byte case — a renamed non-media file is
-    never sniffed/validated, it's simply handed to the decoder and blows up."""
-    from conftest import run_main
-    import av
-
-    bad = write_text_as_wav(tmp_path / "notaudio.wav")
-    real_decode_audio = engine.decode_audio
-    patch_engine(segments=_happy_segments(engine), decode_audio_fn=real_decode_audio)
-
-    with pytest.raises(av.error.InvalidDataError):
-        run_main(engine, monkeypatch, ["transcribe_with_speakers.py", str(bad)])
+def _text_as_wav(tmp_path):
+    return write_text_as_wav(tmp_path / "notaudio.wav")
 
 
-def test_directory_passed_as_audio_path_crashes_uncaught(engine, monkeypatch, patch_engine, tmp_path):
-    """FINDING (P1): main() only checks os.path.exists(), which is True for
-    directories too. A directory sails past validation and blows up deep
-    inside decode_audio with an unrelated-looking PermissionError, which
-    would be very confusing for a user who fat-fingered drag-and-drop of a
-    folder."""
-    from conftest import run_main
-
-    d = tmp_path / "a_folder.wav"
-    d.mkdir()
-    real_decode_audio = engine.decode_audio
-    patch_engine(segments=_happy_segments(engine), decode_audio_fn=real_decode_audio)
-
-    with pytest.raises(OSError):
-        run_main(engine, monkeypatch, ["transcribe_with_speakers.py", str(d)])
+def _folder(tmp_path):
+    folder = tmp_path / "a_folder.wav"
+    folder.mkdir()
+    return folder
 
 
-def test_truncated_wav_is_silently_processed_short_with_no_warning(engine, monkeypatch, patch_engine, tmp_path):
-    """FINDING (P1, Silent wrong output): a WAV file whose header declares
-    5 seconds of audio but whose body was cut short (disk-full mid-recording,
-    an interrupted copy) is NOT rejected. decode_audio happily decodes just
-    the physically-present ~0.2s and returns success -- there is no check
-    comparing the header's declared data-chunk size against actual bytes
-    read, and no warning surfaces to the user that their "5 second" file
-    only actually had 0.2s of audio in it. The run reports success."""
-    declared_s, actual_s = 5.0, 0.2
-    wav = write_truncated_wav(tmp_path / "cut_short.wav", declared_duration_s=declared_s,
-                                actual_duration_s=actual_s)
+def _vanishing(tmp_path):
+    return write_tone_wav(tmp_path / "vanishing.wav", duration_s=0.5)
+
+
+@pytest.mark.parametrize("make_input, error, explanation", [
+    (_zero_byte, av.error.InvalidDataError, "The file is empty (0 bytes)."),
+    (_text_as_wav, av.error.InvalidDataError, "The file may be corrupted, or not a supported"),
+    (_folder, OSError, "This path is a folder, not an audio file."),
+    (_vanishing, Exception, "The file no longer exists"),
+])
+def test_unreadable_input_is_explained_before_the_original_error_propagates(
+    engine, monkeypatch, patch_engine, tmp_path, capsys, make_input, error, explanation
+):
+    path = make_input(tmp_path)
     real_decode_audio = engine.decode_audio
 
-    waveform = real_decode_audio(str(wav), sampling_rate=16000)
-    got_seconds = len(waveform) / 16000
-    assert got_seconds == pytest.approx(actual_s, abs=0.05)
-    assert got_seconds < declared_s / 2  # confirms the mismatch is not being caught anywhere
+    def decode(p, sampling_rate=16000):
+        if make_input is _vanishing:
+            os.remove(p)  # deleted after main()'s existence check, before the decoder reads it
+        return real_decode_audio(p, sampling_rate=sampling_rate)
+
+    patch_engine(segments=_happy_segments(engine), decode_audio_fn=decode)
+
+    with pytest.raises(error):
+        run_main(engine, monkeypatch, ["transcribe_with_speakers.py", str(path)])
+    out = capsys.readouterr().out
+    assert "couldn't read" in out
+    assert explanation in out
+
+
+def test_truncated_wav_runs_with_a_truncation_warning(engine, monkeypatch, patch_engine, tmp_path, capsys):
+    """The header declares 5 s but only 0.2 s is on disk: the run goes on
+    with what is there and says so."""
+    wav = write_truncated_wav(tmp_path / "cut_short.wav", declared_duration_s=5.0, actual_duration_s=0.2)
+    patch_engine(segments=_happy_segments(engine), decode_audio_fn=engine.decode_audio)
+
+    code = run_main(engine, monkeypatch, [
+        "transcribe_with_speakers.py", str(wav), "--output-dir", str(tmp_path / "out"),
+    ])
+    out = capsys.readouterr().out
+    assert code is None, out
+    assert "WARNING: '" in out
+    assert "declares ~5.0s" in out
+    assert "truncated or corrupted" in out
 
 
 def test_extremely_short_silence_produces_zero_segments_without_crash(engine, monkeypatch, patch_engine, tmp_path):
@@ -154,14 +146,13 @@ def test_wav_header_with_zero_framerate_does_not_crash_duration_check(engine, tm
     engine.warn_if_wav_duration_mismatch(str(wav), actual_seconds=1.0)  # must not raise
 
 
-def test_many_channel_wav_decodes_without_crashing(engine, tmp_path):
-    """An unusually high channel count (e.g. a multi-mic field recorder
-    or an audio-interface loopback capture) is real-world plausible and
-    must decode like any other WAV -- faster_whisper's decode_audio
-    downmixes to mono internally."""
+def test_many_channel_wav_decodes_to_mono_at_full_length(engine, tmp_path):
+    """8 channels (a multi-mic field recorder, a loopback capture) must get
+    through the restricted decode path like any other WAV."""
     wav = write_multichannel_wav(tmp_path / "multi8.wav", channels=8, duration_s=0.3)
-    waveform = engine.decode_audio(str(wav), sampling_rate=16000)
-    assert len(waveform) > 0
+    waveform = engine.decode_audio_or_explain(str(wav), 16000)
+    assert waveform.ndim == 1
+    assert len(waveform) == pytest.approx(0.3 * 16000, abs=160)
 
 
 def test_extreme_channel_count_wav_fails_with_explained_error_before_model_load(
@@ -285,71 +276,31 @@ def test_nonexistent_nested_output_dir_is_created_automatically(
     assert len(txt_files) == 1
 
 
-def test_output_dir_pointing_at_existing_file_fails_with_clear_message(
-    engine, monkeypatch, capsys, patch_engine, tmp_path
+def _output_dir_is_a_file(tmp_path):
+    out = tmp_path / "not_a_directory.txt"
+    out.write_text("I am a file, not a folder")
+    return out
+
+
+def _recording_subfolder_is_a_file(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "clip").write_text("I am a file, not a directory")  # main() wants out/clip as a folder
+    return out
+
+
+@pytest.mark.parametrize("make_output_dir", [_output_dir_is_a_file, _recording_subfolder_is_a_file])
+def test_file_in_the_way_of_the_output_folder_fails_with_clear_message(
+    engine, monkeypatch, capsys, patch_engine, tmp_path, make_output_dir
 ):
-    """--output-dir itself (not a subfolder within it) can point at an
-    existing plain file instead of a directory -- os.makedirs() then
-    fails deep inside with a low-level WinError. main()'s except OSError
-    around makedirs already prints a clear diagnostic for this; this
-    locks in that it stays a clean, non-crashing error rather than a
-    raw traceback."""
-    from conftest import run_main
-
     wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    out_as_file = tmp_path / "not_a_directory.txt"
-    out_as_file.write_text("I am a file, not a folder")
-    patch_engine(segments=[])
-
-    with pytest.raises(OSError):
-        run_main(engine, monkeypatch, [
-            "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_as_file),
-        ])
-    out = capsys.readouterr().out
-    assert "couldn't create output folder" in out
-    assert "file (not a folder)" in out
-
-
-def test_file_disappears_between_check_and_processing(engine, monkeypatch, patch_engine, tmp_path):
-    """FINDING (P1): main() checks os.path.exists() exactly once, at the
-    very top, then proceeds to load a (slow) Whisper model before touching
-    the file again. If the file is deleted, ejected (USB drive), or moved by
-    a cloud-sync client in that window, the failure surfaces late, as a raw
-    unhandled error, not as a clear "file went away" message tied back to
-    the original check."""
-    from conftest import run_main
-    wav = write_tone_wav(tmp_path / "vanishing.wav", duration_s=0.5)
-    real_decode_audio = engine.decode_audio
-
-    def decode_after_deleting(path, sampling_rate=16000):
-        if os.path.exists(path):
-            os.remove(path)  # simulate the race: gone by the time we really read it
-        return real_decode_audio(path, sampling_rate=sampling_rate)
-
-    patch_engine(segments=_happy_segments(engine), decode_audio_fn=decode_after_deleting)
-
-    with pytest.raises(Exception):
-        run_main(engine, monkeypatch, ["transcribe_with_speakers.py", str(wav)])
-
-
-def test_output_dir_collision_with_existing_file_crashes_uncaught(engine, monkeypatch, patch_engine, tmp_path):
-    """FINDING (P1): main() does `os.makedirs(target_dir, exist_ok=True)`
-    with no try/except. If a plain file already occupies the exact path it
-    wants to create as a subfolder (same base name as the audio file already
-    exists as a file, not a directory, in the output folder), this raises
-    an uncaught OSError instead of a clear "can't create output folder"
-    message."""
-    from conftest import run_main
-
-    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    out_dir = tmp_path / "out"
-    out_dir.mkdir()
-    # "clip" is the base name main() will try to mkdir as a subfolder
-    (out_dir / "clip").write_text("I am a file, not a directory")
-
+    out_dir = make_output_dir(tmp_path)
     patch_engine(segments=_happy_segments(engine))
 
     with pytest.raises(OSError):
         run_main(engine, monkeypatch, [
             "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
         ])
+    out = capsys.readouterr().out
+    assert "couldn't create output folder" in out
+    assert "file (not a folder)" in out

@@ -579,7 +579,8 @@ def test_help_icon_keeps_ring_across_window_reactivation(qapp):
 
 @pytest.mark.parametrize("tok", THEMES)
 def test_help_icon_focus_ring(qapp, tok):
-    h = _help(tok)
+    h = _help(LIGHT if tok is DARK else DARK)
+    h.apply_theme(tok)  # a theme switch after construction must recolour the ring
     host, _ = _show(qapp, h)
     try:
         before = _img(h)

@@ -19,6 +19,7 @@ import os
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel
 
+import task_tab
 import theme as th
 from task_tab import TranscriptWindow
 
@@ -74,19 +75,40 @@ def test_transcript_button_disabled_until_a_run_produces_real_rows(main_window):
     assert tt.open_transcript_btn.isEnabled() is True
 
 
-def test_starting_a_new_run_hides_a_visible_transcript_window(main_window):
+class _IdleSignal:
+    def connect(self, _slot):
+        pass
+
+
+class _NotStartedWorker:
+    """Stands in for TranscribeWorker so no engine process is launched."""
+
+    def __init__(self, args, parent=None, offline=False):
+        self.line_received = self.finished_with_code = self.finished = _IdleSignal()
+
+    def start(self):
+        pass
+
+
+def test_starting_a_new_run_hides_the_transcript_window_and_disables_its_button(main_window, monkeypatch,
+                                                                                 tmp_path):
     tt = main_window.task_tab
+    monkeypatch.setattr(task_tab, "TranscribeWorker", _NotStartedWorker)
+    monkeypatch.setattr(tt, "_build_args", lambda: ["engine"])
+    audio = tmp_path / "next.wav"
+    audio.write_bytes(b"")
+    tt.audio_path = str(audio)
     tt._transcript_rows = list(ROWS_TWO_SPEAKERS)
+    tt._set_transcript_button_enabled(True)
     tt._open_transcript_window()
     assert tt._transcript_window.isVisible()
-    # Directly drive the same reset+gating _on_run_clicked performs at the
-    # start of a real run, since a real run needs a valid audio_path/live
-    # subprocess this test doesn't want to spin up.
-    tt._reset_log()
-    tt._set_transcript_button_enabled(False)
-    if tt._transcript_window is not None and tt._transcript_window.isVisible():
-        tt._transcript_window.hide()
-    assert not tt._transcript_window.isVisible()
+
+    try:
+        tt._start_transcription_worker()
+        assert not tt._transcript_window.isVisible()
+        assert tt.open_transcript_btn.isEnabled() is False
+    finally:
+        tt._worker = None  # MainWindow.closeEvent would query the fake
 
 
 # ---------------------------------------------------------------- TranscriptWindow: rendering

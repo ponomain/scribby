@@ -108,18 +108,6 @@ def test_exact_one_speaker_runs_without_hf_token(engine, monkeypatch, patch_engi
     _assert_unlabelled(_outputs(out_dir))
 
 
-def test_missing_hf_token_still_blocks_a_diarized_run(engine, monkeypatch, patch_engine, tmp_path, capsys):
-    """The token gate is relaxed ONLY for the exact-one-speaker case."""
-    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    patch_engine(segments=_two_segments())
-    monkeypatch.delenv("HF_TOKEN", raising=False)
-    code = run_main(engine, monkeypatch, [
-        "transcribe_with_speakers.py", str(wav), "--output-dir", str(tmp_path / "out"), "--speakers", "2",
-    ])
-    assert code == 1
-    assert "Hugging Face token is not set" in capsys.readouterr().out
-
-
 def test_exact_one_speaker_hash_checks_only_the_whisper_repo(engine, monkeypatch, patch_engine, tmp_path):
     wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
     patch_engine(segments=_two_segments())

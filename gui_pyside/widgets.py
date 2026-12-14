@@ -57,7 +57,7 @@ def _draw_focus_ring(p, width, height, radius, ring, gap=None):
     the outer path's corner radius. Symmetric, so nothing to mirror for RTL.
     Contrast: `ring` is the theme's `fg` token against a surface token, which
     clears 3:1 (WCAG 1.4.11) in both themes -- asserted in
-    tests/test_toggle_switch_a11y.py and tests/test_focus_ring_widgets.py."""
+    tests/test_toggle_switch_a11y.py and tests/test_focus_ring_buttons.py."""
     p.save()
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setBrush(Qt.BrushStyle.NoBrush)

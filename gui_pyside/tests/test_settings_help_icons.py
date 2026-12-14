@@ -116,23 +116,6 @@ def test_help_icon_uses_solid_high_contrast_styling_not_low_opacity(qapp):
     icon.deleteLater()
 
 
-def test_help_icon_restyles_on_theme_change(qapp):
-    """apply_theme(tok) must actually update the stylesheet -- guards
-    against the icon silently keeping a stale/invisible color after a
-    light/dark toggle."""
-    icon = HelpIcon("some explanation", th.tokens(True))
-    dark_style = icon.styleSheet()
-    icon.apply_theme(th.tokens(False))
-    light_style = icon.styleSheet()
-    # acc_solid is a fixed color (same in both themes) so the two
-    # stylesheets are expected to match here -- what matters is that
-    # apply_theme() ran without error and still yields the same
-    # high-contrast styling, not stale/blank CSS.
-    assert light_style == dark_style
-    assert th.tokens(False)["acc_solid"] in light_style
-    icon.deleteLater()
-
-
 def test_settings_dialog_construction_still_works_with_help_icons(qapp, no_live_workers):
     """Sanity check that the layout changes (widened LabeledSlider label
     column, nested label+icon HBox in _param_row) don't break normal

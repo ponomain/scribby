@@ -150,8 +150,8 @@ def test_try_anyway_only_when_unreachable_and_cached(make, state):
         dlg = make(state, source="env", cached=cached)
         expected = cached and state in (AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN)
         assert dlg.try_anyway_btn.isVisibleTo(dlg) is expected, (state, cached)
-    assert not make(AccessState.UNREACHABLE, source="env", cached=True, gate=False).try_anyway_btn.isVisibleTo(
-        make(AccessState.UNREACHABLE, source="env", cached=True, gate=False))
+        setup = make(state, source="env", cached=cached, gate=False)
+        assert not setup.try_anyway_btn.isVisibleTo(setup), (state, cached)
 
 
 def test_unreachable_copy_depends_on_the_cache(make):

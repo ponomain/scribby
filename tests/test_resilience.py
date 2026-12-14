@@ -1,7 +1,7 @@
 """Chaos/interruption scenarios that don't require physical hardware failure:
 - network unavailable / gated-model auth failure while reaching HF Hub
 - disk full while writing output
-- no output-collision protection between two runs sharing a target file
+- a second run on the same recording overwriting the first run's output
 - an ungraceful kill mid-write (real subprocess, real TerminateProcess)
 
 Physical GPU-driver crashes and real disk-full-at-the-OS-level are out of
@@ -30,63 +30,39 @@ def _happy_segments(engine):
 # Network-insensitive paths: HF Hub unreachable / token rejected
 # ---------------------------------------------------------------------------
 
-def test_hf_hub_unreachable_during_diarization_load_crashes_uncaught(engine, monkeypatch, patch_engine, tmp_path):
-    """FINDING (P3, fix: architectural — needs a try/except around
-    load_diarization_pipeline with a clear offline-mode message): if the
-    network drops (or is simply off — a very plausible situation for a
-    *local, privacy-motivated* transcription tool) exactly when pyannote
-    needs to fetch the gated model, main() has no try/except around
-    load_diarization_pipeline(). The real huggingface_hub/requests
-    exception propagates raw, with no "check your internet connection /
-    the model isn't cached yet" message — confusing given the tool's whole
-    pitch is "your audio never leaves the machine", which invites users to
-    assume it also never needs the network."""
+@pytest.mark.parametrize("error", [
+    ConnectionError("simulated: could not reach huggingface.co (network unavailable)"),
+    PermissionError("simulated: 401 Unauthorized / GatedRepoError for HF_TOKEN"),
+])
+def test_cached_diarization_model_failing_to_load_is_explained_and_writes_nothing(
+    engine, monkeypatch, patch_engine, tmp_path, capsys, error
+):
+    """patch_engine reports the model as cached, so this is the path without
+    the [DOWNLOAD] network-failure message."""
     from conftest import run_main
 
     wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    patch_engine(
-        segments=_happy_segments(engine),
-        pipeline_from_pretrained_raises=ConnectionError(
-            "simulated: could not reach huggingface.co (network unavailable)"
-        ),
-    )
-    with pytest.raises(ConnectionError):
-        run_main(engine, monkeypatch, ["transcribe_with_speakers.py", str(wav)])
+    out_dir = tmp_path / "out"
+    patch_engine(segments=_happy_segments(engine), pipeline_from_pretrained_raises=error)
 
-
-def test_hf_token_rejected_by_server_crashes_uncaught(engine, monkeypatch, patch_engine, tmp_path):
-    """FINDING (P3): same gap for an expired/invalid/wrong-scope token — the
-    only token check in main() is "is the string non-empty" (see
-    test_cli_validation.py); an actually-invalid token is only discovered
-    deep inside pyannote's HTTP call, and again surfaces as a raw
-    exception, not a "your HF_TOKEN was rejected, get a fresh one at ..."
-    message the way the module's own docstring setup instructions imply."""
-    from conftest import run_main
-
-    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    patch_engine(
-        segments=_happy_segments(engine),
-        pipeline_from_pretrained_raises=PermissionError(
-            "simulated: 401 Unauthorized / GatedRepoError for HF_TOKEN"
-        ),
-    )
-    with pytest.raises(PermissionError):
-        run_main(engine, monkeypatch, ["transcribe_with_speakers.py", str(wav)])
+    with pytest.raises(type(error)):
+        run_main(engine, monkeypatch, [
+            "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
+        ])
+    out = capsys.readouterr().out
+    assert f"couldn't load the speaker-identification model: {error}" in out
+    assert "https://huggingface.co/settings/tokens" in out
+    assert not (out_dir / "clip").exists()
 
 
 # ---------------------------------------------------------------------------
 # Disk full while writing output
 # ---------------------------------------------------------------------------
 
-def test_disk_full_while_writing_transcript_crashes_uncaught(engine, monkeypatch, patch_engine, tmp_path):
-    """FINDING (P0, fix: architectural): simulates ENOSPC (disk full) at the
-    exact `open(txt_path, "w", ...)` call in main(). There is no try/except
-    around output writing at all -- the OSError propagates raw. Worse. this
-    happens after both the (slow, GPU-bound in real life) transcription AND
-    diarization steps have already completed, so all of that work is thrown
-    away with an ugly traceback instead of a clear "couldn't write output,
-    is the disk full?" message and a chance to retry into a different
-    folder."""
+def test_disk_full_while_writing_transcript_is_explained(engine, monkeypatch, patch_engine, tmp_path, capsys):
+    """ENOSPC at the `open(txt_path, "w")` call, after transcription and
+    diarization are done: the original error propagates after a message that
+    points at the disk."""
     from conftest import run_main
 
     wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
@@ -109,20 +85,19 @@ def test_disk_full_while_writing_transcript_crashes_uncaught(engine, monkeypatch
             "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
         ])
     assert ei.value.errno == errno.ENOSPC
+    out = capsys.readouterr().out
+    assert "couldn't write the transcript" in out
+    assert "Check that the destination disk isn't full" in out
 
 
 # ---------------------------------------------------------------------------
-# No collision protection: two runs sharing an output path
+# Two runs sharing an output path
 # ---------------------------------------------------------------------------
 
-def test_second_run_silently_overwrites_first_runs_completed_transcript(engine, monkeypatch, patch_engine, tmp_path):
-    """FINDING (P1, fix: architectural): main() opens the output .txt/.srt
-    with mode "w" (truncate) and never checks whether a result already sits
-    there, never takes a lock file, never asks "overwrite?". Two runs that
-    happen to produce the same base output filename (same audio file name,
-    same --output-dir — plausible if two different recordings share a
-    generic name like "meeting.m4a" from two different days) silently
-    destroy each other's completed, correct output with zero warning."""
+def test_second_run_overwrites_first_runs_transcript_with_a_warning(engine, monkeypatch, patch_engine, tmp_path,
+                                                                    capsys):
+    """Documented behavior (docs/using.md): a new run on the same recording
+    overwrites its output files."""
     from conftest import run_main, FakeSegment
 
     wav = write_tone_wav(tmp_path / "meeting.wav", duration_s=0.3)
@@ -136,30 +111,18 @@ def test_second_run_silently_overwrites_first_runs_completed_transcript(engine, 
     txt_path = out_dir / "meeting" / "meeting_transcript_speakers.txt"
     assert "run one's content" in txt_path.read_text(encoding="utf-8")
 
+    assert "already exists and will be overwritten" not in capsys.readouterr().out
+
     patch_engine(segments=[FakeSegment(0.0, 1.0, "run two's content")])
     code2 = run_main(engine, monkeypatch, [
         "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
     ])
     assert code2 is None
+    assert f"output already exists and will be overwritten: {txt_path}" in capsys.readouterr().out
 
     final_content = txt_path.read_text(encoding="utf-8")
     assert "run two's content" in final_content
-    # Run one's finished, correct transcript is now gone without a trace.
     assert "run one's content" not in final_content
-
-
-def test_no_locking_or_atomic_write_primitives_present(engine):
-    """Characterization test (fix: architectural), not a desired behavior --
-    documents that the source has no lock file, no os.replace/atomic
-    rename, no O_EXCL exclusive-create anywhere near the output-writing
-    code. If someone adds real collision protection later, this test
-    should be deleted, not "fixed"."""
-    import inspect
-    src = inspect.getsource(engine)
-    assert "os.replace" not in src
-    assert ".lock" not in src
-    assert "O_EXCL" not in src
-    assert "filelock" not in src
 
 
 # ---------------------------------------------------------------------------

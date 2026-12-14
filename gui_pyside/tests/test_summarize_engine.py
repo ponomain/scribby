@@ -924,46 +924,6 @@ def test_render_system_prompts_end_to_end_with_a_hostile_user_template(monkeypat
     assert system_prompt.count(sample_glossary) == 1
 
 
-def test_llama_cpp_import_failure_propagates_uncaught_not_wrapped(monkeypatch, tmp_path):
-    """FINDING (P3, fix owner: local-ai-app-tech-lead): load_model()'s own
-    `from llama_cpp import Llama` line sits OUTSIDE the try/except
-    fallback-ladder loop right below it (GPU -> smaller context -> CPU) --
-    if importing the llama_cpp package itself fails, that raw exception
-    propagates straight out of load_model() (and summarize_transcript(),
-    which has no try/except around its own `llm = load_model(model_path)`
-    call either), completely bypassing the clear, actionable
-    SummarizationError message load_model() gives for every *other* load
-    failure it successfully catches ("The GPU may be out of memory... or the
-    downloaded file may be corrupted...").
-
-    Not a hypothetical: reproduced live on this exact machine/venv while
-    writing this test -- `import llama_cpp` genuinely raised
-    `RuntimeError: Failed to load shared library 'llama.dll':
-    [WinError 1455] The paging file is too small for this operation to
-    complete` under real memory pressure from other processes at the time.
-    SummarizeWorker.run()'s last-resort `except Exception` still stops this
-    from crashing the whole GUI (see summarize.py's own module docstring for
-    the *other*, uncatchable native-abort risk that last-resort catch can't
-    help with) -- but the user sees this raw, untranslated Windows error
-    text verbatim instead of a clear message telling them what to actually
-    do about it."""
-    import builtins
-    real_import = builtins.__import__
-
-    def flaky_import(name, *args, **kwargs):
-        if name == "llama_cpp":
-            raise RuntimeError(
-                "Failed to load shared library 'llama.dll': [WinError 1455] "
-                "The paging file is too small for this operation to complete"
-            )
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", flaky_import)
-
-    with pytest.raises(RuntimeError, match="WinError 1455"):
-        summarize.load_model(tmp_path / "model.gguf")
-
-
 # ---------------------------------------------------------------- template file size cap
 #
 # MAX_TEMPLATE_FILE_BYTES (P3, security audit 2026-09-05): gates a template

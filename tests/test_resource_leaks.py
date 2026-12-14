@@ -53,28 +53,6 @@ def test_repeated_runs_leave_exactly_the_four_expected_files(engine, monkeypatch
         )
 
 
-def test_exception_mid_run_does_not_leave_extra_temp_files(engine, monkeypatch, patch_engine, tmp_path):
-    """If diarization blows up (network error, bad token, etc. -- see
-    test_resilience.py) after the output folder was already created, no
-    extra scratch/temp files should be left behind beyond whatever partial
-    state the crash itself implies (transcribe_with_speakers.py doesn't use
-    the tempfile module at all, so this mostly guards against a future
-    regression introducing one without cleanup)."""
-    from conftest import run_main
-
-    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    out_dir = tmp_path / "out"
-    patch_engine(segments=_happy_segments(engine), pipeline_from_pretrained_raises=ConnectionError("offline"))
-
-    with pytest.raises(ConnectionError):
-        run_main(engine, monkeypatch, [
-            "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
-        ])
-    # Diarization fails before the output files are ever opened (step 3 runs
-    # after step 2), so nothing should exist yet at all.
-    assert not (out_dir / "clip").exists()
-
-
 def _process_handle_count():
     """Open OS handles (Windows GetProcessHandleCount) / file descriptors
     (elsewhere) of THIS process. Dependency-free on purpose (no psutil)."""

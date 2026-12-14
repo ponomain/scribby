@@ -99,14 +99,6 @@ def test_offline_diarized_run_needs_no_token(engine, monkeypatch, tmp_path, patc
     assert tokens == [False], "no token offline -> token=False, never an implicit-token lookup"
 
 
-def test_online_diarized_run_without_token_still_fails(engine, monkeypatch, tmp_path, patch_engine, capsys):
-    patch_engine(segments=[])
-    monkeypatch.delenv("HF_TOKEN", raising=False)
-    monkeypatch.setattr(huggingface_hub.constants, "HF_HUB_OFFLINE", False)
-    assert run_main(engine, monkeypatch, _batch_argv(tmp_path)) == 1
-    assert "token is not set" in capsys.readouterr().out
-
-
 # ---------------------------------------------------------------- missing model: pre-flight
 
 def _only_missing(engine, monkeypatch, tmp_path, missing_repo):

@@ -93,16 +93,6 @@ def test_transcript_button_starts_disabled(main_window):
     assert tt.open_transcript_btn.isEnabled() is False
 
 
-def test_transcript_button_disabled_again_on_run_start(main_window):
-    tt = main_window.task_tab
-    tt._transcript_rows = [{"time": "00:00:01", "speaker_idx": 0, "text": "hi"}]
-    tt._set_transcript_button_enabled(True)
-    assert tt.open_transcript_btn.isEnabled() is True
-    tt._reset_log()
-    tt._set_transcript_button_enabled(False)
-    assert tt.open_transcript_btn.isEnabled() is False
-
-
 def test_on_finished_enables_transcript_button_only_with_real_rows(main_window):
     tt = main_window.task_tab
     tt._start_time = None
