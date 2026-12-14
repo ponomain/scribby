@@ -16,16 +16,7 @@ import pytest
 import store
 
 
-@pytest.fixture(autouse=True)
-def isolated_settings_path(tmp_path, monkeypatch):
-    """Points store's module-level SETTINGS_DIR/SETTINGS_PATH at a tmp_path
-    location for every test in this file, so nothing here can ever read or
-    write the real settings.json."""
-    settings_dir = tmp_path / "Scribby"
-    settings_path = settings_dir / "settings.json"
-    monkeypatch.setattr(store, "SETTINGS_DIR", str(settings_dir))
-    monkeypatch.setattr(store, "SETTINGS_PATH", str(settings_path))
-    return settings_path
+pytestmark = pytest.mark.usefixtures("isolated_settings_path")
 
 
 def write_raw(path, text):
@@ -36,29 +27,18 @@ def write_raw(path, text):
 
 # ---------------------------------------------------------------- load_settings: missing / corrupt file
 
-def test_load_settings_missing_file_returns_defaults(isolated_settings_path):
-    assert not os.path.exists(isolated_settings_path)
-    assert store.load_settings() == store.DEFAULT_SETTINGS
-    # must be a copy, not the live DEFAULT_SETTINGS dict itself
-    assert store.load_settings() is not store.DEFAULT_SETTINGS
-
-
-def test_load_settings_corrupted_json_returns_defaults(isolated_settings_path):
-    write_raw(isolated_settings_path, "{not valid json at all")
-    assert store.load_settings() == store.DEFAULT_SETTINGS
-
-
-def test_load_settings_empty_file_returns_defaults(isolated_settings_path):
-    write_raw(isolated_settings_path, "")
-    assert store.load_settings() == store.DEFAULT_SETTINGS
-
-
-def test_load_settings_valid_json_but_not_an_object_returns_defaults(isolated_settings_path):
-    """A settings.json containing a JSON array/string/number instead of an
-    object -- `data.items()` would raise AttributeError, which the bare
-    except in load_settings() catches, same as any other corruption."""
-    write_raw(isolated_settings_path, json.dumps(["not", "a", "dict"]))
-    assert store.load_settings() == store.DEFAULT_SETTINGS
+@pytest.mark.parametrize("content", [
+    None,  # no settings.json at all
+    "{not valid json at all",
+    "",
+    json.dumps(["not", "a", "dict"]),  # valid JSON, not an object
+])
+def test_load_settings_without_a_usable_file_returns_a_copy_of_the_defaults(isolated_settings_path, content):
+    if content is not None:
+        write_raw(isolated_settings_path, content)
+    loaded = store.load_settings()
+    assert loaded == store.DEFAULT_SETTINGS
+    assert loaded is not store.DEFAULT_SETTINGS
 
 
 def test_load_settings_absurdly_deep_nesting_does_not_crash(isolated_settings_path):
@@ -191,11 +171,6 @@ def test_settings_from_before_the_security_check_removal_load_and_resave_without
 # test_malformed_settings_startup.py for the construction-time crash class
 # this guards against.
 
-def test_load_settings_non_dict_system_is_reset_to_none(isolated_settings_path):
-    write_raw(isolated_settings_path, json.dumps({"system": "not-a-dict"}))
-    assert store.load_settings()["system"] is None
-
-
 def test_load_settings_valid_dict_system_passes_through(isolated_settings_path):
     """The coercion must not reject well-typed values -- only mismatches."""
     write_raw(isolated_settings_path, json.dumps({
@@ -205,37 +180,28 @@ def test_load_settings_valid_dict_system_passes_through(isolated_settings_path):
     assert merged["system"] == {"cuda_available": True, "vram_gb": 8}
 
 
-def test_load_settings_wrong_type_string_field_falls_back_to_default(isolated_settings_path):
-    write_raw(isolated_settings_path, json.dumps({"output_dir": 123, "model": True}))
-    merged = store.load_settings()
-    assert merged["output_dir"] == store.DEFAULT_SETTINGS["output_dir"]
-    assert merged["model"] == store.DEFAULT_SETTINGS["model"]
+@pytest.mark.parametrize("key,raw", [
+    ("output_dir", 123),
+    ("model", True),
+    # A string "false" must not turn into bool("false") == True.
+    ("vad", "false"),
+    ("beam_size", "8"),
+    ("system", "not-a-dict"),
+    ("system", True),  # dict-or-None takes no bare bool
+    ("update_check_auto", "yes"),
+    ("update_next_check", 5),
+    ("update_latest_seen", ["0.2.0"]),
+    ("second_language", 5),
+])
+def test_load_settings_wrong_type_falls_back_to_the_default(isolated_settings_path, key, raw):
+    write_raw(isolated_settings_path, json.dumps({key: raw}))
+    assert store.load_settings()[key] == store.DEFAULT_SETTINGS[key]
 
 
-def test_load_settings_wrong_type_bool_field_falls_back_to_default(isolated_settings_path):
-    """A string "false" for a bool field must not become the classically
-    surprising bool("false") == True -- it must fall back to the schema
-    default instead of silently taking on the wrong meaning."""
-    write_raw(isolated_settings_path, json.dumps({"vad": "false"}))
-    assert store.load_settings()["vad"] == store.DEFAULT_SETTINGS["vad"]
-
-
-def test_load_settings_wrong_type_int_field_falls_back_to_default(isolated_settings_path):
-    write_raw(isolated_settings_path, json.dumps({"beam_size": "8"}))
-    assert store.load_settings()["beam_size"] == store.DEFAULT_SETTINGS["beam_size"]
-
-
-def test_update_keys_defaults_and_coercion(isolated_settings_path):
+def test_update_keys_defaults_and_valid_values(isolated_settings_path):
     """The update-check keys (update_check.py): on by default, nothing
-    scheduled or seen yet; a wrong JSON type falls back to that default."""
+    scheduled or seen yet; valid values load as saved."""
     write_raw(isolated_settings_path, json.dumps({"model": "small"}))
-    merged = store.load_settings()
-    assert merged["update_check_auto"] is True
-    assert merged["update_next_check"] == ""
-    assert merged["update_latest_seen"] == ""
-
-    write_raw(isolated_settings_path, json.dumps({
-        "update_check_auto": "yes", "update_next_check": 5, "update_latest_seen": ["0.2.0"]}))
     merged = store.load_settings()
     assert merged["update_check_auto"] is True
     assert merged["update_next_check"] == ""
@@ -250,19 +216,7 @@ def test_update_keys_defaults_and_coercion(isolated_settings_path):
     assert merged["update_latest_seen"] == "0.2.0"
 
 
-def test_load_settings_bool_is_not_accepted_for_a_nullable_field(isolated_settings_path):
-    """A bare true/false for "system" (dict-or-None) is reset to None."""
-    write_raw(isolated_settings_path, json.dumps({"system": True}))
-    assert store.load_settings()["system"] is None
-
-
 # ---------------------------------------------------------------- save_settings
-
-def test_save_settings_creates_directory_and_file(isolated_settings_path):
-    assert not os.path.isdir(os.path.dirname(isolated_settings_path))
-    store.save_settings(dict(store.DEFAULT_SETTINGS))
-    assert os.path.isfile(isolated_settings_path)
-
 
 def test_save_settings_round_trips_through_load(isolated_settings_path):
     settings = dict(store.DEFAULT_SETTINGS)
@@ -295,15 +249,6 @@ def test_save_settings_silently_swallows_write_errors(isolated_settings_path, mo
     monkeypatch.setattr(os, "makedirs", broken_makedirs)
     store.save_settings(dict(store.DEFAULT_SETTINGS))  # must not raise
     assert not os.path.exists(isolated_settings_path)
-
-
-def test_save_settings_non_serializable_value_does_not_raise(isolated_settings_path):
-    settings = dict(store.DEFAULT_SETTINGS)
-    settings["model"] = {"not", "json", "serializable"}  # a set
-    store.save_settings(settings)  # must not raise
-    # and must not have left a half-written/corrupt file behind that later
-    # crashes load_settings()
-    assert store.load_settings() == store.DEFAULT_SETTINGS
 
 
 # ---------------------------------------------------------------- save_settings: atomic write

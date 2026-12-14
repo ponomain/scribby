@@ -38,88 +38,17 @@ and test_summarize_pipeline_gating.py already use) exercises the exact same
 logic a live run would, without any timing non-determinism.
 """
 import pytest
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDropEvent
 from PySide6.QtWidgets import QFileDialog
 
 import task_tab
 import theme as th
+from gui_test_helpers import FakeSummarizeWorker, FakeTranscribeWorker, audio, drop_event
 from task_tab import DropZone, QueuedFile
 
 FAKE_ROWS = [{"time": "00:00:01", "speaker_idx": 0, "text": "hello"}]
 
 
 # ---------------------------------------------------------------- fakes
-
-class _NullSignal:
-    """A connect() that does nothing -- these fakes never actually emit
-    their signals in these tests, only wire them up the same way the real
-    _on_run_clicked()/_start_summarization() do."""
-
-    def connect(self, _slot):
-        pass
-
-
-class FakeTranscribeWorker:
-    """Stand-in for workers.TranscribeWorker -- records construction/start
-    without spinning up a real subprocess. One level up the pipeline from
-    test_summarize_pipeline_gating.py's FakeSummarizeWorker, same role.
-    Needs isRunning() (unlike that class's original) because the
-    `main_window` fixture's own teardown (`win.close()`) dispatches a real
-    closeEvent() that calls it on whatever is left in `tt._worker`."""
-
-    instances = []
-
-    def __init__(self, args, parent=None, offline=False):
-        self.args = args
-        self.started = False
-        self.stopped = False
-        self.line_received = _NullSignal()
-        self.finished_with_code = _NullSignal()
-        self.finished = _NullSignal()  # QThread.finished
-        FakeTranscribeWorker.instances.append(self)
-
-    def start(self):
-        self.started = True
-
-    def isRunning(self):
-        return self.started
-
-    def stop(self):
-        self.stopped = True
-
-
-class FakeSummarizeWorker:
-    """Same shape as test_summarize_pipeline_gating.py's own copy -- kept as
-    a local duplicate rather than imported from that test module, matching
-    this suite's existing convention of each test file owning its fakes."""
-
-    instances = []
-
-    def __init__(self, rows, model_key, output_path, system, parent=None, **kwargs):
-        self.rows = rows
-        self.model_key = model_key
-        self.output_path = output_path
-        self.system = system
-        self.kwargs = kwargs
-        self.started = False
-        self.stopped = False
-        self.progress = _NullSignal()
-        self.finished_ok = _NullSignal()
-        self.finished_error = _NullSignal()
-        self.cancelled = _NullSignal()
-        self.finished = _NullSignal()  # QThread.finished
-        FakeSummarizeWorker.instances.append(self)
-
-    def start(self):
-        self.started = True
-
-    def isRunning(self):
-        return self.started
-
-    def stop(self):
-        self.stopped = True
-
 
 @pytest.fixture(autouse=True)
 def fake_workers(monkeypatch):
@@ -131,12 +60,6 @@ def fake_workers(monkeypatch):
 
 
 # ---------------------------------------------------------------- helpers
-
-def _make_audio(tmp_path, name):
-    p = tmp_path / name
-    p.write_bytes(b"")
-    return str(p)
-
 
 def _set_generate_summary(tt, enabled):
     tt.settings_tab.summary_switch.setChecked(enabled)
@@ -160,27 +83,6 @@ def _queue_paths(tt):
     return [item.path for item in tt._batch_queue]
 
 
-def _drop_event(paths):
-    mime = QMimeData()
-    mime.setUrls([QUrl.fromLocalFile(p) for p in paths])
-    ev = QDropEvent(
-        QPointF(10, 10), Qt.DropAction.CopyAction, mime,
-        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
-    )
-    # PySide6 gotcha, reproduced empirically (an unguarded version of this
-    # helper made dropEvent()'s own e.mimeData().urls() call blow up with
-    # "'QObject' object has no attribute 'urls'", and under pytest's normal
-    # traceback formatting that corruption escalated to a native access
-    # violation instead of a clean Python exception): QDropEvent does not
-    # take ownership of the QMimeData it's constructed with, so the local
-    # `mime` above gets garbage-collected as soon as this function returns,
-    # leaving the event holding a dangling pointer. Stashing it as a plain
-    # Python attribute on the event keeps a live reference for as long as
-    # the event itself is referenced by the caller.
-    ev._mime_data_keepalive = mime
-    return ev
-
-
 # ---------------------------------------------------------------- DropZone: multi-file filtering
 
 def _real_files(tmp_path, *names):
@@ -195,47 +97,29 @@ def _real_files(tmp_path, *names):
     return out
 
 
-def test_dropzone_emits_only_valid_files_from_a_mixed_drop(qapp, tmp_path):
+@pytest.mark.parametrize("names,error_flashed", [
+    (("one.wav", "notes.txt", "two.mp3"), True),  # mixed: valid files still go through
+    (("one.wav", "two.mp3"), False),
+    (("notes.txt",), True),
+])
+def test_dropzone_emits_only_the_valid_files_and_flashes_on_a_rejected_one(qapp, tmp_path, names, error_flashed):
     zone = DropZone(th.tokens(True))
     received = []
     zone.filesDropped.connect(lambda paths: received.append(paths))
-    one, notes, two = _real_files(tmp_path, "one.wav", "notes.txt", "two.mp3")
+    paths = _real_files(tmp_path, *names)
 
-    zone.dropEvent(_drop_event([one, notes, two]))
+    zone.dropEvent(drop_event(paths))
 
-    assert received == [[one, two]]
-    assert zone._error_active is True, "the rejected file should still flash the error style"
-
-
-def test_dropzone_all_valid_drop_does_not_flash_error(qapp, tmp_path):
-    zone = DropZone(th.tokens(True))
-    received = []
-    zone.filesDropped.connect(lambda paths: received.append(paths))
-    one, two = _real_files(tmp_path, "one.wav", "two.mp3")
-
-    zone.dropEvent(_drop_event([one, two]))
-
-    assert received == [[one, two]]
-    assert zone._error_active is False
-
-
-def test_dropzone_all_invalid_drop_emits_nothing(qapp, tmp_path):
-    zone = DropZone(th.tokens(True))
-    received = []
-    zone.filesDropped.connect(lambda paths: received.append(paths))
-    (notes,) = _real_files(tmp_path, "notes.txt")
-
-    zone.dropEvent(_drop_event([notes]))
-
-    assert received == []
-    assert zone._error_active is True
+    valid = [p for p in paths if not p.endswith(".txt")]
+    assert received == ([valid] if valid else [])
+    assert zone._error_active is error_flashed
 
 
 # ---------------------------------------------------------------- TaskTab: queueing
 
 def test_multi_file_drop_first_becomes_active_rest_queued(main_window, tmp_path):
     tt = main_window.task_tab
-    f1, f2, f3 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav", "c.wav"))
+    f1, f2, f3 = (audio(tmp_path, n) for n in ("a.wav", "b.wav", "c.wav"))
 
     tt._on_files_chosen([f1, f2, f3])
 
@@ -246,7 +130,7 @@ def test_multi_file_drop_first_becomes_active_rest_queued(main_window, tmp_path)
 
 def test_multi_file_browse_selection_same_behavior(main_window, monkeypatch, tmp_path):
     tt = main_window.task_tab
-    f1, f2 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav"))
+    f1, f2 = (audio(tmp_path, n) for n in ("a.wav", "b.wav"))
     monkeypatch.setattr(QFileDialog, "getOpenFileNames", lambda *a, **k: ([f1, f2], "Audio"))
 
     tt._browse_audio()
@@ -267,7 +151,8 @@ def test_browse_dialog_cancelled_returns_empty_list_and_changes_nothing(main_win
 
 def test_single_file_drop_leaves_queue_empty_and_card_hidden(main_window, tmp_path):
     tt = main_window.task_tab
-    f1 = _make_audio(tmp_path, "a.wav")
+    f1 = audio(tmp_path, "a.wav")
+    assert tt.queue_card.isVisibleTo(tt) is False  # fresh tab
 
     tt._on_files_chosen([f1])
 
@@ -276,35 +161,27 @@ def test_single_file_drop_leaves_queue_empty_and_card_hidden(main_window, tmp_pa
     assert tt.queue_card.isVisibleTo(tt) is False
 
 
-def test_files_arriving_while_running_are_appended_not_replacing_current(main_window, tmp_path):
+@pytest.mark.parametrize("running", [True, False])
+def test_files_arriving_with_a_file_already_picked_are_appended_not_replacing_it(main_window, tmp_path, running):
     tt = main_window.task_tab
-    f1, f2 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav"))
+    f1, f2 = (audio(tmp_path, n) for n in ("a.wav", "b.wav"))
     tt._on_file_chosen(f1)
-    tt._worker = object()  # any truthy stand-in for a running QThread
+    if running:
+        tt._worker = object()  # any truthy stand-in for a running QThread
+    try:
+        tt._on_files_chosen([f2])
 
-    tt._on_files_chosen([f2])
-
-    assert tt.audio_path == f1
-    assert _queue_paths(tt) == [f2]
-    tt._worker = None  # avoid leaking a fake "running" worker past the test
-
-
-def test_files_arriving_while_idle_with_a_file_already_picked_are_appended(main_window, tmp_path):
-    tt = main_window.task_tab
-    f1, f2 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav"))
-    tt._on_file_chosen(f1)
-
-    tt._on_files_chosen([f2])
-
-    assert tt.audio_path == f1
-    assert _queue_paths(tt) == [f2]
+        assert tt.audio_path == f1
+        assert _queue_paths(tt) == [f2]
+    finally:
+        tt._worker = None
 
 
 # ---------------------------------------------------------------- remove-from-queue
 
 def test_remove_from_queue_before_start_does_not_affect_current_file(main_window, tmp_path):
     tt = main_window.task_tab
-    f1, f2, f3 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav", "c.wav"))
+    f1, f2, f3 = (audio(tmp_path, n) for n in ("a.wav", "b.wav", "c.wav"))
     tt._on_files_chosen([f1, f2, f3])
 
     tt._remove_from_queue(f2)
@@ -316,7 +193,7 @@ def test_remove_from_queue_before_start_does_not_affect_current_file(main_window
 
 def test_removing_the_only_queued_item_hides_the_queue_card(main_window, tmp_path):
     tt = main_window.task_tab
-    f1, f2 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav"))
+    f1, f2 = (audio(tmp_path, n) for n in ("a.wav", "b.wav"))
     tt._on_files_chosen([f1, f2])
 
     tt._remove_from_queue(f2)
@@ -327,7 +204,7 @@ def test_removing_the_only_queued_item_hides_the_queue_card(main_window, tmp_pat
 
 def test_remove_from_queue_with_unqueued_path_is_a_no_op(main_window, tmp_path):
     tt = main_window.task_tab
-    f1, f2 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav"))
+    f1, f2 = (audio(tmp_path, n) for n in ("a.wav", "b.wav"))
     tt._on_files_chosen([f1, f2])
 
     tt._remove_from_queue("C:/never/queued.wav")
@@ -339,7 +216,7 @@ def test_remove_from_queue_with_unqueued_path_is_a_no_op(main_window, tmp_path):
 
 def test_stop_clears_queue_and_does_not_auto_advance(main_window, monkeypatch, tmp_path):
     tt = main_window.task_tab
-    f1, f2, f3 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav", "c.wav"))
+    f1, f2, f3 = (audio(tmp_path, n) for n in ("a.wav", "b.wav", "c.wav"))
     tt._on_files_chosen([f1, f2, f3])
     fake_worker = FakeTranscribeWorker([])
     tt._worker = fake_worker
@@ -362,7 +239,7 @@ def test_stop_clears_queue_and_does_not_auto_advance(main_window, monkeypatch, t
 
 def test_stop_during_summarization_also_clears_the_queue(main_window, tmp_path):
     tt = main_window.task_tab
-    f1, f2 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav"))
+    f1, f2 = (audio(tmp_path, n) for n in ("a.wav", "b.wav"))
     tt._on_files_chosen([f1, f2])
     fake_summarizer = FakeSummarizeWorker(FAKE_ROWS, "vikhr1_5b", "out.txt", None)
     tt._summarize_worker = fake_summarizer
@@ -383,8 +260,8 @@ def _queue_two_more(tt, tmp_path):
     snapshot says (e.g. the toggle-mid-batch regression test below) grab
     tt.settings_tab.collect() at the point they call this helper, same as
     the real code would."""
-    f2 = _make_audio(tmp_path, "b.wav")
-    f3 = _make_audio(tmp_path, "c.wav")
+    f2 = audio(tmp_path, "b.wav")
+    f3 = audio(tmp_path, "c.wav")
     sc = tt.settings_tab.collect()
     tt._batch_queue = [QueuedFile(f2, dict(sc)), QueuedFile(f3, dict(sc))]
     tt._batch_active = True
@@ -393,7 +270,7 @@ def _queue_two_more(tt, tmp_path):
 
 def test_auto_advance_fires_immediately_when_summary_is_disabled(main_window, monkeypatch, tmp_path):
     tt = main_window.task_tab
-    tt.audio_path = _make_audio(tmp_path, "a.wav")
+    tt.audio_path = audio(tmp_path, "a.wav")
     f2, f3 = _queue_two_more(tt, tmp_path)
     _set_generate_summary(tt, False)
     _prep_finished_run(tt, monkeypatch)
@@ -407,9 +284,10 @@ def test_auto_advance_fires_immediately_when_summary_is_disabled(main_window, mo
     assert FakeTranscribeWorker.instances[0].started is True
 
 
-def test_auto_advance_waits_for_summary_ok_before_advancing(main_window, monkeypatch, tmp_path):
+@pytest.mark.parametrize("summary_end", ["ok", "error", "cancelled"])
+def test_auto_advance_waits_for_the_summary_to_end_before_advancing(main_window, monkeypatch, tmp_path, summary_end):
     tt = main_window.task_tab
-    tt.audio_path = _make_audio(tmp_path, "a.wav")
+    tt.audio_path = audio(tmp_path, "a.wav")
     f2, f3 = _queue_two_more(tt, tmp_path)
     _set_generate_summary(tt, True)
     _prep_finished_run(tt, monkeypatch)
@@ -419,46 +297,21 @@ def test_auto_advance_waits_for_summary_ok_before_advancing(main_window, monkeyp
     assert tt.audio_path != f2, "must not advance while summarization is still running"
     assert FakeTranscribeWorker.instances == []
 
-    tt._on_summary_finished_ok("a summary")
+    if summary_end == "ok":
+        tt._on_summary_finished_ok("a summary")
+    elif summary_end == "error":
+        tt._on_summary_finished_error("boom")
+    else:
+        tt._on_summary_cancelled()
 
     assert tt.audio_path == f2
     assert _queue_paths(tt) == [f3]
     assert len(FakeTranscribeWorker.instances) == 1
 
 
-def test_auto_advance_after_summary_error(main_window, monkeypatch, tmp_path):
-    tt = main_window.task_tab
-    tt.audio_path = _make_audio(tmp_path, "a.wav")
-    f2, f3 = _queue_two_more(tt, tmp_path)
-    _set_generate_summary(tt, True)
-    _prep_finished_run(tt, monkeypatch)
-    tt._on_finished(0)
-    assert tt._summarize_worker is not None
-
-    tt._on_summary_finished_error("boom")
-
-    assert tt.audio_path == f2
-    assert _queue_paths(tt) == [f3]
-
-
-def test_auto_advance_after_summary_cancelled(main_window, monkeypatch, tmp_path):
-    tt = main_window.task_tab
-    tt.audio_path = _make_audio(tmp_path, "a.wav")
-    f2, f3 = _queue_two_more(tt, tmp_path)
-    _set_generate_summary(tt, True)
-    _prep_finished_run(tt, monkeypatch)
-    tt._on_finished(0)
-    assert tt._summarize_worker is not None
-
-    tt._on_summary_cancelled()
-
-    assert tt.audio_path == f2
-    assert _queue_paths(tt) == [f3]
-
-
 def test_auto_advance_does_not_fire_when_queue_is_empty(main_window, monkeypatch, tmp_path):
     tt = main_window.task_tab
-    original = _make_audio(tmp_path, "a.wav")
+    original = audio(tmp_path, "a.wav")
     tt.audio_path = original
     _set_generate_summary(tt, False)
     _prep_finished_run(tt, monkeypatch)
@@ -476,7 +329,7 @@ def test_failed_transcription_still_advances_the_batch(main_window, monkeypatch,
     these are independent per-file runs, only an explicit Stop should end
     the batch early."""
     tt = main_window.task_tab
-    tt.audio_path = _make_audio(tmp_path, "a.wav")
+    tt.audio_path = audio(tmp_path, "a.wav")
     f2, f3 = _queue_two_more(tt, tmp_path)
     _prep_finished_run(tt, monkeypatch)
 
@@ -488,24 +341,16 @@ def test_failed_transcription_still_advances_the_batch(main_window, monkeypatch,
 
 # ---------------------------------------------------------------- queue-visibility UI
 
-def test_queue_card_hidden_on_a_fresh_tab(main_window):
+@pytest.mark.parametrize("names,label", [
+    (("a.wav", "b.wav"), "1 more file queued"),
+    (("a.wav", "b.wav", "c.wav"), "2 more files queued"),
+])
+def test_queue_card_shown_once_two_or_more_files_are_involved(main_window, tmp_path, names, label):
     tt = main_window.task_tab
-    assert tt.queue_card.isVisibleTo(tt) is False
-
-
-def test_queue_card_hidden_for_a_single_file(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt._on_files_chosen([_make_audio(tmp_path, "a.wav")])
-    assert tt.queue_card.isVisibleTo(tt) is False
-
-
-def test_queue_card_shown_once_two_or_more_files_are_involved(main_window, tmp_path):
-    tt = main_window.task_tab
-    f1, f2 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav"))
-    tt._on_files_chosen([f1, f2])
+    tt._on_files_chosen([audio(tmp_path, n) for n in names])
     assert tt.queue_card.isVisibleTo(tt) is True
-    assert tt.queue_list_lay.count() == 1
-    assert "1 more file queued" in tt.queue_label.text()
+    assert tt.queue_list_lay.count() == len(names) - 1
+    assert label in tt.queue_label.text()
 
 
 # ---------------------------------------------------------------- QA 2026-09-14: adversarial findings
@@ -527,7 +372,7 @@ def test_settings_toggle_changed_mid_batch_does_not_affect_an_already_queued_fil
     auto-starting no longer changes file 2's actual engine args, since
     file 2 was already queued (with the toggle off) before the flip."""
     tt = main_window.task_tab
-    tt.audio_path = _make_audio(tmp_path, "a.wav")
+    tt.audio_path = audio(tmp_path, "a.wav")
     f2, _f3 = _queue_two_more(tt, tmp_path)  # snapshots speaker_id_enabled=False
     _set_generate_summary(tt, False)
     _prep_finished_run(tt, monkeypatch)
@@ -563,7 +408,7 @@ def test_a_file_queued_after_the_toggle_flip_picks_up_the_new_setting(
     started -- per-file-at-enqueue, not per-batch-at-launch. No special-
     casing needed for "was this queued before or after other files"."""
     tt = main_window.task_tab
-    tt.audio_path = _make_audio(tmp_path, "a.wav")
+    tt.audio_path = audio(tmp_path, "a.wav")
     _set_generate_summary(tt, False)
     _prep_finished_run(tt, monkeypatch)
 
@@ -571,7 +416,7 @@ def test_a_file_queued_after_the_toggle_flip_picks_up_the_new_setting(
     tt.settings_tab.speaker_id_switch.setChecked(True)
 
     # Dropped in only now, after the toggle was already flipped on.
-    f2 = _make_audio(tmp_path, "b.wav")
+    f2 = audio(tmp_path, "b.wav")
     tt._on_files_chosen([f2])
     assert _queue_paths(tt) == [f2]
 
@@ -586,13 +431,6 @@ def test_a_file_queued_after_the_toggle_flip_picks_up_the_new_setting(
     )
 
 
-def test_queue_card_label_pluralizes_for_multiple_queued_files(main_window, tmp_path):
-    tt = main_window.task_tab
-    f1, f2, f3 = (_make_audio(tmp_path, n) for n in ("a.wav", "b.wav", "c.wav"))
-    tt._on_files_chosen([f1, f2, f3])
-    assert "2 more files queued" in tt.queue_label.text()
-
-
 def test_turning_speaker_id_off_applies_to_already_queued_files(
     main_window, monkeypatch, tmp_path,
 ):
@@ -603,7 +441,7 @@ def test_turning_speaker_id_off_applies_to_already_queued_files(
     to files already queued; turning it ON still only affects files queued
     afterwards (see the finding #5 test above)."""
     tt = main_window.task_tab
-    tt.audio_path = _make_audio(tmp_path, "a.wav")
+    tt.audio_path = audio(tmp_path, "a.wav")
     tt.settings_tab.speaker_id_switch.setChecked(True)
     f2, _f3 = _queue_two_more(tt, tmp_path)  # snapshots speaker_id_enabled=True
     _set_generate_summary(tt, False)

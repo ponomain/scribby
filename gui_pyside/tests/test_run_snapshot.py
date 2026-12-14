@@ -14,8 +14,7 @@ result is reproducible by just running again, so that case is not asked
 about); answering No starts nothing, and inside a batch it skips to the next
 queued file instead of stalling the queue.
 
-TranscribeWorker is faked at task_tab's module level, same convention as
-test_batch_queue.py."""
+TranscribeWorker is faked at task_tab's module level (gui_test_helpers)."""
 import json
 import os
 
@@ -23,33 +22,9 @@ import pytest
 from PySide6.QtWidgets import QMessageBox
 
 import task_tab
+from gui_test_helpers import FakeTranscribeWorker
+from gui_test_helpers import audio as _audio
 from task_tab import QueuedFile
-
-
-class _NullSignal:
-    def connect(self, _slot):
-        pass
-
-
-class FakeTranscribeWorker:
-    instances = []
-
-    def __init__(self, args, parent=None, offline=False):
-        self.args = args
-        self.started = False
-        self.line_received = _NullSignal()
-        self.finished_with_code = _NullSignal()
-        self.finished = _NullSignal()  # QThread.finished
-        FakeTranscribeWorker.instances.append(self)
-
-    def start(self):
-        self.started = True
-
-    def isRunning(self):
-        return False
-
-    def stop(self):
-        pass
 
 
 @pytest.fixture(autouse=True)
@@ -72,12 +47,6 @@ def _write_result(tt, snapshot=None, results=RESULTS):
     with open(srt_path, "w", encoding="utf-8") as f:
         f.write("1\n00:00:00,000 --> 00:00:01,000\nSpeaker 1: hi\n\n")
     return folder
-
-
-def _audio(tmp_path, name="clip.wav"):
-    p = tmp_path / name
-    p.write_bytes(b"")
-    return str(p)
 
 
 # ---------------------------------------------------------------- snapshot of the run's paths
@@ -120,13 +89,6 @@ def test_translate_suffix_comes_from_the_queued_snapshot_the_run_used(main_windo
     assert os.path.basename(txt_path) == "queued_en_transcript_speakers.txt"
 
 
-def test_without_any_run_the_paths_still_follow_the_current_inputs(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt.audio_path = _audio(tmp_path)
-    tt.output_dir_edit.setText(str(tmp_path / "a"))
-    assert tt._expected_output_paths()[0] == os.path.join(str(tmp_path / "a"), "clip")
-
-
 # ---------------------------------------------------------------- re-run over renamed speakers
 
 def _questions(monkeypatch, answer):
@@ -155,7 +117,12 @@ def test_rerun_over_renamed_speakers_asks_and_no_keeps_the_result(main_window, m
     tt._on_run_clicked()
 
     assert len(asked) == 1
-    assert "renamed" in asked[0][2].lower() or "speaker" in asked[0][2].lower()
+    folder = tt._expected_output_paths()[0]
+    assert asked[0][1:3] == (
+        "Replace edited transcript?",
+        f"A transcript of \"clip.wav\" with renamed speakers already exists in:\n{folder}\n\n"
+        "Running it again replaces that transcript, and the speaker names you "
+        "entered will be lost. Replace it?")
     assert FakeTranscribeWorker.instances == [], "No must not start a run that overwrites the edits"
     with open(tt._expected_json_path(), encoding="utf-8") as f:
         assert json.load(f) == renamed

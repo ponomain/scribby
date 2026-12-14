@@ -10,28 +10,15 @@ confirm a video path flows through unchanged.
 import os
 
 import pytest
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDropEvent
 from PySide6.QtWidgets import QFileDialog
 
-import task_tab
 import theme as th
+from gui_test_helpers import drop_event as _drop_event
 from task_tab import (
     AUDIO_EXTENSIONS, MEDIA_EXTENSIONS, SUPPORTED_FORMATS_TEXT, VIDEO_EXTENSIONS, DropZone,
 )
 
 VIDEO_NAMES = ["clip.mp4", "clip.mov", "clip.mkv", "clip.webm", "clip.avi", "clip.m4v"]
-
-
-def _drop_event(paths):
-    mime = QMimeData()
-    mime.setUrls([QUrl.fromLocalFile(p) for p in paths])
-    ev = QDropEvent(
-        QPointF(10, 10), Qt.DropAction.CopyAction, mime,
-        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
-    )
-    ev._mime_data_keepalive = mime  # see test_batch_queue._drop_event
-    return ev
 
 
 def test_extension_sets_are_consistent():
@@ -51,7 +38,7 @@ def _real_files(tmp_path, *names):
     return out
 
 
-@pytest.mark.parametrize("name", VIDEO_NAMES)
+@pytest.mark.parametrize("name", VIDEO_NAMES + ["CLIP.MP4"])  # the check ignores case
 def test_dropzone_accepts_video_extensions(qapp, tmp_path, name):
     zone = DropZone(th.tokens(True))
     received = []
@@ -62,17 +49,6 @@ def test_dropzone_accepts_video_extensions(qapp, tmp_path, name):
 
     assert received == [[path]]
     assert zone._error_active is False
-
-
-def test_dropzone_extension_check_is_case_insensitive_for_video(qapp, tmp_path):
-    zone = DropZone(th.tokens(True))
-    received = []
-    zone.filesDropped.connect(received.append)
-    (path,) = _real_files(tmp_path, "CLIP.MP4")
-
-    zone.dropEvent(_drop_event([path]))
-
-    assert received == [[path]]
 
 
 def test_dropzone_mixed_audio_video_and_junk_drop(qapp, tmp_path):
@@ -100,29 +76,21 @@ def test_dropzone_still_rejects_unsupported_extensions(qapp, tmp_path, name):
     assert zone._error_active is True
 
 
-@pytest.mark.parametrize("name", ["x.mp4", "x.wav", "Trip.MKV"])
-def test_dropzone_rejects_a_directory_with_a_media_extension(qapp, tmp_path, name):
-    """A folder named like a media file has a valid extension but is not a
-    file: it must get the same invalid-drop flash as any other rejected
-    drop, not be queued (audit 2026-09-20)."""
-    folder = tmp_path / name
-    folder.mkdir()
+@pytest.mark.parametrize("name,kind", [
+    ("x.mp4", "dir"), ("x.wav", "dir"), ("Trip.MKV", "dir"),
+    ("gone.mp4", "missing"),
+])
+def test_dropzone_rejects_a_media_named_path_that_is_not_a_file(qapp, tmp_path, name, kind):
+    """It gets the same invalid-drop flash as any other rejected drop, not a
+    queue slot (audit 2026-09-20)."""
+    path = tmp_path / name
+    if kind == "dir":
+        path.mkdir()
     zone = DropZone(th.tokens(True))
     received = []
     zone.filesDropped.connect(received.append)
 
-    zone.dropEvent(_drop_event([folder.as_posix()]))
-
-    assert received == []
-    assert zone._error_active is True
-
-
-def test_dropzone_rejects_a_nonexistent_media_path(qapp, tmp_path):
-    zone = DropZone(th.tokens(True))
-    received = []
-    zone.filesDropped.connect(received.append)
-
-    zone.dropEvent(_drop_event([(tmp_path / "gone.mp4").as_posix()]))
+    zone.dropEvent(_drop_event([path.as_posix()]))
 
     assert received == []
     assert zone._error_active is True

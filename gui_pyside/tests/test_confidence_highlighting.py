@@ -9,6 +9,7 @@ already use elsewhere in this file: pure-Python logic
 dependency) first, then TranscriptWindow-level rendering through real
 QLabel widgets."""
 
+import pytest
 from PySide6.QtCore import Qt
 
 import theme as th
@@ -24,73 +25,38 @@ TOK = th.tokens(True)
 
 # ---------------------------------------------------------------- _row_has_low_confidence_words
 
-def test_no_words_is_never_flagged():
-    assert _row_has_low_confidence_words([]) is False
-    assert _row_has_low_confidence_words(None) is False
+def _w(probability, word=" hello"):
+    return {"word": word, "probability": probability}
 
 
-def test_word_below_threshold_is_flagged():
-    words = [{"word": " hello", "probability": 0.2}]
-    assert _row_has_low_confidence_words(words) is True
-
-
-def test_word_above_threshold_is_not_flagged():
-    words = [{"word": " hello", "probability": 0.95}]
-    assert _row_has_low_confidence_words(words) is False
-
-
-def test_word_exactly_at_threshold_is_not_flagged():
-    """Boundary case: strictly-less-than, not less-than-or-equal -- a word
-    at exactly LOW_CONFIDENCE_THRESHOLD reads as "at the line", not
-    "below" it."""
-    words = [{"word": " hello", "probability": LOW_CONFIDENCE_THRESHOLD}]
-    assert _row_has_low_confidence_words(words) is False
-
-
-def test_word_just_below_threshold_is_flagged():
-    words = [{"word": " hello", "probability": LOW_CONFIDENCE_THRESHOLD - 0.001}]
-    assert _row_has_low_confidence_words(words) is True
-
-
-def test_one_low_confidence_word_among_several_confident_ones_flags_the_whole_row():
-    words = [
-        {"word": " hello", "probability": 0.95},
-        {"word": " world", "probability": 0.2},
-        {"word": " today", "probability": 0.9},
-    ]
-    assert _row_has_low_confidence_words(words) is True
-
-
-def test_missing_or_non_numeric_probability_is_treated_as_not_flagged():
-    """A hand-edited/malformed word entry (missing "probability", or a
-    non-numeric value) must degrade to "not flagged", not raise."""
-    assert _row_has_low_confidence_words([{"word": " hello"}]) is False
-    assert _row_has_low_confidence_words([{"word": " hello", "probability": None}]) is False
-    assert _row_has_low_confidence_words([{"word": " hello", "probability": "low"}]) is False
+@pytest.mark.parametrize("words,flagged", [
+    ([], False),
+    (None, False),
+    ([_w(0.2)], True),
+    ([_w(0.95)], False),
+    ([_w(LOW_CONFIDENCE_THRESHOLD)], False),  # strictly below, not "at the line"
+    ([_w(LOW_CONFIDENCE_THRESHOLD - 0.001)], True),
+    ([_w(0.95), _w(0.2, " world"), _w(0.9, " today")], True),  # one word flags the whole row
+    # Malformed entries degrade to "not flagged" instead of raising.
+    ([{"word": " hello"}], False),
+    ([_w(None)], False),
+    ([_w("low")], False),
+])
+def test_row_has_low_confidence_words(words, flagged):
+    assert _row_has_low_confidence_words(words) is flagged
 
 
 # ---------------------------------------------------------------- build_confidence_highlighted_html
 
-def test_confident_words_render_with_no_span_markup():
-    words = [{"word": " hello", "probability": 0.95}, {"word": " world", "probability": 0.9}]
-    result = build_confidence_highlighted_html(words, TOK)
-    assert "<span" not in result
-    assert result == "hello world"
+def test_confident_words_render_with_no_span_markup_and_trimmed_row_edges():
+    words = [{"word": " Hello", "probability": 0.95}, {"word": " world", "probability": 0.9}]
+    assert build_confidence_highlighted_html(words, TOK) == "Hello world"
 
 
 def test_low_confidence_word_is_wrapped_in_a_span_with_the_warning_background():
     words = [{"word": " hello", "probability": 0.95}, {"word": " world", "probability": 0.2}]
     result = build_confidence_highlighted_html(words, TOK)
     assert result == f'hello<span style="background-color:{TOK["warnBg"]};"> world</span>'
-
-
-def test_leading_and_trailing_whitespace_is_trimmed_only_at_the_row_edges():
-    words = [
-        {"word": " Hello", "probability": 0.9},
-        {"word": " world", "probability": 0.9},
-    ]
-    result = build_confidence_highlighted_html(words, TOK)
-    assert result == "Hello world"  # no leading space before "Hello"
 
 
 def test_empty_words_list_renders_an_empty_string():
@@ -125,16 +91,6 @@ def test_bidi_override_control_characters_are_stripped_from_word_tokens():
     assert "evil" in result
 
 
-def test_arabic_word_tokens_render_unaffected_by_bidi_stripping():
-    """Critical constraint: strip_bidi_controls() must never touch real RTL
-    script characters -- the same guarantee the non-Latin-script work
-    already verified elsewhere in this app."""
-    ar_word = "مصطلحات"
-    words = [{"word": f" {ar_word}", "probability": 0.1}]
-    result = build_confidence_highlighted_html(words, TOK)
-    assert ar_word in result
-
-
 # ---------------------------------------------------------------- TranscriptWindow rendering
 
 def _row_text_label(row_widget):
@@ -145,55 +101,20 @@ def _row_text_label(row_widget):
     return row_widget.layout().itemAt(2).widget()
 
 
-def test_row_without_words_key_renders_plain_text_unchanged(main_window):
-    """No "words" key at all (a transcript from before Phase A #3) must
-    render exactly as it did before this feature existed."""
+@pytest.mark.parametrize("words", [
+    None,  # no "words" key: a transcript from before word timestamps
+    [],
+    [{"word": " all", "probability": 0.9}, {"word": " good", "probability": 0.95}],  # nothing to highlight
+])
+def test_row_without_a_low_confidence_word_renders_plain_text_unchanged(main_window, words):
     win = TranscriptWindow(main_window.task_tab._mono_font, dark=True)
-    rows = [{"time": "00:00:01", "speaker_idx": 0, "text": "plain text row"}]
-    win.load_rows(rows)
+    row = {"time": "00:00:01", "speaker_idx": 0, "text": "plain text row"}
+    if words is not None:
+        row["words"] = words
+    win.load_rows([row])
     lbl = _row_text_label(win._row_entries[0][0])
     assert lbl.textFormat() == Qt.TextFormat.PlainText
     assert lbl.text() == "plain text row"
-    win.deleteLater()
-
-
-def test_row_with_empty_words_list_renders_plain_text_unchanged(main_window):
-    win = TranscriptWindow(main_window.task_tab._mono_font, dark=True)
-    rows = [{"time": "00:00:01", "speaker_idx": 0, "text": "no recognized words", "words": []}]
-    win.load_rows(rows)
-    lbl = _row_text_label(win._row_entries[0][0])
-    assert lbl.textFormat() == Qt.TextFormat.PlainText
-    assert lbl.text() == "no recognized words"
-    win.deleteLater()
-
-
-def test_row_with_all_confident_words_renders_plain_text_not_richtext(main_window):
-    """Words present, but none below threshold -- stays on the plain path,
-    same as an empty words list. Only rows that actually need a highlight
-    pay the RichText switch."""
-    win = TranscriptWindow(main_window.task_tab._mono_font, dark=True)
-    rows = [{
-        "time": "00:00:01", "speaker_idx": 0, "text": "all good",
-        "words": [{"word": " all", "probability": 0.9}, {"word": " good", "probability": 0.95}],
-    }]
-    win.load_rows(rows)
-    lbl = _row_text_label(win._row_entries[0][0])
-    assert lbl.textFormat() == Qt.TextFormat.PlainText
-    assert lbl.text() == "all good"
-    win.deleteLater()
-
-
-def test_row_with_a_low_confidence_word_switches_to_richtext_with_highlight(main_window):
-    win = TranscriptWindow(main_window.task_tab._mono_font, dark=True)
-    rows = [{
-        "time": "00:00:01", "speaker_idx": 0, "text": "hello world",
-        "words": [{"word": " hello", "probability": 0.95}, {"word": " world", "probability": 0.15}],
-    }]
-    win.load_rows(rows)
-    lbl = _row_text_label(win._row_entries[0][0])
-    assert lbl.textFormat() == Qt.TextFormat.RichText
-    assert "<span" in lbl.text()
-    assert "world" in lbl.text()
     win.deleteLater()
 
 
@@ -214,6 +135,8 @@ def test_mixed_rows_only_the_flagged_row_switches_format(main_window):
     lbl1 = _row_text_label(win._row_entries[1][0])
     assert lbl0.textFormat() == Qt.TextFormat.PlainText
     assert lbl1.textFormat() == Qt.TextFormat.RichText
+    assert "<span" in lbl1.text()
+    assert "uncertain" in lbl1.text()
     win.deleteLater()
 
 

@@ -12,14 +12,8 @@ Two layers:
 
 Everything runs in tmp_path stand-ins for %TEMP% (the real
 %TEMP%\\Scribby is never touched) and no microphone is opened.
-
-Tests marked xfail(strict=True) pin a REAL defect found on 2026-11-07 that
-this QA pass was not allowed to fix (product code is out of scope for it):
-they document the expected behaviour and turn into XPASS -> failure the moment
-the defect is fixed, which is the signal to drop the marker.
 """
 import os
-import subprocess
 import sys
 import time
 import types
@@ -29,40 +23,20 @@ from PySide6.QtWidgets import QMessageBox
 
 import live_capture
 import task_tab
+from gui_test_helpers import finish_run, touch
+from gui_test_helpers import junction as make_junction
 
 HOUR = 3600
 DAY = 24 * HOUR
 WINDOWS_ONLY = pytest.mark.skipif(sys.platform != "win32", reason="Windows file-locking semantics")
 
 
-def _touch(path, age_seconds=0.0, data=b"x"):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    mtime = time.time() - age_seconds
-    os.utime(path, (mtime, mtime))
-    return path
-
-
 def _stamp(n):
     return f"live_recording_2026-01-01_10-00-{n:02d}.wav"
 
 
-@pytest.fixture
-def live_dir(monkeypatch, tmp_path):
-    d = tmp_path / "Scribby" / "live_recordings"
-    d.mkdir(parents=True)
-    monkeypatch.setattr(task_tab, "LIVE_RECORDINGS_TEMP_DIR", str(d))
-    return d
-
-
 def _wav(live_dir, n=0, age_seconds=0.0):
-    return _touch(live_dir / _stamp(n), age_seconds)
-
-
-def _finish_run(tt, path, code):
-    tt.audio_path = str(path)
-    tt._start_time = time.time()
-    tt._on_finished(code)
+    return touch(live_dir / _stamp(n), age_seconds)
 
 
 class _FakeWorker:
@@ -119,25 +93,27 @@ def _fixed_mtime(path, mtime):
     return path
 
 
-def test_boundary_exactly_24h_is_expired_and_one_second_less_is_kept(tmp_path):
+@pytest.mark.parametrize("age,expired", [
+    (DAY, True),  # "kept for up to 24 hours": exactly 24 h is expired
+    (DAY + HOUR, True),
+    (25 * HOUR, True),
+    (DAY - 1, False),
+    (DAY - 0.001, False),
+    (DAY - HOUR, False),
+    (23 * HOUR, False),
+    (0, False),
+    (1, False),
+])
+def test_the_24h_boundary_is_pure_epoch_arithmetic(tmp_path, age, expired):
+    """Fixed epoch, no datetime/localtime: a DST jump or a timezone change
+    cannot move the verdict."""
     rec = tmp_path / "rec"
-    exact = _fixed_mtime(_touch(rec / _stamp(0)), T0)
-    just_under = _fixed_mtime(_touch(rec / _stamp(1)), T0 + 1)
+    f = _fixed_mtime(touch(rec / _stamp(0)), T0)
 
-    removed = live_capture.sweep_stale_live_leftovers(str(rec), None, now=T0 + DAY)
+    removed = live_capture.sweep_stale_live_leftovers(str(rec), None, now=T0 + age)
 
-    # "kept for up to 24 hours": at exactly 24 h it is expired, 24 h minus 1 s survives.
-    assert not exact.exists()
-    assert just_under.exists()
-    assert removed == [str(exact)]
-
-
-@pytest.mark.parametrize("age", [DAY - 1, DAY - 0.001, DAY - 3600, 0, 1])
-def test_boundary_younger_than_24h_is_kept(tmp_path, age):
-    rec = tmp_path / "rec"
-    f = _fixed_mtime(_touch(rec / _stamp(0)), T0)
-    assert live_capture.sweep_stale_live_leftovers(str(rec), None, now=T0 + age) == []
-    assert f.exists()
+    assert removed == ([str(f)] if expired else [])
+    assert f.exists() is not expired
 
 
 def test_boundary_in_app_check_uses_the_same_limit(main_window, live_dir, monkeypatch):
@@ -153,17 +129,6 @@ def test_boundary_in_app_check_uses_the_same_limit(main_window, live_dir, monkey
     assert kept.exists()
 
 
-def test_boundary_is_pure_epoch_arithmetic_not_local_time(tmp_path):
-    """No datetime/localtime in the comparison: shifting 'now' by whole hours
-    in either direction moves the verdict exactly by that many hours, which is
-    what makes a DST jump (+-1 h of wall-clock) or a timezone change a non-event."""
-    rec = tmp_path / "rec"
-    f = _fixed_mtime(_touch(rec / _stamp(0)), T0)
-    assert live_capture.sweep_stale_live_leftovers(str(rec), None, now=T0 + DAY - HOUR) == []
-    assert f.exists()
-    assert live_capture.sweep_stale_live_leftovers(str(rec), None, now=T0 + DAY + HOUR) == [str(f)]
-
-
 @pytest.mark.parametrize("ahead", [1, 3600, 10 * DAY, 10 * 365 * DAY])
 def test_clock_going_backwards_never_deletes_and_never_crashes(tmp_path, ahead):
     """mtime in the FUTURE (the clock was set back, or a file copied from a
@@ -171,9 +136,9 @@ def test_clock_going_backwards_never_deletes_and_never_crashes(tmp_path, ahead):
     for recordings and for chunk dirs alike."""
     rec = tmp_path / "rec"
     root = tmp_path / "root"
-    wav = _fixed_mtime(_touch(rec / _stamp(0)), T0 + ahead)
+    wav = _fixed_mtime(touch(rec / _stamp(0)), T0 + ahead)
     chunks = root / "scribby_live_chunks_future"
-    _touch(chunks / "chunk_00000.wav")
+    touch(chunks / "chunk_00000.wav")
     _fixed_mtime(chunks, T0 + ahead)
 
     removed = live_capture.sweep_stale_live_leftovers(str(rec), str(root), now=T0)
@@ -195,7 +160,7 @@ def test_clock_going_backwards_in_app_check_keeps_the_selection(main_window, liv
 
 def test_retention_never_drops_below_the_15_minute_active_session_guard(tmp_path):
     rec = tmp_path / "rec"
-    f = _fixed_mtime(_touch(rec / _stamp(0)), T0)
+    f = _fixed_mtime(touch(rec / _stamp(0)), T0)
     # A caller asking for a 60 s retention still gets the 15 min floor.
     assert live_capture.sweep_stale_live_leftovers(
         str(rec), None, recording_retention_seconds=60, now=T0 + 14 * 60) == []
@@ -213,8 +178,8 @@ OLD = 3 * DAY
 
 def test_a_zero_byte_recording_follows_the_same_age_rule(tmp_path):
     rec = tmp_path / "rec"
-    old = _touch(rec / _stamp(0), OLD, data=b"")
-    young = _touch(rec / _stamp(1), HOUR, data=b"")
+    old = touch(rec / _stamp(0), OLD, data=b"")
+    young = touch(rec / _stamp(1), HOUR, data=b"")
 
     live_capture.sweep_stale_live_leftovers(str(rec), None)
 
@@ -225,7 +190,7 @@ def test_a_zero_byte_recording_follows_the_same_age_rule(tmp_path):
 def test_a_directory_named_like_a_recording_is_never_touched(tmp_path):
     rec = tmp_path / "rec"
     folder = rec / _stamp(0)
-    _touch(folder / "precious.txt", OLD)
+    touch(folder / "precious.txt", OLD)
     os.utime(folder, (time.time() - OLD, time.time() - OLD))
 
     removed = live_capture.sweep_stale_live_leftovers(str(rec), None)
@@ -262,7 +227,7 @@ NEAR_MISSES = [
 @pytest.mark.parametrize("name", NEAR_MISSES)
 def test_near_miss_names_are_never_deleted(tmp_path, name):
     rec = tmp_path / "rec"
-    f = _touch(rec / name, OLD)
+    f = touch(rec / name, OLD)
 
     removed = live_capture.sweep_stale_live_leftovers(str(rec), None)
 
@@ -290,7 +255,7 @@ def test_non_ascii_digits_are_not_a_recording_name(tmp_path, digits):
     """Was a P4 defect (fixed 2026-11-07): \\d also matched non-ASCII digits."""
     rec = tmp_path / "rec"
     name = f"live_recording_20{digits}-01-01_10-00-00.wav"
-    f = _touch(rec / name, OLD)
+    f = touch(rec / name, OLD)
 
     live_capture.sweep_stale_live_leftovers(str(rec), None)
 
@@ -302,7 +267,7 @@ def test_non_ascii_digits_are_not_a_recording_name(tmp_path, digits):
 def _chunk_dir(root, name, files=("chunk_00000.wav",), age=OLD):
     d = root / name
     for f in files:
-        _touch(d / f, age)
+        touch(d / f, age)
     os.utime(d, (time.time() - age, time.time() - age))
     return d
 
@@ -327,6 +292,7 @@ def test_chunk_dir_with_a_near_miss_file_survives(tmp_path, extra):
 
 @pytest.mark.parametrize("name", [
     "Scribby_live_chunks_x", "scribby_live_chunk_x", "xscribby_live_chunks_x", "scribby-live-chunks-x",
+    "scribby-live-redos-a_gkap8q", "scribby_c3_live_807nlwuj", "someapp_tmp",
 ])
 def test_chunk_dir_with_a_near_miss_prefix_survives(tmp_path, name):
     root = tmp_path / "root"
@@ -350,7 +316,7 @@ def test_chunk_dir_holding_a_sub_directory_named_like_a_chunk_is_not_swept(tmp_p
     """Was a P4 defect (fixed 2026-11-07): only entry NAMES were checked."""
     root = tmp_path / "root"
     d = root / "scribby_live_chunks_nested"
-    precious = _touch(d / "chunk_0.wav" / "precious.txt", OLD)
+    precious = touch(d / "chunk_0.wav" / "precious.txt", OLD)
     os.utime(d, (time.time() - OLD, time.time() - OLD))
 
     live_capture.sweep_stale_live_leftovers(None, str(root))
@@ -366,12 +332,10 @@ def test_a_junction_named_like_a_chunk_dir_never_deletes_its_target(tmp_path):
     root = tmp_path / "root"
     root.mkdir()
     target = tmp_path / "somewhere_else"
-    precious = _touch(target / "chunk_1.wav", OLD)
+    precious = touch(target / "chunk_1.wav", OLD)
     os.utime(target, (time.time() - OLD, time.time() - OLD))
     junction = root / "scribby_live_chunks_junction"
-    made = subprocess.run(["cmd", "/c", "mklink", "/J", str(junction), str(target)], capture_output=True)
-    if made.returncode != 0 or not junction.exists():
-        pytest.skip("could not create a junction here")
+    make_junction(junction, target)
 
     live_capture.sweep_stale_live_leftovers(None, str(root))
 
@@ -382,7 +346,7 @@ def test_a_junction_named_like_a_chunk_dir_never_deletes_its_target(tmp_path):
 def test_a_symlinked_recording_never_deletes_its_target(tmp_path):
     rec = tmp_path / "rec"
     rec.mkdir()
-    target = _touch(tmp_path / "elsewhere" / "user_audio.wav", OLD)
+    target = touch(tmp_path / "elsewhere" / "user_audio.wav", OLD)
     link = rec / _stamp(0)
     try:
         os.symlink(target, link)
@@ -398,7 +362,7 @@ def test_a_symlinked_chunk_dir_never_deletes_its_target(tmp_path):
     root = tmp_path / "root"
     root.mkdir()
     target = tmp_path / "elsewhere"
-    precious = _touch(target / "chunk_0.wav", OLD)
+    precious = touch(target / "chunk_0.wav", OLD)
     os.utime(target, (time.time() - OLD, time.time() - OLD))
     try:
         os.symlink(target, root / "scribby_live_chunks_link", target_is_directory=True)
@@ -415,8 +379,8 @@ def test_a_symlinked_chunk_dir_never_deletes_its_target(tmp_path):
 @WINDOWS_ONLY
 def test_a_really_locked_expired_recording_survives_and_the_rest_is_still_swept(tmp_path):
     rec = tmp_path / "rec"
-    locked = _touch(rec / _stamp(0), OLD)
-    other = _touch(rec / _stamp(1), OLD)
+    locked = touch(rec / _stamp(0), OLD)
+    other = touch(rec / _stamp(1), OLD)
 
     with open(locked, "rb"):  # a real handle: Windows refuses the delete
         removed = live_capture.sweep_stale_live_leftovers(str(rec), None)
@@ -429,7 +393,7 @@ def test_a_really_locked_expired_recording_survives_and_the_rest_is_still_swept(
 
 
 def test_sweep_survives_missing_unreadable_and_file_as_directory(tmp_path):
-    a_file = _touch(tmp_path / "not_a_dir", OLD)
+    a_file = touch(tmp_path / "not_a_dir", OLD)
     assert live_capture.sweep_stale_live_leftovers(str(tmp_path / "missing"), str(tmp_path / "nope")) == []
     assert live_capture.sweep_stale_live_leftovers(str(a_file), str(a_file)) == []
     assert live_capture.sweep_stale_live_leftovers(None, None) == []
@@ -437,8 +401,8 @@ def test_sweep_survives_missing_unreadable_and_file_as_directory(tmp_path):
 
 def test_a_file_that_vanishes_between_listing_and_stat_is_skipped(tmp_path, monkeypatch):
     rec = tmp_path / "rec"
-    gone = _touch(rec / _stamp(0), OLD)
-    other = _touch(rec / _stamp(1), OLD)
+    gone = touch(rec / _stamp(0), OLD)
+    other = touch(rec / _stamp(1), OLD)
     real_getmtime = os.path.getmtime
 
     def vanish(path):
@@ -460,7 +424,7 @@ def test_a_read_only_expired_recording_is_still_deleted(tmp_path):
     import stat
 
     rec = tmp_path / "rec"
-    f = _touch(rec / _stamp(0), OLD)
+    f = touch(rec / _stamp(0), OLD)
     os.chmod(f, stat.S_IREAD)
     try:
         live_capture.sweep_stale_live_leftovers(str(rec), None)
@@ -480,7 +444,7 @@ def test_expiry_leaves_the_file_of_a_running_retry_alone_and_the_queue_intact(ma
     tt.audio_path = str(running)
     tt._run_snapshot = tt._current_inputs_snapshot()
     queued_old = _wav(live_dir, 1, age_seconds=2 * DAY)
-    queued_user = _touch(tmp_path / "b.wav")
+    queued_user = touch(tmp_path / "b.wav")
     tt._batch_queue.extend([task_tab.QueuedFile(str(queued_old), {}), task_tab.QueuedFile(str(queued_user), {})])
 
     tt._expire_retained_live_recordings()
@@ -560,13 +524,13 @@ def test_expiry_never_touches_outputs_or_other_files_in_the_live_folder(main_win
     tt = main_window.task_tab
     stem = "live_recording_2026-01-01_10-00-00"
     keep = [
-        _touch(live_dir / f"{stem}_transcript_speakers.txt", 5 * DAY),
-        _touch(live_dir / f"{stem}_result.json", 5 * DAY),
-        _touch(live_dir / "live_summary_2026-01-01_10-00-00.txt", 5 * DAY),
-        _touch(live_dir / "interview.wav", 5 * DAY),
+        touch(live_dir / f"{stem}_transcript_speakers.txt", 5 * DAY),
+        touch(live_dir / f"{stem}_result.json", 5 * DAY),
+        touch(live_dir / "live_summary_2026-01-01_10-00-00.txt", 5 * DAY),
+        touch(live_dir / "interview.wav", 5 * DAY),
     ]
     chunks = live_dir.parent / "scribby_live_chunks_x"
-    _touch(chunks / "chunk_0.wav", 5 * DAY)
+    touch(chunks / "chunk_0.wav", 5 * DAY)
     os.utime(chunks, (time.time() - 5 * DAY,) * 2)
 
     tt._expire_retained_live_recordings()
@@ -578,7 +542,7 @@ def test_expiry_never_touches_outputs_or_other_files_in_the_live_folder(main_win
 def test_a_queued_recording_that_expired_is_not_started_by_the_batch(main_window, live_dir, tmp_path, busy):
     tt = busy()
     running = tmp_path / "a.wav"
-    _touch(running)
+    touch(running)
     tt.audio_path = str(running)
     old = _wav(live_dir, 0, age_seconds=2 * DAY)
     tt._batch_queue.append(task_tab.QueuedFile(str(old), {}))
@@ -620,12 +584,12 @@ def test_discard_while_the_file_is_really_locked_keeps_everything_then_works_onc
 def test_discard_of_a_queued_wav_mid_batch_leaves_the_running_file_and_the_rest_of_the_queue(
         main_window, live_dir, tmp_path, busy, say):
     tt = busy()
-    running = _touch(tmp_path / "running.wav")
+    running = touch(tmp_path / "running.wav")
     tt.audio_path = str(running)
     tt._run_snapshot = tt._current_inputs_snapshot()
-    before = _touch(tmp_path / "before.wav")
+    before = touch(tmp_path / "before.wav")
     live = _wav(live_dir, 0)
-    after = _touch(tmp_path / "after.wav")
+    after = touch(tmp_path / "after.wav")
     tt._batch_queue.extend(task_tab.QueuedFile(str(p), {}) for p in (before, live, after))
     tt._batch_active = True
     tt._update_queue_ui()
@@ -644,7 +608,7 @@ def test_discard_of_a_queued_wav_mid_batch_leaves_the_running_file_and_the_rest_
 
 def test_declined_discard_mid_batch_changes_nothing(main_window, live_dir, tmp_path, busy, say):
     tt = busy()
-    tt.audio_path = str(_touch(tmp_path / "running.wav"))
+    tt.audio_path = str(touch(tmp_path / "running.wav"))
     live = _wav(live_dir, 0)
     tt._batch_queue.append(task_tab.QueuedFile(str(live), {}))
     tt._update_queue_ui()
@@ -658,7 +622,7 @@ def test_declined_discard_mid_batch_changes_nothing(main_window, live_dir, tmp_p
 
 def test_discard_of_a_queued_wav_that_is_already_gone_just_unqueues_it(main_window, live_dir, tmp_path, busy, say):
     tt = busy()
-    tt.audio_path = str(_touch(tmp_path / "running.wav"))
+    tt.audio_path = str(touch(tmp_path / "running.wav"))
     live = _wav(live_dir, 0)
     tt._batch_queue.append(task_tab.QueuedFile(str(live), {}))
     live.unlink()  # expired / removed by the user between render and click
@@ -764,7 +728,7 @@ def test_new_live_session_with_a_queued_kept_wav_puts_the_current_one_first(main
 def test_new_live_session_replaces_an_ordinary_picked_file_as_before(main_window, live_dir, tmp_path):
     """Only a KEPT raw WAV is protected; a user's own file exists elsewhere."""
     tt = main_window.task_tab
-    user_file = _touch(tmp_path / "interview.wav")
+    user_file = touch(tmp_path / "interview.wav")
     b = _wav(live_dir, 1)
     tt._on_file_chosen(str(user_file))
     tt._start_transcription_worker = lambda: None
@@ -790,8 +754,8 @@ def test_new_live_session_while_busy_queues_behind_and_keeps_the_kept_wav(main_w
 def test_two_kept_wavs_each_survive_a_failed_run_of_the_other(main_window, live_dir):
     tt = main_window.task_tab
     a, b = _wav(live_dir, 0), _wav(live_dir, 1)
-    _finish_run(tt, a, 1)
-    _finish_run(tt, b, -1)
+    finish_run(tt, a, 1)
+    finish_run(tt, b, -1)
     assert a.exists() and b.exists()
     assert str(live_dir) in tt.status_label.text()
 
@@ -805,8 +769,8 @@ def test_a_failed_retry_neither_touches_the_file_nor_extends_its_retention(main_
     wav = _wav(live_dir, 0, age_seconds=23 * HOUR)
     mtime_before = os.path.getmtime(wav)
 
-    _finish_run(tt, wav, 1)   # the retry fails
-    _finish_run(tt, wav, -1)  # and is cancelled the next time
+    finish_run(tt, wav, 1)   # the retry fails
+    finish_run(tt, wav, -1)  # and is cancelled the next time
 
     assert os.path.getmtime(wav) == mtime_before, "a failed run must not rewrite/touch the kept WAV"
     # 2 h later the original 24 h clock (not a restarted one) has run out.
@@ -820,7 +784,7 @@ def test_a_failed_retry_after_expiry_started_reports_cleanly(main_window, live_d
     tt = main_window.task_tab
     wav = _wav(live_dir, 0)
     wav.unlink()
-    _finish_run(tt, wav, 1)
+    finish_run(tt, wav, 1)
     assert "Stopped" in tt.status_label.text()
 
 
@@ -848,35 +812,8 @@ def test_restart_keeps_a_young_kept_wav_and_it_can_be_picked_retried_and_discard
         assert tt.dropzone.clear_btn.toolTip() == "Discard live recording"
 
         # A successful retry deletes it, as before.
-        _finish_run(tt, young, 0)
+        finish_run(tt, young, 0)
         assert not young.exists()
-    finally:
-        win.close()
-        win.deleteLater()
-
-
-def test_restart_then_discard_of_the_kept_wav(main_window, live_dir, say):
-    young = _wav(live_dir, 0, age_seconds=10 * HOUR)
-    win = _second_window()
-    try:
-        tt = win.task_tab
-        tt._on_files_chosen([str(young)])
-        say(True)
-        tt._on_clear_selection()
-        assert not young.exists()
-        assert tt.audio_path is None
-    finally:
-        win.close()
-        win.deleteLater()
-
-
-def test_a_kept_wav_older_than_24h_at_restart_is_gone_before_the_window_exists(main_window, live_dir):
-    old = _wav(live_dir, 0, age_seconds=25 * HOUR)
-    live_capture.sweep_stale_live_leftovers(str(live_dir), None)
-    win = _second_window()
-    try:
-        assert not old.exists()
-        assert win.task_tab.audio_path is None
     finally:
         win.close()
         win.deleteLater()
@@ -886,7 +823,7 @@ def test_a_user_file_with_a_recording_like_name_elsewhere_is_never_treated_as_ke
     """Right name, wrong folder: not a raw Live WAV, so no Discard semantics
     and no deletion on the clear button or after a successful run."""
     tt = main_window.task_tab
-    lookalike = _touch(tmp_path / "Downloads" / _stamp(0), 5 * DAY)
+    lookalike = touch(tmp_path / "Downloads" / _stamp(0), 5 * DAY)
     tt._on_file_chosen(str(lookalike))
     asked = say(True)
     assert tt.dropzone.clear_btn.toolTip() == "Clear selection"
@@ -895,7 +832,7 @@ def test_a_user_file_with_a_recording_like_name_elsewhere_is_never_treated_as_ke
     assert asked == []
     assert lookalike.exists()
 
-    _finish_run(tt, lookalike, 0)
+    finish_run(tt, lookalike, 0)
     assert lookalike.exists()
     tt._expire_retained_live_recordings()
     assert lookalike.exists()
@@ -919,7 +856,7 @@ def test_retention_status_lines_render_fully_in_every_locale(main_window, live_d
         st.ui_lang_combo.setCurrentIndex(st.ui_lang_combo.findData(locale))
 
         wav = _wav(live_dir, 0)
-        _finish_run(tt, wav, 1)
+        finish_run(tt, wav, 1)
         failed = tt.status_label.text()
 
         tt._batch_queue.append(task_tab.QueuedFile(str(wav), {}))

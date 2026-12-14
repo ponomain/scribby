@@ -16,47 +16,26 @@ def test_stage_weights_cover_0_to_100_contiguously():
         assert STAGE_WEIGHTS[i][2] == STAGE_WEIGHTS[i + 1][1], "stage ranges must be contiguous"
 
 
-def test_transcribe_50_percent_maps_into_its_slice(main_window):
+@pytest.mark.parametrize("updates,expected", [
+    ([("transcribe", 50.0)], "30%"),  # transcribe spans 0-60
+    ([("transcribe", 100.0), ("diarize", 50.0)], "78%"),  # diarize spans 60-95: 77.5 rounds up
+    ([("transcribe", 100.0), ("diarize", 100.0), ("merge", 100.0)], "100%"),
+])
+def test_stage_percent_maps_into_its_slice(main_window, updates, expected):
     tt = main_window.task_tab
     tt._start_time = None
-    tt._update_progress("transcribe", 50.0)
-    # transcribe spans 0-60 -> 0 + (60-0)*0.5 = 30
-    assert tt.percent_label.text() == "30%"
+    for stage, percent in updates:
+        tt._update_progress(stage, percent)
+    assert tt.percent_label.text() == expected
+    assert tt.progress_bar.value() == int(expected[:-1])
 
 
-def test_diarize_50_percent_maps_into_its_slice(main_window):
+@pytest.mark.parametrize("raw,bar", [(0.0, 0), (-5.0, 0), (150.0, 100), (42.6, 43)])
+def test_progress_bar_value_is_clamped_and_rounded(main_window, raw, bar):
     tt = main_window.task_tab
     tt._start_time = None
-    tt._update_progress("transcribe", 100.0)
-    tt._update_progress("diarize", 50.0)
-    # diarize spans 60-95 -> 60 + 35*0.5 = 77.5 -> rounds to 78
-    assert tt.percent_label.text() == "78%"
-
-
-def test_merge_100_percent_reaches_full_bar(main_window):
-    tt = main_window.task_tab
-    tt._start_time = None
-    tt._update_progress("transcribe", 100.0)
-    tt._update_progress("diarize", 100.0)
-    tt._update_progress("merge", 100.0)
-    assert tt.percent_label.text() == "100%"
-    assert tt.progress_bar.value() == 100
-
-
-def test_progress_bar_value_is_clamped_and_rounded(main_window):
-    tt = main_window.task_tab
-    tt._start_time = None
-    tt._update_progress("transcribe", 0.0)
-    assert tt.progress_bar.value() == 0
-
-
-def test_unknown_stage_name_uses_raw_percent_as_overall(main_window):
-    """base_stage not found in STAGE_WEIGHTS -> `overall = percent` (the
-    initial value), i.e. falls through unchanged rather than crashing."""
-    tt = main_window.task_tab
-    tt._start_time = None
-    tt._update_progress("some-future-stage", 42.0)
-    assert tt.percent_label.text() == "42%"
+    tt._update_progress("some-future-stage", raw)  # unknown stage: the raw percent is the overall
+    assert tt.progress_bar.value() == bar
 
 
 def test_status_label_includes_stage_title_and_percent(main_window):
@@ -122,7 +101,7 @@ def test_handle_line_malformed_progress_payloads_do_not_raise(main_window):
         tt._handle_line(line)  # must not raise
 
 
-def test_handle_line_unknown_stage_name_does_not_raise(main_window):
+def test_handle_line_unknown_stage_name_uses_the_raw_percent(main_window):
     tt = main_window.task_tab
     tt._start_time = None
     tt._handle_line("[PROGRESS] some-future-stage-name|50")

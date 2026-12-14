@@ -423,6 +423,43 @@ def _summary_cuda_runtime_already_checked(monkeypatch):
 
 
 @pytest.fixture
+def isolated_settings_path(tmp_path, monkeypatch):
+    """The real store.load_settings()/save_settings(), pointed at a tmp_path settings.json."""
+    import store
+
+    settings_dir = tmp_path / "Scribby"
+    settings_path = settings_dir / "settings.json"
+    monkeypatch.setattr(store, "SETTINGS_DIR", str(settings_dir))
+    monkeypatch.setattr(store, "SETTINGS_PATH", str(settings_path))
+    return settings_path
+
+
+@pytest.fixture
+def install_translator(qapp):
+    """Installs QTranslators on the app; all of them are removed at teardown."""
+    installed = []
+
+    def _install(translator):
+        qapp.installTranslator(translator)
+        installed.append(translator)
+
+    yield _install
+    for t in installed:
+        qapp.removeTranslator(t)
+
+
+@pytest.fixture
+def live_dir(monkeypatch, tmp_path):
+    """A tmp stand-in for %TEMP%\\Scribby\\live_recordings, wired into task_tab."""
+    import task_tab
+
+    d = tmp_path / "Scribby" / "live_recordings"
+    d.mkdir(parents=True)
+    monkeypatch.setattr(task_tab, "LIVE_RECORDINGS_TEMP_DIR", str(d))
+    return d
+
+
+@pytest.fixture
 def main_window(qapp, no_live_workers):
     """A fully constructed MainWindow (TaskTab + SettingsTab + the modal
     SettingsDialog), never shown, with settings

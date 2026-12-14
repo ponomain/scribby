@@ -17,66 +17,9 @@ setting fresh")."""
 import pytest
 
 import task_tab
+from gui_test_helpers import FakeSummarizeWorker
 
 FAKE_ROWS = [{"time": "00:00:01", "speaker_idx": 0, "text": "hello"}]
-
-
-class FakeSummarizeWorker:
-    """Stand-in for workers.SummarizeWorker -- records construction args and
-    whether start() was called, without spinning up any real thread/engine
-    call. Used wherever a test only needs to prove *that* summarization was
-    (or wasn't) kicked off, not exercise the worker's own signal wiring
-    (see test_summarize_worker.py for that)."""
-
-    instances = []
-
-    def __init__(self, rows, model_key, output_path, system, parent=None, **kwargs):
-        # **kwargs swallows any newer optional constructor args the real
-        # workers.SummarizeWorker picks up over time (e.g. template_key/
-        # prompt_preset, added by the concurrent custom-templates feature
-        # work on 2026-09-05) -- this fake only needs to record enough to
-        # assert *that* summarization was started with the right rows/model,
-        # not every argument the real worker forwards to summarize.py.
-        self.rows = rows
-        self.model_key = model_key
-        self.output_path = output_path
-        self.system = system
-        self.kwargs = kwargs
-        self.started = False
-        self.stopped = False
-        self.progress = _NullSignal()
-        self.finished_ok = _NullSignal()
-        self.finished_error = _NullSignal()
-        self.cancelled = _NullSignal()
-        self.finished = _NullSignal()  # QThread.finished
-        FakeSummarizeWorker.instances.append(self)
-
-    def start(self):
-        self.started = True
-
-    def isRunning(self):
-        return self.started
-
-    def stop(self):
-        # Mirrors the real workers.SummarizeWorker.stop() surface -- needed
-        # because MainWindow.closeEvent() (main.py) calls
-        # summarize_worker.stop() on this fake whenever a test leaves
-        # `started == True` at teardown time (the `main_window` fixture's
-        # own `win.close()` dispatches a real closeEvent() using whatever
-        # object is still sitting in `tt._summarize_worker`). Without this,
-        # every gating test that legitimately leaves the fake "running" at
-        # test end would fail in fixture teardown with an AttributeError,
-        # not in the test body itself.
-        self.stopped = True
-
-
-class _NullSignal:
-    """A connect() that does nothing -- FakeSummarizeWorker's signals are
-    never actually emitted in these gating tests, only wired up the same way
-    _start_summarization() wires the real ones."""
-
-    def connect(self, _slot):
-        pass
 
 
 @pytest.fixture(autouse=True)
@@ -100,14 +43,23 @@ def _prep_finished_run(tt, monkeypatch, rows=FAKE_ROWS, audio_path="C:/audio/cli
     monkeypatch.setattr(task_tab, "parse_srt_transcript", lambda path: rows)
 
 
-# ---------------------------------------------------------------- setting off -> never starts
+# ---------------------------------------------------------------- never starts
 
-def test_summarization_not_started_when_setting_is_off(main_window, monkeypatch):
+@pytest.mark.parametrize("summary_on,code,rows,stale_rows", [
+    (False, 0, FAKE_ROWS, False),
+    (True, 1, FAKE_ROWS, True),  # stale rows of an earlier run must not matter on a failure
+    (True, -1, FAKE_ROWS, False),  # Stop terminated the engine
+    (True, 0, None, False),  # the .srt was missing or unparsable
+    (True, 0, [], False),
+])
+def test_summarization_not_started(main_window, monkeypatch, summary_on, code, rows, stale_rows):
     tt = main_window.task_tab
-    _set_generate_summary(tt, False)
-    _prep_finished_run(tt, monkeypatch)
+    _set_generate_summary(tt, summary_on)
+    _prep_finished_run(tt, monkeypatch, rows=rows)
+    if stale_rows:
+        tt._transcript_rows = list(FAKE_ROWS)
 
-    tt._on_finished(0)
+    tt._on_finished(code)
 
     assert tt._summarize_worker is None
     assert FakeSummarizeWorker.instances == []
@@ -144,62 +96,6 @@ def test_summarization_uses_the_currently_selected_model_not_a_stale_one(main_wi
     assert tt._summarize_worker.model_key == "vikhr1_5b"
 
 
-# ---------------------------------------------------------------- failure/cancellation -> never starts
-
-def test_summarization_does_not_start_after_failed_transcription(main_window, monkeypatch):
-    tt = main_window.task_tab
-    _set_generate_summary(tt, True)
-    _prep_finished_run(tt, monkeypatch)
-    # Simulate a bug/regression scenario where stale rows from a previous
-    # successful run are still sitting around when this run fails -- must
-    # not matter, since a non-zero code skips the whole success branch.
-    tt._transcript_rows = list(FAKE_ROWS)
-
-    tt._on_finished(1)
-
-    assert tt._summarize_worker is None
-    assert FakeSummarizeWorker.instances == []
-
-
-def test_summarization_does_not_start_when_terminated_worker_reports_nonzero(main_window, monkeypatch):
-    """A Stop click terminates TranscribeWorker -> non-zero exit code (see
-    test_transcribe_worker_hang.py) -> same _on_finished(nonzero) path as any
-    other failure -- summarization must not be triggered for a cancelled
-    transcription run either."""
-    tt = main_window.task_tab
-    _set_generate_summary(tt, True)
-    _prep_finished_run(tt, monkeypatch)
-
-    tt._on_finished(-1)
-
-    assert tt._summarize_worker is None
-
-
-# ---------------------------------------------------------------- success but nothing to summarize -> never starts
-
-def test_summarization_does_not_start_when_no_rows_were_parsed(main_window, monkeypatch):
-    """code == 0 but the .srt couldn't be found/parsed (empty/missing
-    output) -- summarization must not start against nothing."""
-    tt = main_window.task_tab
-    _set_generate_summary(tt, True)
-    _prep_finished_run(tt, monkeypatch, rows=None)
-
-    tt._on_finished(0)
-
-    assert tt._summarize_worker is None
-    assert FakeSummarizeWorker.instances == []
-
-
-def test_summarization_does_not_start_when_parsed_rows_are_an_empty_list(main_window, monkeypatch):
-    tt = main_window.task_tab
-    _set_generate_summary(tt, True)
-    _prep_finished_run(tt, monkeypatch, rows=[])
-
-    tt._on_finished(0)
-
-    assert tt._summarize_worker is None
-
-
 # ---------------------------------------------------------------- not started before transcription finishes
 
 def test_summarization_is_never_started_by_anything_other_than_on_finished(main_window, monkeypatch):
@@ -220,16 +116,38 @@ def test_summarization_is_never_started_by_anything_other_than_on_finished(main_
     )
 
 
-def test_generate_summary_toggled_on_after_run_started_still_takes_effect(main_window, monkeypatch):
-    """The setting is read fresh in _on_finished(), not captured at run
-    start -- flipping it on mid-run (after Start was clicked, before the job
-    finishes) must still trigger summarization once the job completes."""
+# ---------------------------------------------------------------- first-run JIT messaging
+
+def test_status_line_warns_about_the_first_run_jit_delay(main_window, monkeypatch):
+    """Was a P3 defect (fixed 2026-11-07): ~26 s on 'Loading model: 100%'
+    with no explanation on a cold CUDA kernel cache (first call in a process
+    JIT-compiles PTX for sm_120)."""
+    monkeypatch.setattr(task_tab, "_SUMMARY_FIRST_RUN_PENDING", True)  # a fresh process
     tt = main_window.task_tab
-    _set_generate_summary(tt, False)  # off when the (simulated) run "started"
-    _prep_finished_run(tt, monkeypatch)
-    _set_generate_summary(tt, True)  # user flips it on before the run finishes
+    seen = []
+    for stage, pct in (("download", 0.0), ("load", 0.0), ("load", 100.0), ("summarize", 50.0)):
+        tt._on_summary_progress(stage, pct)
+        seen.append(tt.status_label.text())
+    assert "first" in seen[2].lower(), seen  # exactly where it used to sit silently
+    assert "first" not in seen[3].lower()  # gone once generation runs
 
-    tt._on_finished(0)
+    # Once per process: the next summary's load stage has no hint.
+    tt._on_summary_progress("load", 100.0)
+    assert "first" not in tt.status_label.text().lower()
 
-    assert tt._summarize_worker is not None
-    assert tt._summarize_worker.started is True
+
+def test_a_live_window_summary_also_warms_up_the_process(main_window, monkeypatch):
+    monkeypatch.setattr(task_tab, "_SUMMARY_FIRST_RUN_PENDING", True)
+    tt = main_window.task_tab
+    tt._on_live_summary_progress("summarize", 50.0)
+    tt._on_summary_progress("load", 100.0)
+    assert "first" not in tt.status_label.text().lower()
+
+
+def test_a_failed_first_load_keeps_the_hint_for_the_next_attempt(main_window, monkeypatch):
+    monkeypatch.setattr(task_tab, "_SUMMARY_FIRST_RUN_PENDING", True)
+    tt = main_window.task_tab
+    tt._on_summary_progress("load", 0.0)
+    tt._on_summary_finished_error("load failed")  # never reached "summarize"
+    tt._on_summary_progress("load", 100.0)
+    assert "first" in tt.status_label.text().lower()

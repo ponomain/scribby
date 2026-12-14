@@ -10,6 +10,7 @@ MainWindow.closeEvent()'s own branching is under test here.
 """
 import time
 
+import pytest
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMessageBox
@@ -68,7 +69,8 @@ def test_close_with_no_running_job_closes_without_prompting(main_window, monkeyp
     assert not asked, "no confirmation dialog should appear when nothing is running"
 
 
-def test_close_with_finished_worker_object_still_present_does_not_prompt(main_window, monkeypatch):
+@pytest.mark.parametrize("attr", ["_worker", "_summarize_worker"])
+def test_close_with_finished_worker_object_still_present_does_not_prompt(main_window, monkeypatch, attr):
     """A worker that already finished (isRunning() False) but whose
     reference TaskTab hasn't cleared yet must not trigger the prompt --
     mirrors _on_finished() setting self._worker = None, but guards against
@@ -80,7 +82,8 @@ def test_close_with_finished_worker_object_still_present_does_not_prompt(main_wi
         def isRunning(self):
             return False
 
-    win.task_tab._worker = FakeFinishedWorker()
+    finished = FakeFinishedWorker()
+    setattr(win.task_tab, attr, finished)
     asked = []
     monkeypatch.setattr(
         QMessageBox, "question",
@@ -92,6 +95,7 @@ def test_close_with_finished_worker_object_still_present_does_not_prompt(main_wi
 
     assert event.isAccepted()
     assert not asked
+    assert not finished.stopped, "stop() must not be called on a worker that already finished"
 
 
 def test_close_main_window_while_settings_dialog_is_modally_open(main_window):

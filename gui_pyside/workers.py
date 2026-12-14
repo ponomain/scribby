@@ -788,7 +788,7 @@ class LiveCaptureWorker(QThread):
     """Microphone capture (C6 Phase 1) -- owns live_capture.py's
     WindowSlicer/SessionRecorder. `microphone_factory` is dependency
     injection for tests (see
-    test_live_capture_worker_emits_window_ready_and_session_finished):
+    test_capture_worker_emits_windows_then_the_session_and_deletes_its_chunk_dir):
     defaults to live_capture.open_default_microphone (the real soundcard
     device); tests substitute a fake with the same
     .recorder(samplerate=..., channels=...) context-manager shape."""

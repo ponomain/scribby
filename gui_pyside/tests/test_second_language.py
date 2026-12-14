@@ -10,9 +10,8 @@ import pytest
 from PySide6.QtWidgets import QLabel
 
 import store
-import task_tab
 from task_tab import QueuedFile
-from workers import build_live_session_args
+from test_live_lifecycle import FakeLiveTranscribeWorker, live_tt  # noqa: F401 -- live_tt is a fixture
 
 
 def _set_lang(st, code):
@@ -30,10 +29,6 @@ def _chips(tt):
 
 # ---------------------------------------------------------------- store
 
-def test_store_default_is_none():
-    assert store.DEFAULT_SETTINGS["second_language"] == ""
-
-
 def test_old_settings_file_without_key_loads(monkeypatch, tmp_path):
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"language": "ru", "vad": False}), encoding="utf-8")
@@ -41,22 +36,6 @@ def test_old_settings_file_without_key_loads(monkeypatch, tmp_path):
     s = store.load_settings()
     assert s["second_language"] == ""
     assert s["vad"] is False
-
-
-def test_second_language_round_trips_through_the_file(monkeypatch, tmp_path):
-    monkeypatch.setattr(store, "SETTINGS_DIR", str(tmp_path))
-    monkeypatch.setattr(store, "SETTINGS_PATH", str(tmp_path / "settings.json"))
-    s = store.load_settings()
-    s["second_language"] = "en"
-    store.save_settings(s)
-    assert store.load_settings()["second_language"] == "en"
-
-
-def test_wrong_typed_second_language_falls_back(monkeypatch, tmp_path):
-    path = tmp_path / "settings.json"
-    path.write_text(json.dumps({"second_language": 5}), encoding="utf-8")
-    monkeypatch.setattr(store, "SETTINGS_PATH", str(path))
-    assert store.load_settings()["second_language"] == ""
 
 
 # ---------------------------------------------------------------- settings row
@@ -248,36 +227,16 @@ def test_queue_snapshot_carries_second_language(main_window, tmp_path):
 
 # ---------------------------------------------------------------- Live
 
-def test_live_args_builder_has_no_second_language():
-    args = build_live_session_args("ru", "cpu", "int8")
-    assert "--second-language" not in args
-    with pytest.raises(TypeError):
-        build_live_session_args("ru", "cpu", "int8", "en")
-
-
-def test_live_session_launch_never_gets_the_flag(main_window, monkeypatch, tmp_path):
-    from test_live_lifecycle import FakeLiveCaptureWorker, FakeLiveTranscribeWorker
-
-    FakeLiveTranscribeWorker.instances = []
-    FakeLiveCaptureWorker.instances = []
-    monkeypatch.setattr(task_tab, "LiveTranscribeWorker", FakeLiveTranscribeWorker)
-    monkeypatch.setattr(task_tab, "LiveCaptureWorker", FakeLiveCaptureWorker)
-    monkeypatch.setattr(task_tab, "LIVE_RECORDINGS_TEMP_DIR", str(tmp_path / "live_recordings"))
-    st, tt = main_window.settings_tab, main_window.task_tab
+def test_live_session_launch_never_gets_the_flag(live_tt):
+    tt, _started = live_tt
+    st = tt.settings_tab
     _set_lang(st, "ru")
     _set_second(st, "en")
-    monkeypatch.setattr(tt, "_live_consent_already_acknowledged", lambda: True)
-    monkeypatch.setattr(tt, "_start_transcription_worker", lambda: None)
-    tt._on_open_live_window()
     tt._live_window.live_panel.start_stop_btn.click()
-    try:
-        assert FakeLiveTranscribeWorker.instances
-        args = FakeLiveTranscribeWorker.instances[0].args
-        assert "--live-session" in args and "--second-language" not in args
-        assert args[args.index("--language") + 1] == "ru"
-    finally:
-        for w in FakeLiveTranscribeWorker.instances + FakeLiveCaptureWorker.instances:
-            w.running = False
+    assert FakeLiveTranscribeWorker.instances
+    args = FakeLiveTranscribeWorker.instances[0].args
+    assert "--live-session" in args and "--second-language" not in args
+    assert args[args.index("--language") + 1] == "ru"
 
 
 # ---------------------------------------------------------------- retranslate

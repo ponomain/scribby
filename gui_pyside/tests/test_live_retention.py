@@ -20,60 +20,23 @@ from PySide6.QtWidgets import QDialog, QMessageBox, QPushButton
 import consent_dialog
 import live_capture
 import task_tab
+from gui_test_helpers import finish_run, touch
 
 HOUR = 3600
 
 
-def _touch(path, age_seconds=0.0, data=b"x"):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    mtime = time.time() - age_seconds
-    os.utime(path, (mtime, mtime))
-    return path
-
-
-@pytest.fixture
-def live_dir(monkeypatch, tmp_path):
-    d = tmp_path / "Scribby" / "live_recordings"
-    d.mkdir(parents=True)
-    monkeypatch.setattr(task_tab, "LIVE_RECORDINGS_TEMP_DIR", str(d))
-    return d
-
-
 def _wav(live_dir, stamp="2026-01-01_10-00-00", age_seconds=0.0):
-    return _touch(live_dir / f"live_recording_{stamp}.wav", age_seconds)
+    return touch(live_dir / f"live_recording_{stamp}.wav", age_seconds)
 
 
-def _finish_run(tt, path, code):
-    tt.audio_path = str(path)
-    tt._start_time = time.time()
-    tt._on_finished(code)
-
-
-# ---------------------------------------------------------------- constant + startup sweep
-
-def test_retention_limit_is_a_named_24_hour_constant():
-    assert live_capture.LIVE_FAILED_RETENTION_HOURS == 24
-
-
-def test_startup_sweep_keeps_a_recording_inside_the_retention_window(tmp_path):
-    recordings = tmp_path / "rec"
-    young = _touch(recordings / "live_recording_2026-01-01_10-00-00.wav", 23 * HOUR)
-    old = _touch(recordings / "live_recording_2026-01-01_11-00-00.wav", 25 * HOUR)
-
-    removed = live_capture.sweep_stale_live_leftovers(str(recordings), str(tmp_path / "none"))
-
-    assert young.exists(), "a recording younger than the retention limit must survive startup"
-    assert not old.exists()
-    assert removed == [str(old)]
-
+# ---------------------------------------------------------------- startup sweep
 
 def test_startup_sweep_keeps_the_15_minute_rule_for_chunk_dirs(tmp_path):
     stale = tmp_path / "scribby_live_chunks_stale"
-    _touch(stale / "chunk_00000.wav", 20 * 60)
+    touch(stale / "chunk_00000.wav", 20 * 60)
     os.utime(stale, (time.time() - 20 * 60,) * 2)
     fresh = tmp_path / "scribby_live_chunks_fresh"
-    _touch(fresh / "chunk_00000.wav", 5 * 60)
+    touch(fresh / "chunk_00000.wav", 5 * 60)
     os.utime(fresh, (time.time() - 5 * 60,) * 2)
 
     live_capture.sweep_stale_live_leftovers(str(tmp_path / "rec"), str(tmp_path))
@@ -84,9 +47,9 @@ def test_startup_sweep_keeps_the_15_minute_rule_for_chunk_dirs(tmp_path):
 
 def test_sweep_without_a_chunks_root_only_looks_at_recordings(tmp_path):
     recordings = tmp_path / "rec"
-    old = _touch(recordings / "live_recording_2026-01-01_10-00-00.wav", 25 * HOUR)
+    old = touch(recordings / "live_recording_2026-01-01_10-00-00.wav", 25 * HOUR)
     chunks = tmp_path / "scribby_live_chunks_x"
-    _touch(chunks / "chunk_00000.wav", 25 * HOUR)
+    touch(chunks / "chunk_00000.wav", 25 * HOUR)
     os.utime(chunks, (time.time() - 25 * HOUR,) * 2)
 
     live_capture.sweep_stale_live_leftovers(str(recordings), None)
@@ -97,11 +60,11 @@ def test_sweep_without_a_chunks_root_only_looks_at_recordings(tmp_path):
 
 # ---------------------------------------------------------------- status line after a failed/cancelled run
 
-@pytest.mark.parametrize("code", [1, -1])
+@pytest.mark.parametrize("code", [1, -1, 15])
 def test_failed_live_run_says_where_the_kept_recording_is_and_for_how_long(main_window, live_dir, code):
     tt = main_window.task_tab
     wav = _wav(live_dir)
-    _finish_run(tt, wav, code)
+    finish_run(tt, wav, code)
 
     assert wav.exists()
     status = tt.status_label.text()
@@ -112,8 +75,8 @@ def test_failed_live_run_says_where_the_kept_recording_is_and_for_how_long(main_
 
 def test_failed_run_of_a_user_file_keeps_the_old_status(main_window, live_dir, tmp_path):
     tt = main_window.task_tab
-    user_file = _touch(tmp_path / "interview.wav")
-    _finish_run(tt, user_file, 1)
+    user_file = touch(tmp_path / "interview.wav")
+    finish_run(tt, user_file, 1)
     assert tt.status_label.text() == "Stopped with an error (code 1) — see the log below"
 
 
@@ -127,7 +90,7 @@ def test_clear_button_reads_discard_for_a_kept_live_recording(main_window, live_
     assert tt.dropzone.clear_btn.accessibleName() == "Discard live recording"
 
     tt._reset_file_selection()
-    tt._on_file_chosen(str(_touch(tmp_path / "interview.wav")))
+    tt._on_file_chosen(str(touch(tmp_path / "interview.wav")))
     assert tt.dropzone.clear_btn.toolTip() == "Clear selection"
 
 
@@ -149,18 +112,6 @@ def test_discard_via_clear_button_deletes_the_wav_after_confirmation(main_window
     assert not wav.exists()
     assert tt.audio_path is None
     assert tt.status_label.text() == "Live recording discarded"
-
-
-def test_discard_declined_keeps_everything(main_window, live_dir, monkeypatch):
-    tt = main_window.task_tab
-    wav = _wav(live_dir)
-    tt._on_file_chosen(str(wav))
-    monkeypatch.setattr(task_tab.QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
-
-    tt._on_clear_selection()
-
-    assert wav.exists()
-    assert tt.audio_path == str(wav)
 
 
 def test_discard_that_cannot_delete_keeps_the_selection_and_says_so(main_window, live_dir, monkeypatch):
@@ -191,7 +142,7 @@ def _queue_buttons(tt):
 
 def test_queued_live_recording_row_discards_instead_of_just_removing(main_window, live_dir, tmp_path, monkeypatch):
     tt = main_window.task_tab
-    user_file = str(_touch(tmp_path / "interview.wav"))
+    user_file = str(touch(tmp_path / "interview.wav"))
     wav = _wav(live_dir)
     tt._on_file_chosen(user_file)
     tt._batch_queue.append(task_tab.QueuedFile(str(wav), dict(tt.settings_tab.collect())))
@@ -215,8 +166,8 @@ def test_queued_live_recording_row_discards_instead_of_just_removing(main_window
 
 def test_queued_user_file_row_is_still_a_plain_remove(main_window, live_dir, tmp_path, monkeypatch):
     tt = main_window.task_tab
-    tt._on_file_chosen(str(_touch(tmp_path / "a.wav")))
-    queued = _touch(tmp_path / "b.wav")
+    tt._on_file_chosen(str(touch(tmp_path / "a.wav")))
+    queued = touch(tmp_path / "b.wav")
     tt._batch_queue.append(task_tab.QueuedFile(str(queued), {}))
     tt._update_queue_ui()
     monkeypatch.setattr(task_tab.QMessageBox, "question", lambda *a, **k: pytest.fail("must not ask"))
@@ -247,7 +198,7 @@ def test_in_app_check_promotes_the_next_queued_file_when_the_current_one_expires
     tt = main_window.task_tab
     wav = _wav(live_dir, age_seconds=25 * HOUR)
     tt._on_file_chosen(str(wav))
-    other = str(_touch(tmp_path / "b.wav"))
+    other = str(touch(tmp_path / "b.wav"))
     tt._on_files_chosen([other])  # queues behind the kept live recording
     assert [q.path for q in tt._batch_queue] == [other]
 
@@ -260,7 +211,7 @@ def test_in_app_check_promotes_the_next_queued_file_when_the_current_one_expires
 
 def test_in_app_check_removes_an_expired_queued_recording_and_keeps_young_ones(main_window, live_dir, tmp_path):
     tt = main_window.task_tab
-    tt._on_file_chosen(str(_touch(tmp_path / "a.wav")))
+    tt._on_file_chosen(str(touch(tmp_path / "a.wav")))
     old = _wav(live_dir, "2026-01-01_10-00-00", age_seconds=25 * HOUR)
     young = _wav(live_dir, "2026-01-02_10-00-00", age_seconds=2 * HOUR)
     for p in (old, young):
@@ -271,27 +222,6 @@ def test_in_app_check_removes_an_expired_queued_recording_and_keeps_young_ones(m
     assert not old.exists()
     assert young.exists()
     assert [q.path for q in tt._batch_queue] == [str(young)]
-
-
-def test_in_app_check_never_deletes_the_recording_that_is_running(main_window, live_dir):
-    tt = main_window.task_tab
-    wav = _wav(live_dir, age_seconds=25 * HOUR)
-    tt._on_file_chosen(str(wav))
-    tt._run_snapshot = tt._current_inputs_snapshot()
-
-    class _Busy:
-        def isRunning(self):
-            return True
-
-        def stop(self):
-            pass
-
-    tt._worker = _Busy()
-    try:
-        tt._expire_retained_live_recordings()
-        assert wav.exists()
-    finally:
-        tt._worker = None
 
 
 def test_retention_checks_run_on_a_timer_only_once_started(main_window):

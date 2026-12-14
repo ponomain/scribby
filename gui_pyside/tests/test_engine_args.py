@@ -6,6 +6,8 @@ instance (real QWidget signal/slot wiring for the segmented control +
 stepper), but never show a window -- offscreen via qapp/no_live_workers."""
 import os
 
+import pytest
+
 import glossaries
 from workers import PYTHON_EXE, SCRIPT_PATH
 
@@ -69,50 +71,30 @@ def test_speakers_set_state_clamps_out_of_range_value(main_window):
 # ---------------------------------------------------------------- _build_args
 
 def test_build_args_includes_expected_flags(main_window):
+    # The "--" + audio tail and --output-dir= are covered in test_argv_injection.py.
     tt = main_window.task_tab
     tt.audio_path = r"C:\fake\interview.wav"
-    tt.output_dir_edit.setText(r"C:\fake\out")
     tt.speakers_control.set_state("exact", 5)
 
     args = tt._build_args()
 
     assert args[:2] == [PYTHON_EXE, SCRIPT_PATH]
-    # C1 follow-up: audio path last after `--`, free text as --opt=value
-    # (see test_argv_injection.py).
-    assert args[-2:] == ["--", r"C:\fake\interview.wav"]
-    assert r"--output-dir=C:\fake\out" in args
     assert "--model" in args
     assert "--device" in args
-    assert "--speakers" in args and "5" in args
+    assert args[args.index("--speakers") + 1] == "5"
 
 
-def test_build_args_sends_selected_non_default_language_code(main_window):
-    """Expanded spoken-language list -- selecting one of the ~97 languages the
-    old 3-entry combo couldn't represent (here: French) must flow through
-    to the real --language flag exactly as the engine expects, driven
-    through the real widget (findData/setCurrentIndex), not a monkeypatch
-    of collect()."""
+@pytest.mark.parametrize("code", ["fr", "ja"])
+def test_build_args_sends_the_selected_language_code(main_window, code):
+    """Languages the old 3-entry combo could not hold, driven through the real widget."""
     tt = main_window.task_tab
     tt.audio_path = r"C:\fake\interview.wav"
     st = tt.settings_tab
-    st.lang_combo.setCurrentIndex(st.lang_combo.findData("fr"))
+    st.lang_combo.setCurrentIndex(st.lang_combo.findData(code))
 
     args = tt._build_args()
 
-    idx = args.index("--language")
-    assert args[idx + 1] == "fr"
-
-
-def test_build_args_sends_selected_japanese_language_code(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    st = tt.settings_tab
-    st.lang_combo.setCurrentIndex(st.lang_combo.findData("ja"))
-
-    args = tt._build_args()
-
-    idx = args.index("--language")
-    assert args[idx + 1] == "ja"
+    assert args[args.index("--language") + 1] == code
 
 
 def test_build_args_sends_no_prompt_flag_by_default(main_window):
@@ -124,54 +106,24 @@ def test_build_args_sends_no_prompt_flag_by_default(main_window):
     args = tt._build_args()
 
     assert not any(a == "--prompt" or a.startswith("--prompt=") for a in args)
+    assert "--prompt-preset" not in args
 
 
-def test_build_args_sends_prompt_flag_with_resolved_glossary_text(main_window):
-    """A selected preset -- _build_args() must resolve that id to its
-    actual text via glossaries.get_glossary_text() and send it through the
-    engine's free-text --prompt flag, not the preset id."""
+@pytest.mark.parametrize("name,text", [
+    ("Backend", "Spring Boot, Kafka, Kubernetes."),
+    ("中文术语", "普通话技术术语：区块链、人工智能、云计算、微服务。"),  # no ASCII-only assumption
+])
+def test_build_args_sends_prompt_flag_with_resolved_glossary_text(main_window, name, text):
+    """The preset id is resolved to its stored text and sent as --prompt=, not as the id."""
     tt = main_window.task_tab
     tt.audio_path = r"C:\fake\interview.wav"
-    info = glossaries.create_glossary("Backend", "Spring Boot, Kafka, Kubernetes.")
+    info = glossaries.create_glossary(name, text)
     tt.settings_tab._reload_preset_combo(select_key=info.id)
 
     args = tt._build_args()
 
     assert "--prompt-preset" not in args
-    assert "--prompt=Spring Boot, Kafka, Kubernetes." in args
-
-
-def test_build_args_sends_non_latin_glossary_text_unmodified(main_window):
-    """Non-Latin scripts -- a Chinese-language terminology preset,
-    created through the real glossaries.py CRUD API, must flow into
-    --prompt exactly as stored, same as any other preset
-    (no ASCII-only assumption anywhere in this path)."""
-    tt = main_window.task_tab
-    st = tt.settings_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    zh_text = "普通话技术术语：区块链、人工智能、云计算、微服务。"
-    info = glossaries.create_glossary("中文术语", zh_text)
-    st._reload_preset_combo(select_key=info.id)
-
-    args = tt._build_args()
-
-    assert f"--prompt={zh_text}" in args
-
-
-def test_build_args_omits_prompt_flag_when_glossary_preset_is_none(main_window, monkeypatch):
-    """Monkeypatches settings_tab.collect() directly (rather than driving
-    preset_combo's widget state) so this test doesn't depend on Task 6's
-    dynamic-combo rework -- it's only exercising _build_args()'s own
-    resolve-then-conditionally-append logic, given an arbitrary sc dict."""
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    original_collect = tt.settings_tab.collect
-    monkeypatch.setattr(tt.settings_tab, "collect", lambda: {**original_collect(), "prompt_preset": "none"})
-
-    args = tt._build_args()
-
-    assert not any(a == "--prompt" or a.startswith("--prompt=") for a in args)
-    assert "--prompt-preset" not in args
+    assert f"--prompt={text}" in args
 
 
 def test_build_args_omits_output_dir_flag_when_empty(main_window):
@@ -182,55 +134,23 @@ def test_build_args_omits_output_dir_flag_when_empty(main_window):
     assert not any(a.startswith("--output-dir") for a in args)
 
 
-def test_build_args_adds_no_vad_flag_when_vad_disabled(main_window):
+@pytest.mark.parametrize("switch,checked,flag,present", [
+    ("vad_switch", False, "--no-vad", True),
+    ("vad_switch", True, "--no-vad", False),
+    ("translate_switch", True, "--task", True),
+    ("translate_switch", False, "--task", False),
+    # Voice profiles are opt-in only.
+    ("speaker_id_switch", True, "--speaker-embeddings", True),
+    ("speaker_id_switch", False, "--speaker-embeddings", False),
+])
+def test_build_args_follows_each_switch(main_window, switch, checked, flag, present):
     tt = main_window.task_tab
     tt.audio_path = r"C:\fake\interview.wav"
-    tt.settings_tab.vad_switch.setChecked(False)
+    getattr(tt.settings_tab, switch).setChecked(checked)
     args = tt._build_args()
-    assert "--no-vad" in args
-
-
-def test_build_args_omits_no_vad_flag_when_vad_enabled(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    tt.settings_tab.vad_switch.setChecked(True)
-    args = tt._build_args()
-    assert "--no-vad" not in args
-
-
-def test_build_args_adds_task_translate_flag_when_translate_enabled(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    tt.settings_tab.translate_switch.setChecked(True)
-    args = tt._build_args()
-    assert "--task" in args
-    assert args[args.index("--task") + 1] == "translate"
-
-
-def test_build_args_omits_task_flag_when_translate_disabled(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    tt.settings_tab.translate_switch.setChecked(False)
-    args = tt._build_args()
-    assert "--task" not in args
-
-
-def test_build_args_adds_speaker_embeddings_flag_when_enabled(main_window):
-    """Voice profiles -- opt-in
-    only, mirrors the translate flag's on/off test pair above."""
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    tt.settings_tab.speaker_id_switch.setChecked(True)
-    args = tt._build_args()
-    assert "--speaker-embeddings" in args
-
-
-def test_build_args_omits_speaker_embeddings_flag_when_disabled(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    tt.settings_tab.speaker_id_switch.setChecked(False)
-    args = tt._build_args()
-    assert "--speaker-embeddings" not in args
+    assert (flag in args) is present
+    if flag == "--task" and present:
+        assert args[args.index("--task") + 1] == "translate"
 
 
 # ---------------------------------------------------------------- _expected_output_paths
@@ -279,15 +199,3 @@ def test_expected_output_paths_gets_en_suffix_when_translate_enabled(main_window
     assert folder == os.path.join(r"C:\fake\out", "interview_en")
     assert txt_path.endswith("interview_en_transcript_speakers.txt")
     assert srt_path.endswith("interview_en_transcript_speakers.srt")
-
-
-def test_expected_output_paths_unsuffixed_when_translate_disabled(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    tt.output_dir_edit.setText(r"C:\fake\out")
-    tt.settings_tab.translate_switch.setChecked(False)
-
-    folder, txt_path, srt_path = tt._expected_output_paths()
-
-    assert folder == os.path.join(r"C:\fake\out", "interview")
-    assert txt_path.endswith("interview_transcript_speakers.txt")

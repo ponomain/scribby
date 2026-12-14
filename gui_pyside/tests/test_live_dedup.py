@@ -64,9 +64,9 @@ def test_merge_window_does_not_over_trim_a_match_longer_than_the_physical_overla
 def test_next_prompt_returns_tail_and_does_not_start_mid_word():
     long_text = "word " * 60 + "final words here"
     prompt = next_prompt(long_text)
-    assert prompt is not None
-    assert len(prompt) <= PROMPT_TAIL_CHARS + 1  # +1: split() may keep one leading space-free token slightly over
-    assert not long_text.endswith(prompt[:1]) or prompt[0] != " "
+    assert long_text.endswith(prompt)
+    assert len(prompt) <= PROMPT_TAIL_CHARS
+    assert not prompt.startswith(" ") and long_text[-len(prompt) - 1] == " "
 
 
 def test_next_prompt_returns_none_for_empty_accepted_text():

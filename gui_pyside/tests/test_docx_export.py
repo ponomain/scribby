@@ -1,21 +1,6 @@
 # coding: utf-8
-"""Tests for the DOCX export only (PDF is covered by test_pdf_export.py:
-PDF libraries and Cyrillic font embedding are a separate problem).
-
-Covers:
-- transcript_export.export_docx()'s output structure, read back with
-  python-docx's own Document() reader (real paragraph count, real bold
-  runs, real gray color, real text content -- not just "file exists").
-- TaskTab._expected_docx_path() naming (mirrors _expected_vtt_path(),
-  including the "_en" translate-suffix case).
-- The "Export as DOCX" button's enable/disable gating, same contract as
-  rename_speakers_btn (see test_rename_speakers.py).
-- TaskTab._export_docx()'s missing-JSON empty-state behavior.
-"""
-import json
-import os
-
-import pytest
+"""transcript_export.export_docx(), read back with python-docx.
+TaskTab wiring shared with PDF is in test_result_exports_wiring.py."""
 from docx import Document
 from docx.shared import RGBColor
 
@@ -48,57 +33,24 @@ RESULTS_ARABIC = [
 ]
 
 
-def _write_json(tmp_path, results, name="clip_result.json"):
-    path = tmp_path / name
-    path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-    return str(path)
-
-
 # ---------------------------------------------------------------- transcript_export.export_docx
 
 
-def test_export_docx_writes_one_paragraph_per_entry(tmp_path):
+def test_export_docx_writes_a_gray_timecode_bold_speaker_and_text_run_per_entry(tmp_path):
     docx_path = tmp_path / "out.docx"
     transcript_export.export_docx(RESULTS_TWO_SPEAKERS, str(docx_path))
 
-    document = Document(str(docx_path))
-    assert len(document.paragraphs) == len(RESULTS_TWO_SPEAKERS)
-
-
-def test_export_docx_paragraph_has_gray_timecode_bold_speaker_and_text_runs():
-    import tempfile
-
-    with tempfile.TemporaryDirectory() as tmp:
-        docx_path = os.path.join(tmp, "out.docx")
-        transcript_export.export_docx(RESULTS_TWO_SPEAKERS, docx_path)
-
-        document = Document(docx_path)
-        first = document.paragraphs[0]
-        assert len(first.runs) == 3
-        time_run, speaker_run, text_run = first.runs
-
-        assert time_run.text == "[00:00:00] "
-        assert time_run.font.color.rgb == RGBColor(*transcript_export.DOCX_TIMECODE_RGB)
-
-        assert speaker_run.text == "Speaker 1: "
-        assert speaker_run.bold is True
-
-        assert text_run.text == "Hello there."
-        assert not text_run.bold
-
-
-def test_export_docx_timecode_reflects_minutes_not_just_seconds():
-    import tempfile
-
-    with tempfile.TemporaryDirectory() as tmp:
-        docx_path = os.path.join(tmp, "out.docx")
-        transcript_export.export_docx(RESULTS_TWO_SPEAKERS, docx_path)
-
-        document = Document(docx_path)
-        second = document.paragraphs[1]
-        assert second.runs[0].text == "[00:01:01] "  # 61.0s -> 00:01:01
-        assert second.runs[1].text == "Speaker 2: "
-        assert second.runs[2].text == "Hi, how are you?"
+    paragraphs = Document(str(docx_path)).paragraphs
+    assert len(paragraphs) == len(RESULTS_TWO_SPEAKERS)
+    assert len(paragraphs[0].runs) == 3
+    time_run, speaker_run, text_run = paragraphs[0].runs
+    assert time_run.text == "[00:00:00] "
+    assert time_run.font.color.rgb == RGBColor(*transcript_export.DOCX_TIMECODE_RGB)
+    assert speaker_run.text == "Speaker 1: "
+    assert speaker_run.bold is True
+    assert text_run.text == "Hello there."
+    assert not text_run.bold
+    assert [r.text for r in paragraphs[1].runs] == ["[00:01:01] ", "Speaker 2: ", "Hi, how are you?"]  # 61.0s
 
 
 def test_export_docx_overwrites_existing_file_silently(tmp_path):
@@ -156,118 +108,3 @@ def test_export_docx_preserves_arabic_rtl_text_round_trip(tmp_path):
     speaker_run, text_run = document.paragraphs[0].runs[1], document.paragraphs[0].runs[2]
     assert speaker_run.text == "متحدث 1: "
     assert text_run.text == "مصطلحات تقنية بالعربية: الذكاء الاصطناعي"
-
-
-# ---------------------------------------------------------------- TaskTab wiring
-
-
-def test_expected_docx_path_matches_vtt_naming_convention(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    tt.output_dir_edit.setText(r"C:\fake\out")
-    docx_path = tt._expected_docx_path()
-    assert docx_path == os.path.join(
-        r"C:\fake\out", "interview", "interview_transcript_speakers.docx"
-    )
-
-
-def test_expected_docx_path_none_without_audio(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = None
-    assert tt._expected_docx_path() is None
-
-
-def test_expected_docx_path_accounts_for_translate_suffix(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    tt.output_dir_edit.setText(r"C:\fake\out")
-    tt.settings_tab.translate_switch.setChecked(True)
-    docx_path = tt._expected_docx_path()
-    assert docx_path == os.path.join(
-        r"C:\fake\out", "interview_en", "interview_en_transcript_speakers.docx"
-    )
-
-
-def test_export_docx_button_disabled_until_a_run_finishes(main_window):
-    tt = main_window.task_tab
-    assert tt.export_docx_btn.isEnabled() is False
-
-
-def test_export_docx_button_enabled_when_result_json_exists_after_a_run(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt.audio_path = str(tmp_path / "clip.wav")
-    tt.output_dir_edit.setText(str(tmp_path / "out"))
-    folder, txt_path, srt_path = tt._expected_output_paths()
-    os.makedirs(folder, exist_ok=True)
-    with open(tt._expected_json_path(), "w", encoding="utf-8") as f:
-        json.dump(RESULTS_TWO_SPEAKERS, f)
-    with open(txt_path, "w", encoding="utf-8") as f:
-        f.write("Speaker 1: hi\n")
-    with open(srt_path, "w", encoding="utf-8") as f:
-        f.write("1\n00:00:00,000 --> 00:00:01,000\nSpeaker 1: hi\n\n")
-
-    tt._worker = None
-    tt._on_finished(0)
-    assert tt.export_docx_btn.isEnabled() is True
-
-
-def test_export_docx_click_writes_real_file_next_to_other_outputs(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt.audio_path = str(tmp_path / "clip.wav")
-    tt.output_dir_edit.setText(str(tmp_path / "out"))
-    folder, txt_path, srt_path = tt._expected_output_paths()
-    os.makedirs(folder, exist_ok=True)
-    json_path = tt._expected_json_path()
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(RESULTS_TWO_SPEAKERS, f)
-
-    tt._set_export_docx_button_enabled(True)
-    tt._export_docx()
-
-    docx_path = tt._expected_docx_path()
-    assert os.path.isfile(docx_path)
-    document = Document(docx_path)
-    assert len(document.paragraphs) == 3
-    assert "Exported" in tt.status_label.text()
-
-
-def test_export_docx_missing_json_shows_warning_not_crash(main_window, tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QMessageBox
-
-    tt = main_window.task_tab
-    tt.audio_path = str(tmp_path / "clip.wav")
-    tt.output_dir_edit.setText(str(tmp_path / "out"))
-    # No _result.json ever written -- same race the docstring describes
-    # (button enabled, then the file got deleted/moved before the click).
-
-    calls = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: calls.append(a))
-
-    tt._export_docx()
-
-    assert len(calls) == 1
-    assert not os.path.isfile(tt._expected_docx_path() or "")
-
-
-def test_export_docx_click_overwrites_previous_export_silently(main_window, tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QMessageBox
-
-    tt = main_window.task_tab
-    tt.audio_path = str(tmp_path / "clip.wav")
-    tt.output_dir_edit.setText(str(tmp_path / "out"))
-    folder, txt_path, srt_path = tt._expected_output_paths()
-    os.makedirs(folder, exist_ok=True)
-    json_path = tt._expected_json_path()
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(RESULTS_TWO_SPEAKERS, f)
-
-    calls = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: calls.append(a))
-
-    tt._set_export_docx_button_enabled(True)
-    tt._export_docx()
-    tt._export_docx()  # second click, same run -- must not prompt/error
-
-    assert calls == []
-    document = Document(tt._expected_docx_path())
-    assert len(document.paragraphs) == 3

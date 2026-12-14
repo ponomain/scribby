@@ -4,48 +4,29 @@ all, these would pass under a plain `python -m pytest` with no QApplication.
 Focused on recommend_settings()'s VRAM/RAM boundary conditions, since that's
 the one piece of real branching logic in the module (the rest is table
 lookups)."""
+import pytest
+
 import params
-
-
-# ---------------------------------------------------------------- recommend_settings: no system info
-
-def test_recommend_settings_none_system_falls_back_to_cpu_low_ram():
-    rec = params.recommend_settings(None)
-    assert rec == {"device": "cpu", "model": "base", "compute_type": "int8", "beam_size": 1}
-
-
-def test_recommend_settings_empty_dict_same_as_none():
-    assert params.recommend_settings({}) == params.recommend_settings(None)
 
 
 # ---------------------------------------------------------------- recommend_settings: CPU / RAM branch
 
-def test_recommend_settings_ram_boundary_16gb_uses_small():
-    rec = params.recommend_settings({"ram_gb": 16})
-    assert rec == {"device": "cpu", "model": "small", "compute_type": "int8", "beam_size": 3}
+CPU_LOW = {"device": "cpu", "model": "base", "compute_type": "int8", "beam_size": 1}
+CPU_SMALL = {"device": "cpu", "model": "small", "compute_type": "int8", "beam_size": 3}
 
 
-def test_recommend_settings_ram_just_below_16gb_uses_base():
-    rec = params.recommend_settings({"ram_gb": 15.9})
-    assert rec == {"device": "cpu", "model": "base", "compute_type": "int8", "beam_size": 1}
-
-
-def test_recommend_settings_ram_high_still_uses_small():
-    """No tier above 16 GB RAM -- recommend_settings only ever recommends
-    "small" on CPU, never anything heavier, regardless of how much RAM."""
-    rec = params.recommend_settings({"ram_gb": 128})
-    assert rec["model"] == "small"
-
-
-def test_recommend_settings_missing_ram_defaults_to_8gb():
-    """`(system or {}).get("ram_gb") or 8` -- an explicit falsy ram_gb (0,
-    None, missing key) should behave like the 8 GB default, i.e. the low-RAM
-    branch."""
-    for ram in (None, 0, False):
-        rec = params.recommend_settings({"ram_gb": ram})
-        assert rec["model"] == "base", f"ram_gb={ram!r}"
-    rec = params.recommend_settings({})
-    assert rec["model"] == "base"
+@pytest.mark.parametrize("system,expected", [
+    (None, CPU_LOW),
+    ({}, CPU_LOW),  # missing ram_gb counts as the 8 GB default
+    ({"ram_gb": None}, CPU_LOW),
+    ({"ram_gb": 0}, CPU_LOW),
+    ({"ram_gb": False}, CPU_LOW),
+    ({"ram_gb": 15.9}, CPU_LOW),
+    ({"ram_gb": 16}, CPU_SMALL),
+    ({"ram_gb": 128}, CPU_SMALL),  # no CPU tier above "small", whatever the RAM
+])
+def test_recommend_settings_on_cpu_by_ram(system, expected):
+    assert params.recommend_settings(system) == expected
 
 
 def test_recommend_settings_cuda_available_without_vram_uses_ram_path():
@@ -59,54 +40,20 @@ def test_recommend_settings_cuda_available_without_vram_uses_ram_path():
 
 # ---------------------------------------------------------------- recommend_settings: CUDA / VRAM branch
 
-def test_recommend_settings_vram_boundary_10gb_top_tier():
-    rec = params.recommend_settings({"cuda_available": True, "vram_gb": 10})
-    assert rec == {"device": "cuda", "model": "large-v3", "compute_type": "float16", "beam_size": 5}
-
-
-def test_recommend_settings_vram_just_below_10gb_drops_a_tier():
-    rec = params.recommend_settings({"cuda_available": True, "vram_gb": 9.99})
-    assert rec["model"] == "large-v3"
-    assert rec["compute_type"] == "int8_float16"
-
-
-def test_recommend_settings_vram_boundary_7gb():
-    rec = params.recommend_settings({"cuda_available": True, "vram_gb": 7})
-    assert rec["model"] == "large-v3"
-    assert rec["compute_type"] == "int8_float16"
-
-
-def test_recommend_settings_vram_just_below_7gb_drops_to_medium():
-    rec = params.recommend_settings({"cuda_available": True, "vram_gb": 6.99})
-    assert rec["model"] == "medium"
-    assert rec["compute_type"] == "int8_float16"
-
-
-def test_recommend_settings_vram_boundary_5gb():
-    rec = params.recommend_settings({"cuda_available": True, "vram_gb": 5})
-    assert rec["model"] == "medium"
-
-
-def test_recommend_settings_vram_just_below_5gb_drops_to_small():
-    rec = params.recommend_settings({"cuda_available": True, "vram_gb": 4.99})
-    assert rec["model"] == "small"
-    assert rec["compute_type"] == "int8_float16"
-
-
-def test_recommend_settings_vram_boundary_3_5gb():
-    rec = params.recommend_settings({"cuda_available": True, "vram_gb": 3.5})
-    assert rec["model"] == "small"
-
-
-def test_recommend_settings_vram_just_below_3_5gb_drops_to_base():
-    rec = params.recommend_settings({"cuda_available": True, "vram_gb": 3.49})
-    assert rec == {"device": "cuda", "model": "base", "compute_type": "int8", "beam_size": 5}
-
-
-def test_recommend_settings_vram_very_low():
-    rec = params.recommend_settings({"cuda_available": True, "vram_gb": 0.5})
-    assert rec["model"] == "base"
-    assert rec["compute_type"] == "int8"
+@pytest.mark.parametrize("vram,model,compute_type", [
+    (10, "large-v3", "float16"),
+    (9.99, "large-v3", "int8_float16"),
+    (7, "large-v3", "int8_float16"),
+    (6.99, "medium", "int8_float16"),
+    (5, "medium", "int8_float16"),
+    (4.99, "small", "int8_float16"),
+    (3.5, "small", "int8_float16"),
+    (3.49, "base", "int8"),
+    (0.5, "base", "int8"),
+])
+def test_recommend_settings_on_cuda_by_vram(vram, model, compute_type):
+    rec = params.recommend_settings({"cuda_available": True, "vram_gb": vram})
+    assert rec == {"device": "cuda", "model": model, "compute_type": compute_type, "beam_size": 5}
 
 
 # ---------------------------------------------------------------- estimate_memory_gb

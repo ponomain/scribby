@@ -86,16 +86,9 @@ def _on_disk(path):
 
 # ------------------------------------------------------------------ hostile saved values
 
+# Non-string values never reach the GUI: the store coerces them to "" (test below).
 HOSTILE = [
-    pytest.param(_MISSING, id="key-missing"),
-    pytest.param(None, id="null"),
     pytest.param("", id="empty-string"),
-    pytest.param(123, id="int"),
-    pytest.param(1.5, id="float"),
-    pytest.param(True, id="bool"),
-    pytest.param(["qwen3b"], id="list-holding-the-retired-key"),
-    pytest.param({"qwen3b": 1}, id="dict"),
-    pytest.param([], id="empty-list"),
     pytest.param("QWEN3B", id="upper-case-retired"),
     pytest.param(" qwen3b", id="padded-retired"),
     pytest.param("qwen3b\n", id="newline-retired"),
@@ -106,10 +99,8 @@ HOSTILE = [
 
 
 @pytest.mark.parametrize("saved", HOSTILE)
-@pytest.mark.parametrize("summaries_on", [True, False])
-def test_any_hostile_saved_value_ends_on_the_default_without_crashing_or_a_note(
-        make_window, real_store, saved, summaries_on):
-    _write_settings(real_store, saved, generate_summary=summaries_on)
+def test_any_hostile_saved_value_ends_on_the_default_without_crashing_or_a_note(make_window, real_store, saved):
+    _write_settings(real_store, saved, generate_summary=True)
 
     win = make_window()  # must not raise
 
@@ -131,7 +122,7 @@ def test_unknown_string_keys_are_written_back_as_automatic(make_window, real_sto
     assert _on_disk(real_store) == persisted_back
 
 
-@pytest.mark.parametrize("saved", [None, 123, ["qwen3b"], {"a": 1}, _MISSING])
+@pytest.mark.parametrize("saved", [None, 123, 1.5, True, ["qwen3b"], [], {"a": 1}, {"qwen3b": 1}, _MISSING])
 def test_non_string_saved_values_are_coerced_by_the_store_before_the_gui_sees_them(real_store, saved):
     _write_settings(real_store, saved)
     assert store.load_settings()["summary_model"] == AUTO
@@ -215,14 +206,6 @@ def test_migration_keeps_the_users_other_settings(make_window, real_store):
     assert data["theme"] == "light"
 
 
-def test_a_valid_non_default_choice_is_untouched_and_unannounced(make_window, real_store):
-    _write_settings(real_store, "qwen7b", generate_summary=True)
-    win = make_window()
-    assert win.settings_tab.collect()["summary_model"] == "qwen7b"
-    assert _notes(win) == []
-    assert _on_disk(real_store) == "qwen7b"
-
-
 def test_pick_after_migration_is_what_gets_persisted_and_survives_restart(make_window, real_store):
     _write_settings(real_store, "qwen3b", generate_summary=True)
     win = make_window()
@@ -268,6 +251,8 @@ def test_explicit_choice_survives_restart_and_a_gpu_change(make_window, real_sto
     _write_settings(real_store, saved, generate_summary=True, system=_system(4 if saved == "qwen7b" else 12))
     win = make_window()
     assert win.settings_tab.collect()["summary_model"] == saved
+    assert _notes(win) == []
+    assert _on_disk(real_store) == saved
     win.settings_tab._on_scan_done(_system(8), False, None)
     assert win.settings_tab.collect()["summary_model"] == saved
     assert _on_disk(real_store) == saved
@@ -355,62 +340,3 @@ def test_selector_items_carry_distinct_tooltips_and_no_trace_of_the_removed_mode
         [combo.itemText(i) for i in range(combo.count())] + tips
         + [spec.label + spec.tooltip for spec in summarize.MODEL_CATALOG.values()])
     assert "3B" not in everything and "qwen3b" not in everything.lower()
-
-
-def test_every_catalog_entry_has_a_sane_download_size_and_vram_estimate():
-    for spec in summarize.MODEL_CATALOG.values():
-        assert 0 < spec.approx_download_gb < 10
-        assert 0 < spec.approx_vram_gb < 12
-        assert 0 < spec.temperature <= 1
-        assert spec.filenames and all(f.endswith(".gguf") for f in spec.filenames)
-
-
-# ------------------------------------------------------------------ latent engine hole
-
-@pytest.mark.parametrize("bad", [[], ["qwen3b"], {}, None, 1, 1.5, True, b"qwen7b", ("qwen7b",)])
-def test_resolve_model_key_tolerates_unhashable_input(bad):
-    """Was a latent P4 defect (fixed 2026-11-07): TypeError on list/dict."""
-    assert summarize.resolve_model_key(bad) == DEFAULT
-
-
-# ------------------------------------------------------------------ first-run JIT messaging
-
-def test_status_line_warns_about_the_first_run_jit_delay(main_window, monkeypatch):
-    """Was a P3 defect (fixed 2026-11-07): ~26 s on 'Loading model: 100%'
-    with no explanation on a cold CUDA kernel cache (first call in a process
-    JIT-compiles PTX for sm_120)."""
-    import task_tab
-
-    monkeypatch.setattr(task_tab, "_SUMMARY_FIRST_RUN_PENDING", True)  # a fresh process
-    tt = main_window.task_tab
-    seen = []
-    for stage, pct in (("download", 0.0), ("load", 0.0), ("load", 100.0), ("summarize", 50.0)):
-        tt._on_summary_progress(stage, pct)
-        seen.append(tt.status_label.text())
-    assert "first" in seen[2].lower(), seen  # exactly where it used to sit silently
-    assert "first" not in seen[3].lower()  # gone once generation runs
-
-    # Once per process: the next summary's load stage has no hint.
-    tt._on_summary_progress("load", 100.0)
-    assert "first" not in tt.status_label.text().lower()
-
-
-def test_a_live_window_summary_also_warms_up_the_process(main_window, monkeypatch):
-    import task_tab
-
-    monkeypatch.setattr(task_tab, "_SUMMARY_FIRST_RUN_PENDING", True)
-    tt = main_window.task_tab
-    tt._on_live_summary_progress("summarize", 50.0)
-    tt._on_summary_progress("load", 100.0)
-    assert "first" not in tt.status_label.text().lower()
-
-
-def test_a_failed_first_load_keeps_the_hint_for_the_next_attempt(main_window, monkeypatch):
-    import task_tab
-
-    monkeypatch.setattr(task_tab, "_SUMMARY_FIRST_RUN_PENDING", True)
-    tt = main_window.task_tab
-    tt._on_summary_progress("load", 0.0)
-    tt._on_summary_finished_error("load failed")  # never reached "summarize"
-    tt._on_summary_progress("load", 100.0)
-    assert "first" in tt.status_label.text().lower()

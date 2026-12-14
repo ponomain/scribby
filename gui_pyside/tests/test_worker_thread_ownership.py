@@ -25,6 +25,7 @@ from PySide6.QtCore import QCoreApplication, QThread, Signal
 
 import settings_tab
 import task_tab
+from gui_test_helpers import audio as _audio
 
 
 def _wait_until(condition, timeout=5.0):
@@ -114,12 +115,6 @@ def _open_gate_and_expect_release(ref):
         return ref() is None
 
     assert _wait_until(released), "reference must be released on QThread.finished, and only then"
-
-
-def _audio(tmp_path, name="clip.wav"):
-    p = tmp_path / name
-    p.write_bytes(b"")
-    return str(p)
 
 
 # ---------------------------------------------------------------- TaskTab batch workers

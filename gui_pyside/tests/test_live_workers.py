@@ -4,32 +4,17 @@ import os
 import sys
 import time
 
-# NOTE: numpy is also imported locally inside
-# test_live_capture_worker_emits_window_ready_and_session_finished, but
-# _FakeRecorder.record()'s fallback
-# branch -- a module-level class, reached once the pre-supplied `blocks`
-# list is exhausted -- also references `np`. A local import inside one
-# test function does not become a module-level name, so that fallback
-# raised NameError: name 'np' is not defined the first time it actually
-# ran (LiveCaptureWorker.run() keeps polling record() in a loop; the fake
-# only supplies 4 one-second blocks regardless of the numframes it's
-# asked for, so the fallback is reached before stop() takes effect). This
-# NameError propagated out of QThread.run(), which aborted before
-# session_finished could fire (distinct from the dtype/scale note further
-# down).
-# Smallest fix: import numpy at module scope here too; the local import
-# inside the test function is left as-is (harmless redundancy) rather
-# than removed.
 import numpy as np
-from PySide6.QtCore import QEventLoop, QTimer
+import pytest
 
-from workers import LIVE_MODEL, PYTHON_EXE, SCRIPT_PATH, LiveCaptureWorker, LiveTranscribeWorker, build_live_session_args
+from gui_test_helpers import pump
+from workers import (
+    LIVE_MODEL, PYTHON_EXE, SCRIPT_PATH, LiveCaptureWorker, LiveTranscribeWorker, TranscribeWorker,
+    build_live_session_args,
+)
 
-
-def pump(seconds):
-    loop = QEventLoop()
-    QTimer.singleShot(int(seconds * 1000), loop.quit)
-    loop.exec()
+# TranscribeWorker has no timeout of its own: for a hung engine, Stop (terminate) is the only way out.
+BOTH_WORKERS = pytest.mark.parametrize("worker_class", [LiveTranscribeWorker, TranscribeWorker])
 
 
 def test_build_live_session_args_uses_the_small_model_and_live_session_flag():
@@ -94,39 +79,62 @@ def test_live_transcribe_worker_emits_partial_result_with_merged_text(qapp, tmp_
     worker.wait(5000)
 
 
-def test_live_transcribe_worker_stop_terminates_the_subprocess(qapp, tmp_path):
-    script_path = tmp_path / "fake_live_engine_hang.py"
-    script_path.write_text("import time\nprint('Live session ready.', flush=True)\ntime.sleep(120)\n", encoding="utf-8")
-
-    worker = LiveTranscribeWorker([sys.executable, str(script_path)])
-    results = []
-    worker.finished_with_code.connect(lambda code: results.append(code))
+def _start_and_wait_for_the_process(worker_class, tmp_path, body):
+    script_path = tmp_path / "hung_engine.py"
+    script_path.write_text(body, encoding="utf-8")
+    worker = worker_class([sys.executable, str(script_path)])
+    codes = []
+    worker.finished_with_code.connect(lambda code: codes.append(code))
     worker.start()
-
     deadline = time.time() + 5
     while worker.process is None and time.time() < deadline:
         pump(0.1)
-    assert worker.process is not None
+    assert worker.process is not None, "child process did not start in time"
+    return worker, codes
+
+
+def _wait_for_code(codes, timeout=10):
+    deadline = time.time() + timeout
+    while not codes and time.time() < deadline:
+        pump(0.2)
+
+
+@BOTH_WORKERS
+def test_stop_terminates_a_hung_subprocess_and_the_worker_finishes(qapp, tmp_path, worker_class):
+    worker, codes = _start_and_wait_for_the_process(
+        worker_class, tmp_path, "import time\nprint('Live session ready.', flush=True)\ntime.sleep(120)\n")
+    assert worker.process.poll() is None, "child should still be running (it sleeps 120s)"
 
     worker.stop()
 
-    deadline = time.time() + 10
-    while not results and time.time() < deadline:
-        pump(0.2)
-    assert results
-    assert results[0] != 0
+    _wait_for_code(codes)
+    assert codes, "finished_with_code never fired -- stop() failed to unblock the worker thread"
+    assert codes[0] != 0, "a terminated process should not report a clean exit code"
+    assert worker.process.poll() is not None, "child process must actually be gone after stop()"
     worker.wait(5000)
 
 
-def test_live_transcribe_worker_stop_before_the_process_exists_still_ends_the_thread(qapp, tmp_path):
-    """Start then an immediate Stop: stop() runs while Popen hasn't
-    returned yet, so there's no process to terminate at that moment. The
-    engine must still be terminated as soon as it exists -- otherwise it
-    runs on (blocked on stdin) and the QThread never finishes, which leaves
-    TaskTab stuck in "stopping" (it only releases the worker on finished)."""
-    script_path = tmp_path / "fake_live_engine_hang2.py"
+@BOTH_WORKERS
+def test_double_stop_is_safe(qapp, tmp_path, worker_class):
+    worker, codes = _start_and_wait_for_the_process(worker_class, tmp_path, "import time\ntime.sleep(30)\n")
+
+    worker.stop()
+    worker.stop()  # terminate() on a process already being torn down must not raise
+    worker.stop()
+
+    _wait_for_code(codes)
+    assert codes
+    worker.wait(5000)
+
+
+@BOTH_WORKERS
+def test_stop_before_the_process_exists_still_ends_the_thread(qapp, tmp_path, worker_class):
+    """Regression (defect G, and the same race in the live worker): stop()
+    before Popen returned found no process, so the engine ran on and the
+    QThread never finished (for Live, TaskTab stayed stuck in "stopping")."""
+    script_path = tmp_path / "fake_engine_hang.py"
     script_path.write_text("import time\ntime.sleep(120)\n", encoding="utf-8")
-    worker = LiveTranscribeWorker([sys.executable, str(script_path)])
+    worker = worker_class([sys.executable, str(script_path)])
     codes = []
     worker.finished_with_code.connect(lambda code: codes.append(code))
 
@@ -172,18 +180,13 @@ class _FakeMicrophone:
         return _FakeRecorder(self._blocks)
 
 
-def test_live_capture_worker_emits_window_ready_and_session_finished(qapp, tmp_path):
-    import numpy as np
-
+def test_capture_worker_emits_windows_then_the_session_and_deletes_its_chunk_dir(qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
     session_wav = tmp_path / "session.wav"
-    # 4 blocks of 1s each of silence -- enough to cross one window boundary
-    # (LIVE_WINDOW_SECONDS=3.0s) using the real WindowSlicer underneath.
-    blocks = [np.zeros((16000, 1), dtype=np.int16) for _ in range(4)]
-    fake_mic = _FakeMicrophone(blocks)
-
-    worker = LiveCaptureWorker(str(session_wav), microphone_factory=lambda: fake_mic)
-    window_events = []
-    finished_events = []
+    # 4 blocks of 1 s: enough to cross one window boundary (LIVE_WINDOW_SECONDS=3.0s).
+    blocks = [np.zeros((16000, 1), dtype=np.float32) for _ in range(4)]
+    worker = LiveCaptureWorker(str(session_wav), microphone_factory=lambda: _FakeMicrophone(blocks))
+    window_events, finished_events = [], []
     worker.window_ready.connect(lambda idx, path: window_events.append((idx, path)))
     worker.session_finished.connect(lambda path: finished_events.append(path))
     worker.start()
@@ -193,6 +196,8 @@ def test_live_capture_worker_emits_window_ready_and_session_finished(qapp, tmp_p
         pump(0.1)
     assert window_events, "no window_ready fired -- WindowSlicer never crossed a boundary"
     assert os.path.isfile(window_events[0][1])
+    chunk_dir = worker._chunk_dir
+    assert os.path.basename(chunk_dir).startswith("scribby_live_chunks_")
 
     worker.stop()
     deadline = time.time() + 5
@@ -201,6 +206,7 @@ def test_live_capture_worker_emits_window_ready_and_session_finished(qapp, tmp_p
     assert finished_events == [str(session_wav)]
     assert os.path.isfile(session_wav)
     worker.wait(5000)
+    assert not os.path.exists(chunk_dir)
 
 
 # ---------------------------------------------------------------- capture failure / cleanup
@@ -277,28 +283,6 @@ def test_capture_worker_clips_out_of_range_samples_instead_of_wrapping(qapp, tmp
     _run_capture_to_completion(worker)
 
     assert list(_wav_frames(session_wav)) == [32767, -32767, 16383, -32767]
-
-
-def test_capture_worker_deletes_its_chunk_dir_once_the_session_wav_is_assembled(qapp, tmp_path, monkeypatch):
-    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
-    session_wav = tmp_path / "session.wav"
-    blocks = [np.zeros((16000, 1), dtype=np.float32) for _ in range(4)]
-    worker = LiveCaptureWorker(str(session_wav), microphone_factory=lambda: _FakeMicrophone(blocks))
-    windows = []
-    worker.window_ready.connect(lambda idx, path: windows.append(path))
-    worker.start()
-    deadline = time.time() + 5
-    while not windows and time.time() < deadline:
-        pump(0.05)
-    assert windows and os.path.isfile(windows[0])
-    chunk_dir = worker._chunk_dir
-    assert os.path.basename(chunk_dir).startswith("scribby_live_chunks_")
-
-    worker.stop()
-    worker.wait(5000)
-
-    assert not os.path.exists(chunk_dir)
-    assert os.path.isfile(session_wav)
 
 
 def test_capture_worker_deletes_its_chunk_dir_on_capture_failure(qapp, tmp_path, monkeypatch):
@@ -396,28 +380,6 @@ def test_backlog_drops_the_oldest_pending_windows_and_logs_it(qapp, tmp_path, ca
     dropped_logs = [r for r in caplog.records if "dropped" in r.getMessage()]
     assert dropped_logs, "the drop policy must be visible in a log line"
     assert worker.dropped_windows == 10 - len(indices)
-
-
-# ---------------------------------------------------------------- defect G: batch stop() race
-
-def test_transcribe_worker_stop_before_the_process_exists_still_ends_the_thread(qapp, tmp_path):
-    """Regression (defect G): same race as the live worker's -- stop() before
-    Popen returned found no process and did nothing, so the engine ran on to
-    the end of the file."""
-    from workers import TranscribeWorker
-
-    script_path = tmp_path / "fake_batch_engine_hang.py"
-    script_path.write_text("import time\ntime.sleep(120)\n", encoding="utf-8")
-    worker = TranscribeWorker([sys.executable, str(script_path)])
-    codes = []
-    worker.finished_with_code.connect(lambda code: codes.append(code))
-
-    worker.stop()
-    worker.start()
-
-    assert worker.wait(15000), "thread still running -- the early stop() was lost"
-    pump(0.05)
-    assert codes and codes[0] != 0
 
 
 # ---------------------------------------------------------------- defect I: nothing captured

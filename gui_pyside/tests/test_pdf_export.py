@@ -1,23 +1,6 @@
 # coding: utf-8
-"""Tests for the PDF export (mirrors
-test_docx_export.py's structure and coverage -- see that file's own
-docstring for the shared rationale).
-
-Covers:
-- transcript_export.export_pdf()'s output structure, read back with pypdf's
-  own text extraction (real page/paragraph text content -- not just "file
-  exists"), including the Cyrillic round-trip that's the actual hard part of
-  this item (reportlab's built-in fonts have no Cyrillic glyphs).
-- TaskTab._expected_pdf_path() naming (mirrors _expected_docx_path(),
-  including the "_en" translate-suffix case).
-- The "Export as PDF" button's enable/disable gating, same contract as
-  export_docx_btn (see test_docx_export.py).
-- TaskTab._export_pdf()'s missing-JSON empty-state behavior.
-"""
-import json
-import os
-
-import pytest
+"""transcript_export.export_pdf(), read back with pypdf's text extraction.
+TaskTab wiring shared with DOCX is in test_result_exports_wiring.py."""
 from pypdf import PdfReader
 
 import transcript_export
@@ -41,12 +24,6 @@ RESULTS_BIDI_OVERRIDE = [
 ]
 
 
-def _write_json(tmp_path, results, name="clip_result.json"):
-    path = tmp_path / name
-    path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-    return str(path)
-
-
 def _pdf_text(pdf_path):
     reader = PdfReader(pdf_path)
     return "\n".join(page.extract_text() for page in reader.pages)
@@ -55,35 +32,21 @@ def _pdf_text(pdf_path):
 # ---------------------------------------------------------------- transcript_export.export_pdf
 
 
-def test_export_pdf_writes_one_page_content_for_every_entry(tmp_path):
+def test_export_pdf_writes_every_entry_with_its_timecode(tmp_path):
     pdf_path = tmp_path / "out.pdf"
     transcript_export.export_pdf(RESULTS_TWO_SPEAKERS, str(pdf_path))
 
-    assert pdf_path.is_file()
     text = _pdf_text(str(pdf_path))
     for entry in RESULTS_TWO_SPEAKERS:
         assert entry["speaker"] in text
         assert entry["text"] in text
+    assert "[00:00:00]" in text
+    assert "[00:01:01]" in text  # 61.0s -> 00:01:01
 
 
 def test_export_pdf_contains_gray_timecode_and_bold_speaker_markup(tmp_path):
-    # We can't introspect reportlab's rendered color/boldness from the
-    # finished PDF the way python-docx lets us read `run.font.color.rgb`/
-    # `run.bold` back -- reportlab's Paragraph markup is consumed at build
-    # time, not preserved as inspectable structure. What IS verifiable
-    # end-to-end: the constant this module actually feeds into that markup,
-    # and (in the next test) that the resulting extracted text is exactly
-    # the plain content with no markup fragments leaking through.
+    # reportlab consumes the markup at build time, so only the color constant is checkable.
     assert transcript_export.PDF_TIMECODE_HEX == "#808080"
-
-
-def test_export_pdf_timecode_reflects_minutes_not_just_seconds(tmp_path):
-    pdf_path = tmp_path / "out.pdf"
-    transcript_export.export_pdf(RESULTS_TWO_SPEAKERS, str(pdf_path))
-
-    text = _pdf_text(str(pdf_path))
-    assert "[00:00:00]" in text
-    assert "[00:01:01]" in text  # 61.0s -> 00:01:01
 
 
 def test_export_pdf_overwrites_existing_file_silently(tmp_path):
@@ -137,11 +100,6 @@ def test_export_pdf_preserves_cyrillic_text_round_trip(tmp_path):
 
 
 def test_export_pdf_strips_bidi_override_control_characters(tmp_path):
-    """QA finding 2026-09-14 (bidi-override stripping). Uses Cyrillic
-    speaker/text alongside the override characters (not Arabic/Hebrew) --
-    see this module's own note below on why Arabic/Hebrew round-tripping
-    through export_pdf() specifically is a separate, pre-existing gap this
-    fix neither causes nor is responsible for closing."""
     pdf_path = tmp_path / "out_bidi.pdf"
     transcript_export.export_pdf(RESULTS_BIDI_OVERRIDE, str(pdf_path))
 
@@ -151,39 +109,9 @@ def test_export_pdf_strips_bidi_override_control_characters(tmp_path):
     assert "on file" in text
 
 
-# ---------------------------------------------------------------------------
-# Arabic/Hebrew shaping + bidi reordering (2026-09-14 follow-up fix to the
-# gap noted above -- see transcript_export.py's module-section comment
-# above _reshape_and_reorder_rtl() for the full writeup).
-#
-# IMPORTANT -- why these tests do NOT assert pypdf.extract_text() equals the
-# original logical-order string, unlike the Cyrillic round-trip test above:
-# once Arabic/Hebrew text is reshaped+reordered into VISUAL order (the order
-# reportlab, which has no bidi-aware layout of its own, must be given to
-# render correctly), a text-extraction tool reads back that same VISUAL
-# order, not the original logical-order string -- an inherent, well-known
-# limitation of how reportlab (and most non-bidi-aware PDF generators)
-# produce RTL content, not a bug in this fix and not something achievable
-# without a much more sophisticated PDF text-layout engine. Chasing
-# byte-identical logical-order round-trip here would be testing for
-# something that cannot be true by construction. What IS verified below,
-# deterministically: (1) the reshape/reorder transform itself is a provable
-# no-op on Latin/Cyrillic/CJK text (unit-level, on the pure functions), (2)
-# it produces genuinely different, correctly-transformed output for
-# Arabic/Hebrew input (unit-level: Arabic Presentation Forms code points
-# appear after reshaping; Hebrew is reversed since Hebrew has no
-# positional shaping, only bidi order to fix), and (3) export_pdf() runs
-# without error end-to-end on Arabic/Hebrew/mixed input and the resulting
-# PDF's extracted text contains the reshaped Arabic Presentation Forms code
-# points (proving the transform actually reached the PDF content stream,
-# not just "no exception raised") while the LTR timecode field survives
-# completely untouched (proving the "don't mangle the timestamp" design --
-# see the module-section comment on why timecode is a separate,
-# never-reshaped/reordered field). Visual correctness (real letterforms,
-# real joined Arabic script, correct RTL reading order) was live-verified
-# separately by rendering the PDF to an image -- not asserted here since
-# pixel-level rendering checks don't belong in a unit test suite.
-# ---------------------------------------------------------------------------
+# Arabic/Hebrew are reshaped and reordered into visual order, so pypdf reads
+# back visual order too: these tests check presentation forms and an intact
+# LTR timecode, not a logical-order round trip. Rendering was checked by eye.
 
 RESULTS_ARABIC = [
     {"start": 0.0, "end": 2.0, "speaker": "متحدث 1",
@@ -222,17 +150,6 @@ def test_needs_rtl_processing_detects_arabic_and_hebrew_only():
 def test_reshape_and_reorder_rtl_is_noop_for_non_rtl_scripts():
     for text in ("Hello world", "Привет, как дела?", "你好世界", "", "5 < 10 & 10 > 5"):
         assert transcript_export._reshape_and_reorder_rtl(text) == text
-
-
-def test_reshape_and_reorder_rtl_produces_arabic_presentation_forms():
-    # arabic_reshaper substitutes each logical-order base Arabic letter with
-    # its positional (isolated/initial/medial/final) presentation-form glyph
-    # -- a different, real code point, not just a different string length --
-    # confirming actual letter-shaping happened, not just reordering.
-    arabic = "السلام عليكم"
-    transformed = transcript_export._reshape_and_reorder_rtl(arabic)
-    assert transformed != arabic
-    assert _ARABIC_PRESENTATION_FORMS_RE.search(transformed)
 
 
 def test_reshape_and_reorder_rtl_reorders_hebrew_without_presentation_forms():
@@ -279,120 +196,3 @@ def test_export_pdf_mixed_arabic_and_latin_timecode_keeps_timecode_intact(tmp_pa
     assert "[00:12:34]" in text
     assert "Speaker 3" in text  # Latin speaker name -- also untouched
     assert _ARABIC_PRESENTATION_FORMS_RE.search(text)
-
-
-# ---------------------------------------------------------------- TaskTab wiring
-
-
-def test_expected_pdf_path_matches_docx_naming_convention(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    tt.output_dir_edit.setText(r"C:\fake\out")
-    pdf_path = tt._expected_pdf_path()
-    assert pdf_path == os.path.join(
-        r"C:\fake\out", "interview", "interview_transcript_speakers.pdf"
-    )
-
-
-def test_expected_pdf_path_none_without_audio(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = None
-    assert tt._expected_pdf_path() is None
-
-
-def test_expected_pdf_path_accounts_for_translate_suffix(main_window):
-    tt = main_window.task_tab
-    tt.audio_path = r"C:\fake\interview.wav"
-    tt.output_dir_edit.setText(r"C:\fake\out")
-    tt.settings_tab.translate_switch.setChecked(True)
-    pdf_path = tt._expected_pdf_path()
-    assert pdf_path == os.path.join(
-        r"C:\fake\out", "interview_en", "interview_en_transcript_speakers.pdf"
-    )
-
-
-def test_export_pdf_button_disabled_until_a_run_finishes(main_window):
-    tt = main_window.task_tab
-    assert tt.export_pdf_btn.isEnabled() is False
-
-
-def test_export_pdf_button_enabled_when_result_json_exists_after_a_run(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt.audio_path = str(tmp_path / "clip.wav")
-    tt.output_dir_edit.setText(str(tmp_path / "out"))
-    folder, txt_path, srt_path = tt._expected_output_paths()
-    os.makedirs(folder, exist_ok=True)
-    with open(tt._expected_json_path(), "w", encoding="utf-8") as f:
-        json.dump(RESULTS_TWO_SPEAKERS, f)
-    with open(txt_path, "w", encoding="utf-8") as f:
-        f.write("Speaker 1: hi\n")
-    with open(srt_path, "w", encoding="utf-8") as f:
-        f.write("1\n00:00:00,000 --> 00:00:01,000\nSpeaker 1: hi\n\n")
-
-    tt._worker = None
-    tt._on_finished(0)
-    assert tt.export_pdf_btn.isEnabled() is True
-
-
-def test_export_pdf_click_writes_real_file_next_to_other_outputs(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt.audio_path = str(tmp_path / "clip.wav")
-    tt.output_dir_edit.setText(str(tmp_path / "out"))
-    folder, txt_path, srt_path = tt._expected_output_paths()
-    os.makedirs(folder, exist_ok=True)
-    json_path = tt._expected_json_path()
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(RESULTS_TWO_SPEAKERS, f)
-
-    tt._set_export_pdf_button_enabled(True)
-    tt._export_pdf()
-
-    pdf_path = tt._expected_pdf_path()
-    assert os.path.isfile(pdf_path)
-    text = _pdf_text(pdf_path)
-    for entry in RESULTS_TWO_SPEAKERS:
-        assert entry["text"] in text
-    assert "Exported" in tt.status_label.text()
-
-
-def test_export_pdf_missing_json_shows_warning_not_crash(main_window, tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QMessageBox
-
-    tt = main_window.task_tab
-    tt.audio_path = str(tmp_path / "clip.wav")
-    tt.output_dir_edit.setText(str(tmp_path / "out"))
-    # No _result.json ever written -- same race the docstring describes
-    # (button enabled, then the file got deleted/moved before the click).
-
-    calls = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: calls.append(a))
-
-    tt._export_pdf()
-
-    assert len(calls) == 1
-    assert not os.path.isfile(tt._expected_pdf_path() or "")
-
-
-def test_export_pdf_click_overwrites_previous_export_silently(main_window, tmp_path, monkeypatch):
-    from PySide6.QtWidgets import QMessageBox
-
-    tt = main_window.task_tab
-    tt.audio_path = str(tmp_path / "clip.wav")
-    tt.output_dir_edit.setText(str(tmp_path / "out"))
-    folder, txt_path, srt_path = tt._expected_output_paths()
-    os.makedirs(folder, exist_ok=True)
-    json_path = tt._expected_json_path()
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(RESULTS_TWO_SPEAKERS, f)
-
-    calls = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: calls.append(a))
-
-    tt._set_export_pdf_button_enabled(True)
-    tt._export_pdf()
-    tt._export_pdf()  # second click, same run -- must not prompt/error
-
-    assert calls == []
-    text = _pdf_text(tt._expected_pdf_path())
-    for entry in RESULTS_TWO_SPEAKERS:
-        assert entry["text"] in text

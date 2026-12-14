@@ -36,50 +36,18 @@ def test_list_patterns_is_sorted_by_label_case_insensitively(isolated_pii_patter
     assert [info.label for info in result] == ["case number", "Patient ID"]
 
 
-def test_list_patterns_skips_a_corrupt_json_file_without_raising(isolated_pii_patterns_dir):
+@pytest.mark.parametrize("name,content", [
+    ("broken.json", "{not valid json"),
+    ("malformed.json", json.dumps({"unexpected": "shape"})),
+    ("bad-label.json", json.dumps({"label": 42, "pattern": r"\d+"})),
+    # Hand-edited on disk after save-time validation, so list_patterns() must tolerate it.
+    ("bad-regex.json", json.dumps({"label": "Broken", "pattern": "(unclosed"})),
+])
+def test_list_patterns_skips_an_unusable_file_without_raising(isolated_pii_patterns_dir, name, content):
     pii_patterns.create_pattern("Case number", r"CASE-\d+")
-    os.makedirs(isolated_pii_patterns_dir, exist_ok=True)
-    (isolated_pii_patterns_dir / "broken.json").write_text("{not valid json", encoding="utf-8")
+    (isolated_pii_patterns_dir / name).write_text(content, encoding="utf-8")
 
-    result = pii_patterns.list_patterns()
-
-    assert [info.label for info in result] == ["Case number"]
-
-
-def test_list_patterns_skips_a_json_file_missing_expected_keys(isolated_pii_patterns_dir):
-    pii_patterns.create_pattern("Case number", r"CASE-\d+")
-    (isolated_pii_patterns_dir / "malformed.json").write_text(
-        json.dumps({"unexpected": "shape"}), encoding="utf-8")
-
-    result = pii_patterns.list_patterns()
-
-    assert [info.label for info in result] == ["Case number"]
-
-
-def test_list_patterns_skips_a_file_with_non_string_label_without_raising(isolated_pii_patterns_dir):
-    pii_patterns.create_pattern("Case number", r"CASE-\d+")
-    os.makedirs(isolated_pii_patterns_dir, exist_ok=True)
-    (isolated_pii_patterns_dir / "bad-label.json").write_text(
-        json.dumps({"label": 42, "pattern": r"\d+"}), encoding="utf-8")
-
-    result = pii_patterns.list_patterns()  # must not raise
-
-    assert [info.label for info in result] == ["Case number"]
-
-
-def test_list_patterns_skips_a_file_whose_pattern_no_longer_compiles(isolated_pii_patterns_dir):
-    # A pattern hand-edited on disk into something broken between save and
-    # a later export/list call -- pii_patterns.py's own save-time
-    # validation (create_pattern/update_pattern) can't protect against
-    # that, so list_patterns() itself must tolerate it.
-    pii_patterns.create_pattern("Case number", r"CASE-\d+")
-    os.makedirs(isolated_pii_patterns_dir, exist_ok=True)
-    (isolated_pii_patterns_dir / "bad-regex.json").write_text(
-        json.dumps({"label": "Broken", "pattern": "(unclosed"}), encoding="utf-8")
-
-    result = pii_patterns.list_patterns()  # must not raise
-
-    assert [info.label for info in result] == ["Case number"]
+    assert [info.label for info in pii_patterns.list_patterns()] == ["Case number"]
 
 
 # ---------------------------------------------------------------- create_pattern
@@ -92,19 +60,20 @@ def test_create_pattern_writes_file_and_returns_info(isolated_pii_patterns_dir):
     assert [p.id for p in pii_patterns.list_patterns()] == [info.id]
 
 
-def test_create_pattern_rejects_empty_label(isolated_pii_patterns_dir):
+@pytest.mark.parametrize("label,pattern", [
+    ("   ", r"\d+"),
+    ("Case number", "   "),
+    ("Broken", "(unclosed"),
+    # ReDoS defense in depth (QA 2026-09-14; the primary fix is workers.RedactionWorker):
+    # catastrophic-backtracking shapes are rejected at save time.
+    ("Evil", r"(a+)+$"),  # the exact pattern from the finding's live repro
+    ("Evil", r"(\d*)*"),
+    ("Evil", r"(\w+)+end"),
+    ("Evil", r"([a-z]+)+"),  # nested char-class quantifier shape too
+])
+def test_create_pattern_rejects_an_unusable_label_or_pattern(isolated_pii_patterns_dir, label, pattern):
     with pytest.raises(pii_patterns.PIIPatternError):
-        pii_patterns.create_pattern("   ", r"\d+")
-
-
-def test_create_pattern_rejects_empty_pattern(isolated_pii_patterns_dir):
-    with pytest.raises(pii_patterns.PIIPatternError):
-        pii_patterns.create_pattern("Case number", "   ")
-
-
-def test_create_pattern_rejects_pattern_that_does_not_compile(isolated_pii_patterns_dir):
-    with pytest.raises(pii_patterns.PIIPatternError):
-        pii_patterns.create_pattern("Broken", "(unclosed")
+        pii_patterns.create_pattern(label, pattern)
     assert pii_patterns.list_patterns() == []
 
 
@@ -140,11 +109,11 @@ def test_update_pattern_changes_label_and_pattern_keeps_id(isolated_pii_patterns
     assert updated.pattern == r"CID-\d+"
 
 
-def test_update_pattern_rejects_pattern_that_does_not_compile(isolated_pii_patterns_dir):
+@pytest.mark.parametrize("pattern", ["(unclosed", r"(a+)+$"])
+def test_update_pattern_rejects_a_bad_pattern_and_keeps_the_old_one(isolated_pii_patterns_dir, pattern):
     info = pii_patterns.create_pattern("Case number", r"CASE-\d+")
     with pytest.raises(pii_patterns.PIIPatternError):
-        pii_patterns.update_pattern(info.id, "Case number", "(unclosed")
-    # Original value untouched.
+        pii_patterns.update_pattern(info.id, "Case number", pattern)
     assert pii_patterns.list_patterns()[0].pattern == r"CASE-\d+"
 
 
@@ -174,31 +143,6 @@ def test_delete_pattern_is_idempotent_for_unknown_id(isolated_pii_patterns_dir):
 
 
 # ---------------------------------------------------------------- QA 2026-09-14 finding #2: complexity screen
-
-@pytest.mark.parametrize("pattern", [
-    r"(a+)+$",       # the exact pattern from the finding's live repro
-    r"(\d*)*",
-    r"(\w+)+end",
-    r"([a-z]+)+",    # nested char-class quantifier shape too
-])
-def test_create_pattern_rejects_a_nested_quantifier_shape(isolated_pii_patterns_dir, pattern):
-    """Regression test for the ReDoS QA finding's (2026-09-14)
-    defense-in-depth layer (NOT the primary fix -- see
-    gui_pyside/workers.py's RedactionWorker for that): a pattern shaped like
-    the classic catastrophic-backtracking examples must be rejected at
-    save time, before it can ever reach redact_text()."""
-    with pytest.raises(pii_patterns.PIIPatternError):
-        pii_patterns.create_pattern("Evil", pattern)
-    assert pii_patterns.list_patterns() == []
-
-
-def test_update_pattern_rejects_a_nested_quantifier_shape(isolated_pii_patterns_dir):
-    info = pii_patterns.create_pattern("Case number", r"CASE-\d+")
-    with pytest.raises(pii_patterns.PIIPatternError):
-        pii_patterns.update_pattern(info.id, "Case number", r"(a+)+$")
-    # Original value untouched.
-    assert pii_patterns.list_patterns()[0].pattern == r"CASE-\d+"
-
 
 @pytest.mark.parametrize("pattern", [
     r"CASE-\d+",

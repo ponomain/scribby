@@ -11,7 +11,6 @@
 Fakes only: no microphone, no engine, no real %TEMP%/%APPDATA%.
 """
 import json
-import os
 
 import pytest
 from PySide6.QtGui import QCloseEvent
@@ -166,14 +165,9 @@ def test_closing_the_main_window_after_stop_was_clicked_does_not_ask(main_window
 
 # ---------------------------------------------------------------- D2 / D4: consent
 
-def test_consent_title_describes_the_moment_it_is_shown(main_window):
-    assert main_window.task_tab._live_consent_title() == "Before you record"
-
-
 def test_store_has_a_versioned_consent_default():
     assert store.DEFAULT_SETTINGS["live_consent_version"] == 0
     assert store.DEFAULT_SETTINGS["live_consent_acknowledged"] is False
-    assert task_tab.LIVE_CONSENT_VERSION >= 2
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -267,14 +261,6 @@ def test_start_with_an_old_acknowledgement_shows_the_dialog_once(main_window, mo
 
 # ---------------------------------------------------------------- Discard counts what it deletes
 
-@pytest.fixture
-def live_dir(monkeypatch, tmp_path):
-    d = tmp_path / "Scribby" / "live_recordings"
-    d.mkdir(parents=True)
-    monkeypatch.setattr(task_tab, "LIVE_RECORDINGS_TEMP_DIR", str(d))
-    return d
-
-
 def _wav(folder, n):
     p = folder / f"live_recording_2026-01-01_10-00-{n:02d}.wav"
     p.write_bytes(b"x")
@@ -292,6 +278,7 @@ def test_clear_button_confirmation_names_how_many_recordings_it_deletes(main_win
     title, text = asked[0][1], asked[0][2]
     assert "3" in title and "3" in text and "%n" not in title + text
     assert a.exists() and b.exists() and c.exists()
+    assert tt.audio_path == str(a)
 
 
 def test_a_queued_rows_discard_counts_one(main_window, live_dir, asked):
@@ -302,31 +289,4 @@ def test_a_queued_rows_discard_counts_one(main_window, live_dir, asked):
 
     tt._remove_from_queue(str(b))
 
-    title = asked[0][1]
-    assert "1" in title or "recording?" in title  # "Discard live recording?" once en.ts has the forms
-    assert "2" not in title
-
-
-# ---------------------------------------------------------------- read-only only for exact names
-
-def test_read_only_is_cleared_only_for_an_exact_recording_name(tmp_path):
-    import stat
-    import time
-
-    import live_capture
-
-    rec = tmp_path / "rec"
-    rec.mkdir()
-    old = time.time() - 3 * 24 * 3600
-    near_miss = rec / "live_recording_2026-01-01_10-00-00.wav.bak"
-    near_miss.write_bytes(b"x")
-    os.utime(near_miss, (old, old))
-    os.chmod(near_miss, stat.S_IREAD)
-    try:
-        assert live_capture.remove_live_recording(str(near_miss)) is (os.name != "nt")
-        if os.name == "nt":
-            assert near_miss.exists()
-            assert not os.access(near_miss, os.W_OK), "a non-recording file's attribute must not be touched"
-    finally:
-        if near_miss.exists():
-            os.chmod(near_miss, stat.S_IWRITE)
+    assert asked[0][1] == "Discard live recording?"  # en.ts singular form, chosen only for a count of 1

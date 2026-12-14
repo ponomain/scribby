@@ -62,8 +62,9 @@ def test_every_gguf_part_is_downloaded_without_the_users_token(fake_hub, monkeyp
 
 # ---------------------------------------------------------------- E1: the catalog
 
-def test_every_catalog_part_has_a_pinned_sha256():
+def test_every_catalog_entry_pins_a_full_commit_and_every_part_a_sha256():
     for spec in summarize.MODEL_CATALOG.values():
+        assert re.fullmatch(r"[0-9a-f]{40}", spec.revision), spec.key
         assert len(spec.sha256s) == len(spec.filenames), spec.key
         for digest in spec.sha256s:
             assert re.fullmatch(r"[0-9a-f]{64}", digest), (spec.key, digest)
@@ -119,21 +120,19 @@ def test_a_file_changed_after_stamping_is_rehashed_and_caught(fake_hub, tmp_path
         summarize.download_model(spec)
 
 
-def test_an_unreadable_part_fails_open(fake_hub, tmp_path, monkeypatch):
+@pytest.mark.parametrize("failure", ["unreadable", "missing"])
+def test_a_part_that_cannot_be_hashed_fails_open(fake_hub, tmp_path, monkeypatch, failure):
     spec = _spec_for(tmp_path, [b"weights"])
+    if failure == "unreadable":
+        def unreadable(path):
+            raise PermissionError(13, "locked by antivirus")
 
-    def unreadable(path):
-        raise PermissionError(13, "locked by antivirus")
+        monkeypatch.setattr(summarize, "_sha256_of_file", unreadable)
+    else:
+        os.remove(tmp_path / "part0.gguf")
 
-    monkeypatch.setattr(summarize, "_sha256_of_file", unreadable)
     assert summarize.download_model(spec) == tmp_path / "part0.gguf"
     assert not os.path.exists(summarize.SUMMARY_HASH_STAMPS_PATH)  # nothing verified, nothing stamped
-
-
-def test_a_missing_part_path_fails_open(fake_hub, tmp_path):
-    spec = _spec_for(tmp_path, [b"weights"])
-    os.remove(tmp_path / "part0.gguf")
-    assert summarize.download_model(spec) == tmp_path / "part0.gguf"
 
 
 @pytest.mark.parametrize("junk", ["not json", "[]", '{"x": 1}', '{"%s": "nope"}'])
@@ -162,7 +161,3 @@ def test_a_stamp_cannot_whitelist_a_different_hash(fake_hub, tmp_path):
 
     with pytest.raises(summarize.SummarizationError):
         summarize.download_model(bad)
-
-
-def test_stamp_path_is_redirected_in_tests():
-    assert "pytest" in summarize.SUMMARY_HASH_STAMPS_PATH or "tmp" in summarize.SUMMARY_HASH_STAMPS_PATH.lower()

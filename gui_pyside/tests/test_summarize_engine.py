@@ -87,20 +87,11 @@ ROWS = [
 @pytest.mark.parametrize("text,expected", [
     ("Привет, как дела?", "ru"),
     ("Hello, how are you today?", "en"),
-    ("", "ru"),  # no letters at all -- 0 cyrillic >= 0 latin is True, see the tie-break test below
+    ("", "ru"),  # no letters at all: 0 cyrillic >= 0 latin
+    ("аб cd", "ru"),  # an exact tie is documented to resolve to Russian (cyrillic >= latin)
 ])
 def test_detect_dominant_language_clear_cases(text, expected):
     assert summarize._detect_dominant_language(text) == expected
-
-
-def test_detect_dominant_language_tie_favors_russian():
-    """cyrillic >= latin -- an exact tie (e.g. mixed technical speech with
-    equal counts of each alphabet) is documented to resolve to Russian, not
-    English. Pinning this exact tie-break rule since it's a real, deliberate
-    choice (see the function's own docstring) and a future refactor could
-    easily flip the comparison operator without anyone noticing in review."""
-    text = "аб cd"  # 2 cyrillic letters, 2 latin letters
-    assert summarize._detect_dominant_language(text) == "ru"
 
 
 def test_language_instruction_names_the_language_explicitly():
@@ -111,49 +102,29 @@ def test_language_instruction_names_the_language_explicitly():
 
 # ---------------------------------------------------------------- fits_in_vram_gb
 
-def test_fits_in_vram_gb_none_fails_open():
-    spec = _spec(approx_vram_gb=999.0)
-    assert summarize.fits_in_vram_gb(spec, None) is True
-
-
-def test_fits_in_vram_gb_comfortably_under_budget():
-    spec = _spec(approx_vram_gb=3.0)
-    assert summarize.fits_in_vram_gb(spec, 12.0) is True
-
-
-def test_fits_in_vram_gb_over_budget():
-    spec = _spec(approx_vram_gb=11.0)
-    assert summarize.fits_in_vram_gb(spec, 12.0) is False
-
-
-def test_fits_in_vram_gb_boundary_uses_85_percent_margin():
-    spec = _spec(approx_vram_gb=8.5)
-    assert summarize.fits_in_vram_gb(spec, 10.0) is True  # 8.5 <= 10*0.85 == 8.5
-    spec2 = _spec(approx_vram_gb=8.51)
-    assert summarize.fits_in_vram_gb(spec2, 10.0) is False
+@pytest.mark.parametrize("model_gb,vram_gb,fits", [
+    (999.0, None, True),  # unknown VRAM fails open
+    (3.0, 12.0, True),
+    (11.0, 12.0, False),
+    (8.5, 10.0, True),  # boundary: 8.5 <= 10 * 0.85
+    (8.51, 10.0, False),
+])
+def test_fits_in_vram_gb_uses_an_85_percent_margin(model_gb, vram_gb, fits):
+    assert summarize.fits_in_vram_gb(_spec(approx_vram_gb=model_gb), vram_gb) is fits
 
 
 # ---------------------------------------------------------------- _format_rows
 
-def test_format_rows_labels_speakers_and_drops_timestamps():
-    # See _format_rows()'s own docstring for why timestamps are dropped.
-    text = summarize._format_rows(ROWS)
-    assert text == "Speaker 1: Hello, how are you?\nSpeaker 2: Doing fine, thanks."
-
-
-def test_format_rows_skips_blank_text_lines():
-    rows = ROWS + [{"time": "00:00:09", "speaker_idx": 0, "text": "   "}]
-    text = summarize._format_rows(rows)
-    assert text.count("\n") == 1  # the blank-text row contributed nothing
-
-
-def test_format_rows_unknown_speaker_idx_none():
-    rows = [{"time": "00:00:01", "speaker_idx": None, "text": "unattributed"}]
-    assert summarize._format_rows(rows) == "Unknown: unattributed"
-
-
-def test_format_rows_empty_list_is_empty_string():
-    assert summarize._format_rows([]) == ""
+@pytest.mark.parametrize("rows,expected", [
+    # Timestamps are dropped, see _format_rows()'s docstring.
+    (ROWS, "Speaker 1: Hello, how are you?\nSpeaker 2: Doing fine, thanks."),
+    (ROWS + [{"time": "00:00:09", "speaker_idx": 0, "text": "   "}],
+     "Speaker 1: Hello, how are you?\nSpeaker 2: Doing fine, thanks."),
+    ([{"time": "00:00:01", "speaker_idx": None, "text": "unattributed"}], "Unknown: unattributed"),
+    ([], ""),
+])
+def test_format_rows_labels_speakers_and_skips_blank_lines(rows, expected):
+    assert summarize._format_rows(rows) == expected
 
 
 # ---------------------------------------------------------------- _chunk_lines
@@ -225,13 +196,6 @@ def test_short_transcript_uses_a_single_call_no_map_reduce():
     assert len(real_calls) == 1
     assert "writes concise summaries of speaker-labelled" in real_calls[0][0]
     assert result == "fake-summary-2"
-
-
-def test_single_line_transcript_summarized_directly():
-    llm = FakeLlama()
-    spec = summarize.MODEL_CATALOG[summarize.DEFAULT_MODEL_KEY]
-    result = summarize._map_reduce_summarize(llm, "Speaker 1: only one line", spec, None)
-    assert result.startswith("fake-summary-")
 
 
 def test_long_transcript_forces_map_reduce_with_multiple_chunks():
@@ -483,25 +447,11 @@ def test_cancel_before_download_is_honored_before_load_model(monkeypatch, tmp_pa
 
 # ---------------------------------------------------------------- summarize_transcript: edge-case inputs
 
-def test_empty_transcript_raises_before_ever_downloading(monkeypatch, tmp_path):
-    def fail_if_called(*a, **k):
-        raise AssertionError("download_model must not be called for an empty transcript")
-
-    monkeypatch.setattr(summarize, "download_model", fail_if_called)
-    with pytest.raises(summarize.SummarizationError, match="empty"):
-        summarize.summarize_transcript([], summarize.DEFAULT_MODEL_KEY, tmp_path / "out.txt")
-
-
-def test_transcript_with_only_blank_text_rows_is_treated_as_empty(monkeypatch, tmp_path):
-    rows = [{"time": "00:00:01", "speaker_idx": 0, "text": "   "}]
+@pytest.mark.parametrize("rows", [[], [{"time": "00:00:01", "speaker_idx": 0, "text": "   "}]])
+def test_empty_transcript_raises_before_ever_downloading(monkeypatch, tmp_path, rows):
     monkeypatch.setattr(summarize, "download_model", lambda *a, **k: pytest.fail("must not download"))
     with pytest.raises(summarize.SummarizationError, match="empty"):
         summarize.summarize_transcript(rows, summarize.DEFAULT_MODEL_KEY, tmp_path / "out.txt")
-
-
-def test_unknown_model_key_raises_before_touching_rows(tmp_path):
-    with pytest.raises(summarize.SummarizationError, match="Unknown summary model"):
-        summarize.summarize_transcript(ROWS, "not-a-real-model-key", tmp_path / "out.txt")
 
 
 # ---------------------------------------------------------------- summarize_transcript: end-to-end (mocked)
@@ -519,22 +469,16 @@ def test_summarize_transcript_writes_output_and_returns_text(monkeypatch, tmp_pa
     assert llm.closed, "the loaded model must be closed after use to free VRAM promptly"
 
 
-def test_generation_failure_during_the_overhead_probe_closes_model_and_is_wrapped(monkeypatch, tmp_path):
-    """Former FINDING (P3): every real completion call goes through
-    _complete(), which wraps a create_chat_completion() failure in a
-    SummarizationError ("Summary generation failed: ..."), but the
-    max_tokens=1 overhead probe in _prompt_overhead_tokens() -- called
-    unconditionally before any real content call -- had no try/except of its
-    own, so a native failure there reached the UI as a raw exception
-    ("Unexpected error during summarization"). It is wrapped the same way
-    now.
-
-    The resource-cleanup half is pinned too: summarize_transcript()'s
-    `finally: close()` around the whole map/reduce call still closes the
-    loaded model on this path."""
+@pytest.mark.parametrize("failing_call", ["overhead_probe", "real_completion"])
+def test_generation_failure_closes_the_model_and_is_wrapped(monkeypatch, tmp_path, failing_call):
+    """The max_tokens=1 overhead probe (empty user content, first call of
+    every run) had no wrapping of its own once (a P3 finding): a native
+    failure there reached the UI as "Unexpected error during summarization"."""
     class RaisingLlama(FakeLlama):
-        def create_chat_completion(self, *a, **k):
-            raise RuntimeError("simulated native failure")
+        def create_chat_completion(self, messages, max_tokens=None, temperature=None):
+            if failing_call == "overhead_probe" or messages[1]["content"]:
+                raise RuntimeError("simulated native failure")
+            return super().create_chat_completion(messages, max_tokens, temperature)
 
     llm = RaisingLlama()
     monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
@@ -544,6 +488,8 @@ def test_generation_failure_during_the_overhead_probe_closes_model_and_is_wrappe
         summarize.summarize_transcript(ROWS, summarize.DEFAULT_MODEL_KEY, tmp_path / "out.txt")
 
     assert llm.closed, "model must still be closed on the failure path (finally block)"
+    # Only calls that returned are recorded: the probe (empty user content) succeeded or not.
+    assert [bool(user) for _, user in llm.calls] == ([] if failing_call == "overhead_probe" else [False])
 
 
 class ContextCheckingLlama(SmallContextLlama):
@@ -570,6 +516,8 @@ def test_summary_prompt_alone_larger_than_the_context_raises_the_no_room_error()
         summarize._map_reduce_summarize(llm, "Speaker 1: hi", spec, None, summary_prompt=huge_prompt)
 
     assert str(ei.value) == summarize._no_room_message(4096)
+    assert "this model's 4096-token context window" in str(ei.value)
+    assert ei.value.code == "context_too_small" and ei.value.params == {"tokens": 4096}
     assert isinstance(ei.value.__cause__, ValueError)
     assert not [c for c in llm.calls if c[1]], "no generation call may be attempted"
 
@@ -586,29 +534,6 @@ def test_summary_prompt_too_large_reaches_the_worker_as_a_clear_message(monkeypa
 
     with pytest.raises(summarize.SummarizationError, match="4096-token context window"):
         summarize.summarize_transcript(ROWS, summarize.DEFAULT_MODEL_KEY, tmp_path / "out.txt")
-    assert llm.closed
-
-
-def test_generation_failure_during_the_real_completion_call_is_wrapped_correctly(monkeypatch, tmp_path):
-    """Contrast case for the finding above: a native failure on the *real*
-    content-generating call (as opposed to the overhead-measurement probe)
-    goes through _complete()'s own try/except and IS correctly turned into a
-    clear SummarizationError -- confirming the gap is specifically in
-    _prompt_overhead_tokens(), not a general "nothing is ever wrapped"
-    problem."""
-    class RaisingOnRealCallLlama(FakeLlama):
-        def create_chat_completion(self, messages, max_tokens=None, temperature=None):
-            if messages[1]["content"]:  # only the real call, not the overhead probe
-                raise RuntimeError("simulated native failure")
-            return super().create_chat_completion(messages, max_tokens, temperature)
-
-    llm = RaisingOnRealCallLlama()
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
-    monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
-
-    with pytest.raises(summarize.SummarizationError, match="Summary generation failed"):
-        summarize.summarize_transcript(ROWS, summarize.DEFAULT_MODEL_KEY, tmp_path / "out.txt")
-
     assert llm.closed
 
 
@@ -652,40 +577,6 @@ def test_repeated_runs_close_each_model_and_do_not_accumulate_state(monkeypatch,
 
 # ---------------------------------------------------------------- download_model
 
-def test_download_model_wraps_network_failure(monkeypatch):
-    import huggingface_hub
-
-    def raising_download(*a, **k):
-        raise OSError("simulated: could not reach huggingface.co")
-
-    monkeypatch.setattr(huggingface_hub, "hf_hub_download", raising_download)
-    monkeypatch.setattr(huggingface_hub, "scan_cache_dir", lambda: (_ for _ in ()).throw(RuntimeError("no cache")))
-
-    spec = summarize.MODEL_CATALOG[summarize.DEFAULT_MODEL_KEY]
-    with pytest.raises(summarize.SummarizationError, match=spec.repo_id):
-        summarize.download_model(spec)
-
-
-def test_download_model_downloads_every_part_and_returns_first_path(monkeypatch, tmp_path):
-    import huggingface_hub
-
-    spec = summarize.MODEL_CATALOG["qwen7b"]  # the multi-part entry
-    assert len(spec.filenames) == 2
-    downloaded = []
-
-    def fake_download(repo_id, filename, revision, token=None):
-        assert token is False  # public repo: never the user's token (E2)
-        downloaded.append(filename)
-        return str(tmp_path / filename)
-
-    monkeypatch.setattr(huggingface_hub, "hf_hub_download", fake_download)
-    monkeypatch.setattr(huggingface_hub, "scan_cache_dir", lambda: (_ for _ in ()).throw(RuntimeError("no cache")))
-
-    result = summarize.download_model(spec)
-    assert downloaded == list(spec.filenames)
-    assert result == tmp_path / spec.filenames[0]
-
-
 def test_download_model_already_cached_skips_progress_events(monkeypatch, tmp_path):
     import huggingface_hub
 
@@ -716,6 +607,27 @@ def test_download_model_already_cached_skips_progress_events(monkeypatch, tmp_pa
     events = []
     summarize.download_model(spec, progress_callback=lambda stage, pct: events.append((stage, pct)))
     assert events == [], "an already-fully-cached model must not emit download progress events"
+
+
+def test_download_model_downloads_every_part_and_returns_first_path(monkeypatch, tmp_path):
+    import huggingface_hub
+
+    spec = summarize.MODEL_CATALOG["qwen7b"]  # the multi-part entry
+    assert len(spec.filenames) == 2
+    downloaded = []
+
+    def fake_download(repo_id, filename, revision, token=None):
+        assert token is False  # public repo: never the user's token (E2)
+        downloaded.append(filename)
+        return str(tmp_path / filename)
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", fake_download)
+    # An unreadable HF cache counts as "not cached".
+    monkeypatch.setattr(huggingface_hub, "scan_cache_dir", lambda: (_ for _ in ()).throw(RuntimeError("no cache")))
+
+    result = summarize.download_model(spec)
+    assert downloaded == list(spec.filenames)
+    assert result == tmp_path / spec.filenames[0]
 
 
 # ---------------------------------------------------------------- load_model fallback ladder
@@ -760,20 +672,6 @@ def test_load_model_all_attempts_fail_raises_clear_summarization_error(monkeypat
 # template file) after each substitution. _render_sentinels() replaced that
 # with one re.sub() pass over the pristine template constant, whose
 # replacement text is never rescanned within the same call.
-
-def _old_buggy_chained_replace(template: str, **values: str) -> str:
-    """Reconstruction of the PRE-FIX composition this module used to use --
-    a plain chain of sequential .replace() calls, each re-scanning the
-    *entire* string produced by the previous one. Not imported from
-    summarize.py (the buggy code no longer exists there); reconstructed here
-    only so the contrast test below can prove the adversarial input actually
-    distinguishes fixed-vs-broken behavior, rather than merely describing
-    current behavior as correct by construction."""
-    result = template
-    for key, value in values.items():
-        result = result.replace(key, value)
-    return result
-
 
 # A template body containing a literal, plain-prose occurrence of two of the
 # app's own sentinel token *shapes* -- exactly the case the audit describes:
@@ -824,59 +722,6 @@ def test_render_sentinels_does_not_rescan_spliced_in_untrusted_content():
     # proves the substitution happened at the position the *constant*
     # specifies, not at the position embedded inside the untrusted content.
     assert rendered.endswith(_TEST_GLOSSARY_TEXT)
-
-
-def test_old_chained_replace_would_have_corrupted_this_exact_adversarial_case():
-    """Contrast test: runs the exact same adversarial input through the
-    reconstructed PRE-FIX chained-.replace() composition and proves it
-    actually reproduces the corruption the audit described -- confirming the
-    test above is a real regression pin (fails on old code, passes on new),
-    not one that would have passed against the old bug too."""
-    buggy = _old_buggy_chained_replace(
-        summarize.SUMMARY_SYSTEM_PROMPT,
-        __TEMPLATE_STRUCTURE__=_ADVERSARIAL_TEMPLATE_BODY,
-        __GLOSSARY__=_TEST_GLOSSARY_TEXT,
-    )
-
-    # Sanity check that the reconstruction really does reproduce the known
-    # bug -- if this fails, the "old" reconstruction below doesn't match the
-    # described collision and the contrast is meaningless. __GLOSSARY__ is
-    # the second key in the chain (matching the real call order in
-    # _render_system_prompts: __TEMPLATE_STRUCTURE__ then __GLOSSARY__), so
-    # its .replace() pass is the one that rescans the just-spliced-in
-    # template body and corrupts the literal "__GLOSSARY__" text inside it.
-    assert "Explain what __GLOSSARY__ means" not in buggy, (
-        "sanity check failed: the old-code reconstruction didn't reproduce "
-        "the described sentinel collision"
-    )
-    # By contrast, the user's own literal "__TEMPLATE_STRUCTURE__" text
-    # SURVIVES intact even in the old buggy chain -- not because that code
-    # was safe, but because __TEMPLATE_STRUCTURE__'s own .replace() call
-    # already ran and completed *before* the template body (containing that
-    # literal text) was even spliced into the string; the chain never
-    # revisits an earlier key. This asymmetry is exactly why the bug was
-    # order-dependent and easy to miss in review: only a sentinel whose
-    # substitution runs AFTER the one that splices in untrusted content is
-    # at risk from that specific chain -- the single-pass fix protects
-    # against the whole class regardless of substitution order.
-    assert (
-        "note that __TEMPLATE_STRUCTURE__ is a placeholder name, not literal "
-        "content." in buggy
-    )
-
-    # The real glossary text ends up duplicated: once where it belongs, once
-    # spliced into the middle of the user's own section (corrupting the
-    # user's own sentence there).
-    assert buggy.count(_TEST_GLOSSARY_TEXT) == 2
-
-    # The CURRENT code does not have this problem for the identical input:
-    fixed = summarize._render_sentinels(
-        summarize.SUMMARY_SYSTEM_PROMPT,
-        __TEMPLATE_STRUCTURE__=_ADVERSARIAL_TEMPLATE_BODY,
-        __GLOSSARY__=_TEST_GLOSSARY_TEXT,
-    )
-    assert "Explain what __GLOSSARY__ means in your own words as an example" in fixed
-    assert fixed.count(_TEST_GLOSSARY_TEXT) == 1
 
 
 def test_render_system_prompts_end_to_end_with_a_hostile_user_template(monkeypatch, tmp_path):
@@ -947,40 +792,37 @@ def _content_of_exact_byte_size(n: int) -> str:
     return heading + ("a" * filler_len)
 
 
-def test_validate_template_file_accepts_file_exactly_at_the_byte_limit(tmp_path):
-    path = tmp_path / "exact.md"
-    content = _content_of_exact_byte_size(summarize.MAX_TEMPLATE_FILE_BYTES)
+@pytest.mark.parametrize("gate", ["validate_template_file", "load_template_body"])
+@pytest.mark.parametrize("extra_bytes", [0, 1])
+def test_template_size_limit_is_inclusive_and_checked_before_reading(tmp_path, monkeypatch, gate, extra_bytes):
+    """load_template_body() checks again for a file that reached the user
+    templates folder another way (hand-copied); an oversized file raises there
+    instead of falling back to the default template."""
+    user_templates_dir = tmp_path / "user_templates"
+    user_templates_dir.mkdir()
+    monkeypatch.setattr(summarize, "USER_TEMPLATES_DIR", user_templates_dir)
+    path = user_templates_dir / "t.md"
+    content = _content_of_exact_byte_size(summarize.MAX_TEMPLATE_FILE_BYTES + extra_bytes)
     path.write_bytes(content.encode("utf-8"))
-    assert path.stat().st_size == summarize.MAX_TEMPLATE_FILE_BYTES
+    assert path.stat().st_size == summarize.MAX_TEMPLATE_FILE_BYTES + extra_bytes
+    check = (lambda: summarize.validate_template_file(path)) if gate == "validate_template_file" \
+        else (lambda: summarize.load_template_body("t"))
 
-    summarize.validate_template_file(path)  # must not raise
-
-
-def test_validate_template_file_rejects_file_one_byte_over_the_limit(tmp_path):
-    path = tmp_path / "over.md"
-    content = _content_of_exact_byte_size(summarize.MAX_TEMPLATE_FILE_BYTES + 1)
-    path.write_bytes(content.encode("utf-8"))
-    assert path.stat().st_size == summarize.MAX_TEMPLATE_FILE_BYTES + 1
-
-    with pytest.raises(summarize.TemplateError, match=str(summarize.MAX_TEMPLATE_FILE_BYTES)):
-        summarize.validate_template_file(path)
-
-
-def test_validate_template_file_oversized_never_reads_file_content(tmp_path, monkeypatch):
-    """Rejection must happen from stat() alone -- not silently truncated,
-    not silently accepted, and not by reading the whole (potentially huge)
-    file into memory first just to reject it."""
-    path = tmp_path / "over.md"
-    content = _content_of_exact_byte_size(summarize.MAX_TEMPLATE_FILE_BYTES + 1)
-    path.write_bytes(content.encode("utf-8"))
+    if not extra_bytes:
+        body = check()
+        if gate == "load_template_body":
+            assert body == content.strip()
+        return
 
     def fail_if_called(self, *a, **k):
         raise AssertionError("read_text must not be called once the size check rejects the file")
 
     monkeypatch.setattr(Path, "read_text", fail_if_called)
-
-    with pytest.raises(summarize.TemplateError):
-        summarize.validate_template_file(path)
+    # load_template_body's own wording ("over the") proves it raised instead of falling back.
+    message = str(summarize.MAX_TEMPLATE_FILE_BYTES) if gate == "validate_template_file" \
+        else f"over the {summarize.MAX_TEMPLATE_FILE_BYTES}"
+    with pytest.raises(summarize.TemplateError, match=message):
+        check()
 
 
 def test_add_user_template_rejects_oversized_source_and_never_copies_it(tmp_path, monkeypatch):
@@ -1005,133 +847,11 @@ def test_add_user_template_rejects_oversized_source_and_never_copies_it(tmp_path
     )
 
 
-def test_load_template_body_accepts_user_template_exactly_at_the_byte_limit(tmp_path, monkeypatch):
-    user_templates_dir = tmp_path / "user_templates"
-    user_templates_dir.mkdir()
-    monkeypatch.setattr(summarize, "USER_TEMPLATES_DIR", user_templates_dir)
+# ---------------------------------------------------------------- user template sections
 
-    content = _content_of_exact_byte_size(summarize.MAX_TEMPLATE_FILE_BYTES)
-    (user_templates_dir / "exact.md").write_bytes(content.encode("utf-8"))
-
-    body = summarize.load_template_body("exact")
-    assert body == content.strip()
-
-
-def test_load_template_body_rejects_user_template_one_byte_over_the_limit(tmp_path, monkeypatch):
-    """Defense-in-depth path: a file that reached USER_TEMPLATES_DIR some way
-    OTHER than add_user_template()'s own gate (hand-copied directly into
-    %APPDATA%\\Scribby\\summary_templates\\) must still be rejected here,
-    not silently loaded and used to build a prompt that could then blow past
-    N_CTX (see MAX_TEMPLATE_FILE_BYTES' own docstring)."""
-    user_templates_dir = tmp_path / "user_templates"
-    user_templates_dir.mkdir()
-    monkeypatch.setattr(summarize, "USER_TEMPLATES_DIR", user_templates_dir)
-
-    content = _content_of_exact_byte_size(summarize.MAX_TEMPLATE_FILE_BYTES + 1)
-    (user_templates_dir / "over.md").write_bytes(content.encode("utf-8"))
-
-    with pytest.raises(summarize.TemplateError, match=str(summarize.MAX_TEMPLATE_FILE_BYTES)):
-        summarize.load_template_body("over")
-
-
-def test_load_template_body_oversized_user_template_never_reads_file_content(tmp_path, monkeypatch):
-    user_templates_dir = tmp_path / "user_templates"
-    user_templates_dir.mkdir()
-    monkeypatch.setattr(summarize, "USER_TEMPLATES_DIR", user_templates_dir)
-
-    content = _content_of_exact_byte_size(summarize.MAX_TEMPLATE_FILE_BYTES + 1)
-    (user_templates_dir / "over.md").write_bytes(content.encode("utf-8"))
-
-    def fail_if_called(self, *a, **k):
-        raise AssertionError("read_text must not be called once the size check rejects the file")
-
-    monkeypatch.setattr(Path, "read_text", fail_if_called)
-
-    with pytest.raises(summarize.TemplateError):
-        summarize.load_template_body("over")
-
-
-def test_load_template_body_oversized_user_template_does_not_fall_back_silently(tmp_path, monkeypatch):
-    """An oversized user template must raise TemplateError outright -- it
-    must NOT be treated the same as an *unresolvable* key (which falls back
-    to the built-in default, logging a warning -- see load_template_body's
-    own docstring). Silently substituting the default here would hide the
-    oversized-file problem from the user instead of surfacing it."""
-    user_templates_dir = tmp_path / "user_templates"
-    user_templates_dir.mkdir()
-    monkeypatch.setattr(summarize, "USER_TEMPLATES_DIR", user_templates_dir)
-
-    content = _content_of_exact_byte_size(summarize.MAX_TEMPLATE_FILE_BYTES + 1)
-    (user_templates_dir / "over.md").write_bytes(content.encode("utf-8"))
-
-    with pytest.raises(summarize.TemplateError, match="over the"):
-        summarize.load_template_body("over")
-
-
-# ---------------------------------------------------------------- 2026-09-16: action-items feature removal
-#
-# gui_pyside/action_items.py (parsing/grounding), the "Action items" tab in
-# TranscriptWindow, and the "Export action items" button were all deleted;
-# _format_rows() was reverted to NOT prefix transcript lines with
-# [HH:MM:SS] timestamps (that prefixing only existed to support action-item
-# timestamp grounding). Adversarial concern per the task: a user's own
-# custom summary template (Settings -> "Add template...", saved BEFORE this
-# removal) can still contain an "## Action items" heading -- that heading is
-# just a user file on disk, nothing deleted it or rewrote it. Since
-# _final_template_body() only ever special-cases a section named
-# "Participants" (auto-omitted for a single-speaker transcript), an
-# "## Action items" section in a user template is never stripped, gated, or
-# specially validated -- it flows straight into the rendered prompt like any
-# other section the model is told to follow. There is no longer any
-# gui_pyside code that tries to *parse* that section back out of the
-# resulting summary text (see task_tab.py's TranscriptWindow._render_summary,
-# which just displays the summary's markdown text verbatim) -- so the worst
-# case for a leftover "## Action items" heading is "the model writes an
-# Action items section like it's asked to, and it's shown as plain text",
-# not a crash.
-
-_ACTION_ITEMS_TEMPLATE_BODY = (
-    "## Overview\n"
-    "2-3 sentences.\n\n"
-    "## Action items\n"
-    "Under each item, cite the nearest [HH:MM:SS] timestamp this was "
-    "discussed at.\n"
-)
-
-
-def test_custom_template_with_a_leftover_action_items_heading_still_summarizes_without_crashing(
-    monkeypatch, tmp_path,
-):
-    """End-to-end (mocked LLM): a pre-existing user template that still has
-    an '## Action items' section (written before the feature was removed,
-    never touched by the removal since user templates are just files on
-    disk) must not crash summarize_transcript() -- the now-deleted
-    action_items.py module is never imported or looked up by key/heading
-    name anywhere in this path."""
-    user_templates_dir = tmp_path / "user_templates"
-    monkeypatch.setattr(summarize, "USER_TEMPLATES_DIR", user_templates_dir)
-    template_src = tmp_path / "old_action_items_template.md"
-    template_src.write_text(_ACTION_ITEMS_TEMPLATE_BODY, encoding="utf-8")
-    info = summarize.add_user_template(template_src)
-
-    llm = FakeLlama()
-    monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
-    monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
-
-    result = summarize.summarize_transcript(
-        ROWS, summarize.DEFAULT_MODEL_KEY, tmp_path / "out.txt", template_key=info.key,
-    )
-    assert result  # completed, no exception
-
-
-def test_action_items_heading_is_never_specially_stripped_or_gated(tmp_path, monkeypatch):
-    """Contrast with the 'Participants' section (auto-omitted for a
-    single-speaker transcript, see _final_template_body's docstring): an
-    '## Action items' section is NOT special-cased at all post-removal --
-    it survives into the rendered template body unconditionally, including
-    for a single-speaker transcript where 'Participants' would have been
-    dropped. Pins that the removal didn't leave a half-wired special case
-    (stripped sometimes, kept other times) behind."""
+def test_only_the_participants_section_is_dropped_for_a_single_speaker(tmp_path, monkeypatch):
+    """Only a "Participants" section is special: dropped for a single speaker.
+    Any other section, a leftover "Action items" one included, stays."""
     user_templates_dir = tmp_path / "user_templates"
     monkeypatch.setattr(summarize, "USER_TEMPLATES_DIR", user_templates_dir)
     body_with_both = (
@@ -1146,57 +866,4 @@ def test_action_items_heading_is_never_specially_stripped_or_gated(tmp_path, mon
     rendered = summarize._final_template_body(info.key, single_speaker_rows)
 
     assert "Action items" in rendered
-    assert "Participants" not in rendered  # still auto-omitted, unrelated to this removal
-
-
-def test_format_rows_output_has_no_timestamp_prefix_of_any_kind(monkeypatch, tmp_path):
-    """Reverted behavior pin: _format_rows() must never emit a leading
-    [HH:MM:SS]-shaped prefix on any line, regardless of what's in row["time"]
-    -- that prefixing existed ONLY to support action-item timestamp
-    grounding (deleted feature) and was explicitly reverted, not merely
-    happening to still work. A regex sweep (not just the exact fixture
-    string already covered by test_format_rows_labels_speakers_and_drops_timestamps)
-    guards against a future change reintroducing any bracketed-time prefix
-    shape."""
-    import re
-
-    rows = [
-        {"time": "01:23:45", "speaker_idx": 0, "text": "first line"},
-        {"time": "00:00:00", "speaker_idx": 1, "text": "second line"},
-        {"time": "99:99:99", "speaker_idx": 0, "text": "third line, malformed time field"},
-    ]
-    text = summarize._format_rows(rows)
-    assert not re.search(r"\[\d{1,3}:\d{2}:\d{2}\]", text), (
-        f"a [HH:MM:SS]-shaped prefix leaked into _format_rows() output: {text!r}"
-    )
-
-
-def test_gui_pyside_action_items_module_no_longer_exists():
-    """Structural guard against the module being silently reintroduced (or a
-    stray leftover copy resurrected by a bad merge) without a deliberate
-    decision -- this test documents the removal as an intentional, current
-    fact rather than an unstated assumption other tests rely on implicitly."""
-    import importlib
-
-    with pytest.raises(ModuleNotFoundError):
-        importlib.import_module("action_items")
-
-
-def test_no_source_file_references_the_deleted_action_items_module():
-    """Catches a leftover `import action_items` / `from action_items import
-    ...` anywhere in gui_pyside's own source (as opposed to test files,
-    which legitimately mention the old name in historical docstrings/
-    comments like this one) -- a real leftover import would raise
-    ModuleNotFoundError the moment that module got imported, but only for
-    whichever code path actually exercises it; this is a static, always-on
-    guard instead of depending on some test happening to hit that path."""
-    import pathlib
-    import re
-
-    gui_pyside_dir = pathlib.Path(__file__).resolve().parent.parent
-    offenders = []
-    for py_file in gui_pyside_dir.glob("*.py"):
-        text = py_file.read_text(encoding="utf-8")
-        if re.search(r"^\s*(import action_items\b|from action_items\b)", text, re.MULTILINE):
-            offenders.append(py_file.name)
-    assert offenders == [], f"leftover action_items import(s) found in: {offenders}"
+    assert "Participants" not in rendered

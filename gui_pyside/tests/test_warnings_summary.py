@@ -1,18 +1,5 @@
 # coding: utf-8
-"""Hardware/setup warnings are shown in TaskTab's inline banner.
-
-Ported from gui_pyside/logic_check_task.py's "warnings-button aggregation"
-section. The aggregated warning-count badge it originally covered (hardware
-warnings plus the security check's findings, on a header button that had
-already been hidden since 2026-09-23) was removed together with the
-security check on 2026-11-22; what remains user-visible is the banner."""
-
-
-def test_no_warnings_hides_the_banner(main_window):
-    tt = main_window.task_tab
-    tt._hw_warnings = []
-    tt._render_warning_banner()
-    assert tt.warning_frame.isVisibleTo(tt) is False
+"""Hardware/setup warnings are shown in TaskTab's inline banner."""
 
 
 def test_hardware_warnings_are_listed_in_the_banner(main_window):

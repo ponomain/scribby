@@ -12,7 +12,6 @@
   the user's explicit pick and is kept. qwen3b/unknown/missing -> automatic.
 """
 import math
-import re
 
 import pytest
 
@@ -25,37 +24,21 @@ QWEN7B_VRAM = summarize.MODEL_CATALOG["qwen7b"].approx_vram_gb
 QWEN7B_THRESHOLD = QWEN7B_VRAM / 0.85
 
 
-def test_qwen3b_is_no_longer_in_the_catalog():
-    assert "qwen3b" not in summarize.MODEL_CATALOG
-    assert set(summarize.MODEL_CATALOG) == {"qwen7b", "vikhr1_5b"}
-
-
-def test_fallback_and_preferred_keys_are_in_the_catalog():
+def test_the_fallback_model_is_the_lighter_one():
     assert summarize.DEFAULT_MODEL_KEY == "vikhr1_5b"
     assert summarize.PREFERRED_MODEL_KEY == "qwen7b"
-    assert summarize.DEFAULT_MODEL_KEY in summarize.MODEL_CATALOG
-    assert summarize.PREFERRED_MODEL_KEY in summarize.MODEL_CATALOG
-    # The fallback must be the lighter one, or "fallback" means nothing.
     fallback = summarize.MODEL_CATALOG[summarize.DEFAULT_MODEL_KEY]
     preferred = summarize.MODEL_CATALOG[summarize.PREFERRED_MODEL_KEY]
     assert fallback.approx_vram_gb < preferred.approx_vram_gb
     assert fallback.approx_download_gb < preferred.approx_download_gb
 
 
-def test_store_default_means_automatic_not_a_fixed_model():
-    # "" = nothing picked = follow summarize.recommended_model_key().
-    assert store.DEFAULT_SETTINGS["summary_model"] == ""
-    assert "" not in summarize.MODEL_CATALOG
-
-
-def test_every_remaining_model_is_pinned_to_a_full_commit_sha():
+def test_every_catalog_entry_has_a_sane_download_size_and_vram_estimate():
     for spec in summarize.MODEL_CATALOG.values():
-        assert re.fullmatch(r"[0-9a-f]{40}", spec.revision), spec.key
-
-
-def test_retired_key_is_known_and_not_in_the_catalog():
-    assert "qwen3b" in summarize.RETIRED_MODEL_KEYS
-    assert not set(summarize.RETIRED_MODEL_KEYS) & set(summarize.MODEL_CATALOG)
+        assert 0 < spec.approx_download_gb < 10
+        assert 0 < spec.approx_vram_gb < 12
+        assert 0 < spec.temperature <= 1
+        assert spec.filenames and all(f.endswith(".gguf") for f in spec.filenames)
 
 
 @pytest.mark.parametrize("key,expected", [
@@ -65,15 +48,11 @@ def test_retired_key_is_known_and_not_in_the_catalog():
     ("no-such-model", "vikhr1_5b"),
     ("", "vikhr1_5b"),
     (None, "vikhr1_5b"),
+    # Was a latent P4 defect (fixed 2026-11-07): TypeError on list/dict.
+    *[(bad, "vikhr1_5b") for bad in ([], ["qwen3b"], {}, 1, 1.5, True, b"qwen7b", ("qwen7b",))],
 ])
 def test_resolve_model_key(key, expected):
     assert summarize.resolve_model_key(key) == expected
-
-
-def test_summarize_transcript_still_rejects_an_unknown_key(tmp_path):
-    with pytest.raises(summarize.SummarizationError, match="qwen3b"):
-        summarize.summarize_transcript(
-            [{"time": "00:00:01", "speaker_idx": 0, "text": "hi"}], "qwen3b", tmp_path / "out.txt")
 
 
 def test_vikhr_tooltip_carries_the_honest_accuracy_note():

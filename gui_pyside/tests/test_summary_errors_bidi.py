@@ -25,6 +25,7 @@ import i18n
 import summarize
 import summary_errors
 import workers
+from gui_test_helpers import FixedTranslator
 from transcript_export import strip_bidi_controls
 
 LRE, RLE, PDF_C, LRO, RLO = "\u202a", "\u202b", "\u202c", "\u202d", "\u202e"
@@ -45,24 +46,11 @@ def _make(code, **params):
 
 
 @pytest.fixture
-def install(qapp):
-    installed = []
-
-    def _install(translator):
-        qapp.installTranslator(translator)
-        installed.append(translator)
-
-    yield _install
-    for t in installed:
-        qapp.removeTranslator(t)
-
-
-@pytest.fixture
-def arabic(install):
+def arabic(install_translator):
     """The real, committed ar catalog."""
     translator = QTranslator()
     assert translator.load(os.path.join(i18n.TRANSLATIONS_DIR, "scribby_ar.qm"))
-    install(translator)
+    install_translator(translator)
     return translator
 
 
@@ -86,17 +74,16 @@ def _params(template, name):
     return {k: v.replace("{x}", name) if isinstance(v, str) else v for k, v in template.items()}
 
 
-@pytest.mark.parametrize("control", ALL_BIDI_CONTROLS, ids=[f"U+{ord(c):04X}" for c in ALL_BIDI_CONTROLS])
 @pytest.mark.parametrize("code,params", NAME_CASES, ids=[c for c, _ in NAME_CASES])
-def test_every_bidi_control_is_stripped_from_the_displayed_names(qapp, code, params, control):
-    name = f"evil{control}name.md"
+def test_every_bidi_control_is_stripped_from_the_displayed_names(qapp, code, params):
+    name = "evil" + "".join(ALL_BIDI_CONTROLS) + "name.md"
     exc = _make(code, **_params(params, name))
     text = summary_errors.summary_error_text(exc)
     assert _clean(text), repr(text)
     assert "evilname.md" in text
     # The engine side is untouched: str(exc) and params still carry the raw name.
-    assert control in str(exc)
-    assert any(isinstance(v, str) and control in v for v in exc.params.values())
+    assert all(control in str(exc) for control in ALL_BIDI_CONTROLS)
+    assert any(isinstance(v, str) and all(c in v for c in ALL_BIDI_CONTROLS) for v in exc.params.values())
 
 
 def test_the_rlo_extension_spoof_shows_the_real_name(qapp):
@@ -138,28 +125,10 @@ def test_the_arabic_md_isolate_in_the_template_text_survives(qapp, arabic):
     assert f"{FSI}xy{PDI}" in text
 
 
-class _FixedTranslator(QTranslator):
-    def __init__(self, text):
-        super().__init__()
-        self.text = text
-
-    def translate(self, context, source, disambiguation=None, n=-1):
-        return self.text if context == "SummarizeErrors" else None
-
-    def isEmpty(self):
-        return False
-
-
-def test_the_english_fallback_is_stripped_too(qapp, install):
-    install(_FixedTranslator("broken {nope}"))
+def test_the_english_fallback_is_stripped_too(qapp, install_translator):
+    install_translator(FixedTranslator("broken {nope}"))
     text = summary_errors.summary_error_text(_make("template_empty", template=SPOOF_NAME))
     assert text == "Summary template 'reporttxt.exe' is empty."
-
-
-def test_a_plain_string_reason_is_shown_as_is(qapp):
-    # The worker's last-resort text arrives translated; its isolates stay.
-    reason = f"already translated {LRI}boom{PDI}"
-    assert summary_errors.summary_error_text(reason) == reason
 
 
 # ---------------------------------------------------------------- display sites
@@ -273,8 +242,7 @@ def test_summary_failed_text_and_log_line_show_clean_names(main_window):
     tt._on_summary_finished_error(exc)
     tt._open_transcript_window()
     win = tt._transcript_window
-    assert win.summary_label.text() == "Summary failed: Summary template 'Reporttxt.Exe' is empty." \
-        or win.summary_label.text() == "Summary failed: Summary template 'reporttxt.exe' is empty."
+    assert win.summary_label.text() == "Summary failed: Summary template 'reporttxt.exe' is empty."
     assert "Summary error: Summary template 'reporttxt.exe' is empty." in tt._log_lines
 
 

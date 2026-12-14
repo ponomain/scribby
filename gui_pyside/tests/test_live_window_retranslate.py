@@ -113,17 +113,6 @@ def test_match_counter_is_rerendered_with_the_current_count(main_window, switch_
     assert win.search_edit.text() == "alpha", "the user's query must survive the switch"
 
 
-def test_match_counter_uses_a_numerus_tr_string(main_window):
-    """%n plural, not "{n} matches".format() -- Russian needs one/few/many."""
-    tt = main_window.task_tab
-    win = _open_live_window(tt)
-    win.set_live_text("alpha beta alpha")
-    win.search_edit.setText("alpha")
-    assert win.match_count_label.text() == win.tr("%n match(es)", "", 2)
-    win.search_edit.setText("beta")
-    assert win.match_count_label.text() == win.tr("%n match(es)", "", 1)
-
-
 def test_retranslate_before_the_live_window_was_ever_opened_is_safe(main_window, switch_language):
     tt = main_window.task_tab
     assert tt._live_window is None

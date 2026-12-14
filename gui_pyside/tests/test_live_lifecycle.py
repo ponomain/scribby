@@ -21,16 +21,10 @@ import time
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QEventLoop, QTimer
 
 import task_tab
 import workers
-
-
-def pump(seconds):
-    loop = QEventLoop()
-    QTimer.singleShot(int(seconds * 1000), loop.quit)
-    loop.exec()
+from gui_test_helpers import pump
 
 
 class _Sig:
@@ -179,38 +173,29 @@ def test_session_finished_does_not_release_capture_worker_before_its_thread_fini
 
 # ---------------------------------------------------------------- double Stop
 
-def test_second_stop_click_while_stopping_does_not_start_a_new_recording(live_tt):
-    tt, _started = live_tt
-    btn = tt._live_window.live_panel.start_stop_btn
-    _click_start_stop(tt)
-    _click_start_stop(tt)  # Stop
-    assert btn.isEnabled() is False
-
-    _click_start_stop(tt)  # the "double click" -- must be a no-op
-
-    assert len(FakeLiveCaptureWorker.instances) == 1
-    assert len(FakeLiveTranscribeWorker.instances) == 1
-
-    FakeLiveTranscribeWorker.instances[0].finish()
-    FakeLiveCaptureWorker.instances[0].finish()
-    assert btn.isEnabled() is True
-    assert tt._live_window.live_panel._recording is False
-
-
-def test_stop_handler_is_idempotent_and_finalizes_once(live_tt):
+@pytest.mark.parametrize("second_stop", ["button_click", "handler_call"])
+def test_a_second_stop_while_stopping_is_a_no_op_and_finalizes_once(live_tt, second_stop):
     tt, started = live_tt
+    btn = tt._live_window.live_panel.start_stop_btn
     _click_start_stop(tt)
     tw = FakeLiveTranscribeWorker.instances[0]
     cw = FakeLiveCaptureWorker.instances[0]
-
     tt._on_stop_live_clicked()
-    tt._on_stop_live_clicked()
+    assert btn.isEnabled() is False
 
-    assert tw.stop_calls == 1
-    assert cw.stop_calls == 1
+    if second_stop == "button_click":
+        _click_start_stop(tt)
+    else:
+        tt._on_stop_live_clicked()
+
+    assert len(FakeLiveCaptureWorker.instances) == 1
+    assert len(FakeLiveTranscribeWorker.instances) == 1
+    assert tw.stop_calls == 1 and cw.stop_calls == 1
     tw.finish()
     cw.finish()
     assert started == [cw.session_wav_path]
+    assert btn.isEnabled() is True
+    assert tt._live_window.live_panel._recording is False
 
 
 def test_start_is_ignored_while_previous_session_threads_are_still_alive(live_tt):

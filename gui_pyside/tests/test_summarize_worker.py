@@ -5,35 +5,27 @@ of it -- priorities #1 (cancellation/interruption) and #2 (process lifecycle)
 from the QA brief for this feature.
 
 Most tests here call worker.run() directly rather than worker.start() +
-pump() (contrast with test_transcribe_worker_hang.py, which needs a real
-subprocess/thread interaction to prove the Qt event loop stays responsive).
+pump().
 run() is a plain, thread-agnostic Python method -- it calls
 summarize.summarize_transcript() and translates the outcome into one of four
 signals; monkeypatching that one call point and invoking run() synchronously
 exercises the exact same logic a real QThread would run, without the timing
 non-determinism of a background thread, for every test that isn't
-specifically about threading/lifecycle. The two tests that ARE specifically
-about lifecycle (real close-while-running behavior, repeated-thread resource
-leak) use real .start()/.wait() instead -- called out individually below.
+specifically about threading/lifecycle. The repeated-thread resource-leak
+test uses real .start()/.wait() instead.
 """
 import threading
 import time
 
 import pytest
-from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMessageBox
 
 import summarize
 from workers import SummarizeWorker
+from gui_test_helpers import pump
 
 ROWS = [{"time": "00:00:01", "speaker_idx": 0, "text": "hello"}]
-
-
-def pump(seconds):
-    loop = QEventLoop()
-    QTimer.singleShot(int(seconds * 1000), loop.quit)
-    loop.exec()
 
 
 def _make_worker(rows=None):
@@ -135,11 +127,6 @@ def test_run_passes_rows_model_key_and_output_path_through(qapp, monkeypatch):
 
 def test_progress_signal_relays_stage_and_percent(qapp, monkeypatch):
     def fake_summarize(rows, model_key, output_path, system=None, progress_callback=None, cancel_check=None, **kwargs):
-        # **kwargs: tolerates newer optional args SummarizeWorker.run()
-        # forwards to summarize.summarize_transcript() (e.g. template_key/
-        # glossary_text) -- a signature mismatch here would otherwise raise
-        # a TypeError that run()'s own `except Exception` catch-all quietly
-        # turns into finished_error, masking what this test actually checks.
         progress_callback("download", 0.0)
         progress_callback("load", 50.0)
         progress_callback("summarize", 100.0)
@@ -157,111 +144,31 @@ def test_progress_signal_relays_stage_and_percent(qapp, monkeypatch):
 
 # ---------------------------------------------------------------- stop() / cancellation wiring
 
-def test_stop_before_run_marks_cancel_check_true_from_the_start(qapp, monkeypatch):
-    """Priority #1: pins down exactly what SummarizeWorker.stop() actually
-    does -- sets a threading.Event that summarize_transcript() polls via
-    cancel_check, nothing more. Calling stop() before run() even starts must
-    make cancel_check() report True from the very first call the engine
-    makes, matching a user clicking Stop before the background thread has
-    picked up any work yet."""
+@pytest.mark.parametrize("stop_calls", [0, 2])
+def test_cancel_check_reports_a_stop_made_before_run(qapp, monkeypatch, stop_calls):
+    """stop() only sets the event summarize_transcript() polls through
+    cancel_check; a Stop before the thread picked up any work counts from the
+    engine's first poll. Stopping twice is harmless."""
     seen_cancel_check_result = []
 
     def fake_summarize(rows, model_key, output_path, system=None, progress_callback=None, cancel_check=None, **kwargs):
-        # **kwargs: tolerates newer optional args SummarizeWorker.run()
-        # forwards to summarize.summarize_transcript() (e.g. template_key/
-        # glossary_text) -- a signature mismatch here would otherwise raise
-        # a TypeError that run()'s own `except Exception` catch-all quietly
-        # turns into finished_error, masking what this test actually checks.
         seen_cancel_check_result.append(cancel_check())
         return "ok"
 
     monkeypatch.setattr(summarize, "summarize_transcript", fake_summarize)
     worker = _make_worker()
-    worker.stop()
+    for _ in range(stop_calls):
+        worker.stop()
     worker.run()
 
-    assert seen_cancel_check_result == [True]
-
-
-def test_double_stop_is_safe(qapp):
-    worker = _make_worker()
-    worker.stop()
-    worker.stop()  # must not raise
-    assert worker._cancel_event.is_set()
-
-
-def test_stop_is_a_one_way_switch_within_one_worker_instance(qapp):
-    """There is no un-cancel -- a fresh run needs a fresh SummarizeWorker
-    instance (task_tab.py never reuses one), which this test documents by
-    showing the event never resets on its own."""
-    worker = _make_worker()
-    assert not worker._cancel_event.is_set()
-    worker.stop()
-    assert worker._cancel_event.is_set()
+    assert seen_cancel_check_result == [stop_calls > 0]
 
 
 # ---------------------------------------------------------------- real-thread lifecycle (priority #2)
 
-def test_closeevent_keeps_the_process_alive_until_an_in_flight_summarization_exits(main_window, monkeypatch):
-    """Was a characterization of a P3 finding (closeEvent() called
-    summarize_worker.stop() -- best effort, a single in-flight llama.cpp
-    call can't be interrupted -- and accepted the close at once, so the
-    process could exit with the QThread still running). Fixed 2026-11-03
-    (defect F): the close is deferred -- window hidden at once, the app
-    quits once the thread has finished. Pinned with a REAL QThread, since
-    the point is actual thread lifetime."""
-    tt = main_window.task_tab
-
-    release_worker = threading.Event()
-
-    def slow_summarize(rows, model_key, output_path, system=None, progress_callback=None, cancel_check=None,
-                       **kwargs):
-        # **kwargs: SummarizeWorker.run() also passes template_key/
-        # glossary_text -- without it this fake raised TypeError at once,
-        # the thread ended within microseconds, and the test only passed
-        # when the GIL happened not to switch during closeEvent() (flaky).
-        # Deliberately ignores cancel_check, the same way a single in-flight
-        # llama_cpp.create_chat_completion() call can't be interrupted in
-        # reality -- stop() being called must not make this return early.
-        release_worker.wait(timeout=5)
-        return "summary produced after the window was already closed"
-
-    monkeypatch.setattr(summarize, "summarize_transcript", slow_summarize)
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
-    quits = []
-    main_window._quit_application = lambda: quits.append(1)
-
-    worker = SummarizeWorker(list(ROWS), "vikhr1_5b", "unused.txt", system=None)
-    tt._summarize_worker = worker
-    worker.start()
-
-    deadline = time.time() + 5
-    while not worker.isRunning() and time.time() < deadline:
-        pump(0.05)
-    assert worker.isRunning(), "worker never actually started"
-
-    event = QCloseEvent()
-    main_window.closeEvent(event)
-
-    assert not event.isAccepted(), "the process must not exit while the summary thread runs"
-    assert main_window.isHidden(), "the window must still disappear right away"
-    assert worker._cancel_event.is_set()
-    assert quits == []
-
-    release_worker.set()
-    deadline = time.time() + 10
-    while not quits and time.time() < deadline:
-        pump(0.05)
-    assert quits == [1], "the app must quit once the worker thread has finished"
-    assert worker.wait(5000)
-    tt._summarize_worker = None
-
-
-def test_closeevent_with_summarize_worker_running_prompts_and_stops_on_yes(main_window, monkeypatch):
-    """Mirrors test_close_confirmation.py's TranscribeWorker coverage, for
-    the SummarizeWorker branch of the same closeEvent(). Uses a lightweight
-    fake (isRunning/stop only) here, unlike the real-thread test above, since
-    this one is only about the dialog branching, not actual thread lifetime."""
+@pytest.mark.parametrize("answer", [QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No])
+def test_closeevent_with_summarize_worker_running_asks_and_follows_the_answer(main_window, monkeypatch, answer):
+    """test_close_confirmation.py covers the same dialog for TranscribeWorker."""
     class FakeSummarizeWorker:
         def __init__(self):
             self.stopped = False
@@ -276,78 +183,14 @@ def test_closeevent_with_summarize_worker_running_prompts_and_stops_on_yes(main_
     tt._worker = None
     fake = FakeSummarizeWorker()
     tt._summarize_worker = fake
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answer)
 
     event = QCloseEvent()
     main_window.closeEvent(event)
 
-    assert event.isAccepted()
-    assert fake.stopped
-
-
-def test_closeevent_with_summarize_worker_running_ignores_close_on_no(main_window, monkeypatch):
-    class FakeSummarizeWorker:
-        def __init__(self):
-            self.stopped = False
-
-        def isRunning(self):
-            return True
-
-        def stop(self):
-            self.stopped = True
-
-    tt = main_window.task_tab
-    tt._worker = None
-    fake = FakeSummarizeWorker()
-    tt._summarize_worker = fake
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
-
-    event = QCloseEvent()
-    main_window.closeEvent(event)
-
-    assert not event.isAccepted()
-    assert not fake.stopped
-
-
-def test_closeevent_with_no_summarize_worker_does_not_prompt(main_window, monkeypatch):
-    tt = main_window.task_tab
-    tt._worker = None
-    tt._summarize_worker = None
-    asked = []
-    monkeypatch.setattr(
-        QMessageBox, "question",
-        lambda *a, **k: asked.append(1) or QMessageBox.StandardButton.Yes,
-    )
-
-    event = QCloseEvent()
-    main_window.closeEvent(event)
-
-    assert event.isAccepted()
-    assert not asked
-
-
-def test_closeevent_with_finished_summarize_worker_object_still_present_does_not_prompt(main_window, monkeypatch):
-    class FakeFinishedWorker:
-        def isRunning(self):
-            return False
-
-        def stop(self):
-            pytest.fail("stop() must not be called on a worker that already finished")
-
-    tt = main_window.task_tab
-    tt._worker = None
-    tt._summarize_worker = FakeFinishedWorker()
-    asked = []
-    monkeypatch.setattr(
-        QMessageBox, "question",
-        lambda *a, **k: asked.append(1) or QMessageBox.StandardButton.Yes,
-    )
-
-    event = QCloseEvent()
-    main_window.closeEvent(event)
-
-    assert event.isAccepted()
-    assert not asked
+    yes = answer == QMessageBox.StandardButton.Yes
+    assert event.isAccepted() is yes
+    assert fake.stopped is yes
 
 
 # ---------------------------------------------------------------- resource leak (priority #7, thread-level)

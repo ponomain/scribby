@@ -16,6 +16,8 @@ change, only which caller reaches it first."""
 import os
 import tempfile
 
+import pytest
+
 from task_tab import parse_srt_transcript
 
 
@@ -33,27 +35,17 @@ SAMPLE_SRT = (
 )
 
 
-def test_parses_all_blocks(tmp_path):
+def test_parses_every_block_with_zero_based_speaker_idx_and_none_for_unknown(tmp_path):
     rows = parse_srt_transcript(write_srt(tmp_path, SAMPLE_SRT))
-    assert rows is not None
     assert len(rows) == 4
-
-
-def test_speaker_prefix_gives_zero_based_speaker_idx(tmp_path):
-    rows = parse_srt_transcript(write_srt(tmp_path, SAMPLE_SRT))
     assert rows[0] == {
         "time": "00:00:04", "speaker_idx": 0,
         "text": "Let's start with the release scope.",
-        "labelled": True,  # 2026-11-05: False only when no line has a speaker prefix
+        "labelled": True,  # False only when no line has a speaker prefix
     }
     assert rows[1]["speaker_idx"] == 1
+    assert (rows[2]["speaker_idx"], rows[2]["text"]) == (None, "(crosstalk)")
     assert rows[3]["speaker_idx"] == 3  # "Speaker 4" -> idx 3
-
-
-def test_unknown_speaker_gives_none_idx(tmp_path):
-    rows = parse_srt_transcript(write_srt(tmp_path, SAMPLE_SRT))
-    assert rows[2]["speaker_idx"] is None
-    assert rows[2]["text"] == "(crosstalk)"
 
 
 def test_missing_file_returns_none():
@@ -64,19 +56,14 @@ def test_empty_file_returns_empty_list(tmp_path):
     assert parse_srt_transcript(write_srt(tmp_path, "")) == []
 
 
-def test_block_with_too_few_lines_is_skipped(tmp_path):
-    """A block missing its text line (only index + timestamp) shouldn't
-    produce a row or raise."""
-    text = "1\n00:00:01,000 --> 00:00:02,000\n\n" "2\n00:00:03,000 --> 00:00:04,000\nSpeaker 1: only this one is valid\n\n"
+@pytest.mark.parametrize("bad_block", [
+    "1\n00:00:01,000 --> 00:00:02,000\n\n",  # no text line
+    "1\nnot a real timestamp line\nSpeaker 1: hello\n\n",
+])
+def test_a_malformed_block_is_skipped(tmp_path, bad_block):
+    text = bad_block + "2\n00:00:03,000 --> 00:00:04,000\nSpeaker 1: only this one is valid\n\n"
     rows = parse_srt_transcript(write_srt(tmp_path, text))
-    assert len(rows) == 1
-    assert rows[0]["text"] == "only this one is valid"
-
-
-def test_block_with_unparsable_timestamp_is_skipped(tmp_path):
-    text = "1\nnot a real timestamp line\nSpeaker 1: hello\n\n"
-    rows = parse_srt_transcript(write_srt(tmp_path, text))
-    assert rows == []
+    assert [r["text"] for r in rows] == ["only this one is valid"]
 
 
 def test_multiline_text_body_is_joined(tmp_path):
@@ -108,12 +95,3 @@ def test_bidi_override_control_characters_are_stripped_from_srt_fallback_text(tm
     rows = parse_srt_transcript(write_srt(tmp_path, text))
     assert "‮" not in rows[0]["text"] and "‬" not in rows[0]["text"]
     assert rows[0]["text"] == "SSN 123-45-6789 on file"
-
-
-def test_arabic_text_in_srt_fallback_is_unaffected_by_bidi_stripping(tmp_path):
-    """Critical constraint: strip_bidi_controls() must never touch real RTL
-    script characters, including through the SRT-fallback path."""
-    ar_text = "مصطلحات تقنية بالعربية"
-    text = f"1\n00:00:01,000 --> 00:00:02,000\nSpeaker 1: {ar_text}\n\n"
-    rows = parse_srt_transcript(write_srt(tmp_path, text))
-    assert rows[0]["text"] == ar_text

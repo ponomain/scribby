@@ -15,26 +15,17 @@ Everything runs in tmp_path; the real %TEMP%\\Scribby is never touched and no
 microphone is opened.
 """
 import os
-import subprocess
 import sys
 import time
 
 import pytest
 
 import live_capture
-import task_tab
+from gui_test_helpers import junction, touch
 
 OLD = 3 * 24 * 3600
 WINDOWS_ONLY = pytest.mark.skipif(sys.platform != "win32", reason="mklink /J is Windows-only")
 STAMP = "live_recording_2026-01-01_10-00-00.wav"
-
-
-def _touch(path, age=0.0, data=b"x"):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    t = time.time() - age
-    os.utime(path, (t, t))
-    return path
 
 
 def _swap_file_for_dir(path):
@@ -47,16 +38,10 @@ def _swap_file_for_dir(path):
     return canary
 
 
-def _junction(link, target):
-    made = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True)
-    if made.returncode != 0 or not os.path.isdir(link):
-        pytest.skip("could not create a junction here")
-
-
 # ---------------------------------------------------------------- direct API
 
 def test_remove_live_recording_deletes_a_plain_file(tmp_path):
-    f = _touch(tmp_path / STAMP)
+    f = touch(tmp_path / STAMP)
     assert live_capture.remove_live_recording(str(f)) is True
     assert not f.exists()
 
@@ -67,7 +52,7 @@ def test_remove_live_recording_of_a_missing_file_is_done(tmp_path):
 
 def test_remove_live_recording_never_recurses_into_a_directory(tmp_path):
     d = tmp_path / STAMP
-    canary = _touch(d / "precious.txt")
+    canary = touch(d / "precious.txt")
     assert live_capture.remove_live_recording(str(d)) is False
     assert canary.exists()
 
@@ -75,10 +60,10 @@ def test_remove_live_recording_never_recurses_into_a_directory(tmp_path):
 @WINDOWS_ONLY
 def test_remove_live_recording_refuses_a_junction(tmp_path):
     target = tmp_path / "elsewhere"
-    canary = _touch(target / "precious.txt")
+    canary = touch(target / "precious.txt")
     link = tmp_path / "rec" / STAMP
     link.parent.mkdir()
-    _junction(link, target)
+    junction(link, target)
 
     assert live_capture.remove_live_recording(str(link)) is False
     assert canary.exists()
@@ -86,8 +71,8 @@ def test_remove_live_recording_refuses_a_junction(tmp_path):
 
 def test_remove_live_chunk_dir_deletes_its_own_dir(tmp_path):
     d = tmp_path / "scribby_live_chunks_a"
-    _touch(d / "chunk_00000.wav")
-    _touch(d / "chunk_00001.wav")
+    touch(d / "chunk_00000.wav")
+    touch(d / "chunk_00001.wav")
     assert live_capture.remove_live_chunk_dir(str(d)) is True
     assert not d.exists()
 
@@ -98,14 +83,14 @@ def test_remove_live_chunk_dir_of_a_missing_dir_is_done(tmp_path):
 
 def test_remove_live_chunk_dir_revalidates_contents_at_delete_time(tmp_path):
     d = tmp_path / "scribby_live_chunks_a"
-    _touch(d / "chunk_00000.wav")
-    canary = _touch(d / "notes.docx")  # appeared after the caller's check
+    touch(d / "chunk_00000.wav")
+    canary = touch(d / "notes.docx")  # appeared after the caller's check
     assert live_capture.remove_live_chunk_dir(str(d)) is False
     assert canary.exists()
 
 
 def test_remove_live_chunk_dir_refuses_a_file(tmp_path):
-    f = _touch(tmp_path / "scribby_live_chunks_a")
+    f = touch(tmp_path / "scribby_live_chunks_a")
     assert live_capture.remove_live_chunk_dir(str(f)) is False
     assert f.exists()
 
@@ -113,13 +98,28 @@ def test_remove_live_chunk_dir_refuses_a_file(tmp_path):
 @WINDOWS_ONLY
 def test_remove_live_chunk_dir_refuses_a_junction(tmp_path):
     target = tmp_path / "elsewhere"
-    canary = _touch(target / "chunk_00001.wav")  # passes the content check through the junction
+    canary = touch(target / "chunk_00001.wav")  # passes the content check through the junction
     link = tmp_path / "root" / "scribby_live_chunks_j"
     link.parent.mkdir()
-    _junction(link, target)
+    junction(link, target)
 
     assert live_capture.remove_live_chunk_dir(str(link)) is False
     assert canary.exists()
+
+
+def test_read_only_is_cleared_only_for_an_exact_recording_name(tmp_path):
+    import stat
+
+    near_miss = touch(tmp_path / "rec" / (STAMP + ".bak"), OLD)
+    os.chmod(near_miss, stat.S_IREAD)
+    try:
+        assert live_capture.remove_live_recording(str(near_miss)) is (os.name != "nt")
+        if os.name == "nt":
+            assert near_miss.exists()
+            assert not os.access(near_miss, os.W_OK), "a non-recording file's attribute must not be touched"
+    finally:
+        if near_miss.exists():
+            os.chmod(near_miss, stat.S_IWRITE)
 
 
 def test_the_ambiguous_helper_is_gone():
@@ -130,7 +130,7 @@ def test_the_ambiguous_helper_is_gone():
 
 def test_sweep_does_not_recurse_into_a_recording_swapped_for_a_directory(tmp_path, monkeypatch):
     rec = tmp_path / "rec"
-    f = _touch(rec / STAMP, OLD)
+    f = touch(rec / STAMP, OLD)
     canaries = []
     real_getmtime = os.path.getmtime
 
@@ -152,17 +152,9 @@ def test_sweep_does_not_recurse_into_a_recording_swapped_for_a_directory(tmp_pat
 
 # ---------------------------------------------------------------- TaskTab: Discard / success
 
-@pytest.fixture
-def live_dir(monkeypatch, tmp_path):
-    d = tmp_path / "Scribby" / "live_recordings"
-    d.mkdir(parents=True)
-    monkeypatch.setattr(task_tab, "LIVE_RECORDINGS_TEMP_DIR", str(d))
-    return d
-
-
 def test_discard_does_not_recurse_into_a_recording_swapped_for_a_directory(main_window, live_dir, monkeypatch):
     tt = main_window.task_tab
-    wav = _touch(live_dir / STAMP)
+    wav = touch(live_dir / STAMP)
     tt._on_file_chosen(str(wav))
     canaries = []
 
@@ -180,7 +172,7 @@ def test_discard_does_not_recurse_into_a_recording_swapped_for_a_directory(main_
 def test_successful_run_does_not_recurse_into_a_directory_with_the_recording_name(main_window, live_dir):
     tt = main_window.task_tab
     d = live_dir / STAMP
-    canary = _touch(d / "precious.txt")
+    canary = touch(d / "precious.txt")
     tt.audio_path = str(d)
     tt._start_time = time.time()
 

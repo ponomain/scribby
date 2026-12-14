@@ -134,6 +134,8 @@ def test_engine_spawn_failure_stops_capture_and_says_it_could_not_start(live_tt,
 
     _click_start_stop(tt)
     tw = tt._live_transcribe_worker
+    codes = []
+    tw.finished_with_code.connect(codes.append)  # queued to this thread: nothing is lost before pump()
     cw = FakeLiveCaptureWorker.instances[0]
     cw.frames_captured = 16000
     assert tw.wait(10000)
@@ -141,7 +143,9 @@ def test_engine_spawn_failure_stops_capture_and_says_it_could_not_start(live_tt,
     while not dialogs and time.time() < deadline:
         pump(0.05)
 
+    assert codes == [-1]
     assert tw.failed_to_start is True
+    assert tw.last_engine_message()
     assert cw.stop_calls == 1
     assert len(dialogs) == 1
     assert dialogs[0][1] == "Live transcription stopped"
@@ -286,19 +290,14 @@ def test_online_with_live_model_missing_starts_and_downloads(failable_tt, monkey
 
 # ---------------------------------------------------------------- the quoted line
 
-def test_sanitize_engine_line_strips_bidi_and_control_characters():
-    raw = "ERROR:\u202e evil\u202c \x1b[31mred\x1b[0m\ttab\x00nul\u2066iso\u2069\r\n"
-    clean = workers.sanitize_engine_line(raw)
-    for bad in ("\u202e", "\u202c", "\u2066", "\u2069", "\x1b", "\x00", "\t", "\r", "\n"):
-        assert bad not in clean
-    assert clean == "ERROR: evil [31mred [0m tab nuliso"
-
-
-def test_sanitize_engine_line_caps_the_length():
-    clean = workers.sanitize_engine_line("x" * 5000)
-    assert len(clean) == workers.LIVE_ENGINE_MESSAGE_MAX_CHARS
-    assert clean.endswith("…")
-    assert workers.sanitize_engine_line(None) == ""
+@pytest.mark.parametrize("raw,expected", [
+    ("ERROR:\u202e evil\u202c \x1b[31mred\x1b[0m\ttab\x00nul\u2066iso\u2069\r\n",
+     "ERROR: evil [31mred [0m tab nuliso"),
+    ("x" * 5000, "x" * (workers.LIVE_ENGINE_MESSAGE_MAX_CHARS - 1) + "\u2026"),
+    (None, ""),
+])
+def test_sanitize_engine_line_strips_controls_and_caps_the_length(raw, expected):
+    assert workers.sanitize_engine_line(raw) == expected
 
 
 def _worker_with_tail(lines):
@@ -349,15 +348,3 @@ def test_worker_keeps_a_sanitized_tail_of_plain_lines_only(qapp, tmp_path):
     assert message.startswith("Boom: reversed [0m yyy")
     assert "\u202e" not in message and "\x1b" not in message
     assert len(message) == workers.LIVE_ENGINE_MESSAGE_MAX_CHARS
-
-
-def test_worker_spawn_failure_reports_minus_1_and_a_message(qapp, tmp_path):
-    worker = workers.LiveTranscribeWorker([str(tmp_path / "missing" / "python.exe")])
-    codes = []
-    worker.finished_with_code.connect(codes.append)
-    worker.start()
-    assert worker.wait(10000)
-    pump(0.05)
-    assert codes == [-1]
-    assert worker.failed_to_start is True
-    assert worker.last_engine_message()

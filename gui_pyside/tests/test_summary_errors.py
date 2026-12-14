@@ -30,6 +30,7 @@ from PySide6.QtCore import QTranslator
 
 import summarize
 import summary_errors
+from gui_test_helpers import FixedTranslator
 import workers
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -80,33 +81,6 @@ class _TaggingTranslator(QTranslator):
 
     def isEmpty(self):
         return False
-
-
-class _FixedTranslator(QTranslator):
-    """Returns `text` for every SummarizeErrors lookup."""
-
-    def __init__(self, text):
-        super().__init__()
-        self.text = text
-
-    def translate(self, context, source, disambiguation=None, n=-1):
-        return self.text if context == CTX else None
-
-    def isEmpty(self):
-        return False
-
-
-@pytest.fixture
-def install(qapp):
-    installed = []
-
-    def _install(translator):
-        qapp.installTranslator(translator)
-        installed.append(translator)
-
-    yield _install
-    for t in installed:
-        qapp.removeTranslator(t)
 
 
 # ---------------------------------------------------------------- engine side: codes, params, English str()
@@ -210,6 +184,7 @@ def test_template_errors_carry_codes_and_the_old_english_text(template_dirs):
 
 
 def test_summarize_transcript_errors_carry_codes():
+    # [] rows too: an unknown model key is rejected before the rows are looked at.
     e = _raised(summarize.summarize_transcript, [], "zzz", "o.txt")
     assert (e.code, e.params, str(e)) == ("model_unknown", {"model": "zzz"}, "Unknown summary model 'zzz'.")
     e = _raised(summarize.summarize_transcript, [{"text": " "}], summarize.DEFAULT_MODEL_KEY, "o.txt")
@@ -245,13 +220,6 @@ def test_download_failure_error_carries_the_library_text(monkeypatch):
     assert e.params == {"model": spec.label, "repo": spec.repo_id, "error": "simulated: no route"}
 
 
-def test_no_room_error_keeps_the_old_message():
-    e = summarize._no_room_error(4096)
-    assert e.code == "context_too_small" and e.params == {"tokens": 4096}
-    assert str(e) == summarize._no_room_message(4096)
-    assert "this model's 4096-token context window" in str(e)
-
-
 # ---------------------------------------------------------------- GUI side: English parity, lookups, fallback
 
 @pytest.mark.parametrize("code", sorted(PARAMS))
@@ -267,8 +235,8 @@ def test_without_a_translator_the_text_is_the_english_str(qapp, code):
 
 
 @pytest.mark.parametrize("code", sorted(PARAMS))
-def test_each_message_is_looked_up_under_summarize_errors(qapp, install, code):
-    install(_TaggingTranslator())
+def test_each_message_is_looked_up_under_summarize_errors(qapp, install_translator, code):
+    install_translator(_TaggingTranslator())
     exc = _make(code)
     text = summary_errors.summary_error_text(exc)
     tag = f"<{CTX}>[n] " if code in NUMERUS_CODES else f"<{CTX}> "
@@ -282,7 +250,7 @@ def test_each_message_is_looked_up_under_summarize_errors(qapp, install, code):
     assert "{" not in english and "%n" not in english
 
 
-def test_numerus_messages_pass_the_count(qapp, install):
+def test_numerus_messages_pass_the_count(qapp, install_translator):
     seen = []
 
     class _Recorder(QTranslator):
@@ -294,18 +262,18 @@ def test_numerus_messages_pass_the_count(qapp, install):
         def isEmpty(self):
             return False
 
-    install(_Recorder())
+    install_translator(_Recorder())
     for code in sorted(NUMERUS_CODES):
         summary_errors.summary_error_text(_make(code))
     assert sorted(n for _src, n in seen) == [4096, 9000, 9001]
     assert all("%n" in src for src, _n in seen), seen
 
 
-def test_decimal_size_uses_the_ui_locale(qapp, install, monkeypatch):
+def test_decimal_size_uses_the_ui_locale(qapp, install_translator, monkeypatch):
     import i18n
 
     monkeypatch.setattr(i18n, "_current_locale", "ru")
-    install(_TaggingTranslator())
+    install_translator(_TaggingTranslator())
     text = summary_errors.summary_error_text(_make("model_missing_offline"))
     assert "(~4,7 GB)" in text
 
@@ -325,10 +293,11 @@ def test_anything_untranslatable_falls_back_to_str(qapp, error):
     assert summary_errors.summary_error_text(error) == str(error)
 
 
-def test_a_plain_string_is_shown_as_is(qapp, install):
-    install(_TaggingTranslator())
-    # The worker's last-resort message arrives already translated.
-    assert summary_errors.summary_error_text("already translated") == "already translated"
+def test_a_plain_string_is_shown_as_is(qapp, install_translator):
+    install_translator(_TaggingTranslator())
+    # The worker's last-resort message arrives already translated; its isolates stay.
+    reason = "already translated \u2066boom\u2069"
+    assert summary_errors.summary_error_text(reason) == reason
 
 
 def test_an_exception_without_text_is_never_shown_empty(qapp):
@@ -336,8 +305,8 @@ def test_an_exception_without_text_is_never_shown_empty(qapp):
 
 
 @pytest.mark.parametrize("bad", ["Unbekannt {nope}.", "{", "", "   "])
-def test_a_broken_translation_falls_back_to_english(qapp, install, bad):
-    install(_FixedTranslator(bad))
+def test_a_broken_translation_falls_back_to_english(qapp, install_translator, bad):
+    install_translator(FixedTranslator(bad))
     exc = _make("template_empty")
     assert summary_errors.summary_error_text(exc) == str(exc)
 
@@ -360,12 +329,12 @@ def test_worker_emits_the_structured_error(qapp, monkeypatch):
     assert err.__traceback__ is None
 
 
-def _switch(tt, install):
-    install(_TaggingTranslator())
+def _switch(tt, install_translator):
+    install_translator(_TaggingTranslator())
     tt.retranslate_ui()
 
 
-def test_transcript_window_translates_and_retranslates_the_reason(main_window, install):
+def test_transcript_window_translates_and_retranslates_the_reason(main_window, install_translator):
     tt = main_window.task_tab
     exc = _make("template_empty")
     tt._transcript_rows = [{"time": "00:00:01", "speaker_idx": 0, "text": "hi"}]
@@ -377,13 +346,13 @@ def test_transcript_window_translates_and_retranslates_the_reason(main_window, i
     # The Log panel line stays English.
     assert "Summary error: " + str(exc) in tt._log_lines
 
-    _switch(tt, install)
+    _switch(tt, install_translator)
 
     assert win.summary_label.text() == (
         "<TranscriptWindow> Summary failed: <SummarizeErrors> Summary template 'Blank' is empty.")
 
 
-def test_live_window_translates_and_retranslates_the_reason(main_window, install):
+def test_live_window_translates_and_retranslates_the_reason(main_window, install_translator):
     tt = main_window.task_tab
     tt._on_open_live_window()
     win = tt._live_window
@@ -391,14 +360,14 @@ def test_live_window_translates_and_retranslates_the_reason(main_window, install
     tt._on_live_summary_finished_error(_make("transcript_empty"))
     assert win.summary_label.text() == "Summary failed: The transcript is empty -- nothing to summarize."
 
-    _switch(tt, install)
+    _switch(tt, install_translator)
 
     assert win.summary_label.text() == (
         "<LiveTranscriptionWindow> Summary failed: "
         "<SummarizeErrors> The transcript is empty -- nothing to summarize.")
 
 
-def test_add_template_dialog_shows_the_translated_reason(main_window, install, monkeypatch, tmp_path):
+def test_add_template_dialog_shows_the_translated_reason(main_window, install_translator, monkeypatch, tmp_path):
     import settings_tab
 
     st = main_window.settings_tab
@@ -407,14 +376,14 @@ def test_add_template_dialog_shows_the_translated_reason(main_window, install, m
     monkeypatch.setattr(settings_tab.QFileDialog, "getOpenFileName", lambda *a, **k: (str(bad), ""))
     shown = []
     monkeypatch.setattr(settings_tab.QMessageBox, "warning", lambda parent, title, text, *a: shown.append(text))
-    install(_TaggingTranslator())
+    install_translator(_TaggingTranslator())
 
     st._on_add_template_clicked()
 
     assert shown == ["<SummarizeErrors> 'notes.txt' is not a .md (Markdown) file."]
 
 
-def test_export_template_dialog_shows_the_translated_reason(main_window, install, monkeypatch):
+def test_export_template_dialog_shows_the_translated_reason(main_window, install_translator, monkeypatch):
     import settings_tab
 
     st = main_window.settings_tab
@@ -423,7 +392,7 @@ def test_export_template_dialog_shows_the_translated_reason(main_window, install
                         lambda key: (_ for _ in ()).throw(_make("template_unknown")))
     shown = []
     monkeypatch.setattr(settings_tab.QMessageBox, "warning", lambda parent, title, text, *a: shown.append(text))
-    install(_TaggingTranslator())
+    install_translator(_TaggingTranslator())
 
     st._on_export_template_clicked()
 

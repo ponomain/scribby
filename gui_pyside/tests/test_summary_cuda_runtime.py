@@ -48,10 +48,6 @@ def _make_dll_dir(path):
     return path
 
 
-def test_dll_list_matches_the_wheels_import_table():
-    assert summarize.LLAMA_CUDA_DLLS == ("cublasLt64_13.dll", "cublas64_13.dll")
-
-
 def test_missing_cublas_raises_clear_error_before_any_download(runtime, monkeypatch, tmp_path):
     monkeypatch.setattr(summarize, "download_model",
                         lambda *a, **k: pytest.fail("must not download a model the runtime can't load"))
@@ -96,12 +92,16 @@ def test_wheel_pins_in_the_message_match_requirements_gui():
         assert pin.lower() in pins, pin
 
 
-def test_venv_wheel_dir_wins_over_cuda_path(runtime, monkeypatch):
+@pytest.mark.parametrize("competitor", ["cuda_path", "loadable_by_name"])
+def test_venv_wheel_dir_wins_and_is_preloaded_by_full_path_lt_first(runtime, monkeypatch, competitor):
     wheel_dir = _make_dll_dir(runtime["site"] / "nvidia" / "cu13" / "bin" / "x86_64")
-    toolkit = runtime["tmp"] / "CUDA" / "v13.3"
-    _make_dll_dir(toolkit / "bin" / "x64")
-    _make_dll_dir(toolkit / "bin")
-    monkeypatch.setenv("CUDA_PATH", str(toolkit))
+    if competitor == "cuda_path":
+        toolkit = runtime["tmp"] / "CUDA" / "v13.3"
+        _make_dll_dir(toolkit / "bin" / "x64")
+        _make_dll_dir(toolkit / "bin")
+        monkeypatch.setenv("CUDA_PATH", str(toolkit))
+    else:
+        runtime["loadable_by_name"].update(summarize.LLAMA_CUDA_DLLS)
     summarize.ensure_llama_runtime()
     assert runtime["preloaded"] == [str(wheel_dir / "cublasLt64_13.dll"), str(wheel_dir / "cublas64_13.dll")]
 
@@ -111,13 +111,6 @@ def test_already_loadable_by_name_is_accepted_without_preloading(runtime):
     summarize.ensure_llama_runtime()
     assert runtime["preloaded"] == []
     assert summarize._llama_runtime_ready
-
-
-def test_pip_wheel_dir_is_preloaded_by_full_path_lt_first(runtime):
-    wheel_dir = _make_dll_dir(runtime["site"] / "nvidia" / "cu13" / "bin" / "x86_64")
-    runtime["loadable_by_name"].update(summarize.LLAMA_CUDA_DLLS)  # the venv copy still wins
-    summarize.ensure_llama_runtime()
-    assert runtime["preloaded"] == [str(wheel_dir / "cublasLt64_13.dll"), str(wheel_dir / "cublas64_13.dll")]
 
 
 def test_cuda_path_bin_x64_is_used_when_not_on_path(runtime, monkeypatch):

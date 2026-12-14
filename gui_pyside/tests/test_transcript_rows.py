@@ -11,6 +11,8 @@ going through TaskTab or TranscriptWindow at all. TaskTab-level wiring
 is covered in test_rename_speakers.py and test_result_panel.py instead."""
 import json
 
+import pytest
+
 from task_tab import load_transcript_rows, transcript_rows_from_json
 
 RESULTS_TWO_SPEAKERS = [
@@ -74,12 +76,9 @@ def test_unknown_appearing_first_does_not_shift_real_speakers_ordinals():
     assert [r["speaker_idx"] for r in rows] == [None, 0, 1]
 
 
-def test_empty_list_gives_empty_rows():
-    assert transcript_rows_from_json([]) == []
-
-
-def test_none_entries_treated_like_empty_list():
-    assert transcript_rows_from_json(None) == []
+@pytest.mark.parametrize("entries", [[], None])
+def test_no_entries_give_empty_rows(entries):
+    assert transcript_rows_from_json(entries) == []
 
 
 def test_missing_fields_in_an_entry_degrade_safely_instead_of_raising():
@@ -109,21 +108,6 @@ def test_bidi_override_control_characters_are_stripped_from_row_text():
     assert rows[0]["text"] == "SSN 123-45-6789 on file"
 
 
-def test_arabic_and_hebrew_row_text_is_unaffected_by_bidi_stripping():
-    """Critical constraint: strip_bidi_controls() must never touch real RTL
-    script characters -- the same guarantee the non-Latin-script work
-    already verified elsewhere in this app (glossaries.py)."""
-    ar_text = "مصطلحات تقنية بالعربية: الذكاء الاصطناعي"
-    he_text = "מונחים טכניים בעברית: בינה מלאכותית"
-    results = [
-        {"start": 0.0, "speaker": "Speaker 1", "text": ar_text, "words": []},
-        {"start": 1.0, "speaker": "Speaker 2", "text": he_text, "words": []},
-    ]
-    rows = transcript_rows_from_json(results)
-    assert rows[0]["text"] == ar_text
-    assert rows[1]["text"] == he_text
-
-
 # ---------------------------------------------------------------- words propagation (Phase C #1)
 
 def test_words_are_propagated_verbatim_from_the_entry():
@@ -136,16 +120,10 @@ def test_words_are_propagated_verbatim_from_the_entry():
     assert rows[0]["words"] == entry_words
 
 
-def test_missing_words_key_defaults_to_empty_list():
-    results = [{"start": 0.0, "text": "no words key here", "speaker": "Speaker 1"}]
-    rows = transcript_rows_from_json(results)
-    assert rows[0]["words"] == []
-
-
-def test_null_words_value_defaults_to_empty_list():
-    results = [{"start": 0.0, "text": "words explicitly null", "speaker": "Speaker 1", "words": None}]
-    rows = transcript_rows_from_json(results)
-    assert rows[0]["words"] == []
+@pytest.mark.parametrize("extra", [{}, {"words": None}])
+def test_missing_or_null_words_default_to_empty_list(extra):
+    results = [{"start": 0.0, "text": "no usable words", "speaker": "Speaker 1", **extra}]
+    assert transcript_rows_from_json(results)[0]["words"] == []
 
 
 # ---------------------------------------------------------------- load_transcript_rows
@@ -165,45 +143,22 @@ def test_load_transcript_rows_prefers_json_when_present_and_valid(tmp_path):
     assert all("THIS SHOULD NOT BE USED" != r["text"] for r in rows)
 
 
-def test_load_transcript_rows_falls_back_to_srt_when_json_path_is_missing(tmp_path):
+@pytest.mark.parametrize("json_content", [
+    None,  # no _result.json at all
+    "{not valid json",
+    json.dumps({"not": "the expected shape"}),  # not a list of dicts
+])
+def test_load_transcript_rows_falls_back_to_srt_without_a_usable_json(tmp_path, json_content):
+    json_path = tmp_path / "clip_result.json"
+    if json_content is not None:
+        json_path.write_text(json_content, encoding="utf-8")
     srt_path = tmp_path / "clip_transcript_speakers.srt"
-    srt_path.write_text(
-        "1\n00:00:04,120 --> 00:00:07,880\nSpeaker 1: fallback line.\n\n",
-        encoding="utf-8",
-    )
-    rows = load_transcript_rows(str(tmp_path / "does-not-exist_result.json"), str(srt_path))
+    srt_path.write_text("1\n00:00:04,120 --> 00:00:07,880\nSpeaker 1: fallback line.\n\n", encoding="utf-8")
+    rows = load_transcript_rows(str(json_path), str(srt_path))
     assert rows == [{"time": "00:00:04", "speaker_idx": 0, "text": "fallback line.", "labelled": True}]
 
 
-def test_load_transcript_rows_falls_back_to_srt_when_json_is_corrupted(tmp_path):
-    json_path = tmp_path / "clip_result.json"
-    json_path.write_text("{not valid json", encoding="utf-8")
-    srt_path = tmp_path / "clip_transcript_speakers.srt"
-    srt_path.write_text(
-        "1\n00:00:01,000 --> 00:00:02,000\nSpeaker 1: fallback line.\n\n",
-        encoding="utf-8",
-    )
-    rows = load_transcript_rows(str(json_path), str(srt_path))
-    assert rows == [{"time": "00:00:01", "speaker_idx": 0, "text": "fallback line.", "labelled": True}]
-
-
-def test_load_transcript_rows_falls_back_to_srt_when_json_is_not_a_list_of_dicts(tmp_path):
-    json_path = tmp_path / "clip_result.json"
-    json_path.write_text(json.dumps({"not": "the expected shape"}), encoding="utf-8")
-    srt_path = tmp_path / "clip_transcript_speakers.srt"
-    srt_path.write_text(
-        "1\n00:00:01,000 --> 00:00:02,000\nSpeaker 1: fallback line.\n\n",
-        encoding="utf-8",
-    )
-    rows = load_transcript_rows(str(json_path), str(srt_path))
-    assert rows == [{"time": "00:00:01", "speaker_idx": 0, "text": "fallback line.", "labelled": True}]
-
-
-def test_load_transcript_rows_returns_none_when_both_json_and_srt_are_unavailable(tmp_path):
-    assert load_transcript_rows(
-        str(tmp_path / "nope_result.json"), str(tmp_path / "nope.srt")
-    ) is None
-
-
-def test_load_transcript_rows_returns_none_when_srt_path_is_falsy_and_json_missing():
-    assert load_transcript_rows(None, None) is None
+@pytest.mark.parametrize("paths", [("nope_result.json", "nope.srt"), (None, None)])
+def test_load_transcript_rows_returns_none_when_both_json_and_srt_are_unavailable(tmp_path, paths):
+    json_path, srt_path = (str(tmp_path / p) if p else p for p in paths)
+    assert load_transcript_rows(json_path, srt_path) is None

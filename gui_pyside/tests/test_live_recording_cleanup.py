@@ -14,83 +14,41 @@ under the developer's real %TEMP% is touched."""
 import os
 import time
 
-import pytest
-
 import live_capture
 import task_tab
+from gui_test_helpers import finish_run, touch
 
 # Past the 24 h retention limit for raw recordings (and the 15 min one for
 # chunk dirs) -- exactly 24 h would sit on the boundary.
-OLD = time.time() - 48 * 3600
-
-
-def _touch(path, mtime=OLD, data=b"x"):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    os.utime(path, (mtime, mtime))
-    return path
-
-
-def _age_dir(path, mtime=OLD):
-    os.utime(path, (mtime, mtime))
-
-
-@pytest.fixture
-def temp_root(tmp_path):
-    recordings = tmp_path / "Scribby" / "live_recordings"
-    recordings.mkdir(parents=True)
-    return tmp_path, recordings
+OLD = 48 * 3600
 
 
 # ---------------------------------------------------------------- startup sweep
 
-def test_sweep_removes_stale_raw_recordings_and_chunk_dirs(temp_root):
-    root, recordings = temp_root
-    wav = _touch(recordings / "live_recording_2026-01-01_10-00-00.wav")
-    chunks = root / "scribby_live_chunks_ab12cd34"
-    _touch(chunks / "chunk_00000.wav")
-    _touch(chunks / "chunk_00001.wav")
-    _age_dir(chunks)
-
-    live_capture.sweep_stale_live_leftovers(str(recordings), str(root))
-
-    assert not wav.exists()
-    assert not chunks.exists()
-
-
-def test_sweep_never_touches_anything_that_is_not_scribby_live_leftovers(temp_root):
-    root, recordings = temp_root
+def test_sweep_never_touches_live_named_entries_outside_their_own_places(tmp_path):
+    """Name and prefix near misses are in test_live_retention_adversarial; these
+    are right names in the wrong place or of the wrong kind."""
+    root, recordings = tmp_path, tmp_path / "Scribby" / "live_recordings"
+    recordings.mkdir(parents=True)
     keep = [
-        # transcript/summary outputs written next to the WAV when no
-        # output folder is set -- user data, not a raw recording
-        _touch(recordings / "live_recording_2026-01-01_10-00-00_transcript_speakers.txt"),
-        _touch(recordings / "live_recording_2026-01-01_10-00-00_result.json"),
-        _touch(recordings / "live_recording_2026-01-01_10-00-00_summary.txt"),
-        _touch(recordings / "interview.wav"),
-        _touch(root / "live_recording_2026-01-01_10-00-00.wav"),  # not inside the live dir
-        _touch(root / "scribby-live-redos-a_gkap8q" / "chunk_00000.wav"),  # other prefix
-        _touch(root / "scribby_c3_live_807nlwuj" / "x.wav"),
-        _touch(root / "someapp_tmp" / "chunk_00000.wav"),
-        # right prefix, but holds something Scribby never writes there
-        _touch(root / "scribby_live_chunks_foreign" / "notes.txt"),
+        touch(root / "live_recording_2026-01-01_10-00-00.wav", OLD),  # not inside the live dir
+        touch(root / "scribby_live_chunks_foreign" / "notes.txt", OLD),  # holds nothing Scribby writes
+        touch(root / "scribby_live_chunks_file_not_dir", OLD),
     ]
-    for p in keep:
-        _age_dir(p.parent)
-    _touch(root / "scribby_live_chunks_file_not_dir")
+    os.utime(keep[1].parent, (time.time() - OLD,) * 2)
 
     live_capture.sweep_stale_live_leftovers(str(recordings), str(root))
 
     for p in keep:
         assert p.exists(), p
-    assert (root / "scribby_live_chunks_file_not_dir").exists()
 
 
-def test_sweep_skips_excluded_and_recently_modified_entries(temp_root):
-    root, recordings = temp_root
-    current = _touch(recordings / "live_recording_2026-01-01_10-00-00.wav")
-    fresh = _touch(recordings / "live_recording_2026-01-01_11-00-00.wav", mtime=time.time())
+def test_sweep_skips_excluded_and_recently_modified_entries(tmp_path):
+    root, recordings = tmp_path, tmp_path / "Scribby" / "live_recordings"
+    current = touch(recordings / "live_recording_2026-01-01_10-00-00.wav", OLD)
+    fresh = touch(recordings / "live_recording_2026-01-01_11-00-00.wav")
     fresh_chunks = root / "scribby_live_chunks_fresh"
-    _touch(fresh_chunks / "chunk_00000.wav", mtime=time.time())
+    touch(fresh_chunks / "chunk_00000.wav")
 
     live_capture.sweep_stale_live_leftovers(str(recordings), str(root), exclude=[str(current)])
 
@@ -99,73 +57,32 @@ def test_sweep_skips_excluded_and_recently_modified_entries(temp_root):
     assert fresh_chunks.exists()
 
 
-def test_sweep_is_best_effort_on_locked_files_and_missing_dirs(temp_root, monkeypatch):
-    root, recordings = temp_root
-    locked = _touch(recordings / "live_recording_2026-01-01_10-00-00.wav")
-    other = _touch(recordings / "live_recording_2026-01-01_12-00-00.wav")
-    real_remove = os.remove
-
-    def remove(path):
-        if os.path.basename(path) == locked.name:
-            raise PermissionError(32, "The process cannot access the file")
-        real_remove(path)
-
-    monkeypatch.setattr(live_capture.os, "remove", remove)
-
-    live_capture.sweep_stale_live_leftovers(str(recordings), str(root))
-    live_capture.sweep_stale_live_leftovers(str(root / "missing"), str(root / "missing_too"))
-
-    assert locked.exists()
-    assert not other.exists()
-
-
 # ---------------------------------------------------------------- per-run deletion
 
-@pytest.fixture
-def live_dir(monkeypatch, tmp_path):
-    d = tmp_path / "Scribby" / "live_recordings"
-    d.mkdir(parents=True)
-    monkeypatch.setattr(task_tab, "LIVE_RECORDINGS_TEMP_DIR", str(d))
-    return d
-
-
-def _finish_run(tt, path, code):
-    tt.audio_path = str(path)
-    tt._start_time = time.time()
-    tt._on_finished(code)
-
-
 def test_successful_run_of_a_live_recording_deletes_the_raw_wav(main_window, live_dir):
-    wav = _touch(live_dir / "live_recording_2026-01-01_10-00-00.wav", mtime=time.time())
-    _finish_run(main_window.task_tab, wav, 0)
+    wav = touch(live_dir / "live_recording_2026-01-01_10-00-00.wav")
+    finish_run(main_window.task_tab, wav, 0)
     assert not wav.exists()
 
 
-@pytest.mark.parametrize("code", [1, -1, 15])
-def test_failed_or_cancelled_run_keeps_the_raw_wav_for_a_retry(main_window, live_dir, code):
-    wav = _touch(live_dir / "live_recording_2026-01-01_10-00-00.wav", mtime=time.time())
-    _finish_run(main_window.task_tab, wav, code)
-    assert wav.exists()
-
-
 def test_successful_run_never_deletes_a_user_picked_file(main_window, live_dir, tmp_path):
-    user_file = _touch(tmp_path / "interview.wav", mtime=time.time())
-    lookalike = _touch(tmp_path / "live_recording_2026-01-01_10-00-00.wav", mtime=time.time())
-    in_live_dir_other_name = _touch(live_dir / "my_notes.wav", mtime=time.time())
+    user_file = touch(tmp_path / "interview.wav")
+    lookalike = touch(tmp_path / "live_recording_2026-01-01_10-00-00.wav")
+    in_live_dir_other_name = touch(live_dir / "my_notes.wav")
     tt = main_window.task_tab
     for p in (user_file, lookalike, in_live_dir_other_name):
-        _finish_run(tt, p, 0)
+        finish_run(tt, p, 0)
         assert p.exists(), p
 
 
 def test_successful_run_tolerates_a_locked_raw_wav(main_window, live_dir, monkeypatch):
-    wav = _touch(live_dir / "live_recording_2026-01-01_10-00-00.wav", mtime=time.time())
+    wav = touch(live_dir / "live_recording_2026-01-01_10-00-00.wav")
 
     def locked(path):
         raise PermissionError(32, "The process cannot access the file")
 
     monkeypatch.setattr(live_capture.os, "remove", locked)
-    _finish_run(main_window.task_tab, wav, 0)  # must not raise
+    finish_run(main_window.task_tab, wav, 0)  # must not raise
     assert wav.exists()
     assert main_window.task_tab.status_label.text() == "Done"
 

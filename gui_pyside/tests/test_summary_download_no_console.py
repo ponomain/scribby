@@ -101,6 +101,7 @@ def test_network_failures_keep_the_internet_advice(monkeypatch, spec, exc):
     e = _raised(exc, monkeypatch, spec)
     assert e.code == "model_download_failed"
     assert "Check your internet connection" in str(e)
+    assert spec.repo_id in str(e)
 
 
 @pytest.mark.parametrize("exc", [

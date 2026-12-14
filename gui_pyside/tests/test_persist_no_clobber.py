@@ -27,18 +27,6 @@ from task_tab import TaskTab
 
 
 @pytest.fixture
-def isolated_settings_path(tmp_path, monkeypatch):
-    """Same technique as test_store.py's fixture of the same name --
-    real store.load_settings()/save_settings(), just pointed at a tmp_path
-    file instead of the real %APPDATA%/Scribby/settings.json."""
-    settings_dir = tmp_path / "Scribby"
-    settings_path = settings_dir / "settings.json"
-    monkeypatch.setattr(store, "SETTINGS_DIR", str(settings_dir))
-    monkeypatch.setattr(store, "SETTINGS_PATH", str(settings_path))
-    return settings_path
-
-
-@pytest.fixture
 def seeded_settings(isolated_settings_path):
     """Seeds a settings.json that looks "fresh" to SettingsTab.__init__ (a
     system scan already ran) so constructing

@@ -11,62 +11,41 @@ since it's a QThread.
 """
 import time
 
+import pytest
+
 import pii_redaction
+from gui_test_helpers import pump
 from pii_patterns import PIIPatternInfo
 
-
-# ---------------------------------------------------------------- EMAIL
-
-def test_redacts_a_plain_email_address():
-    assert pii_redaction.redact_text("Reach me at john.doe@example.com please.") == \
-        "Reach me at [EMAIL] please."
-
-
-def test_email_with_digits_in_local_part_is_still_one_email_match():
-    # Guards against a later digit-run rule reinterpreting the email's own
-    # digits -- EMAIL is applied first specifically so this can't happen.
-    assert pii_redaction.redact_text("user2024@example.com signed up.") == \
-        "[EMAIL] signed up."
-
-
-# ---------------------------------------------------------------- PHONE
-
-def test_redacts_a_formatted_us_style_phone_number():
-    assert pii_redaction.redact_text("Call +1 (555) 123-4567 now.") == "Call [PHONE] now."
-
-
-def test_redacts_an_unformatted_contiguous_phone_number():
-    assert pii_redaction.redact_text("Call 5551234567 now.") == "Call [PHONE] now."
-
-
-def test_redacts_a_russian_style_grouped_phone_number():
-    assert pii_redaction.redact_text("Phone +7 999 123-45-67 for contact.") == \
-        "Phone [PHONE] for contact."
-
-
-def test_known_false_positive_a_date_shaped_like_a_grouped_number_is_flagged():
-    # Documented known FP (see pii_redaction.py's PHONE rule comment) --
-    # asserted here so the limitation is pinned, not just claimed in prose.
-    assert pii_redaction.redact_text("Meeting on 2024-01-15 at ten.") == \
-        "Meeting on [PHONE] at ten."
-
-
-def test_known_false_negative_a_lone_short_case_number_is_not_flagged():
-    # A single 2-4 digit chunk with nothing else to group with doesn't
-    # satisfy PHONE_RE's "at least two chunks" shape -- documented in
-    # pii_redaction.py, pinned here.
-    assert pii_redaction.redact_text("Case number 4729 was opened.") == \
-        "Case number 4729 was opened."
-
-
-# ---------------------------------------------------------------- CARD
 
 LUHN_VALID_VISA = "4111 1111 1111 1111"  # well-known test card number, passes Luhn
 
 
-def test_redacts_a_luhn_valid_grouped_card_number():
-    assert pii_redaction.redact_text(f"My card is {LUHN_VALID_VISA}, exp 12/29.") == \
-        "My card is [CARD], exp 12/29."
+@pytest.mark.parametrize("text,expected", [
+    pytest.param("Reach me at john.doe@example.com please.", "Reach me at [EMAIL] please.", id="email"),
+    # EMAIL runs first, so a later digit-run rule cannot reinterpret its digits.
+    pytest.param("user2024@example.com signed up.", "[EMAIL] signed up.", id="email-with-digits"),
+    pytest.param("Call +1 (555) 123-4567 now.", "Call [PHONE] now.", id="phone-us-formatted"),
+    pytest.param("Call 5551234567 now.", "Call [PHONE] now.", id="phone-contiguous"),
+    pytest.param("Phone +7 999 123-45-67 for contact.", "Phone [PHONE] for contact.", id="phone-ru-grouped"),
+    # Documented known false positive (pii_redaction.py's PHONE rule comment).
+    pytest.param("Meeting on 2024-01-15 at ten.", "Meeting on [PHONE] at ten.", id="known-fp-date"),
+    # Known false negative: one 2-4 digit chunk is not PHONE_RE's "two chunks" shape.
+    pytest.param("Case number 4729 was opened.", "Case number 4729 was opened.", id="known-fn-case-number"),
+    pytest.param(f"My card is {LUHN_VALID_VISA}, exp 12/29.", "My card is [CARD], exp 12/29.", id="card"),
+    # SSN must win over the broader PHONE rule (ordering note in BUILT_IN_PATTERNS).
+    pytest.param("SSN: 123-45-6789 on file.", "SSN: [SSN] on file.", id="ssn-before-phone"),
+    pytest.param("Passport 4503 123456 issued in Moscow.", "Passport [PASSPORT] issued in Moscow.", id="ru-passport"),
+    pytest.param("Just an ordinary sentence with no sensitive content.",
+                 "Just an ordinary sentence with no sensitive content.", id="no-pii"),
+    # Pasted-back placeholders are not re-wrapped.
+    pytest.param("Already redacted: [PHONE] and [EMAIL].", "Already redacted: [PHONE] and [EMAIL].",
+                 id="existing-placeholders"),
+    pytest.param(None, "", id="none"),
+    pytest.param("", "", id="empty"),
+])
+def test_redact_text(text, expected):
+    assert pii_redaction.redact_text(text) == expected
 
 
 def test_known_false_negative_a_non_luhn_valid_long_number_is_not_flagged_as_card():
@@ -74,26 +53,6 @@ def test_known_false_negative_a_non_luhn_valid_long_number_is_not_flagged_as_car
     text = "Invalid card 1234567890123456 fails luhn."
     result = pii_redaction.redact_text(text)
     assert "[CARD]" not in result
-
-
-# ---------------------------------------------------------------- SSN / PASSPORT
-
-def test_redacts_a_us_ssn_shaped_number():
-    assert pii_redaction.redact_text("SSN: 123-45-6789 on file.") == "SSN: [SSN] on file."
-
-
-def test_ssn_pattern_takes_priority_over_the_broader_phone_pattern():
-    # Regression guard for the ordering rationale documented at the top of
-    # BUILT_IN_PATTERNS -- if PHONE ran first it would consume this 9-digit
-    # run before the SSN rule ever saw it.
-    result = pii_redaction.redact_text("SSN: 123-45-6789 on file.")
-    assert "[SSN]" in result
-    assert "[PHONE]" not in result
-
-
-def test_redacts_a_ru_passport_shaped_number():
-    assert pii_redaction.redact_text("Passport 4503 123456 issued in Moscow.") == \
-        "Passport [PASSPORT] issued in Moscow."
 
 
 # ---------------------------------------------------------------- ordering / composition
@@ -105,16 +64,6 @@ def test_multiple_pii_types_in_one_string_are_all_redacted():
     assert "[CARD]" in result
     assert "[SSN]" in result
     assert "john@example.com" not in result
-
-
-def test_text_with_no_pii_is_returned_unchanged():
-    text = "Just an ordinary sentence with no sensitive content."
-    assert pii_redaction.redact_text(text) == text
-
-
-def test_none_and_empty_text_return_empty_string():
-    assert pii_redaction.redact_text(None) == ""
-    assert pii_redaction.redact_text("") == ""
 
 
 # ---------------------------------------------------------------- custom patterns
@@ -191,15 +140,6 @@ def test_export_redacted_txt_writes_one_line_per_entry_with_placeholders(tmp_pat
     ]
 
 
-def test_export_redacted_txt_never_contains_the_original_pii_value(tmp_path):
-    out_path = tmp_path / "out.redacted.txt"
-    pii_redaction.export_redacted_txt(RESULTS, str(out_path))
-
-    content = out_path.read_text(encoding="utf-8")
-    assert "5551234567" not in content
-    assert "a@b.com" not in content
-
-
 def test_export_redacted_txt_overwrites_existing_file_silently(tmp_path):
     out_path = tmp_path / "out.redacted.txt"
     pii_redaction.export_redacted_txt(RESULTS, str(out_path))
@@ -236,28 +176,7 @@ def test_export_redacted_txt_on_disk_output_contains_no_bidi_override_characters
     assert content.strip() == "Speaker 1: SSN [SSN] on file."
 
 
-def test_export_redacted_txt_applies_custom_patterns(tmp_path):
-    out_path = tmp_path / "out.redacted.txt"
-    custom = [PIIPatternInfo(id="case-number", label="Case number", pattern=r"CASE-\d+")]
-    results = [{"speaker": "Speaker 1", "text": "Reference CASE-4729."}]
-    pii_redaction.export_redacted_txt(results, str(out_path), custom)
-
-    lines = out_path.read_text(encoding="utf-8").splitlines()
-    assert lines == ["Speaker 1: Reference [CASE NUMBER]."]
-
-
 # ---------------------------------------------------------------- QA 2026-09-14: adversarial findings
-
-
-def test_already_present_placeholder_tokens_are_not_double_wrapped():
-    """QA (2026-09-14): transcript text that already
-    contains a literal placeholder token (e.g. the user pasted an earlier
-    redacted export back in, or a speaker literally said "redacted") must
-    not be re-wrapped -- none of the built-in patterns match bracketed
-    uppercase words, so this is really confirming "nothing broke", not a
-    fix."""
-    text = "Already redacted: [PHONE] and [EMAIL]."
-    assert pii_redaction.redact_text(text) == text
 
 
 def test_fullwidth_unicode_digits_in_a_phone_shaped_run_are_redacted():
@@ -349,22 +268,6 @@ def test_redact_text_itself_still_hangs_on_a_catastrophic_pattern_by_design():
     )
 
 
-def _pump(seconds):
-    """Same shape as test_transcribe_worker_hang.py's own pump() helper --
-    a QThread's Signal.emit() from a background thread is a QUEUED
-    connection to a slot living on the main thread; it is only actually
-    delivered when the main thread's Qt event loop runs. worker.wait(ms)
-    alone blocks this thread without running that event loop, so a test
-    that only calls wait() and then checks a signal-appended list will
-    always see it empty regardless of whether the worker actually finished
-    -- the event loop has to be pumped for the queued call to happen."""
-    from PySide6.QtCore import QEventLoop, QTimer
-
-    loop = QEventLoop()
-    QTimer.singleShot(int(seconds * 1000), loop.quit)
-    loop.exec()
-
-
 def test_redaction_worker_times_out_instead_of_hanging_the_gui(qapp):
     """THE regression test for the ReDoS QA finding (2026-09-14),
     now that a fix exists: the GUI-facing entry point for redaction
@@ -398,7 +301,7 @@ def test_redaction_worker_times_out_instead_of_hanging_the_gui(qapp):
         worker.start()
         deadline = start + 15  # generous bound; the internal timeout=1 should hit in ~1s
         while not outcomes and time.time() < deadline:
-            _pump(0.1)
+            pump(0.1)
         elapsed = time.time() - start
 
         assert outcomes, (
@@ -440,7 +343,7 @@ def test_redaction_worker_succeeds_on_ordinary_patterns(qapp, tmp_path):
         worker.start()
         deadline = time.time() + 15
         while not outcomes and time.time() < deadline:
-            _pump(0.1)
+            pump(0.1)
         assert outcomes, "RedactionWorker never reported back on ordinary, well-behaved patterns"
         assert outcomes == [("ok", str(out_path))], outcomes
         lines = out_path.read_text(encoding="utf-8").splitlines()

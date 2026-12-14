@@ -97,10 +97,6 @@ def test_start_shows_busy_bar_and_status(tt):
     assert tt.status_label.text() == SPEECH_STATUS
     assert "3.1" in tt.status_label.text()
     assert tt.check_busy_bar.accessibleName() == BAR_NAME
-
-
-def test_download_line_is_not_logged(tt):
-    tt._handle_line("[DOWNLOAD]start|speech|3174\n")
     assert "[DOWNLOAD]" not in tt.log_text.toPlainText()
 
 
@@ -111,20 +107,16 @@ def test_done_restores_progress_bar(tt):
     assert tt.check_busy_bar.accessibleName() == CHECK_NAME
 
 
-def test_failed_shows_download_failed_message(tt):
+@pytest.mark.parametrize("line, message, other", [
+    ("[DOWNLOAD]failed|speech\n", NEUTRAL_MSG, "internet"),
+    ("[DOWNLOAD]failed|speech|network\n", NETWORK_MSG, NEUTRAL_MSG),
+])
+def test_failed_shows_its_message(tt, line, message, other):
     tt._handle_line("[DOWNLOAD]start|speech|3174\n")
-    tt._handle_line("[DOWNLOAD]failed|speech\n")
+    tt._handle_line(line)
     assert _restored(tt)
-    assert tt.status_label.text() == NEUTRAL_MSG
-    assert "internet" not in tt.status_label.text()
-
-
-def test_failed_network_shows_network_message(tt):
-    tt._handle_line("[DOWNLOAD]start|speech|3174\n")
-    tt._handle_line("[DOWNLOAD]failed|speech|network\n")
-    assert _restored(tt)
-    assert tt.status_label.text() == NETWORK_MSG
-    assert NEUTRAL_MSG not in tt.status_label.text()
+    assert tt.status_label.text() == message
+    assert other not in tt.status_label.text()
 
 
 @pytest.mark.parametrize("line, message", [
@@ -272,16 +264,6 @@ def test_live_start_shows_its_own_bar_and_line(live_tt):  # noqa: F811
     assert not win.download_label.isVisibleTo(win)
 
 
-def test_live_failed_network_shows_network_message(live_tt, dialogs):  # noqa: F811
-    tab, _started = live_tt
-    _click_start_stop(tab)
-    win = tab._live_window
-    _live_download(tab, "start", "speech", 3174)
-    _live_download(tab, "failed_network", "speech", -1)
-    assert not win.download_bar.isVisibleTo(win) and not win.download_bar.isStarted()
-    assert win.download_label.text() == NETWORK_MSG
-
-
 def test_live_bar_restored_on_engine_exit(live_tt, dialogs):  # noqa: F811
     tab, _started = live_tt
     _click_start_stop(tab)
@@ -304,13 +286,14 @@ def test_live_download_failure_dialog_explains_it(live_tt, dialogs, event, messa
     cw = FakeLiveCaptureWorker.instances[0]
     _live_download(tab, "start", "speech", 3174)
     _live_download(tab, event, "speech", -1)
+    win = tab._live_window
+    assert not win.download_bar.isVisibleTo(win) and not win.download_bar.isStarted()
     tw.finished_with_code.emit(1)
     assert len(dialogs) == 1
     _parent, title, text = dialogs[0]
     assert title == "Live transcription stopped"
     assert message in text
     assert text.endswith("\n\nERROR: engine's own last line")  # still only the last line
-    win = tab._live_window
     if event == "failed_network":
         assert win.download_label.isVisibleTo(win) and win.download_label.text() == message
     else:

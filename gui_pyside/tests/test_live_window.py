@@ -9,23 +9,21 @@ TaskTab._on_live_summary_requested's worker wiring.
 
 Same main_window/no_live_workers fixtures as the rest of this GUI test
 package (gui_pyside/tests/conftest.py)."""
+import pytest
+
 import task_tab
 from task_tab import LiveTranscriptionWindow
-
-# ---------------------------------------------------------------- header wiring
-
-def test_live_button_exists_and_is_visible(main_window):
-    tt = main_window.task_tab
-    assert tt.live_btn.isVisibleTo(tt) is True
 
 
 # ---------------------------------------------------------------- lazy window construction
 
-def test_open_live_window_is_created_lazily(main_window):
+def test_live_button_click_opens_the_window_created_lazily(main_window):
     tt = main_window.task_tab
     assert tt._live_window is None
-    tt._on_open_live_window()
-    assert tt._live_window is not None
+    assert tt.live_btn.isVisibleTo(tt) is True
+
+    tt.live_btn.clicked.emit()
+
     assert isinstance(tt._live_window, LiveTranscriptionWindow)
     assert tt._live_window.isVisible()
 
@@ -36,13 +34,6 @@ def test_reopening_live_window_reuses_the_same_instance(main_window):
     first = tt._live_window
     tt._on_open_live_window()
     assert tt._live_window is first
-
-
-def test_live_button_click_opens_the_window(main_window):
-    tt = main_window.task_tab
-    tt.live_btn.clicked.emit()
-    assert tt._live_window is not None
-    assert tt._live_window.isVisible()
 
 
 # ---------------------------------------------------------------- search highlighting
@@ -105,23 +96,12 @@ def test_new_live_text_re_runs_the_active_search(qapp):
 
 # ---------------------------------------------------------------- summary button
 
-def test_summary_button_disabled_with_empty_live_text(qapp):
+@pytest.mark.parametrize("text,enabled", [(None, False), ("Some transcribed words.", True), ("   \n  ", False)])
+def test_summary_button_is_enabled_only_for_non_blank_live_text(qapp, text, enabled):
     win = _make_window(qapp)
-    assert win.summary_btn.isEnabled() is False
-    win.deleteLater()
-
-
-def test_summary_button_enabled_once_live_text_is_non_blank(qapp):
-    win = _make_window(qapp)
-    win.set_live_text("Some transcribed words.")
-    assert win.summary_btn.isEnabled() is True
-    win.deleteLater()
-
-
-def test_summary_button_stays_disabled_for_whitespace_only_text(qapp):
-    win = _make_window(qapp)
-    win.set_live_text("   \n  ")
-    assert win.summary_btn.isEnabled() is False
+    if text is not None:
+        win.set_live_text(text)
+    assert win.summary_btn.isEnabled() is enabled
     win.deleteLater()
 
 

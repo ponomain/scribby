@@ -12,6 +12,8 @@ shape/threshold justification.
 """
 import json
 import os
+import threading
+import time
 
 import pytest
 
@@ -41,25 +43,15 @@ def test_list_profiles_sorted_by_name_case_insensitively(isolated_profiles_dir):
     assert [info.name for info in result] == ["Anna", "nikolai"]
 
 
-def test_list_profiles_skips_corrupt_json_without_raising(isolated_profiles_dir):
+@pytest.mark.parametrize("name,content", [
+    ("broken.json", "{not valid json"),
+    ("bad.json", json.dumps({"name": "Bad", "embedding": "not-a-list"})),
+])
+def test_list_profiles_skips_an_unusable_file_without_raising(isolated_profiles_dir, name, content):
     speaker_profiles.create_or_update_profile("Nikolai", [0.1, 0.2])
-    os.makedirs(isolated_profiles_dir, exist_ok=True)
-    (isolated_profiles_dir / "broken.json").write_text("{not valid json", encoding="utf-8")
+    (isolated_profiles_dir / name).write_text(content, encoding="utf-8")
 
-    result = speaker_profiles.list_profiles()
-
-    assert [info.name for info in result] == ["Nikolai"]
-
-
-def test_list_profiles_skips_non_list_embedding_without_raising(isolated_profiles_dir):
-    speaker_profiles.create_or_update_profile("Nikolai", [0.1, 0.2])
-    os.makedirs(isolated_profiles_dir, exist_ok=True)
-    (isolated_profiles_dir / "bad.json").write_text(
-        json.dumps({"name": "Bad", "embedding": "not-a-list"}), encoding="utf-8")
-
-    result = speaker_profiles.list_profiles()
-
-    assert [info.name for info in result] == ["Nikolai"]
+    assert [info.name for info in speaker_profiles.list_profiles()] == ["Nikolai"]
 
 
 # ---------------------------------------------------------------- create_or_update_profile
@@ -78,14 +70,15 @@ def test_create_or_update_profile_rejects_empty_name(isolated_profiles_dir):
         speaker_profiles.create_or_update_profile("   ", [0.1])
 
 
-def test_create_or_update_profile_updates_existing_by_name_case_insensitive(isolated_profiles_dir):
+def test_create_or_update_profile_updates_existing_by_name_case_insensitive(isolated_profiles_dir, monkeypatch):
+    clock = iter(["2026-01-01T00:00:00", "2026-01-02T00:00:00"])
+    monkeypatch.setattr(speaker_profiles, "_now_iso", lambda: next(clock))
     first = speaker_profiles.create_or_update_profile("Nikolai", [0.1, 0.2])
     second = speaker_profiles.create_or_update_profile("nikolai", [0.9, 0.9])
 
     assert second.id == first.id
     assert second.embedding == [0.9, 0.9]
-    assert second.created == first.created
-    assert second.updated != first.created or second.updated == first.created  # updated is set, no crash
+    assert (second.created, second.updated) == ("2026-01-01T00:00:00", "2026-01-02T00:00:00")
     assert len(speaker_profiles.list_profiles()) == 1
 
 
@@ -131,28 +124,17 @@ def test_delete_profile_missing_id_is_a_no_op(isolated_profiles_dir):
 
 # ---------------------------------------------------------------- cosine_similarity
 
-def test_cosine_similarity_identical_vectors_is_one():
-    assert speaker_profiles.cosine_similarity([1.0, 2.0, 3.0], [1.0, 2.0, 3.0]) == pytest.approx(1.0)
-
-
-def test_cosine_similarity_orthogonal_vectors_is_zero():
-    assert speaker_profiles.cosine_similarity([1.0, 0.0], [0.0, 1.0]) == pytest.approx(0.0)
-
-
-def test_cosine_similarity_opposite_vectors_is_negative_one():
-    assert speaker_profiles.cosine_similarity([1.0, 0.0], [-1.0, 0.0]) == pytest.approx(-1.0)
-
-
-def test_cosine_similarity_empty_vector_returns_zero_not_error():
-    assert speaker_profiles.cosine_similarity([], [1.0, 2.0]) == 0.0
-
-
-def test_cosine_similarity_mismatched_length_returns_zero_not_error():
-    assert speaker_profiles.cosine_similarity([1.0, 2.0], [1.0, 2.0, 3.0]) == 0.0
-
-
-def test_cosine_similarity_zero_vector_returns_zero_not_zero_division_error():
-    assert speaker_profiles.cosine_similarity([0.0, 0.0], [1.0, 2.0]) == 0.0
+@pytest.mark.parametrize("a,b,expected", [
+    ([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], 1.0),
+    ([1.0, 0.0], [0.0, 1.0], 0.0),
+    ([1.0, 0.0], [-1.0, 0.0], -1.0),
+    # Degenerate inputs give 0, never an exception.
+    ([], [1.0, 2.0], 0.0),
+    ([1.0, 2.0], [1.0, 2.0, 3.0], 0.0),
+    ([0.0, 0.0], [1.0, 2.0], 0.0),
+])
+def test_cosine_similarity(a, b, expected):
+    assert speaker_profiles.cosine_similarity(a, b) == pytest.approx(expected)
 
 
 # ---------------------------------------------------------------- suggest_matches
@@ -177,46 +159,34 @@ def test_suggest_matches_omits_speaker_below_threshold(isolated_profiles_dir):
     assert result == {}
 
 
-def test_suggest_matches_no_profiles_returns_empty_dict(isolated_profiles_dir):
-    assert speaker_profiles.suggest_matches({"Speaker 1": [1.0, 0.0]}) == {}
-
-
-def test_suggest_matches_empty_embeddings_returns_empty_dict(isolated_profiles_dir):
-    speaker_profiles.create_or_update_profile("Nikolai", [1.0, 0.0])
-    assert speaker_profiles.suggest_matches({}) == {}
+@pytest.mark.parametrize("profiles,embeddings", [
+    ([], {"Speaker 1": [1.0, 0.0]}),
+    ([("Nikolai", [1.0, 0.0])], {}),
+])
+def test_suggest_matches_with_nothing_to_compare_returns_empty_dict(isolated_profiles_dir, profiles, embeddings):
+    for name, vector in profiles:
+        speaker_profiles.create_or_update_profile(name, vector)
+    assert speaker_profiles.suggest_matches(embeddings) == {}
 
 
 # ---------------------------------------------------------------- load_embeddings
 
-def test_load_embeddings_missing_path_returns_empty_dict():
+@pytest.mark.parametrize("content,expected", [
+    (None, {}),  # no sidecar file at all
+    (json.dumps({"Speaker 1": [0.1, 0.2], "Speaker 2": [0.3, 0.4]}),
+     {"Speaker 1": [0.1, 0.2], "Speaker 2": [0.3, 0.4]}),
+    ("{not valid json", {}),
+    (json.dumps([1, 2, 3]), {}),
+])
+def test_load_embeddings_reads_a_sidecar_or_returns_empty_dict(tmp_path, content, expected):
+    path = tmp_path / "clip_speakers.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+    assert speaker_profiles.load_embeddings(str(path)) == expected
+
+
+def test_load_embeddings_without_a_path_returns_empty_dict():
     assert speaker_profiles.load_embeddings(None) == {}
-
-
-def test_load_embeddings_nonexistent_file_returns_empty_dict(tmp_path):
-    assert speaker_profiles.load_embeddings(str(tmp_path / "nope_speakers.json")) == {}
-
-
-def test_load_embeddings_reads_valid_sidecar_file(tmp_path):
-    path = tmp_path / "clip_speakers.json"
-    path.write_text(json.dumps({"Speaker 1": [0.1, 0.2], "Speaker 2": [0.3, 0.4]}), encoding="utf-8")
-
-    result = speaker_profiles.load_embeddings(str(path))
-
-    assert result == {"Speaker 1": [0.1, 0.2], "Speaker 2": [0.3, 0.4]}
-
-
-def test_load_embeddings_malformed_json_returns_empty_dict(tmp_path):
-    path = tmp_path / "clip_speakers.json"
-    path.write_text("{not valid json", encoding="utf-8")
-
-    assert speaker_profiles.load_embeddings(str(path)) == {}
-
-
-def test_load_embeddings_non_dict_top_level_returns_empty_dict(tmp_path):
-    path = tmp_path / "clip_speakers.json"
-    path.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
-
-    assert speaker_profiles.load_embeddings(str(path)) == {}
 
 
 # ---------------------------------------------------------------- delete forgets the voice (2026-11-05)
@@ -362,3 +332,134 @@ def test_list_profiles_tolerates_malformed_sources(isolated_profiles_dir):
 
     assert [p.name for p in result] == ["Odd"]
     assert result[0].sources == ()
+
+
+# ---------------------------------------------------------------- QA 2026-09-14: adversarial findings
+
+def test_concurrent_create_or_update_profile_never_duplicates_a_profile_name(isolated_profiles_dir, monkeypatch):
+    """Regression test for the FIX of QA finding #1 (2026-09-14)
+    (profile-write race): speaker_profiles.create_or_update_profile() now holds a
+    cross-process file lock (_ProfilesLock) around its whole "look up
+    existing profile by name, then write" sequence, so two callers racing
+    to save the SAME speaker name can no longer both decide "no existing
+    profile with this name" before either has written.
+
+    First tried as a real 10-thread race (see this test's own git history --
+    it genuinely reproduced the duplicate live in the QA session's
+    throwaway script before the fix), but flaky as an automated test: OS
+    thread scheduling doesn't reliably land two threads in the exact TOCTOU
+    window every run. Rewritten here as a REAL 2-thread race with a
+    threading.Barrier (both threads call create_or_update_profile() at
+    genuinely the same instant, not sequentially) plus a deterministic
+    widening of the critical section (speaker_profiles._write() patched to
+    sleep briefly) so the two threads are guaranteed to actually contend
+    for the lock on every run, rather than relying on scheduling luck to
+    even exercise the race -- this is what makes the test itself
+    deterministic, not the outcome being pre-decided by a mock of the
+    function under test (the flaw the old xfail version's monkeypatch had:
+    it bypassed the real check entirely instead of exercising the lock)."""
+    real_write = speaker_profiles._write
+
+    def _slow_write(*args, **kwargs):
+        time.sleep(0.05)  # widen the TOCTOU window the lock must close
+        return real_write(*args, **kwargs)
+
+    monkeypatch.setattr(speaker_profiles, "_write", _slow_write)
+
+    barrier = threading.Barrier(2)
+    errors = []
+
+    def _worker(embedding):
+        barrier.wait(timeout=5)
+        try:
+            speaker_profiles.create_or_update_profile("Nikolai", embedding)
+        except Exception as e:  # noqa: BLE001 -- surfaced via `errors` below, not swallowed
+            errors.append(e)
+
+    threads = [
+        threading.Thread(target=_worker, args=([1.0, 0.0, 0.0],)),
+        threading.Thread(target=_worker, args=([0.0, 1.0, 0.0],)),
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+        assert not t.is_alive(), "a racing create_or_update_profile() call never returned"
+
+    assert not errors, f"racing create_or_update_profile() calls raised: {errors}"
+
+    names = [p.name for p in speaker_profiles.list_profiles()]
+    assert names.count("Nikolai") == 1, (
+        f"expected exactly one 'Nikolai' profile after two racing saves of "
+        f"the same name, found {names.count('Nikolai')} -- see "
+        f"QA finding #1 (profile-write race)"
+    )
+
+
+def test_profile_with_nan_and_infinity_embedding_loads_without_crashing_and_never_matches(isolated_profiles_dir):
+    """Regression test for QA finding #2 (2026-09-14):
+    Python's json module accepts the non-standard NaN/Infinity/-Infinity
+    literals by default, so a hand-edited or corrupted profile file with a
+    malformed embedding containing them loads successfully instead of
+    being skipped like a genuinely unparseable file. Confirms the actual
+    (safe) degrade: list_profiles() still returns it (documented as
+    accepted, not fixed -- NaN/Infinity comparisons are always False in
+    Python, so this profile can structurally never win a cosine-similarity
+    match), and suggest_matches() neither crashes nor produces a spurious
+    match because of it."""
+    isolated_profiles_dir.mkdir()
+    (isolated_profiles_dir / "evil.json").write_text(
+        '{"name": "NaNSpeaker", "embedding": [NaN, Infinity, -Infinity, 1.0], '
+        '"created": "x", "updated": "x"}',
+        encoding="utf-8",
+    )
+
+    profiles = speaker_profiles.list_profiles()
+    assert [p.name for p in profiles] == ["NaNSpeaker"]
+
+    suggestions = speaker_profiles.suggest_matches({"Speaker 1": [1.0, 2.0, 3.0, 4.0]})
+    assert suggestions == {}  # never spuriously matched, never raised
+
+
+def test_suggest_matches_with_a_large_number_of_profiles_completes_quickly(isolated_profiles_dir):
+    """Adversarial scale check (QA, 2026-09-14):
+    suggest_matches() is O(profiles x speakers x dimension) with plain
+    stdlib math, no early exit or indexing -- confirms it degrades to
+    "slow" rather than "hangs" at a profile count well beyond anything a
+    real single user would accumulate (a few thousand saved voices)."""
+    for i in range(2000):
+        speaker_profiles.create_or_update_profile(f"Speaker-{i}", [float(i % 7), float(i % 5), 1.0])
+
+    t0 = time.time()
+    suggestions = speaker_profiles.suggest_matches({"Speaker 1": [1.0, 2.0, 1.0]})
+    elapsed = time.time() - t0
+    assert elapsed < 5.0, f"suggest_matches() took {elapsed:.2f}s against 2000 profiles"
+    assert isinstance(suggestions, dict)
+
+
+@pytest.mark.parametrize("raw_name", [
+    "../../evil",
+    "..\\..\\evil",
+    'con',  # Windows-reserved device name
+    '<>:"/\\|?*',  # every Windows-illegal filename character, none else
+    "\x00\x01\x02",  # control characters only
+])
+def test_create_or_update_profile_with_path_traversal_or_illegal_characters_in_name(
+    raw_name, isolated_profiles_dir,
+):
+    """Adversarial names (QA, 2026-09-14): a
+    speaker name that is (or slugifies to) a path-traversal shape, a
+    Windows-reserved device name, every Windows-illegal filename
+    character, or pure control characters must never escape
+    SPEAKER_PROFILES_DIR or crash -- _slugify()'s `[^a-z0-9]+` allowlist
+    already strips everything but lowercase letters/digits, so this test
+    pins that behavior down rather than trusting the allowlist by
+    inspection alone."""
+    profiles_dir = isolated_profiles_dir
+
+    info = speaker_profiles.create_or_update_profile(raw_name, [1.0, 0.0])
+
+    saved_path = os.path.join(str(profiles_dir), f"{info.id}.json")
+    assert os.path.isfile(saved_path)
+    assert os.path.abspath(saved_path).startswith(os.path.abspath(str(profiles_dir)))
+    assert speaker_profiles.list_profiles()[0].name == raw_name.strip()

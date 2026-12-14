@@ -14,38 +14,31 @@ def test_window_slicer_emits_no_window_before_the_full_window_duration_is_buffer
     assert windows == []
 
 
-def test_window_slicer_emits_first_window_once_window_seconds_is_reached():
-    slicer = WindowSlicer()
-    windows = slicer.push(_silence(LIVE_WINDOW_SECONDS))
-    assert len(windows) == 1
-    index, samples = windows[0]
-    assert index == 0
-    assert len(samples) == int(LIVE_WINDOW_SECONDS * LIVE_SAMPLE_RATE)
-
-
-def test_window_slicer_steady_state_stride_is_2_5_seconds_apart():
-    """Known, accepted transient: the interval between window 0 and window 1
-    is shorter than the nominal stride (the buffer just filled up) -- see
-    comment in WindowSlicer.push(). From window 1 onward the interval is
-    exactly LIVE_WINDOW_STRIDE_SECONDS."""
-    slicer = WindowSlicer()
-    block = np.zeros(int(0.1 * LIVE_SAMPLE_RATE), dtype=np.int16)  # 0.1s blocks, like a real capture callback
-    all_windows = []
-    for _ in range(150):  # 15s of audio in 0.1s blocks
-        all_windows.extend(slicer.push(block))
-    assert len(all_windows) >= 4
-    starts_samples = [len(block) for _, block in all_windows]
-    assert all(s == int(LIVE_WINDOW_SECONDS * LIVE_SAMPLE_RATE) for s in starts_samples)
-    indices = [i for i, _ in all_windows]
-    assert indices == list(range(len(indices)))
-
-
-def test_window_slicer_window_content_is_the_most_recent_audio():
+def test_window_slicer_emits_the_first_window_of_the_most_recent_audio_once_full():
     slicer = WindowSlicer()
     ramp = np.arange(int(LIVE_WINDOW_SECONDS * LIVE_SAMPLE_RATE), dtype=np.int16)
     windows = slicer.push(ramp)
-    _, samples = windows[0]
+    assert len(windows) == 1
+    index, samples = windows[0]
+    assert index == 0
     assert np.array_equal(samples, ramp)
+
+
+def test_window_slicer_steady_state_stride_is_2_5_seconds_apart():
+    """Window 0 -> 1 is shorter than the stride (accepted startup transient,
+    see WindowSlicer); from window 1 on the gap is exactly the stride."""
+    slicer = WindowSlicer()
+    block = np.zeros(int(0.1 * LIVE_SAMPLE_RATE), dtype=np.int16)  # 0.1s blocks, like a real capture callback
+    all_windows, emitted_at = [], []
+    for n in range(1, 151):  # 15s of audio in 0.1s blocks
+        for window in slicer.push(block):
+            all_windows.append(window)
+            emitted_at.append(n * len(block))
+    assert len(all_windows) >= 4
+    assert all(len(w) == int(LIVE_WINDOW_SECONDS * LIVE_SAMPLE_RATE) for _, w in all_windows)
+    assert [i for i, _ in all_windows] == list(range(len(all_windows)))
+    gaps = np.diff(emitted_at)
+    assert all(g == int(LIVE_WINDOW_STRIDE_SECONDS * LIVE_SAMPLE_RATE) for g in gaps[1:])
 
 
 import wave as wave_module
