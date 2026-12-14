@@ -59,7 +59,7 @@ whatever case or form the grammar needs.
 | voice profile | голосовой профиль | Sprachprofil | perfil de voz | profil vocal | perfil de voz | 声纹档案 | आवाज़ प्रोफ़ाइल | ملف تعريف صوتي |
 | Recognize speakers across recordings | Распознавать говорящих между записями | Sprecher über Aufnahmen hinweg erkennen | Reconocer hablantes entre grabaciones | Reconnaître les intervenants d’un enregistrement à l’autre | Reconhecer falantes entre gravações | 跨录音识别说话人 | रिकॉर्डिंग्स में बोलने वालों को पहचानें | التعرّف على المتحدثين عبر التسجيلات |
 | Speech recognition | Распознавание речи | Spracherkennung | Reconocimiento de voz | Reconnaissance vocale | Reconhecimento de voz | 语音识别 | स्पीच रिकग्निशन | التعرّف على الكلام |
-| speech engine | движок распознавания речи | Engine für die Spracherkennung | motor de reconocimiento de voz | moteur de reconnaissance vocale | mecanismo de reconhecimento de fala | 语音识别引擎 | स्पीच इंजन | محرّك التعرّف على الكلام |
+| speech engine | движок распознавания речи | Engine für die Spracherkennung | motor de reconocimiento de voz | moteur de reconnaissance vocale | mecanismo de reconhecimento de voz | 语音识别引擎 | स्पीच इंजन | محرّك التعرّف على الكلام |
 | engine (live transcription) | движок | Engine | motor | moteur | mecanismo | 引擎 | इंजन | محرّك |
 | transcript | транскрипт | Transkript | transcripción | transcription | transcrição | 转录文本 | ट्रांसक्रिप्ट | التفريغ النصي |
 | line (of a transcript) | строка | Zeile | línea | ligne | linha | 行 | पंक्ति | سطر |

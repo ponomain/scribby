@@ -1389,63 +1389,63 @@ This can happen if another Scribby window saved a profile with the same name at 
     </message>
     <message>
         <location filename="../settings_tab.py" line="749"/>
-        <location filename="../settings_tab.py" line="2538"/>
+        <location filename="../settings_tab.py" line="2539"/>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="757"/>
         <location filename="../settings_tab.py" line="792"/>
-        <location filename="../settings_tab.py" line="2540"/>
-        <location filename="../settings_tab.py" line="2545"/>
+        <location filename="../settings_tab.py" line="2541"/>
+        <location filename="../settings_tab.py" line="2546"/>
         <source>Recognition</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="799"/>
-        <location filename="../settings_tab.py" line="2546"/>
+        <location filename="../settings_tab.py" line="2547"/>
         <source>Model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="800"/>
-        <location filename="../settings_tab.py" line="2548"/>
+        <location filename="../settings_tab.py" line="2549"/>
         <source>Precision</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="801"/>
-        <location filename="../settings_tab.py" line="2550"/>
+        <location filename="../settings_tab.py" line="2551"/>
         <source>Beam size</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="856"/>
-        <location filename="../settings_tab.py" line="2553"/>
+        <location filename="../settings_tab.py" line="2554"/>
         <source>Language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="865"/>
-        <location filename="../settings_tab.py" line="2555"/>
+        <location filename="../settings_tab.py" line="2556"/>
         <source>Second language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="875"/>
-        <location filename="../settings_tab.py" line="2559"/>
+        <location filename="../settings_tab.py" line="2560"/>
         <source>Translate to English</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="876"/>
-        <location filename="../settings_tab.py" line="2560"/>
+        <location filename="../settings_tab.py" line="2561"/>
         <source>Output text in English instead of the spoken language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="883"/>
-        <location filename="../settings_tab.py" line="2562"/>
+        <location filename="../settings_tab.py" line="2563"/>
         <source>Terms glossary</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1457,68 +1457,68 @@ This can happen if another Scribby window saved a profile with the same name at 
     <message>
         <location filename="../settings_tab.py" line="887"/>
         <location filename="../settings_tab.py" line="1335"/>
-        <location filename="../settings_tab.py" line="2635"/>
+        <location filename="../settings_tab.py" line="2636"/>
         <source>CPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="889"/>
-        <location filename="../settings_tab.py" line="2564"/>
+        <location filename="../settings_tab.py" line="2565"/>
         <source>Device</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="896"/>
-        <location filename="../settings_tab.py" line="2567"/>
+        <location filename="../settings_tab.py" line="2568"/>
         <source>VAD filter</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="896"/>
-        <location filename="../settings_tab.py" line="2568"/>
+        <location filename="../settings_tab.py" line="2569"/>
         <source>Skip stretches without speech</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1204"/>
         <location filename="../settings_tab.py" line="1214"/>
-        <location filename="../settings_tab.py" line="2616"/>
         <location filename="../settings_tab.py" line="2617"/>
+        <location filename="../settings_tab.py" line="2618"/>
         <source>Appearance</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1224"/>
-        <location filename="../settings_tab.py" line="2618"/>
+        <location filename="../settings_tab.py" line="2619"/>
         <source>Interface language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="903"/>
-        <location filename="../settings_tab.py" line="2570"/>
+        <location filename="../settings_tab.py" line="2571"/>
         <source>Reset to recommended</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="911"/>
         <location filename="../settings_tab.py" line="1483"/>
-        <location filename="../settings_tab.py" line="2572"/>
+        <location filename="../settings_tab.py" line="2573"/>
         <source>Terminology presets</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="927"/>
         <location filename="../settings_tab.py" line="1058"/>
-        <location filename="../settings_tab.py" line="2573"/>
-        <location filename="../settings_tab.py" line="2600"/>
+        <location filename="../settings_tab.py" line="2574"/>
+        <location filename="../settings_tab.py" line="2601"/>
         <source>New…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="930"/>
         <location filename="../settings_tab.py" line="1061"/>
-        <location filename="../settings_tab.py" line="2574"/>
-        <location filename="../settings_tab.py" line="2601"/>
+        <location filename="../settings_tab.py" line="2575"/>
+        <location filename="../settings_tab.py" line="2602"/>
         <source>Edit…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1526,116 +1526,116 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../settings_tab.py" line="933"/>
         <location filename="../settings_tab.py" line="1001"/>
         <location filename="../settings_tab.py" line="1064"/>
-        <location filename="../settings_tab.py" line="2575"/>
-        <location filename="../settings_tab.py" line="2590"/>
-        <location filename="../settings_tab.py" line="2602"/>
+        <location filename="../settings_tab.py" line="2576"/>
+        <location filename="../settings_tab.py" line="2591"/>
+        <location filename="../settings_tab.py" line="2603"/>
         <source>Delete</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="955"/>
         <location filename="../settings_tab.py" line="1484"/>
-        <location filename="../settings_tab.py" line="2578"/>
+        <location filename="../settings_tab.py" line="2579"/>
         <source>Voice identification</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="966"/>
-        <location filename="../settings_tab.py" line="2579"/>
+        <location filename="../settings_tab.py" line="2580"/>
         <source>Recognize speakers across recordings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="967"/>
-        <location filename="../settings_tab.py" line="2580"/>
+        <location filename="../settings_tab.py" line="2581"/>
         <source>Saves a voice profile for everyone in the recording, not just you</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="998"/>
-        <location filename="../settings_tab.py" line="2589"/>
+        <location filename="../settings_tab.py" line="2590"/>
         <source>Rename…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1023"/>
         <location filename="../settings_tab.py" line="1485"/>
-        <location filename="../settings_tab.py" line="2593"/>
+        <location filename="../settings_tab.py" line="2594"/>
         <source>PII masking</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1034"/>
-        <location filename="../settings_tab.py" line="2594"/>
+        <location filename="../settings_tab.py" line="2595"/>
         <source>Mask PII in redacted export</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1035"/>
-        <location filename="../settings_tab.py" line="2595"/>
+        <location filename="../settings_tab.py" line="2596"/>
         <source>Phone/email/card/ID numbers -- built-in patterns plus your own</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1045"/>
-        <location filename="../settings_tab.py" line="2598"/>
+        <location filename="../settings_tab.py" line="2599"/>
         <source>Custom patterns (e.g. case numbers, patient IDs) applied in addition to the built-in detectors above.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="758"/>
         <location filename="../settings_tab.py" line="1080"/>
-        <location filename="../settings_tab.py" line="2541"/>
-        <location filename="../settings_tab.py" line="2604"/>
+        <location filename="../settings_tab.py" line="2542"/>
+        <location filename="../settings_tab.py" line="2605"/>
         <source>Summarization</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="757"/>
-        <location filename="../settings_tab.py" line="2540"/>
+        <location filename="../settings_tab.py" line="2541"/>
         <source>Privacy</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="758"/>
-        <location filename="../settings_tab.py" line="2541"/>
+        <location filename="../settings_tab.py" line="2542"/>
         <source>General</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1091"/>
-        <location filename="../settings_tab.py" line="2605"/>
+        <location filename="../settings_tab.py" line="2606"/>
         <location filename="../task_tab.py" line="1433"/>
         <source>Generate summary</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1092"/>
-        <location filename="../settings_tab.py" line="2606"/>
+        <location filename="../settings_tab.py" line="2607"/>
         <source>Local LLM, runs after transcription</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1139"/>
-        <location filename="../settings_tab.py" line="2608"/>
+        <location filename="../settings_tab.py" line="2609"/>
         <source>Summary model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1182"/>
-        <location filename="../settings_tab.py" line="2613"/>
+        <location filename="../settings_tab.py" line="2614"/>
         <source>Add template…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1185"/>
-        <location filename="../settings_tab.py" line="2614"/>
+        <location filename="../settings_tab.py" line="2615"/>
         <source>Export</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1171"/>
-        <location filename="../settings_tab.py" line="2611"/>
+        <location filename="../settings_tab.py" line="2612"/>
         <source>Summary template</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1651,7 +1651,7 @@ This can happen if another Scribby window saved a profile with the same name at 
     </message>
     <message>
         <location filename="../settings_tab.py" line="981"/>
-        <location filename="../settings_tab.py" line="2583"/>
+        <location filename="../settings_tab.py" line="2584"/>
         <source>Saved voice profiles. These identify real people. Deleting a profile also removes that voice from the _speakers.json file it was saved from (if Scribby recorded that file). Other _speakers.json files next to your transcripts keep every speaker&apos;s voice until you delete them -- turning this feature off doesn&apos;t delete them.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1663,80 +1663,80 @@ This can happen if another Scribby window saved a profile with the same name at 
     </message>
     <message>
         <location filename="../settings_tab.py" line="1238"/>
-        <location filename="../settings_tab.py" line="2620"/>
+        <location filename="../settings_tab.py" line="2621"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1248"/>
-        <location filename="../settings_tab.py" line="2621"/>
+        <location filename="../settings_tab.py" line="2622"/>
         <source>Offline mode</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1250"/>
-        <location filename="../settings_tab.py" line="2622"/>
+        <location filename="../settings_tab.py" line="2623"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1269"/>
-        <location filename="../settings_tab.py" line="2625"/>
+        <location filename="../settings_tab.py" line="2626"/>
         <source>Updates</source>
         <extracomment>Settings -&gt; General section header: the installed version and the check for a newer Scribby release.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1279"/>
-        <location filename="../settings_tab.py" line="2627"/>
+        <location filename="../settings_tab.py" line="2628"/>
         <source>Check for updates</source>
         <extracomment>Settings -&gt; General -&gt; Updates button: asks GitHub whether a newer Scribby release exists.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1302"/>
-        <location filename="../settings_tab.py" line="2628"/>
+        <location filename="../settings_tab.py" line="2629"/>
         <source>Open release page</source>
         <extracomment>Settings -&gt; General -&gt; Updates link shown with a newer version: opens the Scribby releases page on GitHub in the browser.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1313"/>
-        <location filename="../settings_tab.py" line="2629"/>
+        <location filename="../settings_tab.py" line="2630"/>
         <source>Check every week</source>
         <extracomment>Settings -&gt; General -&gt; Updates switch: the automatic check.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1315"/>
-        <location filename="../settings_tab.py" line="2630"/>
+        <location filename="../settings_tab.py" line="2631"/>
         <source>When Scribby starts, at most once a week. Never in Offline mode.</source>
         <extracomment>Caption under &quot;Check every week&quot;.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1325"/>
-        <location filename="../settings_tab.py" line="2633"/>
+        <location filename="../settings_tab.py" line="2634"/>
         <source>System</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1325"/>
-        <location filename="../settings_tab.py" line="2634"/>
+        <location filename="../settings_tab.py" line="2635"/>
         <source>Rescan</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1335"/>
-        <location filename="../settings_tab.py" line="2635"/>
+        <location filename="../settings_tab.py" line="2636"/>
         <source>GPU</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1335"/>
-        <location filename="../settings_tab.py" line="2635"/>
+        <location filename="../settings_tab.py" line="2636"/>
         <source>RAM</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1893,50 +1893,59 @@ This can happen if another Scribby window saved a profile with the same name at 
         <source>No CUDA detected</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <location filename="../settings_tab.py" line="2250"/>
+        <source>%n thread(s)</source>
+        <extracomment>Settings -&gt; System, the CPU row: the number of logical processor threads.</extracomment>
+        <translation>
+            <numerusform>%n thread</numerusform>
+            <numerusform>%n threads</numerusform>
+        </translation>
+    </message>
     <message>
-        <location filename="../settings_tab.py" line="2282"/>
+        <location filename="../settings_tab.py" line="2283"/>
         <source>Installed version: {version}</source>
         <extracomment>Settings -&gt; General -&gt; Updates, first row. {version} is the installed Scribby version, digits and dots like 0.1.0.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2288"/>
+        <location filename="../settings_tab.py" line="2289"/>
         <source>Turn off Offline mode to check for updates.</source>
         <extracomment>Caption under the installed version while Offline mode is on (the &quot;Check for updates&quot; button is disabled then).</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2293"/>
+        <location filename="../settings_tab.py" line="2294"/>
         <source>Asks GitHub for the latest version number. GitHub sees your IP address and that the request is from Scribby; no files or settings are sent.</source>
         <extracomment>Caption under the installed version: what the check sends. GitHub is the site that hosts Scribby, keep the name as is. Must stay literally true: the request carries the IP address (as every connection does) and a fixed &quot;Scribby&quot; User-Agent, nothing else.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2301"/>
+        <location filename="../settings_tab.py" line="2302"/>
         <source>Version {version} is available.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result. {version} is the newer version, digits and dots like 0.2.0.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2304"/>
+        <location filename="../settings_tab.py" line="2305"/>
         <source>You have the latest version.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: nothing newer exists.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2308"/>
+        <location filename="../settings_tab.py" line="2309"/>
         <source>No releases have been published yet.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: the project has not published any release on GitHub yet.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2311"/>
+        <location filename="../settings_tab.py" line="2312"/>
         <source>Couldn&apos;t check for updates. Try again later.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: no network, GitHub did not answer, or the answer could not be read.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2344"/>
+        <location filename="../settings_tab.py" line="2345"/>
         <source>Checking for updates…</source>
         <extracomment>Settings -&gt; General -&gt; Updates, while a check the user started runs.</extracomment>
         <translation type="unfinished"></translation>
@@ -1948,13 +1957,8 @@ This can happen if another Scribby window saved a profile with the same name at 
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2249"/>
-        <source>{n} threads</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../settings_tab.py" line="2254"/>
-        <location filename="../settings_tab.py" line="2566"/>
+        <location filename="../settings_tab.py" line="2255"/>
+        <location filename="../settings_tab.py" line="2567"/>
         <source>CUDA not detected</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1962,26 +1966,26 @@ This can happen if another Scribby window saved a profile with the same name at 
 <context>
     <name>SpeakerProfiles</name>
     <message>
-        <location filename="../speaker_profiles.py" line="164"/>
+        <location filename="../speaker_profiles.py" line="163"/>
         <source>Timed out waiting for another Scribby window to finish saving a voice profile. Try again.</source>
         <extracomment>Shown when saving or renaming a voice profile while another Scribby window holds the profile lock for too long.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../speaker_profiles.py" line="335"/>
-        <location filename="../speaker_profiles.py" line="368"/>
+        <location filename="../speaker_profiles.py" line="333"/>
+        <location filename="../speaker_profiles.py" line="366"/>
         <source>Name can&apos;t be empty.</source>
         <extracomment>Voice profile save/rename: the name field is empty.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../speaker_profiles.py" line="374"/>
+        <location filename="../speaker_profiles.py" line="372"/>
         <source>Profile &quot;{profile_id}&quot; no longer exists.</source>
         <extracomment>Renaming a voice profile that was deleted meanwhile (e.g. in another Scribby window). {profile_id} is the profile&apos;s file id.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../speaker_profiles.py" line="381"/>
+        <location filename="../speaker_profiles.py" line="379"/>
         <source>A profile named &quot;{name}&quot; already exists.</source>
         <extracomment>Renaming a voice profile. {name} is the new name the user typed.</extracomment>
         <translation type="unfinished"></translation>

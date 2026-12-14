@@ -105,15 +105,17 @@ def test_memory_warnings_use_the_ui_locale(main_window, monkeypatch):
 def test_system_info_rows_use_the_ui_locale(main_window):
     st = main_window.settings_tab
     system = {"cuda_available": True, "gpu_name": "Test GPU", "vram_gb": 11.9, "ram_gb": 31.7,
-              "cpu_count": 16, "torch_version": "2.13.0"}
+              "cpu_count": 24, "torch_version": "2.13.0"}
     try:
         _switch(main_window, "ru")
         st._render_system(system)
         assert "11,9" in st.sys_rows["gpu"][1].text()
         assert "31,7" in st.sys_rows["ram"][1].text()
+        assert st.sys_rows["cpu"][1].text() == "24 потока"  # ru "few" form, not «24 потоков»
         _switch(main_window, "en")
         st._render_system(system)
         assert "11.9" in st.sys_rows["gpu"][1].text()
         assert "31.7" in st.sys_rows["ram"][1].text()
+        assert st.sys_rows["cpu"][1].text() == "24 threads"
     finally:
         _switch(main_window, "en")

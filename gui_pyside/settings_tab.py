@@ -2246,7 +2246,8 @@ class SettingsTab(QWidget):
         self.sys_rows["gpu"][1].setText(gpu_text)
         self.sys_rows["ram"][1].setText(
             self.tr("{gb} GB").format(gb=i18n.format_decimal(s['ram_gb'])) if s.get("ram_gb") else "—")
-        self.sys_rows["cpu"][1].setText(self.tr("{n} threads").format(n=s['cpu_count']) if s.get("cpu_count") else "—")
+        #: Settings -> System, the CPU row: the number of logical processor threads.
+        self.sys_rows["cpu"][1].setText(self.tr("%n thread(s)", "", s['cpu_count']) if s.get("cpu_count") else "—")
         self.sys_rows["torch"][1].setText(s.get("torch_version") or "—")
 
         cuda_ok = bool(s.get("cuda_available"))
