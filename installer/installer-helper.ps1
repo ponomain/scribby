@@ -285,7 +285,15 @@ function Invoke-Tool([string]$Exe, [string]$Arguments, [string]$WorkDir, [IO.Str
     $psi.RedirectStandardInput = ($null -ne $StdinStream)
     if (-not $WorkDir) { $WorkDir = [IO.Path]::GetTempPath() }
     $psi.WorkingDirectory = $WorkDir
-    $p = [Diagnostics.Process]::Start($psi)
+    # .NET Framework writes Console.InputEncoding's preamble to the child's stdin
+    # at Start: under code page 65001 tar got EF BB BF ahead of the archive.
+    $savedEnc = $null
+    if ($psi.RedirectStandardInput -and [Console]::InputEncoding.GetPreamble().Length -gt 0) {
+        $savedEnc = [Console]::InputEncoding
+        [Console]::InputEncoding = New-Object Text.UTF8Encoding($false)
+    }
+    try { $p = [Diagnostics.Process]::Start($psi) }
+    finally { if ($savedEnc) { [Console]::InputEncoding = $savedEnc } }
     try {
         $out = $p.StandardOutput.ReadToEndAsync()
         $err = $p.StandardError.ReadToEndAsync()

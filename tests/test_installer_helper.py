@@ -582,6 +582,22 @@ def test_install_python_refuses_an_archive_open_for_writing(env, root, tmp_path)
     assert not (root / "python").exists()
 
 
+def test_install_python_extracts_under_utf8_console(env, root, tmp_path):
+    # Under console code page 65001 no UTF-8 BOM may precede the archive on
+    # tar's stdin. A new hidden console keeps chcp away from the caller's.
+    archive = tmp_path / "py.tar.gz"
+    sha = _make_tar_gz(archive, {"other/readme.txt": b"x"})
+    cmd = POWERSHELL + ["-File", str(HELPER), "-Action", "InstallPython", "-Root", str(root),
+                        "-Archive", str(archive), "-Version", PY_VERSION, "-Sha256", sha]
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW  # wShowWindow stays 0: SW_HIDE
+    r = subprocess.run("cmd.exe /d /c chcp 65001 >nul & " + subprocess.list2cmdline(cmd),
+                       capture_output=True, env=env, timeout=180, startupinfo=si,
+                       creationflags=subprocess.CREATE_NEW_CONSOLE)
+    err = r.stderr.decode("utf-8", errors="replace")
+    assert r.stdout.decode("utf-8").splitlines() == ["FAIL|bad_archive"], err
+
+
 def test_nvidia_smi_fixed_locations_before_path():
     body = _ps_function("Get-NvidiaSmiText")
     sys32 = body.index("(Join-Path (Get-NativeSystem32) 'nvidia-smi.exe')")
