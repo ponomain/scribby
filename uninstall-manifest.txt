@@ -22,6 +22,9 @@ assets/icon/scribby-48.png
 assets/icon/scribby-64.png
 assets/icon/scribby.ico
 assets/icon/scribby.svg
+docs/images/main-window.png
+docs/images/offline-mode.png
+docs/images/summary.png
 docs/install.md
 docs/live-mode.md
 docs/privacy.md

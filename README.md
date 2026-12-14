@@ -10,6 +10,10 @@ command-line engine. Your audio and transcripts are not sent anywhere.
 > verified on a clean machine, and the command-line flags and the
 > `_result.json` format will change. Nothing here is supported yet.
 
+![Scribby main window after a run, next to the transcript with speaker labels](docs/images/main-window.png)
+
+The screenshots use made-up demo data.
+
 ## What it does
 
 - Transcription with [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
@@ -27,6 +31,10 @@ command-line engine. Your audio and transcripts are not sent anywhere.
 Scribby goes online only for installation, model downloads and Hugging Face
 checks, and a weekly update check; there is no telemetry. Offline mode
 (Settings, General) stops all network use. Details: [docs/privacy.md](docs/privacy.md).
+
+![Summary tab with a meeting summary](docs/images/summary.png)
+
+![General settings with Offline mode turned on](docs/images/offline-mode.png)
 
 ## Requirements
 
