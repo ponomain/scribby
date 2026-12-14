@@ -121,13 +121,10 @@ def test_from_installer_hides_manual_hints(sb):
     assert re.search(r"if \(-not \$CreateShortcut -and -not \$FromInstaller\)", body[:hint]), body[:hint]
 
 
-def test_from_installer_disables_pip_cache():
-    body = SETUP_SRC[SETUP_SRC.index("function Test-InterferingEnvironment"):]
-    body = body[:body.index("\nfunction ")]
-    assert re.search(r"if \(\$FromInstaller\)\s*\{[^}]*Set-ProcessEnv 'PIP_NO_CACHE_DIR' '1'", body), body
-
-
-def test_repair_broken_recreates_only_the_broken_venv(sb):
+@pytest.mark.parametrize("root_name", [None, "Scribby Test Folder"], ids=["plain", "spaces"])
+def test_repair_broken_recreates_only_the_broken_venv(tmp_path, root_name):
+    sb = make_sandbox(tmp_path, **({"root_name": root_name} if root_name else {}))
+    _prepare(sb)
     r = _run_setup(sb, "-VenvOnly")
     assert r.returncode == 0, _out(r)
     eng, gui = sb.root / "venv312", sb.root / "venv_gui"
@@ -209,19 +206,6 @@ def test_repair_broken_dry_run_deletes_nothing(sb):
     assert r.returncode == 0, _out(r)
     assert f"[dry-run] would delete the folder {eng} (-RepairBroken)" in r.stdout, r.stdout
     assert (eng / "pyvenv.cfg").read_bytes() == cfg and (eng / "Scripts" / "python.exe").is_file()
-
-
-def test_repair_broken_in_a_folder_with_spaces(tmp_path):
-    sandbox = make_sandbox(tmp_path, root_name="Scribby Test Folder")
-    _prepare(sandbox)
-    assert " " in str(sandbox.root)
-    r = _run_setup(sandbox, "-VenvOnly", "-SkipGui")
-    assert r.returncode == 0, _out(r)
-    eng = sandbox.root / "venv312"
-    _break_venv(eng)
-    r = _run_setup(sandbox, "-VenvOnly", "-SkipGui", "-RepairBroken")
-    assert r.returncode == 0, _out(r)
-    assert _venv_works(eng)
 
 
 def test_broken_venv_without_repair_still_exits_3(sb):
@@ -450,7 +434,8 @@ def _env_dump_python(sb):
     fake.write_text(
         "@echo off\r\n"
         f'echo INDEX=[%PIP_INDEX_URL%] EXTRA=[%PIP_EXTRA_INDEX_URL%] LINKS=[%PIP_FIND_LINKS%] '
-        f'TRUSTED=[%PIP_TRUSTED_HOST%] CONFIG=[%PIP_CONFIG_FILE%] PROXY=[%PIP_PROXY%] >> "{dump}"\r\n'
+        f'TRUSTED=[%PIP_TRUSTED_HOST%] CONFIG=[%PIP_CONFIG_FILE%] PROXY=[%PIP_PROXY%] '
+        f'NOCACHE=[%PIP_NO_CACHE_DIR%] >> "{dump}"\r\n'
         "echo 3 12 16 True\r\n",
         encoding="ascii",
     )
@@ -475,6 +460,7 @@ def test_from_installer_ignores_pip_config_and_index_variables(sb):
     assert "INDEX=[] EXTRA=[] LINKS=[] TRUSTED=[] CONFIG=[nul]" in seen, seen
     # The proxy does not change which packages are installed: kept for company networks.
     assert "PROXY=[http://proxy.invalid:8080]" in seen, seen
+    assert "NOCACHE=[1]" in seen, seen  # no pip cache left behind by the installer
 
 
 def test_manual_run_keeps_pip_variables(sb):
@@ -559,7 +545,6 @@ def test_output_encoding_switch_is_installer_only_and_restored():
 def test_connectivity_check_probes_the_pytorch_file_host(sb):
     """NET-1: the PyTorch index links its wheel files to download-r2; the
     check names that host, and -SkipEngine drops both PyTorch probes."""
-    assert "$TorchFilesHost = 'download-r2.pytorch.org'" in SETUP_SRC
     r = _run_setup_bytes(sb, "-DryRun")
     out = r.stdout.decode("utf-8", errors="replace")
     assert r.returncode == 0, out

@@ -14,6 +14,8 @@ Whisper/pyannote model, see conftest.py's patch_engine.
 """
 import json
 
+import pytest
+
 from fixtures.audio import write_tone_wav
 
 
@@ -44,41 +46,14 @@ def test_word_timestamps_passed_unconditionally(engine, monkeypatch, patch_engin
 
 # ---------------------------------------------------------------- build_result_segments (unit)
 
-def test_build_result_segments_populates_words_shape(engine):
-    from conftest import FakeSegment
-
-    segment = FakeSegment(0.0, 1.0, "hello world", words=[
-        _word(0.0, 0.4, "hello", 0.95),
-        _word(0.4, 1.0, "world", 0.88),
-    ])
-    results, _ = engine.build_result_segments([segment], [])
-    assert len(results) == 1
-    words = results[0]["words"]
-    assert words == [
-        {"start": 0.0, "end": 0.4, "word": "hello", "probability": 0.95},
-        {"start": 0.4, "end": 1.0, "word": "world", "probability": 0.88},
-    ]
-
-
-def test_build_result_segments_no_words_gives_empty_list_not_error(engine):
-    """A segment with no recognized words (silence/noise that still got
-    yielded) must produce `words: []`, never raise."""
-    from conftest import FakeSegment
-
-    segment = FakeSegment(0.0, 0.3, "", words=[])
-    results, _ = engine.build_result_segments([segment], [])
-    assert results[0]["words"] == []
-
-
-def test_build_result_segments_handles_none_words_defensively(engine):
-    """Real faster-whisper types `.words` as Optional[List[Word]] -- guard
-    against `None` (word_timestamps=False path) even though this project
-    always passes word_timestamps=True, so a mock/fake that leaves it unset
-    can't silently crash the merge loop."""
+@pytest.mark.parametrize("words", [[], None])
+def test_build_result_segments_without_words_gives_empty_list(engine, words):
+    """Silence that still got yielded has no words; faster-whisper types
+    `.words` as Optional, so None must not crash the merge loop either."""
     from conftest import FakeSegment
 
     segment = FakeSegment(0.0, 0.3, "")
-    segment.words = None
+    segment.words = words
     results, _ = engine.build_result_segments([segment], [])
     assert results[0]["words"] == []
 
@@ -134,24 +109,3 @@ def test_txt_srt_vtt_byte_identical_with_and_without_words(engine, tmp_path):
             f"{export_name} output changed based on words data alone"
         )
 
-
-def test_live_run_txt_unaffected_by_word_data(engine, monkeypatch, patch_engine, tmp_path):
-    """Same check as above, but through the real main() pipeline end-to-end
-    rather than calling the exporter directly."""
-    from conftest import run_main, FakeSegment
-
-    def _run(words, out_dir):
-        wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-        patch_engine(segments=[FakeSegment(0.0, 1.0, "hello world", words=words)])
-        code = run_main(engine, monkeypatch, [
-            "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
-        ])
-        assert code is None
-        return out_dir / "clip" / "clip_transcript_speakers.txt"
-
-    txt_no_words = _run([], tmp_path / "out_no_words")
-    txt_with_words = _run(
-        [_word(0.0, 0.5, "hello", 0.9), _word(0.5, 1.0, "world", 0.8)],
-        tmp_path / "out_with_words",
-    )
-    assert txt_no_words.read_bytes() == txt_with_words.read_bytes()

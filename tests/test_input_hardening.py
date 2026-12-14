@@ -231,11 +231,6 @@ def test_audio_containers_still_decode_with_whitelist_on(engine, tmp_path, ext, 
     assert abs(float(np.abs(waveform).max())) > 0.05, "decoded silence instead of the tone"
 
 
-def test_wav_still_decodes_with_whitelist_on(engine, tmp_path):
-    write_tone_wav(tmp_path / "t.wav", duration_s=1.0)
-    assert len(engine.decode_audio_or_explain(str(tmp_path / "t.wav"), SR)) == pytest.approx(SR, abs=SR // 10)
-
-
 def test_allowlist_tokens_are_real_libav_format_names(engine):
     """A typo in ALLOWED_INPUT_FORMATS ("matroksa") silently allows nothing
     for that family and only shows up when a user's file is refused. Every
@@ -539,55 +534,27 @@ def test_max_input_hours_env_junk_falls_back_to_default_with_a_warning(engine, m
     assert f"{engine.DEFAULT_MAX_INPUT_HOURS:g} hours" in lines[0]
 
 
-@pytest.mark.parametrize("blank", ["", "  ", "\t\n"])
-def test_max_input_hours_env_blank_is_treated_as_unset_without_a_warning(engine, monkeypatch, capsys, blank):
-    monkeypatch.setenv(engine.MAX_INPUT_HOURS_ENV, blank)
-
-    assert engine._max_input_hours() == engine.DEFAULT_MAX_INPUT_HOURS
-    assert capsys.readouterr().err == ""
+DEFAULT = "default"
 
 
-@pytest.mark.parametrize("raw,expected", [("2,5", 2.5), (" 2,5 ", 2.5), ("0,5", 0.5), ("3,", 3.0), (",5", 0.5), ("12,0", 12.0)])
-def test_max_input_hours_env_accepts_a_single_comma_as_the_decimal_separator(
-    engine, monkeypatch, capsys, raw, expected
-):
-    """`2,5` is how a Russian-locale user naturally writes two and a half
-    hours; it used to be silently ignored (P3/P4, QA 2026-09-20). Only ONE
-    comma is a decimal separator -- `2,5,3` stays junk (see JUNK_HOURS)."""
-    monkeypatch.setenv(engine.MAX_INPUT_HOURS_ENV, raw)
-
-    assert engine._max_input_hours() == expected
-    assert capsys.readouterr().err == ""
-
-
-@pytest.mark.parametrize("raw,expected", [("2.5", 2.5), (" 2.5 ", 2.5), ("\t3\n", 3.0), ("1e-3", 0.001), ("12", 12.0)])
-def test_max_input_hours_env_accepts_positive_numbers_and_strips_whitespace(engine, monkeypatch, capsys, raw, expected):
-    monkeypatch.setenv(engine.MAX_INPUT_HOURS_ENV, raw)
-    assert engine._max_input_hours() == expected
-    assert capsys.readouterr().err == ""
-
-
-def test_max_input_hours_unset_is_the_default_without_a_warning(engine, monkeypatch, capsys):
-    monkeypatch.delenv(engine.MAX_INPUT_HOURS_ENV, raising=False)
-    assert engine._max_input_hours() == engine.DEFAULT_MAX_INPUT_HOURS
+@pytest.mark.parametrize("raw,expected", [
+    (None, DEFAULT), ("", DEFAULT), ("  ", DEFAULT), ("\t\n", DEFAULT),  # None: unset; blank counts as unset
+    ("2.5", 2.5), (" 2.5 ", 2.5), ("\t3\n", 3.0), ("1e-3", 0.001), ("12", 12.0),
+    # `2,5` is how a Russian-locale user writes two and a half hours. Only ONE
+    # comma is a decimal separator: `2,5,3` stays junk (see JUNK_HOURS).
+    ("2,5", 2.5), (" 2,5 ", 2.5), ("0,5", 0.5), ("3,", 3.0), (",5", 0.5), ("12,0", 12.0),
+])
+def test_max_input_hours_env_valid_values_need_no_warning(engine, monkeypatch, capsys, raw, expected):
+    if raw is None:
+        monkeypatch.delenv(engine.MAX_INPUT_HOURS_ENV, raising=False)
+    else:
+        monkeypatch.setenv(engine.MAX_INPUT_HOURS_ENV, raw)
+    assert engine._max_input_hours() == (engine.DEFAULT_MAX_INPUT_HOURS if expected == DEFAULT else expected)
     assert capsys.readouterr().err == ""
 
 
 def test_default_limit_is_a_sane_finite_number(engine):
     assert 1 <= engine.DEFAULT_MAX_INPUT_HOURS <= 24
-
-
-def test_audio_longer_than_the_cap_is_refused(engine, monkeypatch, tmp_path, capsys):
-    write_tone_wav(tmp_path / "five_seconds.wav", duration_s=5.0)
-    monkeypatch.setenv(engine.MAX_INPUT_HOURS_ENV, str(2.0 / 3600))  # a 2-second limit
-
-    with pytest.raises(SystemExit) as exc:
-        engine.decode_audio_or_explain(str(tmp_path / "five_seconds.wav"), SR)
-
-    assert exc.value.code == 1
-    out = capsys.readouterr().out
-    assert "more than" in out and engine.MAX_INPUT_HOURS_ENV in out
-    assert "corrupted" not in out
 
 
 def test_audio_within_the_cap_still_decodes(engine, monkeypatch, tmp_path):
@@ -683,8 +650,8 @@ def test_cap_wrapper_copes_with_a_zero_sample_wav(engine, tmp_path):
     """A structurally valid WAV with a header and zero frames: the decoder
     yields no frames at all, so the cap wrapper must neither raise nor
     misbehave on an empty stream. Exercised on the raw restricted decode,
-    UNDER decode_audio_or_explain, because that function now (correctly)
-    refuses an empty result -- see the next two tests."""
+    UNDER decode_audio_or_explain, because that function refuses an empty
+    result (test_main_on_zero_sample_wav_exits_1_before_loading_any_model)."""
     from faster_whisper.audio import decode_audio
 
     path = _write_zero_sample_wav(tmp_path / "empty.wav")
@@ -694,20 +661,6 @@ def test_cap_wrapper_copes_with_a_zero_sample_wav(engine, tmp_path):
 
     assert waveform.shape == (0,)
     assert waveform.dtype == np.float32
-
-
-def test_zero_sample_wav_is_refused_as_nothing_to_transcribe(engine, tmp_path, capsys):
-    """Changed 2026-09-20 (was: returns an empty waveform). A file that
-    decodes to ZERO samples has nothing to transcribe; passing the empty
-    waveform on used to end in a "successful" empty transcript (P1). Now
-    decode_audio_or_explain exits 1 with an explanatory message."""
-    path = _write_zero_sample_wav(tmp_path / "empty.wav")
-
-    with pytest.raises(SystemExit) as exc:
-        engine.decode_audio_or_explain(str(path), SR)
-
-    assert exc.value.code == 1
-    assert "decoded to no audio data" in capsys.readouterr().out
 
 
 def test_silent_but_non_empty_audio_is_not_an_error(engine, tmp_path):
@@ -729,103 +682,78 @@ def test_silent_but_non_empty_audio_is_not_an_error(engine, tmp_path):
 
 
 def test_main_on_zero_sample_wav_exits_1_before_loading_any_model(
-    engine, monkeypatch, patch_engine, tmp_path, capsys
+    engine, monkeypatch, patch_engine, whisper_constructions, tmp_path, capsys
 ):
-    """Changed 2026-09-20 (was: exit code None, i.e. a "successful" run with
-    an empty transcript). A zero-sample audio file is "nothing to
-    transcribe" -> exit 1, consistent with the no-audio-track and too-long
-    paths, and no model is constructed."""
-    from conftest import FakeWhisperModel, run_main
+    """A zero-sample file is "nothing to transcribe": exit 1, like the
+    no-audio-track and too-long paths. Passing the empty waveform on used to
+    end in a "successful" empty transcript (P1)."""
+    from conftest import run_main
 
     path = _write_zero_sample_wav(tmp_path / "empty.wav")
     patch_engine(segments=[], decode_audio_fn=engine.decode_audio)
-    constructed = []
-    real_init = FakeWhisperModel.__init__
-
-    def tracking_init(self, *a, **kw):
-        constructed.append(True)
-        return real_init(self, *a, **kw)
-
-    monkeypatch.setattr(FakeWhisperModel, "__init__", tracking_init)
 
     code = run_main(engine, monkeypatch, ["transcribe_with_speakers.py", str(path), "--output-dir", str(tmp_path / "out")])
 
     assert code == 1
     assert "decoded to no audio data" in capsys.readouterr().out
-    assert not constructed
+    assert not whisper_constructions
 
 
 def test_main_exits_1_on_too_long_input_before_loading_any_model(
-    engine, monkeypatch, patch_engine, tmp_path, capsys
+    engine, monkeypatch, patch_engine, whisper_constructions, tmp_path, capsys
 ):
-    from conftest import FakeWhisperModel, run_main
+    from conftest import run_main
 
     write_tone_wav(tmp_path / "long.wav", duration_s=5.0)
     patch_engine(segments=[], decode_audio_fn=engine.decode_audio)
-    monkeypatch.setenv(engine.MAX_INPUT_HOURS_ENV, str(2.0 / 3600))
-    constructed = []
-    real_init = FakeWhisperModel.__init__
-
-    def tracking_init(self, *a, **kw):
-        constructed.append(True)
-        return real_init(self, *a, **kw)
-
-    monkeypatch.setattr(FakeWhisperModel, "__init__", tracking_init)
+    monkeypatch.setenv(engine.MAX_INPUT_HOURS_ENV, str(2.0 / 3600))  # a 2-second limit
 
     code = run_main(engine, monkeypatch, ["transcribe_with_speakers.py", str(tmp_path / "long.wav")])
 
     assert code == 1
-    assert "more than" in capsys.readouterr().out
-    assert not constructed
+    out = capsys.readouterr().out
+    assert "more than" in out and engine.MAX_INPUT_HOURS_ENV in out
+    assert "corrupted" not in out
+    assert not whisper_constructions
 
 
 # --------------------------------------------------- 5. fails closed
 
 
-def test_restriction_fails_closed_if_faster_whisper_drops_module_level_av(engine, monkeypatch, tmp_path):
+@pytest.mark.parametrize("break_av", ["missing", "no_open"])
+def test_restriction_fails_closed_if_faster_whisper_has_no_usable_module_level_av(
+        engine, monkeypatch, tmp_path, break_av):
     import faster_whisper.audio as fw_audio
 
     write_tone_wav(tmp_path / "t.wav", duration_s=0.5)
-    monkeypatch.delattr(fw_audio, "av")
+    if break_av == "missing":
+        monkeypatch.delattr(fw_audio, "av")
+    else:
+        monkeypatch.setattr(fw_audio, "av", object())
 
     with pytest.raises(RuntimeError, match="module-level `av`"):
         engine.decode_audio_or_explain(str(tmp_path / "t.wav"), SR)
 
 
-def test_restriction_fails_closed_if_module_level_av_has_no_open(engine, monkeypatch, tmp_path):
-    import faster_whisper.audio as fw_audio
-
-    write_tone_wav(tmp_path / "t.wav", duration_s=0.5)
-    monkeypatch.setattr(fw_audio, "av", object())
-
-    with pytest.raises(RuntimeError, match="module-level `av`"):
-        engine.decode_audio_or_explain(str(tmp_path / "t.wav"), SR)
-
-
-def test_faster_whisper_av_is_restored_after_decode_even_on_error(engine, tmp_path):
-    import faster_whisper.audio as fw_audio
-
-    original = fw_audio.av
-    with pytest.raises(Exception):
-        engine.decode_audio_or_explain(str(tmp_path / "does_not_exist.wav"), SR)
-    assert fw_audio.av is original
-
-    write_tone_wav(tmp_path / "t.wav", duration_s=0.3)
-    engine.decode_audio_or_explain(str(tmp_path / "t.wav"), SR)
-    assert fw_audio.av is original
-
-
-def test_faster_whisper_av_is_restored_after_the_length_cap_trips(engine, monkeypatch, tmp_path):
+@pytest.mark.parametrize("exit_path", ["error", "success", "length_cap"])
+def test_faster_whisper_av_is_restored_after_decode(engine, monkeypatch, tmp_path, exit_path):
     """The too-long path leaves via sys.exit() (SystemExit), a different
     exit than an ordinary exception."""
     import faster_whisper.audio as fw_audio
 
     original = fw_audio.av
-    write_tone_wav(tmp_path / "long.wav", duration_s=3.0)
-    monkeypatch.setenv(engine.MAX_INPUT_HOURS_ENV, str(1.0 / 3600))
-
-    with pytest.raises(SystemExit):
-        engine.decode_audio_or_explain(str(tmp_path / "long.wav"), SR)
+    path = tmp_path / "t.wav"
+    if exit_path == "error":
+        with pytest.raises(Exception):
+            engine.decode_audio_or_explain(str(tmp_path / "does_not_exist.wav"), SR)
+    elif exit_path == "success":
+        write_tone_wav(path, duration_s=0.3)
+        engine.decode_audio_or_explain(str(path), SR)
+    else:
+        write_tone_wav(path, duration_s=3.0)
+        monkeypatch.setenv(engine.MAX_INPUT_HOURS_ENV, str(1.0 / 3600))
+        with pytest.raises(SystemExit):
+            engine.decode_audio_or_explain(str(path), SR)
 
     assert fw_audio.av is original
 

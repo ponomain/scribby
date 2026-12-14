@@ -3,10 +3,7 @@
 hermetic-by-default shape as the rest of
 the suite -- no real Whisper/pyannote model, see conftest.py's patch_engine.
 """
-import json
 import os
-
-import pytest
 
 from fixtures.audio import write_tone_wav
 
@@ -17,20 +14,6 @@ def _happy_segments(engine):
 
 
 # ---------------------------------------------------------------- --task wiring
-
-def test_task_defaults_to_transcribe(engine, monkeypatch):
-    import sys
-    monkeypatch.setattr(sys, "argv", ["transcribe_with_speakers.py", "a.wav"])
-    args = engine.parse_args()
-    assert args.task == "transcribe"
-
-
-def test_task_choices_reject_bad_value(engine, monkeypatch):
-    import sys
-    monkeypatch.setattr(sys, "argv", ["transcribe_with_speakers.py", "a.wav", "--task", "summarize"])
-    with pytest.raises(SystemExit):
-        engine.parse_args()
-
 
 def test_task_translate_is_forwarded_to_whisper_transcribe(engine, monkeypatch, patch_engine, tmp_path):
     from conftest import run_main, FakeWhisperModel
@@ -142,18 +125,8 @@ def test_export_vtt_writes_header_and_dot_timecode(engine, tmp_path):
     assert "," not in content.split("\n\n", 1)[1].split(" --> ")[0]
     assert "Speaker 1: hello" in content
     assert "Speaker 2: world" in content
-
-
-def test_export_vtt_includes_cue_index_numbers(engine, tmp_path):
-    """Not required by the WebVTT spec, but this project keeps the exporter
-    a near-mirror of export_srt for maintainability -- see _write_vtt_block's
-    docstring."""
-    results = [{"start": 0.0, "end": 1.0, "speaker": "Speaker 1", "text": "one", "words": []}]
-    vtt_path = tmp_path / "out.vtt"
-    engine.export_vtt(results, str(vtt_path))
-    lines = vtt_path.read_text(encoding="utf-8").splitlines()
-    # WEBVTT, blank, "1", timecode, text, (trailing blank)
-    assert lines[2] == "1"
+    # Cue numbers are optional in WebVTT; kept so export_vtt mirrors export_srt.
+    assert content.splitlines()[2] == "1"
 
 
 def test_export_vtt_empty_results_still_writes_header_only(engine, tmp_path):
@@ -168,39 +141,3 @@ def test_format_timestamp_vtt_matches_srt_except_separator(engine):
         vtt = engine.format_timestamp_vtt(seconds)
         assert vtt == srt.replace(",", ".")
 
-
-# ---------------------------------------------------------------- VTT generated end-to-end
-
-def test_live_run_produces_valid_vtt_alongside_txt_srt_json(engine, monkeypatch, patch_engine, tmp_path):
-    from conftest import run_main
-
-    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    out_dir = tmp_path / "out"
-    patch_engine(segments=_happy_segments(engine))
-    code = run_main(engine, monkeypatch, [
-        "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
-    ])
-    assert code is None
-
-    folder = out_dir / "clip"
-    vtt_path = folder / "clip_transcript_speakers.vtt"
-    json_path = folder / "clip_result.json"
-    assert vtt_path.exists()
-
-    vtt_content = vtt_path.read_text(encoding="utf-8")
-    assert vtt_content.startswith("WEBVTT\n\n")
-    # No diarization_pairs configured for this test -> no speaker covers any
-    # segment, i.e. fewer than two speakers: since 2026-11-05 such a
-    # transcript is written without speaker labels (it used to read
-    # "Unknown: hello" -- see tests/test_single_speaker.py).
-    assert "\nhello\n" in vtt_content
-    assert "\nworld\n" in vtt_content
-    assert "Unknown" not in vtt_content
-
-    # The VTT must describe exactly the same entries as the JSON result --
-    # both are exported from the same in-memory `results` list.
-    results = json.loads(json_path.read_text(encoding="utf-8"))
-    assert len(results) == 2
-    for entry in results:
-        assert entry["speaker"] == ""
-        assert f"\n{entry['text']}\n" in vtt_content

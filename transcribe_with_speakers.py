@@ -344,7 +344,7 @@ def build_result_segments(whisper_segments, diarization_segments, on_entry=None,
     entry is built (before moving on to the next segment). main() uses this
     to write+flush that entry to the TXT/SRT files right away instead of
     waiting for the whole list to be built -- this is what makes
-    tests/test_resilience.py::test_killed_mid_write_loses_all_already_processed_segments
+    tests/test_resilience.py::test_killed_mid_write_keeps_the_segments_already_shown
     still pass: a hard kill mid-run only ever loses the segment currently in
     flight, never everything already produced. Building the full list first
     and writing files only afterward (the initially simpler-looking design)

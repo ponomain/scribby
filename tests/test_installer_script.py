@@ -11,8 +11,9 @@ from pathlib import Path
 
 import pytest
 
+from iss_helpers import ISS, UNINSTALL_KEY, iss, messages as _messages, routine as _routine, sections as _sections  # noqa: F401
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-ISS = PROJECT_ROOT / "installer" / "scribby.iss"
 UX_TABLE_HEADING = "## Тексты задачи 10"
 
 
@@ -29,7 +30,6 @@ PY_URL = (
     "cpython-3.12.16%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
 )
 PY_SHA256 = "96694b50dcfde13d56e40346ddaa552a9cd650290e9b933cecf83c1d82226960"
-UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"
 # The windowed uninstaller, whose [Code] runs uninstall.ps1.
 UNINSTALL_STRING = '"{uninstallexe}" /SILENT /SCRIBBYUI'
 NO_NVIDIA_EN = (
@@ -45,37 +45,7 @@ NO_NVIDIA_RU = (
 )
 
 
-@pytest.fixture(scope="module")
-def iss():
-    return ISS.read_text(encoding="utf-8-sig")
 
-
-def _sections(text):
-    """{section name (lower case): body} of an .iss script."""
-    result = {}
-    name = None
-    for line in text.splitlines():
-        m = re.match(r"^\[(\w+)\]\s*$", line)
-        if m:
-            name = m.group(1).lower()
-            result.setdefault(name, [])
-            continue
-        if name is not None:
-            result[name].append(line)
-    return {k: "\n".join(v) for k, v in result.items()}
-
-
-def _messages(text):
-    """{(lang, name): value} from [CustomMessages]."""
-    body = _sections(text)["custommessages"]
-    found = {}
-    for line in body.splitlines():
-        m = re.match(r"^(en|ru)\.(\w+)=(.*)$", line)
-        if m:
-            key = (m.group(1), m.group(2))
-            assert key not in found, f"duplicate message {key}"
-            found[key] = m.group(3)
-    return found
 
 
 def _setup_directives(text):
@@ -96,10 +66,9 @@ def test_iss_never_touches_hklm(iss):
 
 
 def test_iss_is_per_user_with_the_inno_uninstaller_shell(iss):
-    assert "PrivilegesRequired=lowest" in iss
-    assert "Uninstallable=yes" in iss
-    assert "DefaultDirName={userpf}\\Scribby" in iss
     setup = _setup_directives(iss)
+    assert setup["AppId"] == "Scribby"
+    assert setup["DefaultDirName"] == "{userpf}\\Scribby"
     assert setup["PrivilegesRequired"] == "lowest"
     assert "PrivilegesRequiredOverridesAllowed" not in setup  # no "install for all users" dialog
     assert setup["Uninstallable"] == "yes"  # windows only; uninstall.ps1 deletes
@@ -121,7 +90,7 @@ def test_iss_python_pin(iss):
 
 
 def test_iss_creates_no_shortcuts(iss):
-    assert "[Icons]" not in iss
+    assert not re.search(r"^\s*\[Icons\]", iss, re.M | re.I)
     assert "icons" not in _sections(iss)
 
 
@@ -175,10 +144,6 @@ def test_iss_every_message_used_exists_in_en_and_ru(iss):
     assert not missing, f"messages used but not defined: {missing}"
     for (lang, name), value in messages.items():
         assert value.strip(), f"{lang}.{name} is empty"
-
-
-def test_iss_has_no_icons_section(iss):
-    assert not re.search(r"^\s*\[Icons\]", iss, re.M | re.I)
 
 
 def test_iss_writes_only_the_hkcu_uninstall_key(iss):
@@ -294,12 +259,6 @@ def test_iss_powershell_runs_with_bypass_only_on_its_command_line(iss):
     assert "{sys}\\WindowsPowerShell\\v1.0\\powershell.exe" in code
 
 
-def test_iss_log_file_name(iss):
-    code = _sections(iss)["code"]
-    assert "'scribby-installer-'" in code and "'yyyymmdd-hhnnss'" in code and "'.log'" in code
-    assert "GetEnv('TEMP')" in code
-
-
 def test_iss_log_name_is_unpredictable_and_never_appended_to_an_existing_file(iss):
     code = _sections(iss)["code"]
     body = _routine(code, "NewLogPath")
@@ -310,7 +269,7 @@ def test_iss_log_name_is_unpredictable_and_never_appended_to_an_existing_file(is
     # The file is created fresh (no append) before any line is appended.
     assert "SaveStringsToUTF8FileWithoutBOM(Result, Lines, False)" in body
     init = _routine(code, "InitializeSetup")
-    assert "LogPath := NewLogPath(" in init
+    assert "LogPath := NewLogPath(" in init and "GetEnv('TEMP')" in init
 
 
 def test_iss_refuses_a_custom_install_folder(iss):
@@ -355,13 +314,6 @@ def test_iss_texts_match_ux_table(iss):
 
 
 # --- review follow-ups --------------------------------------------------------
-
-
-def _routine(code, name):
-    """Body of one top-level Pascal procedure/function, up to the next one."""
-    m = re.search(rf"^(?:procedure|function) {name}\b.*?(?=^(?:procedure|function) |\Z)", code, re.M | re.S)
-    assert m, f"no routine {name}"
-    return m.group(0)
 
 
 def test_iss_older_version_refuses_in_initialize_setup(iss):

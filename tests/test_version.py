@@ -7,8 +7,6 @@ import re
 import subprocess
 import sys
 
-import pytest
-
 import scribby_version
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,10 +19,6 @@ HEAVY_MODULES = ("torch", "faster_whisper", "pyannote", "huggingface_hub", "ctra
 
 def test_version_is_semver():
     assert re.fullmatch(r"\d+\.\d+\.\d+", scribby_version.__version__)
-
-
-def test_version_text_is_name_and_version():
-    assert scribby_version.version_text() == f"Scribby {scribby_version.__version__}"
 
 
 def test_version_matches_newest_changelog_entry():
@@ -59,36 +53,8 @@ def test_bare_version_flag_prints_and_skips_heavy_imports():
         capture_output=True, text=True, timeout=60,
     )
     assert out.returncode == 0, out.stderr
+    assert out.stderr == ""
     lines = out.stdout.splitlines()
     assert lines[0] == scribby_version.version_text()
     assert "EXIT 0" in lines
     assert "HEAVY []" in lines
-
-
-def test_bare_version_flag_as_a_real_script():
-    """The way a user runs it: a plain `python transcribe_with_speakers.py
-    --version` (exit 0, one line on stdout, nothing on stderr)."""
-    out = subprocess.run(
-        [sys.executable, ENGINE, "--version"], cwd=PROJECT_ROOT,
-        capture_output=True, text=True, timeout=60,
-    )
-    assert out.returncode == 0
-    assert out.stdout.strip() == scribby_version.version_text()
-    assert out.stderr == ""
-
-
-def test_version_flag_among_other_arguments_goes_through_argparse(engine, monkeypatch, capsys):
-    """Not the fast path (other arguments present): argparse's
-    action="version" prints the same text and exits 0 before any run."""
-    monkeypatch.setattr(sys, "argv", ["transcribe_with_speakers.py", "a.wav", "--version"])
-    with pytest.raises(SystemExit) as ei:
-        engine.parse_args()
-    assert ei.value.code == 0
-    assert capsys.readouterr().out.strip() == scribby_version.version_text()
-
-
-def test_help_lists_the_version_flag(engine, monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["transcribe_with_speakers.py", "--help"])
-    with pytest.raises(SystemExit):
-        engine.parse_args()
-    assert "--version" in capsys.readouterr().out

@@ -39,36 +39,27 @@ import random
 
 import pytest
 
+# Captured at collection time, before any patch_engine stub replaces it.
+import transcribe_with_speakers as _engine_module
+_REAL_VERIFY = _engine_module.verify_download_hash_or_explain
+
 
 # ---------------------------------------------------------------------------
 # _sha256_of_file
 # ---------------------------------------------------------------------------
 
-def test_sha256_of_file_matches_hashlib_on_small_content(engine, tmp_path):
-    content = b"hello scribby, this is a small test file\n"
-    path = tmp_path / "small.bin"
+@pytest.mark.parametrize("content, chunk_size", [
+    (b"hello scribby, this is a small test file\n", None),
+    # Far more than chunk_size: the read loop must not drop, duplicate or
+    # reorder bytes across iterations. Seeded, so the content is fixed.
+    (bytes(random.Random(12345).randrange(256) for _ in range(10_000)), 777),
+    (b"", None),
+], ids=["small", "several_chunks", "empty"])
+def test_sha256_of_file_matches_hashlib(engine, tmp_path, content, chunk_size):
+    path = tmp_path / "data.bin"
     path.write_bytes(content)
-    expected = hashlib.sha256(content).hexdigest()
-    assert engine._sha256_of_file(str(path)) == expected
-
-
-def test_sha256_of_file_streams_correctly_across_multiple_chunks(engine, tmp_path):
-    """Content larger than chunk_size must still produce the correct digest --
-    proves the chunked read loop doesn't drop/duplicate/reorder bytes across
-    several iterations of the read loop, not just a single read() call."""
-    rng = random.Random(12345)  # seeded -- deterministic, per project convention
-    content = bytes(rng.randrange(256) for _ in range(10_000))
-    path = tmp_path / "large.bin"
-    path.write_bytes(content)
-    expected = hashlib.sha256(content).hexdigest()
-    # chunk_size far smaller than the content forces several read() iterations.
-    assert engine._sha256_of_file(str(path), chunk_size=777) == expected
-
-
-def test_sha256_of_file_empty_file_matches_hashlib_empty_digest(engine, tmp_path):
-    path = tmp_path / "empty.bin"
-    path.write_bytes(b"")
-    assert engine._sha256_of_file(str(path)) == hashlib.sha256(b"").hexdigest()
+    kwargs = {} if chunk_size is None else {"chunk_size": chunk_size}
+    assert engine._sha256_of_file(str(path), **kwargs) == hashlib.sha256(content).hexdigest()
 
 
 # ---------------------------------------------------------------------------
@@ -177,22 +168,12 @@ def test_verify_hash_fails_open_when_model_info_raises(engine, monkeypatch, fake
     # No exception propagated, no SystemExit -- reaching this line is the assertion.
 
 
-def test_verify_hash_fails_open_when_file_not_found_via_confirmed_absent_sentinel(
-    engine, monkeypatch, fake_hf_api
-):
+@pytest.mark.parametrize("lookup_result", [NOT_IN_CACHE_SENTINEL, None], ids=["absent_sentinel", "none"])
+def test_verify_hash_fails_open_when_the_file_is_not_in_the_cache(engine, monkeypatch, fake_hf_api, lookup_result):
     fake_hf_api.set_result(FakeModelInfo([FakeSibling("model.bin", sha256="a" * 64)]))
     monkeypatch.setattr(
         engine.huggingface_hub, "try_to_load_from_cache",
-        lambda repo_id, filename, revision=None: NOT_IN_CACHE_SENTINEL,
-    )
-    engine.verify_download_hash_or_explain("some/repo", "the model", "hf_dummy")
-
-
-def test_verify_hash_fails_open_when_try_to_load_returns_none(engine, monkeypatch, fake_hf_api):
-    fake_hf_api.set_result(FakeModelInfo([FakeSibling("model.bin", sha256="a" * 64)]))
-    monkeypatch.setattr(
-        engine.huggingface_hub, "try_to_load_from_cache",
-        lambda repo_id, filename, revision=None: None,
+        lambda repo_id, filename, revision=None: lookup_result,
     )
     engine.verify_download_hash_or_explain("some/repo", "the model", "hf_dummy")
 
@@ -490,35 +471,6 @@ def test_cached_main_revision_reads_the_hf_cache_ref(engine, monkeypatch, tmp_pa
 # Integration: wired into main() correctly
 # ---------------------------------------------------------------------------
 
-def test_integration_hash_check_runs_for_already_cached_repos_too(
-    engine, monkeypatch, tmp_path, patch_engine
-):
-    """Regression (defect A): verification used to be gated on "the repo was
-    NOT already cached", so a cached model was never re-checked on later
-    runs. It must run on every run; the stamp file keeps it cheap."""
-    from conftest import run_main
-    from fixtures.audio import write_silence_wav
-
-    wav = write_silence_wav(tmp_path / "clip.wav")
-    patch_engine(segments=[], diarization_pairs=[])
-    monkeypatch.setattr(engine, "_is_repo_cached", lambda repo_id: True)
-
-    calls = []
-    monkeypatch.setattr(
-        engine, "verify_download_hash_or_explain", lambda *a, **kw: calls.append(a[0])
-    )
-
-    code = run_main(engine, monkeypatch, [
-        "transcribe_with_speakers.py", str(wav), "--output-dir", str(tmp_path / "out"),
-    ])
-
-    assert code is None
-    assert calls == [
-        "Systran/faster-whisper-large-v3",
-        "pyannote/speaker-diarization-community-1",
-    ]
-
-
 def test_integration_whisper_model_is_loaded_at_its_pinned_revision(
     engine, monkeypatch, tmp_path, patch_engine
 ):
@@ -562,18 +514,22 @@ def test_integration_live_session_loads_pinned_revision_and_verifies_it(
     assert calls == [("Systran/faster-whisper-small", engine.WHISPER_MODEL_REVISIONS["small"])]
 
 
+@pytest.mark.parametrize("cached", [False, True])
 def test_integration_hash_check_called_with_pinned_revisions_after_successful_load(
-    engine, monkeypatch, tmp_path, patch_engine
+    engine, monkeypatch, tmp_path, patch_engine, cached
 ):
     """verify_download_hash_or_explain is called once per repo, with the
     right label, and the Whisper model's and the diarization pipeline's
     pinned revisions. pyannote/segmentation-3.0 is NOT in the list: the
-    pinned pipeline never loads it (see the segmentation-3.0 tests below)."""
+    pinned pipeline never loads it (see the segmentation-3.0 tests below).
+    Already-cached repos are checked too (defect A: the check used to run
+    only after a download); the stamp file keeps it cheap."""
     from conftest import run_main
     from fixtures.audio import write_silence_wav
 
     wav = write_silence_wav(tmp_path / "clip.wav")
     patch_engine(segments=[], diarization_pairs=[])
+    monkeypatch.setattr(engine, "_is_repo_cached", lambda repo_id: cached)
 
     calls = []
     monkeypatch.setattr(
@@ -631,30 +587,20 @@ def test_integration_hash_check_uses_requested_model_choice_in_repo_id(
 
 
 def test_integration_hash_check_not_called_when_whisper_construction_fails(
-    engine, monkeypatch, tmp_path
+    engine, monkeypatch, tmp_path, patch_engine
 ):
     """verify_download_hash_or_explain must only run AFTER WhisperModel(...)
     succeeds. If construction itself raises, the run is aborting and there
     is nothing freshly-downloaded-and-loaded to verify -- the hash check for
     that repo must never fire."""
-    from conftest import run_main, FakePipeline
+    from conftest import run_main
     from fixtures.audio import write_silence_wav
 
     class WhisperConstructionFailed(Exception):
         pass
 
     wav = write_silence_wav(tmp_path / "clip.wav")
-    monkeypatch.setenv("HF_TOKEN", "hf_dummy_token_for_tests")
-    monkeypatch.setattr(
-        engine, "WhisperModel",
-        lambda *a, **kw: (_ for _ in ()).throw(WhisperConstructionFailed()),
-    )
-    monkeypatch.setattr(engine, "Pipeline", FakePipeline)
-    monkeypatch.setattr(
-        engine, "decode_audio",
-        lambda path, sampling_rate=16000: __import__("numpy").zeros(16000, dtype="float32"),
-    )
-    monkeypatch.setattr(engine, "preflight_check_disk_space", lambda model_choice, diarize=True: None)
+    patch_engine(segments=[], whisper_construct_raises=WhisperConstructionFailed())
 
     calls = []
     monkeypatch.setattr(
@@ -742,27 +688,20 @@ def test_engine_never_references_segmentation_3_0_in_code(engine):
 
 
 def test_integration_batch_run_never_queries_the_hub_for_segmentation_3_0(
-    engine, monkeypatch, tmp_path, reset_fakes, fake_hf_api, stamps_path
+    engine, monkeypatch, tmp_path, patch_engine, fake_hf_api, stamps_path
 ):
-    """End to end through main() with the REAL verify function (only HfApi
-    faked; patch_engine is not used because it stubs the verify function
-    out): the HF API -- which carries HF_TOKEN -- is asked about the two
-    repos actually loaded, never about segmentation-3.0, and nothing is
-    stamped for it."""
+    """End to end through main() with the REAL verify function (patch_engine
+    stubs it; only HfApi is faked): the HF API -- which carries HF_TOKEN --
+    is asked about the two repos actually loaded, never about
+    segmentation-3.0, and nothing is stamped for it."""
     import json
 
-    from conftest import FakePipeline, FakeWhisperModel, run_main
+    from conftest import run_main
     from fixtures.audio import write_silence_wav
 
     wav = write_silence_wav(tmp_path / "clip.wav")
-    monkeypatch.setenv("HF_TOKEN", "hf_dummy_token_for_tests")
-    monkeypatch.setattr(engine, "WhisperModel", FakeWhisperModel)
-    monkeypatch.setattr(engine, "Pipeline", FakePipeline)
-    monkeypatch.setattr(engine, "preflight_check_disk_space", lambda model_choice, diarize=True: None)
-    monkeypatch.setattr(
-        engine, "decode_audio",
-        lambda path, sampling_rate=16000: __import__("numpy").zeros(16000, dtype="float32"),
-    )
+    patch_engine(segments=[], diarization_pairs=[])
+    monkeypatch.setattr(engine, "verify_download_hash_or_explain", _REAL_VERIFY)
     fake_hf_api.set_result(FakeModelInfo([]))  # no LFS files -> nothing to hash
 
     code = run_main(engine, monkeypatch, [

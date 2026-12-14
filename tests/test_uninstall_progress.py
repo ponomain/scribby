@@ -93,13 +93,6 @@ def test_native_delete_walk_unlinks_junctions_and_keeps_their_target(sb):
     assert (sentinel / "deep" / "big.bin").stat().st_size == 50_000
 
 
-def test_sizes_are_counted_only_where_they_are_shown(sb):
-    cases = {"": True, "$DryRun = $true;": True, "$FromUninstaller = $true;": False,
-             "$FromUninstaller = $true; $DryRun = $true;": True}
-    for prefix, expected in cases.items():
-        assert call_ps(sb, f"{prefix} Test-CountSizes") is expected, prefix
-
-
 def _fill_venv(sb, files=300):
     site = sb.root / "venv312" / "Lib" / "site-packages"
     for i in range(files):

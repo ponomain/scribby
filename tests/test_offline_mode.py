@@ -20,6 +20,7 @@ Pinned here:
 import hashlib
 import io
 
+import httpx
 import huggingface_hub
 import huggingface_hub.constants
 import pytest
@@ -55,15 +56,6 @@ def everything_cached(engine, monkeypatch, tmp_path):
 def _batch_argv(tmp_path, *extra):
     wav = write_silence_wav(tmp_path / "clip.wav")
     return ["transcribe_with_speakers.py", *extra, "--output-dir", str(tmp_path / "out"), str(wav)]
-
-
-# ---------------------------------------------------------------- detection
-
-def test_hub_offline_mode_follows_huggingface_hubs_own_flag(engine, monkeypatch):
-    monkeypatch.setattr(huggingface_hub.constants, "HF_HUB_OFFLINE", False)
-    assert engine.hub_offline_mode() is False
-    monkeypatch.setattr(huggingface_hub.constants, "HF_HUB_OFFLINE", True)
-    assert engine.hub_offline_mode() is True
 
 
 # ---------------------------------------------------------------- token
@@ -126,7 +118,7 @@ def test_offline_missing_model_exits_with_a_clear_message(engine, monkeypatch, t
     assert code == 1
     assert "Offline mode is on" in out and missing_repo in out and label in out
     assert "Settings -> General -> Offline mode" in out
-    assert "Traceback" not in out
+    assert "Traceback" not in out and "[DOWNLOAD]" not in out
     assert decoded == [], "the check runs before the audio is decoded"
 
 
@@ -174,13 +166,23 @@ def test_offline_live_session_missing_model_exits_cleanly(engine, monkeypatch, p
 
 # ---------------------------------------------------------------- missing model: at load time
 
+def _wrapped_connect_error():
+    err = LocalEntryNotFoundError("An error happened while trying to locate the file on the Hub")
+    err.__cause__ = httpx.ConnectError("[Errno 11001] getaddrinfo failed")
+    return err
+
+
+@pytest.mark.parametrize("make_error", [lambda: LocalEntryNotFoundError("not cached"), _wrapped_connect_error])
 def test_offline_cache_miss_while_loading_whisper_is_explained(engine, monkeypatch, tmp_path, patch_engine,
-                                                               offline, everything_cached, capsys):
-    patch_engine(segments=[], whisper_construct_raises=LocalEntryNotFoundError("not cached"))
+                                                               offline, everything_cached, capsys, make_error):
+    # Pre-flight passes (cached), the load still misses: the offline message,
+    # not a download or network failure.
+    patch_engine(segments=[], whisper_construct_raises=make_error())
     code = run_main(engine, monkeypatch, _batch_argv(tmp_path, "--speakers", "1"))
     out = capsys.readouterr().out
     assert code == 1
     assert "Offline mode is on" in out and "Systran/faster-whisper-large-v3" in out
+    assert "[DOWNLOAD]" not in out and "check the internet connection" not in out
 
 
 def test_offline_cache_miss_while_loading_the_pipeline_is_explained(engine, monkeypatch, tmp_path,

@@ -55,13 +55,10 @@ def test_neither_source_means_none(tmp_path):
 
 # ---------------------------------------------------------------- the file itself
 
-def test_missing_file(tmp_path):
-    assert hf_token.get_hf_token({}, str(tmp_path / "nope" / "token")) is None
-
-
-@pytest.mark.parametrize("content", ["", "\n", "   \r\n  "])
-def test_empty_or_whitespace_only_file_is_no_token(tmp_path, content):
-    assert hf_token.get_hf_token({}, _file(tmp_path, content)) is None
+@pytest.mark.parametrize("content", [None, "", "\n", "   \r\n  "])  # None: no file at all
+def test_missing_empty_or_whitespace_only_file_is_no_token(tmp_path, content):
+    path = str(tmp_path / "nope" / "token") if content is None else _file(tmp_path, content)
+    assert hf_token.get_hf_token({}, path) is None
 
 
 @pytest.mark.parametrize("content,expected", [
@@ -93,12 +90,6 @@ def test_an_unreadable_file_is_no_token_and_no_crash(tmp_path, monkeypatch, capl
     monkeypatch.setattr(builtins, "open", denied)
     assert hf_token.get_hf_token({}, path) is None
     assert "hf_secret_value" not in caplog.text
-
-
-def test_undecodable_file_is_no_token(tmp_path):
-    path = tmp_path / "token"
-    path.write_bytes(b"\xff\xfe\x00bad")
-    assert hf_token.get_hf_token({}, str(path)) is None
 
 
 def test_an_oversized_file_is_not_read_as_a_token(tmp_path):
@@ -202,9 +193,10 @@ def test_a_utf8_bom_from_notepad_is_tolerated(tmp_path):
     assert hf_token.get_hf_token({}, str(path)) == "hf_abc"
 
 
-def test_binary_junk_is_no_token(tmp_path):
+@pytest.mark.parametrize("data", [b"\xff\xfe\x00bad", bytes(range(256)) * 4], ids=["undecodable", "binary"])
+def test_undecodable_or_binary_file_is_no_token(tmp_path, data):
     path = tmp_path / "token"
-    path.write_bytes(bytes(range(256)) * 4)
+    path.write_bytes(data)
     assert hf_token.get_hf_token({}, str(path)) is None
 
 

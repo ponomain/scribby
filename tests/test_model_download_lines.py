@@ -128,15 +128,6 @@ def test_no_download_lines_when_cached(engine, monkeypatch, tmp_path, patch_engi
     assert "[DOWNLOAD]" not in out
 
 
-def test_no_download_lines_in_offline_mode(engine, monkeypatch, tmp_path, patch_engine, offline, capsys):
-    patch_engine(segments=[])
-    _cache(engine, monkeypatch, False)
-    code = run_main(engine, monkeypatch, _batch_argv(tmp_path, "--speakers", "1"))
-    out = capsys.readouterr().out
-    assert code == 1
-    assert "[DOWNLOAD]" not in out and "Offline mode is on" in out
-
-
 def test_network_failure_prints_failed_and_exits_1(engine, monkeypatch, tmp_path, patch_engine, online, capsys):
     patch_engine(segments=[], whisper_construct_raises=_connect_error())
     _cache(engine, monkeypatch, False)
@@ -146,13 +137,8 @@ def test_network_failure_prints_failed_and_exits_1(engine, monkeypatch, tmp_path
     assert "[DOWNLOAD]failed|speech|network" in out and "Traceback" not in out
     assert "[DOWNLOAD]done" not in out
     assert engine.network_failure_message("the 'large-v3' speech-recognition model") in out
-
-
-def test_wrapped_network_failure_also_counts(engine, monkeypatch, tmp_path, patch_engine, online, capsys):
-    patch_engine(segments=[], whisper_construct_raises=_wrapped_connect_error())
-    _cache(engine, monkeypatch, False)
-    assert run_main(engine, monkeypatch, _batch_argv(tmp_path, "--speakers", "1", "--model", "base")) == 1
-    assert "[DOWNLOAD]failed|speech|network" in capsys.readouterr().out
+    assert "check the internet connection and run again" in out
+    assert "resume" not in out.lower(), "the download does not resume, so the message must not promise it"
 
 
 def test_non_network_error_still_propagates(engine, monkeypatch, tmp_path, patch_engine, online, capsys):
@@ -236,94 +222,51 @@ def test_speaker_gated_401_is_not_a_network_failure(engine, monkeypatch, tmp_pat
     assert "HF_TOKEN" in out, "the old token/connection hint still prints"
 
 
-def test_offline_mode_error_is_not_network_failure(engine, monkeypatch, tmp_path, patch_engine, offline, capsys):
-    # Pre-flight passes (cached), the load still misses: the old offline message.
-    patch_engine(segments=[], whisper_construct_raises=_wrapped_connect_error())
-    _cache(engine, monkeypatch, True)
-    code = run_main(engine, monkeypatch, _batch_argv(tmp_path, "--speakers", "1"))
-    out = capsys.readouterr().out
-    assert code == 1
-    assert "Offline mode is on" in out and "[DOWNLOAD]" not in out
-    assert "check the internet connection" not in out
-
-
 # ---------------------------------------------------------------- the predicate
 
-@pytest.mark.parametrize("status", [401, 403, 404])
-def test_gated_401_is_not_a_network_failure(engine, status):
-    err = _http_error(status)
-    assert engine._is_network_failure(err) is False
+def _wrapped(cause):
     wrapper = LocalEntryNotFoundError("wrapped")
-    wrapper.__cause__ = err
-    assert engine._is_network_failure(wrapper) is False
+    wrapper.__cause__ = cause
+    return wrapper
 
 
-@pytest.mark.parametrize("status", [408, 429, 500, 503])
-def test_server_side_status_wrapped_counts_as_network(engine, status):
-    wrapper = LocalEntryNotFoundError("wrapped")
-    wrapper.__cause__ = _http_error(status)
-    assert engine._is_network_failure(wrapper) is True
-
-
-@pytest.mark.parametrize("make", [
-    _connect_error,
-    _wrapped_connect_error,
-    lambda: httpx.ConnectTimeout("timed out"),
-    lambda: httpx.ProxyError("proxy refused"),
-    lambda: httpx.ReadError("connection reset"),
-])
-def test_network_errors_are_detected(engine, make):
-    assert engine._is_network_failure(make()) is True
-
-
-def test_context_chain_is_followed(engine):
+def _with_context():
     try:
         try:
             raise _connect_error()
         except httpx.ConnectError:
             raise RuntimeError("outer")
     except RuntimeError as outer:
-        assert engine._is_network_failure(outer) is True
+        return outer
 
 
-@pytest.mark.parametrize("err", [
-    RuntimeError("CUDA"),
-    OSError("Consistency check failed"),
-    ConnectionRefusedError("raw builtin, never seen without httpx around it"),
-    TimeoutError("filelock-like"),
-    _http_error(500),  # unwrapped HTTP status: not a transport failure
-])
-def test_other_errors_are_not_network_failures(engine, err):
-    assert engine._is_network_failure(err) is False
-
-
-def test_only_httpx_transport_errors_match(engine):
-    class TransportError(Exception):  # same name, other module
-        pass
-
-    assert engine._is_network_failure(TransportError("x")) is False
-    assert issubclass(httpx.ConnectError, httpx.TransportError)  # what the name match relies on
-
-
-def test_cyclic_chain_terminates(engine):
+def _cycle():
     a, b = RuntimeError("a"), RuntimeError("b")
     a.__cause__, b.__cause__ = b, a
-    assert engine._is_network_failure(a) is False
+    return a
 
 
-def test_emit_download_format(engine, capsys):
-    engine.emit_download("start", "speech", 3174)
-    engine.emit_download("start", "speaker")
-    engine.emit_download("failed", "speaker", "network")
-    engine.emit_download("done", "speech")
-    assert capsys.readouterr().out.splitlines() == [
-        "[DOWNLOAD]start|speech|3174", "[DOWNLOAD]start|speaker",
-        "[DOWNLOAD]failed|speaker|network", "[DOWNLOAD]done|speech",
-    ]
+class TransportError(Exception):
+    """httpx's class name in another module: the match is on httpx itself."""
 
 
-def test_network_failure_message_names_the_model(engine):
-    text = engine.network_failure_message("the speaker-identification model")
-    assert "the speaker-identification model" in text
-    assert "check the internet connection and run again" in text
-    assert "resume" not in text.lower() and "%" not in text
+@pytest.mark.parametrize("make, expected", [
+    (_connect_error, True),
+    (_wrapped_connect_error, True),
+    (lambda: httpx.ConnectTimeout("timed out"), True),
+    (lambda: httpx.ProxyError("proxy refused"), True),
+    (lambda: httpx.ReadError("connection reset"), True),
+    (_with_context, True),
+    *[(lambda s=s: _wrapped(_http_error(s)), True) for s in (408, 429, 500, 503)],
+    *[(lambda s=s: _http_error(s), False) for s in (401, 403, 404)],
+    *[(lambda s=s: _wrapped(_http_error(s)), False) for s in (401, 403, 404)],
+    (lambda: _http_error(500), False),  # unwrapped HTTP status: not a transport failure
+    (lambda: RuntimeError("CUDA"), False),
+    (lambda: OSError("Consistency check failed"), False),
+    (lambda: ConnectionRefusedError("raw builtin, never seen without httpx around it"), False),
+    (lambda: TimeoutError("filelock-like"), False),
+    (lambda: TransportError("x"), False),
+    (_cycle, False),
+])
+def test_is_network_failure(engine, make, expected):
+    assert engine._is_network_failure(make()) is expected

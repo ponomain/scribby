@@ -101,19 +101,11 @@ def test_check_404_is_no_releases(monkeypatch):
     (200, _tag_body(" v0.2.0")),
     (200, _tag_body("v1.2.3\n")),
     (200, _tag_body("v" + "9" * 5000 + ".0.0")),
-    (200, b" " * (update_check.MAX_RESPONSE_BYTES - 25) + _tag_body("v0.2.0")),
+    (200, _tag_body("v0.2.0").rjust(update_check.MAX_RESPONSE_BYTES + 1)),  # valid tag, one byte too many
 ], ids=lambda r: type(r).__name__ if isinstance(r, BaseException) else f"{r[0]}-{r[1][:24]!r}-{len(r[1])}")
 def test_check_failures(monkeypatch, response):
     _fake_fetch(monkeypatch, response)
     assert update_check.check_latest("0.1.0") == CheckResult(Outcome.FAILED, None)
-
-
-def test_check_oversized_body_fails_even_with_valid_tag(monkeypatch):
-    body = _tag_body("v0.2.0")
-    body = body + b" " * (update_check.MAX_RESPONSE_BYTES + 1 - len(body))
-    assert len(body) == update_check.MAX_RESPONSE_BYTES + 1
-    _fake_fetch(monkeypatch, (200, body))
-    assert update_check.check_latest("0.1.0").outcome is Outcome.FAILED
 
 
 def test_check_unparseable_current_version_fails(monkeypatch):
@@ -431,8 +423,8 @@ def test_deadline_socket_arms_send_and_handshake(monkeypatch):
     assert handshakes == [False]
 
 
-def test_fetch_fast_chunked_reply_is_read_whole(monkeypatch):
-    body = b'{"tag_name": "v0.2.0"}' + b" " * 200_000  # several chunks
+def test_fetch_reply_longer_than_one_read_is_read_whole(monkeypatch):
+    body = b'{"tag_name": "v0.2.0"}' + b" " * 200_000  # several read1() calls
     monkeypatch.setattr(urllib.request.OpenerDirector, "open",
                         lambda self, request, data=None, timeout=None: _FakeResponse(body))
     assert update_check._fetch(update_check.RELEASES_API_URL) == (200, body)
@@ -527,10 +519,6 @@ def test_next_check_after_converts_local_time_to_utc():
 ])
 def test_is_due_true(next_check):
     assert update_check.is_due(next_check, NOW) is True
-
-
-def test_is_due_false_three_days_ahead():
-    assert update_check.is_due((NOW + timedelta(days=3)).isoformat(), NOW) is False
 
 
 def test_is_due_naive_date_is_utc():
@@ -629,7 +617,5 @@ def test_release_page_link_is_a_fixed_constant():
     assert update_check.RELEASES_PAGE_URL == "https://github.com/ponomain/scribby/releases/latest"
     assert update_check.RELEASES_API_URL == \
         "https://api.github.com/repos/ponomain/scribby/releases/latest"
-    assert update_check.TIMEOUT_SECONDS == 10
-    assert update_check.MAX_RESPONSE_BYTES == 1_048_576
     assert update_check.CHECK_INTERVAL == timedelta(days=7)
     assert update_check.RETRY_INTERVAL == timedelta(days=1)

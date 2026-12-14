@@ -396,15 +396,6 @@ def test_private_files_are_ignored(check_ignore, workdir):
     assert not leaked, f"must stay private but would be published: {leaked}"
 
 
-@pytest.mark.parametrize("check_ignore", ENGINES)
-def test_gitignore_and_pytest_ini_files_are_tracked(check_ignore, workdir):
-    paths = [".gitignore", "pytest.ini", "gui_pyside/pytest.ini"]
-    for p in paths:
-        assert (ROOT / p).is_file(), f"{p} is missing"
-    ignored = check_ignore(GITIGNORE.read_text(encoding="utf-8"), paths, workdir)
-    assert not ignored, f"must be tracked but ignored: {ignored}"
-
-
 # --------------------------------------------------------------------------
 # Census: nothing source-like may be ignored unless we expect it
 # --------------------------------------------------------------------------
@@ -500,12 +491,6 @@ def test_mutation_g1_rule_is_caught(check_ignore, workdir):
     hf_token.py. If this test ever fails, the guard above is toothless."""
     with pytest.raises(AssertionError, match=r"hf_token\.py"):
         check_no_ignored_sources(_mutated("hf_token*"), check_ignore, workdir)
-
-
-@pytest.mark.parametrize("check_ignore", ENGINES)
-def test_mutation_g1_rule_is_also_caught_by_public_list(check_ignore, workdir):
-    ignored = check_ignore(_mutated("hf_token*"), ["hf_token.py", "hf_token.txt"], workdir)
-    assert "hf_token.py" in ignored
 
 
 @pytest.mark.parametrize("bad_rule, victim", [

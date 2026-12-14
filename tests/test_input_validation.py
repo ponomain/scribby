@@ -156,7 +156,7 @@ def test_many_channel_wav_decodes_to_mono_at_full_length(engine, tmp_path):
 
 
 def test_extreme_channel_count_wav_fails_with_explained_error_before_model_load(
-    engine, monkeypatch, patch_engine, tmp_path, capsys
+    engine, monkeypatch, patch_engine, whisper_constructions, tmp_path, capsys
 ):
     """BUG (fixed, PHASE 2 adversarial audit): a structurally-valid WAV
     whose channel count exceeds what libav's default channel-layout
@@ -176,20 +176,10 @@ def test_extreme_channel_count_wav_fails_with_explained_error_before_model_load(
     This test locks in: (1) the explained diagnostic now fires, and
     (2) it fires before WhisperModel is even constructed -- i.e. genuinely
     fails fast instead of wasting a model load first."""
-    from conftest import run_main, FakeWhisperModel
+    from conftest import run_main
 
     wav = write_multichannel_wav(tmp_path / "ch32.wav", channels=32, duration_s=0.2)
-    real_decode_audio = engine.decode_audio
-    patch_engine(segments=_happy_segments(engine), decode_audio_fn=real_decode_audio)
-
-    constructed = []
-    real_init = FakeWhisperModel.__init__
-
-    def tracking_init(self, *a, **kw):
-        constructed.append(True)
-        return real_init(self, *a, **kw)
-
-    monkeypatch.setattr(FakeWhisperModel, "__init__", tracking_init)
+    patch_engine(segments=_happy_segments(engine), decode_audio_fn=engine.decode_audio)
 
     import av
     with pytest.raises(av.error.ArgumentError):
@@ -198,7 +188,7 @@ def test_extreme_channel_count_wav_fails_with_explained_error_before_model_load(
     out = capsys.readouterr().out
     assert "couldn't read" in out
     assert "corrupted" in out or "not a supported audio/video format" in out
-    assert not constructed, "WhisperModel was constructed before the decode failure -- not failing fast"
+    assert not whisper_constructions, "WhisperModel was constructed before the decode failure -- not failing fast"
 
 
 def test_polyglot_png_prefixed_wav_fails_with_explained_error_not_a_raw_indexerror(

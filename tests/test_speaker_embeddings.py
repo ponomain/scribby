@@ -13,6 +13,8 @@ Whisper/pyannote model, see conftest.py's patch_engine/FakeDiarizationResult.
 """
 import json
 
+import pytest
+
 from fixtures.audio import write_tone_wav
 
 
@@ -35,29 +37,24 @@ def test_extract_speaker_embeddings_maps_raw_labels_to_readable_names(engine):
     assert all(isinstance(x, float) for v in result.values() for x in v)
 
 
-def test_extract_speaker_embeddings_none_embeddings_returns_empty_dict(engine):
-    """Legacy pyannote path / genuinely no speakers -- speaker_embeddings
-    is None. Must not raise."""
+class _NoAnnotationResult:
+    speaker_embeddings = [[0.1, 0.2]]
+
+
+@pytest.mark.parametrize("case", ["no_embeddings", "no_speaker_diarization_attr"])
+def test_extract_speaker_embeddings_degrades_to_empty_dict(engine, case):
+    """Legacy pyannote: embeddings are None, or there is no
+    .speaker_diarization to map embedding rows to labels; {} instead of
+    guessing an ordering."""
     from conftest import FakeDiarizationResult, _FakeAnnotation, _FakeTurn
 
-    diarization = FakeDiarizationResult(
-        _FakeAnnotation([(_FakeTurn(0.0, 1.0), "SPEAKER_00")]), speaker_embeddings=None)
+    if case == "no_embeddings":
+        diarization = FakeDiarizationResult(
+            _FakeAnnotation([(_FakeTurn(0.0, 1.0), "SPEAKER_00")]), speaker_embeddings=None)
+    else:
+        diarization = _NoAnnotationResult()
 
-    result = engine.extract_speaker_embeddings(diarization, {"SPEAKER_00": "Speaker 1"})
-
-    assert result == {}
-
-
-def test_extract_speaker_embeddings_missing_speaker_diarization_attr_returns_empty_dict(engine):
-    """Older pyannote without .speaker_diarization -- can't reliably map
-    embedding rows to labels, so this must degrade to {} rather than
-    guess an ordering."""
-    class _NoAnnotationResult:
-        speaker_embeddings = [[0.1, 0.2]]
-
-    result = engine.extract_speaker_embeddings(_NoAnnotationResult(), {"SPEAKER_00": "Speaker 1"})
-
-    assert result == {}
+    assert engine.extract_speaker_embeddings(diarization, {"SPEAKER_00": "Speaker 1"}) == {}
 
 
 def test_extract_speaker_embeddings_skips_labels_with_no_readable_name(engine):

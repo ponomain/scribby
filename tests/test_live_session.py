@@ -55,12 +55,20 @@ def test_run_live_session_ignores_commands_that_are_not_window_commands(engine, 
     assert len(live_lines) == 1  # only the real window command produced a result
 
 
-def test_read_stdin_commands_skips_malformed_lines(engine, monkeypatch, capsys):
+def test_live_session_skips_malformed_stdin_lines(engine, monkeypatch, patch_engine, capsys):
     import io
+    from conftest import run_main
+
+    patch_engine(segments=[FakeSegment(0.0, 1.0, "text")])
     monkeypatch.setattr("sys.stdin", io.StringIO('not json\n{"cmd": "window", "index": 0, "audio_path": "a.wav", "prompt": ""}\n'))
-    commands = list(engine._read_stdin_commands())
-    assert commands == [{"cmd": "window", "index": 0, "audio_path": "a.wav", "prompt": ""}]
-    assert "WARNING" in capsys.readouterr().err
+    code = run_main(engine, monkeypatch, [
+        "transcribe_with_speakers.py", "--live-session", "--model", "small",
+        "--device", "cpu", "--compute-type", "int8",
+    ])
+    captured = capsys.readouterr()
+    assert code is None
+    assert [p["index"] for p in _live_lines(captured.out, "[LIVE]")] == [0]
+    assert "WARNING" in captured.err
 
 
 # ---------------------------------------------------------------------------

@@ -7,14 +7,27 @@ to stdout (the GUI log)."""
 import pytest
 
 from conftest import FakeSegment, run_main
-from test_adversarial_input_gaps import write_tone_wav
+from fixtures.audio import write_tone_wav
+
+
+class _Handle:
+    def close(self):
+        pass
 
 
 @pytest.mark.parametrize("device, label, fix_calls", [("cpu", "CPU", 0), ("cuda", "GPU", 1)])
 def test_loading_line_names_the_device_and_dll_fix_is_cuda_only(
         engine, monkeypatch, patch_engine, tmp_path, capsys, device, label, fix_calls):
     calls = []
-    monkeypatch.setattr(engine, "_enable_ctranslate2_dll_fix", lambda: calls.append(1))
+    real_fix = engine._enable_ctranslate2_dll_fix
+
+    def spy():
+        calls.append(1)
+        real_fix()
+
+    monkeypatch.setattr(engine, "_enable_ctranslate2_dll_fix", spy)
+    monkeypatch.setattr(engine.os, "add_dll_directory", lambda path: _Handle())
+    path_before = engine.os.environ.get("PATH", "")
     wav = tmp_path / "a.wav"
     write_tone_wav(wav, duration_s=0.3)
     patch_engine(segments=[FakeSegment(0.0, 1.0, "a")])
@@ -26,14 +39,5 @@ def test_loading_line_names_the_device_and_dll_fix_is_cuda_only(
     assert f"Loading speech recognition model ({label})..." in out
     assert "(GPU)" not in out or label == "GPU"
     assert len(calls) == fix_calls
-
-
-def test_dll_fix_lines_are_not_printed(engine, capsys, monkeypatch):
-    monkeypatch.setattr(engine.os, "add_dll_directory", lambda path: type("H", (), {"close": lambda self: None})())
-    path_before = engine.os.environ.get("PATH", "")
-    try:
-        engine._enable_ctranslate2_dll_fix()
-    finally:
-        engine._disable_ctranslate2_dll_fix()
-    assert "[dll-fix]" not in capsys.readouterr().out
+    assert "[dll-fix]" not in out
     assert engine.os.environ.get("PATH", "") == path_before

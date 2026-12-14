@@ -130,28 +130,12 @@ def test_second_run_overwrites_first_runs_transcript_with_a_warning(engine, monk
 # ---------------------------------------------------------------------------
 
 @pytest.mark.slow
-def test_killed_mid_write_loses_all_already_processed_segments(tmp_path):
-    """FINDING (P0, Data loss, fix: architectural): kills the engine
-    (TerminateProcess -- no chance to run cleanup code, the closest
-    automatable proxy for a crash/power loss/task-manager kill) partway
-    through the output-writing loop, then compares what the user *saw*
-    (console lines) against what's actually on disk.
-
-    Empirically confirmed here (this was NOT the expected result going in --
-    the original hypothesis was "a partial-but-unmarked file", which turned
-    out to be wrong and less severe than reality): main() opens the .txt/
-    .srt files with plain `open(path, "w", encoding="utf-8")` and writes
-    per-segment with no manual `.flush()` and no line-buffering. Default
-    buffered I/O only reaches disk once the buffer fills or the file is
-    closed. A transcript's per-line size never comes close to filling that
-    buffer before the loop finishes normally, so on a forceful kill, EVERY
-    already-processed segment is lost -- not just the ones after the kill
-    point. The console clearly showed N segments' worth of progress
-    scrolling by; the resulting .txt/.srt are 0 bytes. A user watching the
-    terminal, killing the process because it "seems stuck", loses the
-    entire transcript even though most of it had, from their point of view,
-    already completed.
-    """
+def test_killed_mid_write_keeps_the_segments_already_shown(tmp_path):
+    """Kills the engine with TerminateProcess (no cleanup code runs: the
+    closest automatable proxy for a crash, power loss or a Task Manager kill)
+    partway through the output-writing loop. The .txt/.srt writers flush after
+    every segment, so the files on disk hold what the console already showed;
+    a fresh run afterwards still succeeds."""
     harness = os.path.join(os.path.dirname(__file__), "fixtures", "kill_harness.py")
     wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
     out_dir = tmp_path / "out"
@@ -198,32 +182,11 @@ def test_killed_mid_write_loses_all_already_processed_segments(tmp_path):
     txt_path = out_dir / "clip" / "clip_transcript_speakers.txt"
     srt_path = out_dir / "clip" / "clip_transcript_speakers.srt"
     assert txt_path.exists() and srt_path.exists(), "files are created empty at open() time"
-    # FIXED: main() now calls .flush() on both files after every segment, so
-    # a forceful kill only loses the single segment that was in flight at
-    # the moment of termination (if any) -- not the whole file. Verify the
-    # loss is now partial, matching what the console already showed, rather
-    # than total.
-    #
-    # The exact bound below is derived from main()'s per-segment write-loop
-    # ordering, not guessed/widened arbitrarily (this replaced a tighter `0 <
-    # disk <= console` bound that flaked
-    # under system load with observed failures like "21 <= 20"):
-    #   1. print(segment line)                    -- buffered, NOT flushed
-    #   2. txt_file.write(...); srt_file.write(...)
-    #   3. txt_file.flush(); srt_file.flush()      -- disk now durable for i
-    #   4. emit_progress(...) -> print(..., flush=True)  -- flushes the
-    #      *entire* stdout buffer, which is what makes segment i's console
-    #      line (queued in step 1) actually visible to the parent process
-    # Console visibility for segment i is therefore only possible *after*
-    # disk has already been made durable for segment i (step 3 always
-    # precedes step 4), so disk_count can never be less than console_count.
-    # And because steps 3-4 run back-to-back before the next iteration's
-    # text access (which is where the sleep/kill-window lives), a kill can
-    # land the process at most one full iteration ahead of the last
-    # console-visible one -- i.e. disk_count - console_count is 0 or 1,
-    # never more. Confirmed empirically: 30 concurrent-load repro runs
-    # produced diff in {0, 1} only (10/30 hit diff=1, matching the reported
-    # flake signature), 0 runs violated this tighter bound.
+    # Per segment main() prints the line (buffered), writes and flushes both
+    # files, then emit_progress() flushes stdout. So a segment is visible on
+    # the console only after it is on disk, and a kill lands at most one
+    # segment past the last visible one: disk - console is 0 or 1 (30 runs
+    # under load gave only 0 and 1).
     console_count = len(segments_shown_on_console)
     txt_lines = [l for l in txt_path.read_text(encoding="utf-8").splitlines() if l]
     assert console_count <= len(txt_lines) <= console_count + 1, (

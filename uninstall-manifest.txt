@@ -192,6 +192,7 @@ tests/fixtures/__init__.py
 tests/fixtures/audio.py
 tests/fixtures/kill_harness.py
 tests/fixtures/video.py
+tests/iss_helpers.py
 tests/test_adversarial_input_gaps.py
 tests/test_argv_injection.py
 tests/test_bilingual.py

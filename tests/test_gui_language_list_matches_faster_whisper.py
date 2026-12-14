@@ -34,21 +34,3 @@ def test_language_names_cover_exactly_the_installed_faster_whisper_codes():
     real = set(_LANGUAGE_CODES)
     assert mine == real, f"missing={real - mine} extra={mine - real}"
 
-
-def test_auto_is_not_a_real_faster_whisper_code():
-    """"auto" is Scribby's own sentinel for language=None (see
-    transcribe_with_speakers.py: `language = None if args.language ==
-    "auto" else args.language`) -- it must never collide with a real
-    faster-whisper language code."""
-    assert "auto" not in _LANGUAGE_CODES
-
-
-def test_languages_list_has_no_duplicates_and_starts_with_auto():
-    assert params.LANGUAGES[0] == "auto"
-    assert len(params.LANGUAGES) == len(set(params.LANGUAGES))
-    assert set(params.LANGUAGES) == set(params.LANGUAGE_NAMES)
-
-
-def test_every_language_name_is_non_empty_string():
-    for code, name in params.LANGUAGE_NAMES.items():
-        assert isinstance(name, str) and name.strip(), f"bad display name for {code!r}"

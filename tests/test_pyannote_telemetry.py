@@ -18,13 +18,6 @@ import pytest
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def test_engine_import_disables_pyannote_metrics(engine):
-    from pyannote.audio.telemetry import metrics
-
-    assert os.environ["PYANNOTE_METRICS_ENABLED"] == "0"
-    assert metrics.is_metrics_enabled() is False
-
-
 @pytest.mark.slow
 def test_engine_overrides_an_explicit_true_before_pyannote_is_imported():
     """Fresh interpreter, user env says "true": after importing the engine

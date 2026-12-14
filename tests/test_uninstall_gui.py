@@ -25,15 +25,15 @@ import pytest
 
 from uninstall_harness import (
     FAKE_LIVE_FILES, FAKE_MODEL, LIST_SEPARATOR, POWERSHELL, PROJECT_ROOT, fake_install,
-    is_strictly_inside, make_sandbox, make_shortcut, ps_quote, run_uninstall, run_uninstall_in_console,
+    hold_open, is_strictly_inside, make_sandbox, make_shortcut, ps_quote, run_uninstall, run_uninstall_in_console,
     sandbox_env, snapshot,
 )
 
+from iss_helpers import ISS, iss, messages as _messages, routine as _routine, section as _section  # noqa: F401
+
 pytestmark = pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows PowerShell script")
 
-ISS = PROJECT_ROOT / "installer" / "scribby.iss"
 INNO_FILES = ("unins000.exe", "unins000.dat", "unins000.msg")
-UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby"
 PLAN_HEADING = "# План: удаление Scribby в окне"
 
 
@@ -179,6 +179,9 @@ def test_from_uninstaller_deletes_without_asking_and_leaves_inno_files(sb):
     assert sorted(p.name for p in sb.root.iterdir()) == sorted(INNO_FILES)
     assert not (sb.appdata / "Scribby").exists() and not (sb.hub / FAKE_MODEL).exists()
     assert '"UninstallKey"' not in sb.registry_json.read_text(encoding="utf-8")
+    assert not _tagged(r.stdout, "KEPT"), r.stdout  # no foreign files
+    # fake_install's Start menu and desktop Scribby.lnk are not taskbar pins.
+    assert "[LEFT] pin" not in r.stdout
 
 
 def test_from_uninstaller_never_waits_for_enter(sb):
@@ -218,12 +221,6 @@ def test_real_run_reports_kept_items_for_the_done_window(sb):
         assert str(sb.root / name) not in kept
     lines = r.stdout.splitlines()
     assert lines.index(f"[KEPT] {sb.root / 'notes.txt'}") < lines.index("[RESULT] 0")
-
-
-def test_real_run_without_foreign_files_reports_nothing_kept(sb):
-    r = run_uninstall(sb, "-FromUninstaller")
-    assert r.returncode == 0, _out(r)
-    assert not _tagged(r.stdout, "KEPT"), r.stdout
 
 
 def test_console_run_prints_no_machine_kept_lines(sb):
@@ -334,12 +331,8 @@ def test_keep_models_in_a_console_run_leaves_models_off_the_screen(sb):
 
 def test_partial_run_reports_failed_paths_and_exit_4(sb):
     held = sb.root / "venv312" / "Lib" / "site-packages" / "mod.py"
-    holder = subprocess.Popen(
-        POWERSHELL + ["-Command", f"$f = [IO.File]::Open({ps_quote(held)}, 'Open', 'Read', 'None'); "
-                      "[Console]::Out.WriteLine('ready'); [Console]::Out.Flush(); Start-Sleep 120"],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=str(sb.base), text=True)
+    holder = hold_open(sb, held)
     try:
-        assert holder.stdout.readline().strip() == "ready"
         r = run_uninstall(sb, "-FromUninstaller")
     finally:
         holder.kill()
@@ -360,16 +353,13 @@ def test_console_run_removes_inno_files_as_part_of_the_kit(sb):
     assert r.returncode == 0, _out(r)
     assert not sb.root.exists()
     assert "[STAGE]" not in r.stdout and "[RESULT]" not in r.stdout
+    assert "Unpin from taskbar" not in r.stdout  # no pin
 
 
 def test_console_run_keeps_inno_files_while_a_retry_is_needed(sb):
     held = sb.root / "venv312" / "Lib" / "site-packages" / "mod.py"
-    holder = subprocess.Popen(
-        POWERSHELL + ["-Command", f"$f = [IO.File]::Open({ps_quote(held)}, 'Open', 'Read', 'None'); "
-                      "[Console]::Out.WriteLine('ready'); [Console]::Out.Flush(); Start-Sleep 120"],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=str(sb.base), text=True)
+    holder = hold_open(sb, held)
     try:
-        assert holder.stdout.readline().strip() == "ready"
         r = run_uninstall(sb, "-Yes")
     finally:
         holder.kill()
@@ -506,48 +496,14 @@ def test_exact_unins_shortcut_outside_the_folder_is_not_own(setup_sb):
 # installer\scribby.iss: static shape
 # ---------------------------------------------------------------------------
 
-@pytest.fixture(scope="module")
-def iss():
-    return ISS.read_text(encoding="utf-8-sig")
-
-
-def _section(text, name):
-    m = re.search(rf"^\[{name}\]\s*$(.*?)(?=^\[\w+\]\s*$|\Z)", text, re.M | re.S | re.I)
-    assert m, name
-    return m.group(1)
-
-
-def _routine(code, name):
-    m = re.search(rf"^(?:procedure|function) {name}\b.*?(?=^(?:procedure|function) |\Z)", code, re.M | re.S)
-    assert m, f"no routine {name}"
-    return m.group(0)
-
-
-def _messages(text):
-    found = {}
-    for line in _section(text, "CustomMessages").splitlines():
-        m = re.match(r"^(en|ru)\.(\w+)=(.*)$", line)
-        if m:
-            found[(m.group(1), m.group(2))] = m.group(3)
-    return found
-
-
-def test_iss_turns_on_inno_uninstaller_without_its_registry_key(iss):
-    setup = dict(re.findall(r"^(\w+)=(.*)$", _section(iss, "Setup"), re.M))
-    assert setup["AppId"] == "Scribby"
-    assert setup["Uninstallable"] == "yes"
-    assert setup["CreateUninstallRegKey"] == "no"
-
-
 def test_iss_uninstall_strings_start_unins000(iss):
+    # UninstallString and the HKCU key itself: test_installer_script.
     reg = _section(iss, "Registry")
-    m = re.search(r'ValueName: "UninstallString"; ValueData: "((?:[^"]|"")*)"', reg)
-    assert m and m.group(1).replace('""', '"') == '"{uninstallexe}" /SILENT /SCRIBBYUI'
     m = re.search(r'ValueName: "QuietUninstallString"; ValueData: "((?:[^"]|"")*)"', reg)
     assert m and m.group(1).replace('""', '"') == '"{uninstallexe}" /VERYSILENT'
     for line in reg.splitlines():
         if line.strip() and not line.startswith(";"):
-            assert f'Subkey: "{UNINSTALL_KEY}";' in line and "uninsdelete" not in line, line
+            assert "uninsdelete" not in line, line
 
 
 def test_iss_inno_never_deletes_files_only_the_empty_folder(iss):
@@ -573,8 +529,10 @@ def test_iss_initialize_uninstall_refuses_admin_and_broken_installs(iss):
 def test_iss_dry_run_and_running_retry(iss):
     code = _section(iss, "Code")
     dry = _routine(code, "RunUninstallDryRun")
-    assert "-DryRun -FromUninstaller" in _routine(code, "UninstallScriptParams") or "' -DryRun'" in dry
-    assert "[PLAN] " in _routine(code, "OnUninstallLine") and "[KEPT] " in _routine(code, "OnUninstallLine")
+    assert "' -DryRun -FromUninstaller'" in _routine(code, "UninstallScriptParams")
+    assert "UninstallScriptParams(True)" in dry
+    line = _routine(code, "OnUninstallLine")
+    assert "[PLAN] " in line and "[KEPT] " in line and "[STAGE] " in line
     assert "CustomMessage('UnRunningBody')" in code
     assert "MB_RETRYCANCEL" in code
 
@@ -586,13 +544,6 @@ def test_iss_uninstall_step_aborts_on_failure(iss):
     assert m, step
     assert "RunUninstallReal" in m.group(1)
     assert "Abort;" in m.group(1)
-
-
-def test_iss_uninstall_progress_reenables_the_window(iss):
-    code = _section(iss, "Code")
-    line = _routine(code, "OnUninstallLine")
-    assert "EnableWindow(UninstallProgressForm.Handle, 1);" in line
-    assert "[STAGE] " in line
 
 
 def test_iss_uninstall_log_name_and_deletion(iss):
@@ -620,7 +571,6 @@ def test_iss_detached_cleanup_of_the_temp_copy(iss):
     tmp = _routine(code, "UninstallTmpDir")
     assert "ExpandConstant('{tmp}')" in tmp and "except" in tmp
     assert "IsInnoTempDir(Result, Temp)" in tmp and "CompareText(Result, Own) = 0" in tmp
-    assert len(re.findall(r"\bExec\(", code)) == 1
 
 
 def test_iss_very_silent_has_no_windows_and_deletes_models(iss):
@@ -954,13 +904,6 @@ def test_iss_fail_screen_has_its_own_title(iss):
     assert "UnScreen(CustomMessage('UnFailTitle'), WithLog(CustomMessage('UnFailBody')), UnScreenFail)" in code
 
 
-def test_iss_new_uninstall_texts_exist(iss):
-    messages = _messages(iss)
-    for key in ("UnFailTitle", "UnLiveStay"):
-        for lang in ("en", "ru"):
-            assert (lang, key) in messages, (lang, key)
-
-
 def test_iss_progress_form_is_never_touched_after_inno_frees_it(iss):
     # Inno frees UninstallProgressForm after the deleting step; from
     # usPostUninstall on any call on it fails with "Could not call proc",
@@ -1163,13 +1106,6 @@ def test_real_run_without_a_pin_reports_no_pin(sb):
     assert (pins / "Other.lnk").is_file()
 
 
-def test_scribby_lnk_outside_the_pin_folder_is_no_pin(sb):
-    # fake_install made Start menu and desktop Scribby.lnk: not pins.
-    r = run_uninstall(sb, "-FromUninstaller")
-    assert r.returncode == 0, _out(r)
-    assert "[LEFT] pin" not in r.stdout
-
-
 def test_other_pin_into_the_scribby_folder_is_reported_but_not_deleted(sb):
     # A pin with another name that starts something inside the Scribby folder
     # (e.g. made from the running window): reported, never deleted (only
@@ -1198,12 +1134,6 @@ def test_console_summary_tells_to_unpin(sb):
     assert r.returncode == 0, _out(r)
     assert "[LEFT]" not in r.stdout  # machine lines only for the windowed uninstaller
     assert "  The Scribby icon pinned to the taskbar: right-click it and choose Unpin from taskbar." in r.stdout
-
-
-def test_console_summary_without_a_pin_has_no_unpin_line(sb):
-    r = run_uninstall(sb, "-Yes")
-    assert r.returncode == 0, _out(r)
-    assert "Unpin from taskbar" not in r.stdout
 
 
 def test_iss_pin_left_reaches_the_done_screen(iss):

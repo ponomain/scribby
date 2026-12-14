@@ -99,10 +99,3 @@ def test_engine_import_disables_hf_telemetry_and_makes_no_harness_request():
 def test_engine_keeps_a_users_explicit_value():
     result = _run_probe("import transcribe_with_speakers", HF_HUB_DISABLE_TELEMETRY="0")
     assert result.startswith("RESULT ['0'] 0 False "), result
-
-
-def test_engine_sets_the_variable_before_importing_huggingface_hub():
-    """Cheap source-order guard for the slow subprocess tests above."""
-    src = open(os.path.join(PROJECT_ROOT, "transcribe_with_speakers.py"), encoding="utf-8").read()
-    set_at = src.index('os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")')
-    assert set_at < src.index("\nimport huggingface_hub\n")

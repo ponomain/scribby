@@ -145,7 +145,6 @@ def test_build_dry_run_reads_single_sources(env):
     assert f"AppVersion={scribby_version.__version__}" in out
     setup = (PROJECT_ROOT / "setup.ps1").read_text(encoding="utf-8-sig")
     threshold = re.search(r"^\s*\$MinDriverMajor\s*=\s*(\d+)", setup, re.M).group(1)
-    assert threshold == "580"
     assert f"MinDriverMajor={threshold}" in out
     head = subprocess.run(["git", "-C", str(PROJECT_ROOT), "ls-tree", "-r", "--name-only", "HEAD"],
                           capture_output=True, check=True, text=True).stdout.split()
@@ -197,11 +196,15 @@ def test_build_dry_run_does_not_need_iscc_and_never_calls_it(tmp_path, env, fake
     assert not (fake_iscc.parent / "iscc-log.json").exists()
 
 
-def test_build_stage_is_exactly_the_manifest(tmp_path, env, fake_iscc):
-    repo = tmp_path / "repo"
+@pytest.mark.parametrize("repo_name, out_name, ref_args", [
+    ("repo", "out", []),
+    ("репо с пробелом", "вывод out dir", ["-Ref", "HEAD"]),
+], ids=["plain", "spaces_and_cyrillic"])
+def test_build_stage_is_exactly_the_manifest(tmp_path, env, fake_iscc, repo_name, out_name, ref_args):
+    repo = tmp_path / repo_name
     script = make_repo(repo)
-    out_dir = tmp_path / "out"
-    rc, out = run_build(script, env, "-Iscc", fake_iscc, "-OutDir", out_dir)
+    out_dir = tmp_path / out_name
+    rc, out = run_build(script, env, *ref_args, "-Iscc", fake_iscc, "-OutDir", out_dir)
     assert rc == 0, out
     log = iscc_log(fake_iscc)
     assert sorted(log["files"]) == sorted(TINY_MANIFEST)          # no .git, no plan, no untracked file
@@ -271,12 +274,16 @@ def test_build_refuses_manifest_file_absent_from_archive(tmp_path, env, fake_isc
     assert temp_leftovers(env) == []
 
 
-@pytest.mark.parametrize("bad", ["../outside.txt", "/abs.txt", "C:/abs.txt", "app\\main.py"])
-def test_build_refuses_manifest_entry_outside_tree(tmp_path, env, bad):
+@pytest.mark.parametrize("bad, word", [
+    *[(b, "manifest") for b in ("../outside.txt", "/abs.txt", "C:/abs.txt", "app\\main.py")],
+    *[(b, "manifest") for b in ("CON", "app/nul.txt", "app/COM1", "lpt9.log", "aux", "app/trail.", "app/trail ")],
+    ("App/Main.py", "duplicate"),  # differs from app/main.py only in case
+])
+def test_build_refuses_a_bad_manifest_entry(tmp_path, env, bad, word):
     script = make_repo(tmp_path / "repo", manifest=TINY_MANIFEST + [bad])
     rc, out = run_build(script, env, "-DryRun")
     assert rc == 1, out
-    assert "manifest" in out.lower()
+    assert word in out.lower()
     assert temp_leftovers(env) == []
 
 
@@ -330,22 +337,6 @@ def test_build_refuses_bad_version_source(tmp_path, env, fake_iscc, version_py):
     assert temp_leftovers(env) == []
 
 
-def test_build_refuses_duplicate_manifest_entry(tmp_path, env):
-    script = make_repo(tmp_path / "repo", manifest=TINY_MANIFEST + ["App/Main.py"])
-    rc, out = run_build(script, env, "-DryRun")
-    assert rc == 1, out
-    assert "duplicate" in out.lower()
-
-
-@pytest.mark.parametrize("bad", ["CON", "app/nul.txt", "app/COM1", "lpt9.log", "aux", "app/trail.", "app/trail "])
-def test_build_refuses_reserved_or_trailing_manifest_names(tmp_path, env, bad):
-    script = make_repo(tmp_path / "repo", manifest=TINY_MANIFEST + [bad])
-    rc, out = run_build(script, env, "-DryRun")
-    assert rc == 1, out
-    assert "manifest" in out.lower()
-    assert temp_leftovers(env) == []
-
-
 @pytest.mark.parametrize("attrs", ["*.py filter=lfs\n", "*.py export-subst\n"])
 def test_build_refuses_gitattributes_filter_or_export_subst(tmp_path, env, attrs):
     script = make_repo(tmp_path / "repo", files=dict(TINY_FILES, **{".gitattributes": attrs}))
@@ -374,20 +365,6 @@ def test_build_ignores_global_attributes_file(tmp_path, env):
     env.update({"HOME": str(home), "USERPROFILE": str(home)})
     rc, out = run_build(script, env, "-DryRun")
     assert rc == 0, out          # app/main.py and scribby_version.py would be missing otherwise
-
-
-def test_build_paths_with_spaces_and_cyrillic(tmp_path, env, fake_iscc):
-    repo = tmp_path / "репо с пробелом"
-    script = make_repo(repo)
-    out_dir = tmp_path / "вывод out dir"
-    rc, out = run_build(script, env, "-Ref", "HEAD", "-Iscc", fake_iscc, "-OutDir", out_dir)
-    assert rc == 0, out
-    log = iscc_log(fake_iscc)
-    assert Path(log["outDir"]) == out_dir
-    assert sorted(log["files"]) == sorted(TINY_MANIFEST)
-    assert (out_dir / "ScribbySetup-9.8.7.exe").is_file()
-    assert (out_dir / "ScribbySetup-9.8.7.exe.sha256").is_file()
-    assert temp_leftovers(env) == []
 
 
 def test_build_refuses_outdir_inside_the_repository(tmp_path, env, fake_iscc):

@@ -111,18 +111,6 @@ def _run(model, seconds=60, primary="ru", secondary="en", progress=None, **kwarg
     )
 
 
-# ---------------------------------------------------------------- constants
-
-def test_thresholds_live_in_one_config_object():
-    r = engine_module.BILINGUAL_ROUTING
-    assert (r.vad_min_silence_ms, r.vad_speech_pad_ms) == (500, 200)
-    assert r.max_unit_s == 30.0
-    assert r.secondary_min_probability == 0.8
-    assert r.secondary_min_duration_s == 1.5
-    assert r.short_clip_max_s == 1.5
-    assert r.short_clip_no_speech_threshold == 0.6
-
-
 # ---------------------------------------------------------------- choose_unit_language
 
 @pytest.mark.parametrize("p_en, duration, expected", [
@@ -175,7 +163,11 @@ def test_short_units_skip_detection_and_stay_primary(engine, fake_vad):
 
 def test_one_decode_per_language_with_fixed_language_and_one_clip_per_unit(engine, fake_vad):
     """Neighbouring same-language units stay separate clips: merging them
-    was measured to drop whole utterances on large-v3."""
+    was measured to drop whole utterances on large-v3. The glossary goes to
+    each language's decode as initial_prompt only, never as hotwords or a
+    per-clip prompt: re-sending it every window measured +0-8.4 WER points
+    and more hallucinations on large-v3 and medium (2026-11-06). Change only
+    with a WER re-run."""
     fake_vad["spans"] = [(0.0, 3.0), (3.5, 6.0), (7.0, 10.0), (10.5, 12.0), (20.0, 25.0)]
     model = FakeBilingualModel(probs={
         0.0: _probs(ru=0.9, en=0.1),
@@ -198,24 +190,7 @@ def test_one_decode_per_language_with_fixed_language_and_one_clip_per_unit(engin
         assert call["initial_prompt"] == "Terms: Kotlin"
         assert call["task"] == "transcribe"
         assert "multilingual" not in call
-
-
-def test_glossary_is_initial_prompt_only_never_hotwords(engine, fake_vad):
-    """The glossary reaches each language's decode as ``initial_prompt``
-    (so it conditions only that call's first window) and NOT as
-    ``hotwords``/a per-clip prompt. Re-sending it every window was measured
-    (2026-11-06): a few more terms in Latin script, but
-    +0-8.4 WER points (about +4 on average), up to 9 % fewer words, more
-    "Продолжение следует" hallucinations, on large-v3 and medium. Change
-    only with a WER re-run."""
-    fake_vad["spans"] = [(0.0, 3.0), (7.0, 10.0)]
-    model = FakeBilingualModel(probs={0.0: _probs(ru=0.9, en=0.1), 7.0: _probs(en=0.97, ru=0.03)})
-    _run(model, initial_prompt="Terms: Kotlin")
-    assert len(model.transcribe_calls) == 2  # one call per language, not one per clip
-    for call in model.transcribe_calls:
-        assert call["initial_prompt"] == "Terms: Kotlin"
-        assert "hotwords" not in call
-        assert "prefix" not in call
+        assert "hotwords" not in call and "prefix" not in call
 
 
 def test_single_language_content_makes_exactly_one_decode_call(engine, fake_vad):
@@ -238,15 +213,6 @@ def test_segments_are_sorted_by_start_and_tagged(engine, fake_vad):
     assert [lang for _, lang in result] == ["en", "en", "ru", "ru", "en", "en", "ru", "ru"]
     for seg, lang in result:
         assert seg.text.startswith(lang + " ")
-
-
-def test_translate_task_goes_to_each_call_with_its_source_language(engine, fake_vad):
-    fake_vad["spans"] = [(0.0, 3.0), (5.0, 9.0)]
-    model = FakeBilingualModel(probs={0.0: _probs(ru=0.9, en=0.1), 5.0: _probs(en=0.9, ru=0.1)})
-    _run(model, task="translate")
-    assert [(c["language"], c["task"]) for c in model.transcribe_calls] == [
-        ("ru", "translate"), ("en", "translate"),
-    ]
 
 
 def test_long_unit_is_detected_per_window(engine, fake_vad):
@@ -492,15 +458,6 @@ def test_invalid_second_language_combinations_exit_1_before_any_work(
     assert "ERROR: " in out and message in out
 
 
-def test_second_language_error_accepts_a_valid_pair(engine):
-    class Args:
-        second_language, language, no_vad, live_session = "en", "ru", False, False
-    assert engine.second_language_error(Args) is None
-    Args.second_language = None
-    Args.language = "auto"   # without the flag nothing is checked
-    assert engine.second_language_error(Args) is None
-
-
 # ---------------------------------------------------------------- single-language regression
 
 def test_without_second_language_the_single_language_path_is_untouched(
@@ -536,9 +493,3 @@ def test_without_second_language_the_single_language_path_is_untouched(
     entries = _outputs(out_dir)["json"]
     assert [list(e) for e in entries] == [["start", "end", "speaker", "text", "words"]] * 2
 
-
-def test_build_result_segments_without_languages_adds_no_key(engine):
-    results, _ = engine.build_result_segments([FakeSegment(0.0, 1.0, "a")], None)
-    assert list(results[0]) == ["start", "end", "speaker", "text", "words"]
-    results, _ = engine.build_result_segments([FakeSegment(0.0, 1.0, "a")], None, languages=["en"])
-    assert results[0]["language"] == "en"

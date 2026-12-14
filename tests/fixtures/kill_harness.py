@@ -22,7 +22,7 @@ sys.path.insert(0, PROJECT_ROOT)
 sys.path.insert(0, TESTS_DIR)
 
 import transcribe_with_speakers as engine  # noqa: E402
-from conftest import FakeSegment, FakeInfo  # noqa: E402
+from conftest import FakePipeline, FakeSegment, FakeWhisperModel  # noqa: E402
 
 
 def main():
@@ -40,25 +40,8 @@ def main():
 
     segments = [make_segment(i) for i in range(n_segments)]
 
-    class FakeWhisperModel:
-        def __init__(self, *a, **kw):
-            pass
-
-        def transcribe(self, audio_path, **kw):
-            return iter(segments), FakeInfo(duration=float(n_segments))
-
-    class FakePipeline:
-        @classmethod
-        def from_pretrained(cls, model_name, token=None, revision=None):
-            return cls()
-
-        def to(self, device):
-            return self
-
-        def __call__(self, audio_input, hook=None, **kwargs):
-            class Result:
-                speaker_diarization = []
-            return Result()
+    FakeWhisperModel._next_segments = segments
+    FakeWhisperModel._next_duration = float(n_segments)
 
     import numpy as np
 

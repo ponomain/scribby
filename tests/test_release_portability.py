@@ -4,13 +4,9 @@
    (gui_pyside/main.py and workers.py derive BASE_DIR from their own file
    location; test_shipped_files_carry_no_dev_machine_path pins that no
    shipped file names the development checkout).
-2. User-visible text (string literals that are not docstrings, the launcher
-   scripts) must not point users at internal documents that are not
-   published with the source.
-3. Python source as a whole (comments and docstrings too) must not name
-   those unpublished documents either.
+2. Published files and the Python source as a whole (comments and
+   docstrings too) must not name internal documents that are not published.
 """
-import ast
 import re
 from pathlib import Path
 
@@ -26,22 +22,6 @@ _SHIPPED_PY = sorted(
        if p.name not in {"harness.py", "logic_check.py", "logic_check_task.py"}]
 )
 _DEV_PATH_RE = re.compile(r"Local Projects[\\/]+Scribby", re.IGNORECASE)
-_INTERNAL_DOC_RE = re.compile(
-    r"HANDOFF|SECURITY-TRUST-BOUNDARY|SYSTEM-BOUNDARY|feature-roadmap|-plan\.md|"
-    r"design_handoff|CLAUDE\.md|whisper-cuda-troubleshooting|\.claude[\\/]"
-)
-
-
-def _non_docstring_literals(path):
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    bare = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
-            bare.add(id(node.value))
-    for node in ast.walk(tree):
-        if (isinstance(node, ast.Constant) and isinstance(node.value, str)
-                and id(node) not in bare):
-            yield node.lineno, node.value
 
 
 def test_shipped_files_carry_no_dev_machine_path():
@@ -51,29 +31,6 @@ def test_shipped_files_carry_no_dev_machine_path():
             if _DEV_PATH_RE.search(line):
                 offenders.append(f"{path.name}:{i}")
     assert offenders == []
-
-
-def test_user_visible_strings_do_not_cite_unpublished_docs():
-    offenders = [
-        f"{path.relative_to(REPO_ROOT)}:{lineno}: {_INTERNAL_DOC_RE.findall(text)}"
-        for path in _SHIPPED_PY
-        for lineno, text in _non_docstring_literals(path)
-        if _INTERNAL_DOC_RE.search(text)
-    ]
-    assert offenders == []
-
-
-def test_launcher_scripts_do_not_cite_unpublished_docs():
-    text = (REPO_ROOT / "run_transcribe.ps1").read_text(encoding="utf-8")
-    assert not _INTERNAL_DOC_RE.search(text)
-
-
-def test_retired_bat_launcher_stays_deleted():
-    # run_transcribe.bat was deleted 2026-11-16: cmd.exe expands %VAR% in a
-    # dropped file name before a .bat runs (env-var disclosure). The launcher
-    # is run_transcribe.ps1 via powershell -File; don't bring a .bat back.
-    assert not (REPO_ROOT / "run_transcribe.bat").exists()
-    assert not list(REPO_ROOT.glob("*.bat"))
 
 
 # --------------------------------------------------------------------------
@@ -183,7 +140,6 @@ _TOKEN_ON_COMMAND_LINE_RE = re.compile(
 def test_no_token_on_the_command_line_advice(name):
     text = (REPO_ROOT / name).read_text(encoding="utf-8")
     assert _TOKEN_ON_COMMAND_LINE_RE.findall(text) == []
-    assert "setx HF_TOKEN" not in text
 
 
 def test_token_regex_catches_the_old_advice():

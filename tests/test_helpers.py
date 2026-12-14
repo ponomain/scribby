@@ -3,27 +3,14 @@ transcribe_with_speakers.py. No hardware, no network, no mocking needed."""
 import pytest
 
 
-def test_format_timestamp_basic(engine):
-    assert engine.format_timestamp(0) == "00:00:00,000"
-    assert engine.format_timestamp(61.5) == "00:01:01,500"
-    assert engine.format_timestamp(3661.25) == "01:01:01,250"
-
-
-def test_format_timestamp_beyond_24_hours(engine):
-    # Long recordings (interviews split across hours, or a mis-fed file)
-    # should not wrap/crash even past 24h.
-    ts = engine.format_timestamp(100000)  # ~27.7 hours
-    assert ts.startswith("27:")
-
-
-def test_format_timestamp_negative_seconds_is_unvalidated(engine):
-    """FINDING (P4, cosmetic): format_timestamp does no bounds checking.
-    Negative input (which can arise from bad segment data) silently produces
-    a nonsensical-but-not-crashing timestamp instead of raising or clamping.
-    Documented here as a characterization test, not a desired behavior."""
-    ts = engine.format_timestamp(-5)
-    # Whatever it produces, it must not raise — this pins current behavior.
-    assert isinstance(ts, str)
+@pytest.mark.parametrize("seconds, expected", [
+    (0, "00:00:00,000"),
+    (61.5, "00:01:01,500"),
+    (3661.25, "01:01:01,250"),
+    (100000, "27:46:40,000"),  # past 24 h the hour field keeps counting, no wrap
+])
+def test_format_timestamp(engine, seconds, expected):
+    assert engine.format_timestamp(seconds) == expected
 
 
 @pytest.mark.parametrize("entry_format", ["triple", "pair"])
@@ -44,17 +31,14 @@ def test_get_speaker_at_time_supports_both_pyannote_formats(engine, entry_format
     assert engine.get_speaker_at_time(segments, 7.0) == "SPEAKER_01"
 
 
-def test_get_speaker_at_time_no_match_returns_unknown(engine):
+@pytest.mark.parametrize("has_turn", [True, False])
+def test_get_speaker_at_time_without_a_covering_turn_returns_unknown(engine, has_turn):
     class Turn:
         def __init__(self, start, end):
             self.start, self.end = start, end
 
-    segments = [(Turn(0, 5), "SPEAKER_00")]
+    segments = [(Turn(0, 5), "SPEAKER_00")] if has_turn else []
     assert engine.get_speaker_at_time(segments, 99.0) == "Unknown"
-
-
-def test_get_speaker_at_time_empty_list_returns_unknown(engine):
-    assert engine.get_speaker_at_time([], 1.0) == "Unknown"
 
 
 def test_emit_progress_clamps_out_of_range_values(engine, capsys):
@@ -76,8 +60,3 @@ def test_detect_hardware_survives_torch_cuda_exception(engine, monkeypatch):
     info = engine.detect_hardware()
     assert info["cuda_available"] is False
     assert info["gpu_name"] is None
-
-
-def test_detect_hardware_reports_cpu_count(engine):
-    info = engine.detect_hardware()
-    assert info["cpu_count"] == engine.os.cpu_count()

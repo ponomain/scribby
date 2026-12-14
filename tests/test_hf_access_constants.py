@@ -5,8 +5,8 @@ cannot import transcribe_with_speakers.py (torch). They must stay equal, or
 the GUI's "pipeline already cached" skip and the Start-time access check
 would look at a different repo/commit than the engine downloads.
 
-The engine file is read with ast (no torch import). Also pins that
-hf_access imports in venv312 without PySide6 and stays local."""
+The engine file is read with ast (no torch import). The import below also
+proves hf_access needs no PySide6: venv312 has none, as venv_gui has no torch."""
 import ast
 import sys
 from pathlib import Path
@@ -39,13 +39,6 @@ def test_constants_equal_the_engine():
 
 def test_model_link_points_at_the_engine_repo():
     assert hf_access.MODEL_URL == "https://huggingface.co/" + _engine_constants()["DIARIZATION_REPO_ID"]
-    for url in (hf_access.SIGNUP_URL, hf_access.MODEL_URL, hf_access.TOKENS_URL):
-        assert url.startswith("https://huggingface.co/") and "?" not in url and "#" not in url
-
-
-def test_hf_access_needs_no_qt():
-    src = (ROOT / "hf_access.py").read_text(encoding="utf-8")
-    assert "PySide6" not in src and "import torch" not in src
 
 
 def test_local_state_is_local_in_the_engine_venv(tmp_path):

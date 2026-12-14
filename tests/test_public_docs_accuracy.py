@@ -127,14 +127,6 @@ def _network_table_hosts():
 
 # ---------------------------------------------------------------- the removed security check
 
-def test_the_security_check_code_is_gone():
-    """Premise of the doc checks below: if a security check ever comes back,
-    these tests must be revisited together with the docs."""
-    assert not (REPO_ROOT / "security_check.py").exists()
-    assert not (REPO_ROOT / "gui_pyside" / "security_tab.py").exists()
-    assert not (REPO_ROOT / "pinned-packages.lock.json").exists()
-
-
 @pytest.mark.parametrize("name", NO_REMOVED_CHECK_DOCS)
 def test_docs_do_not_describe_the_removed_security_check(name):
     flat = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))

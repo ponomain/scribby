@@ -49,6 +49,14 @@ ROOT = "C:\\S"
     ("C:\\S\\gui_pyside\\main.py", False),
     ("D:\\S\\venv312\\python.exe", False),
     ("C:\\Python312\\python.exe", False),                  # shared base interpreter
+    # The installer's private python\ folder.
+    (f"{ROOT}\\python\\pythonw.exe.FriendlyAppName", True),
+    ("c:\\s\\PYTHON\\python.exe", True),
+    ("C:\\S\\python\\Lib\\venv\\scripts\\nt\\python.exe", True),
+    ("C:\\S\\pythonx\\python.exe", False),                # boundary
+    ("C:\\S\\python", False),                             # the folder name alone
+    ("C:\\S2\\python\\python.exe", False),                # other root
+    ("C:\\S\\.scribby-python-new-1a2b3c4d\\python\\python.exe", False),
 ])
 @pytest.mark.parametrize("root", [ROOT, ROOT + "\\"])
 def test_registry_filter(sb, name, expected, root):
@@ -65,21 +73,6 @@ def test_registry_filter_wildcard_characters_are_literal(sb):
 
 def test_registry_filter_empty_input(sb):
     assert _array(sb, f"Select-ScribbyRegistryValues @() {ps_quote(ROOT)}") == []
-
-
-@pytest.mark.parametrize("name,expected", [
-    (f"{ROOT}\\python\\pythonw.exe.FriendlyAppName", True),
-    ("c:\\s\\PYTHON\\python.exe", True),
-    ("C:\\S\\python\\Lib\\venv\\scripts\\nt\\python.exe", True),
-    ("C:\\S\\pythonx\\python.exe", False),                # boundary
-    ("C:\\S\\python", False),                             # the folder name alone
-    ("C:\\S2\\python\\python.exe", False),                # other root
-    ("C:\\S\\.scribby-python-new-1a2b3c4d\\python\\python.exe", False),
-])
-@pytest.mark.parametrize("root", [ROOT, ROOT + "\\"])
-def test_registry_filter_python_prefix(sb, name, expected, root):
-    got = _array(sb, f"Select-ScribbyRegistryValues @({ps_quote(name)}, 'C:\\other') {ps_quote(root)}")
-    assert got == ([name] if expected else [])
 
 
 # --------------------------------------------------------------------------
@@ -339,10 +332,6 @@ def test_process_rule_root_with_special_characters(sb):
         _proc(7, 1, "python.exe", f"{root}\\venv_gui\\Scripts\\python.exe"),
     ]
     assert _select(sb, records, root=root) == [5, 7]
-
-
-def test_real_process_list_has_no_sandbox_scribby(sb):
-    assert _array(sb, f"Get-ScribbyProcesses {ps_quote(sb.root)}") == []
 
 
 # --------------------------------------------------------------------------

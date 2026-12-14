@@ -455,6 +455,21 @@ def reset_fakes():
 
 
 @pytest.fixture
+def whisper_constructions(monkeypatch):
+    """List that gets one entry per FakeWhisperModel built: empty after a run
+    means the input was refused before any model was loaded."""
+    constructed = []
+    real_init = FakeWhisperModel.__init__
+
+    def tracking_init(self, *a, **kw):
+        constructed.append(True)
+        return real_init(self, *a, **kw)
+
+    monkeypatch.setattr(FakeWhisperModel, "__init__", tracking_init)
+    return constructed
+
+
+@pytest.fixture
 def patch_engine(engine, monkeypatch, reset_fakes, tmp_path):
     """Returns a configure(**kwargs) function that wires FakeWhisperModel /
     FakePipeline into the real `transcribe_with_speakers` module and sets a

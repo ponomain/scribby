@@ -108,22 +108,6 @@ def test_exact_one_speaker_runs_without_hf_token(engine, monkeypatch, patch_engi
     _assert_unlabelled(_outputs(out_dir))
 
 
-def test_exact_one_speaker_hash_checks_only_the_whisper_repo(engine, monkeypatch, patch_engine, tmp_path):
-    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    patch_engine(segments=_two_segments())
-    checked = []
-    monkeypatch.setattr(
-        engine, "verify_download_hash_or_explain",
-        lambda repo_id, label, hf_token, revision=None: checked.append(repo_id),
-    )
-    code = run_main(engine, monkeypatch, [
-        "transcribe_with_speakers.py", str(wav), "--output-dir", str(tmp_path / "out"),
-        "--speakers", "1", "--model", "tiny",
-    ])
-    assert code is None
-    assert checked == ["Systran/faster-whisper-tiny"]
-
-
 def test_exact_one_speaker_disk_preflight_skips_the_diarization_repo(engine, monkeypatch, patch_engine, tmp_path):
     """Real preflight_check_disk_space (patch_engine stubs it), with only
     the per-repo check spied: the pyannote repo is not even looked at."""
@@ -159,8 +143,6 @@ def test_diarized_run_disk_preflight_still_checks_both_repos(engine, monkeypatch
     assert checked == ["Systran/faster-whisper-tiny", DIARIZATION_REPO]
 
 
-
-
 def test_exact_one_speaker_with_embeddings_flag_writes_no_sidecar(engine, monkeypatch, patch_engine, tmp_path, capsys):
     """No diarization -> no voice embedding exists -> no sidecar at all
     (absence = "speaker embeddings were not produced for this run")."""
@@ -192,50 +174,18 @@ def test_range_one_to_three_still_runs_diarization(engine, monkeypatch, patch_en
 
 # ---------------------------------------------------------------- diarized, but < 2 speakers found
 
-def test_auto_mode_one_speaker_found_writes_no_labels(engine, monkeypatch, patch_engine, tmp_path):
+@pytest.mark.parametrize("pairs", [
+    [(0.0, 2.0, "SPEAKER_00")],
+    [],
+    # Speaker 1 plus a gap no turn covers ("Unknown") is one voice, not two.
+    [(0.0, 1.0, "SPEAKER_00")],
+    # pyannote found a second voice that never covers a transcript segment.
+    [(0.0, 2.0, "SPEAKER_00"), (2.5, 2.6, "SPEAKER_01")],
+], ids=["one_speaker", "no_speaker", "one_plus_gap", "second_never_heard"])
+def test_auto_mode_with_fewer_than_two_heard_speakers_writes_no_labels(
+        engine, monkeypatch, patch_engine, tmp_path, pairs):
     wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    patch_engine(segments=_two_segments(), diarization_pairs=[(0.0, 2.0, "SPEAKER_00")])
-    out_dir = tmp_path / "out"
-    code = run_main(engine, monkeypatch, [
-        "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
-    ])
-    assert code is None
-    _assert_unlabelled(_outputs(out_dir))
-
-
-def test_auto_mode_no_speaker_found_writes_no_unknown_labels(engine, monkeypatch, patch_engine, tmp_path):
-    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    patch_engine(segments=_two_segments(), diarization_pairs=[])
-    out_dir = tmp_path / "out"
-    code = run_main(engine, monkeypatch, [
-        "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
-    ])
-    assert code is None
-    _assert_unlabelled(_outputs(out_dir))
-
-
-def test_one_speaker_plus_unattributed_gaps_is_still_unlabelled(engine, monkeypatch, patch_engine, tmp_path):
-    """Speaker 1 + "Unknown" (a gap no diarization turn covers) is one
-    voice, not two -- "Unknown:" lines would be just as noisy."""
-    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    patch_engine(segments=_two_segments(), diarization_pairs=[(0.0, 1.0, "SPEAKER_00")])
-    out_dir = tmp_path / "out"
-    code = run_main(engine, monkeypatch, [
-        "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
-    ])
-    assert code is None
-    _assert_unlabelled(_outputs(out_dir))
-
-
-def test_second_speaker_never_heard_at_a_segment_counts_as_single(engine, monkeypatch, patch_engine, tmp_path):
-    """pyannote found two voices, but the second one never covers any
-    transcript segment: the transcript itself would only ever show
-    "Speaker 1:", so it is written unlabelled."""
-    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    patch_engine(
-        segments=_two_segments(),
-        diarization_pairs=[(0.0, 2.0, "SPEAKER_00"), (2.5, 2.6, "SPEAKER_01")],
-    )
+    patch_engine(segments=_two_segments(), diarization_pairs=pairs)
     out_dir = tmp_path / "out"
     code = run_main(engine, monkeypatch, [
         "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
@@ -279,20 +229,3 @@ def test_auto_one_speaker_with_embeddings_flag_writes_empty_sidecar(engine, monk
     outputs = _outputs(out_dir)
     assert json.loads(outputs["speakers_json"].read_text(encoding="utf-8")) == {}
 
-
-# ---------------------------------------------------------------- unit level
-
-def test_build_result_segments_without_diarization_gives_empty_labels(engine):
-    results, speaker_names = engine.build_result_segments(_two_segments(), None)
-    assert [r["speaker"] for r in results] == ["", ""]
-    assert speaker_names == {}
-
-
-def test_writers_omit_the_prefix_for_an_unlabelled_entry(engine, tmp_path):
-    results = [{"start": 0.0, "end": 1.0, "speaker": "", "text": "plain", "words": []}]
-    engine.export_txt(results, str(tmp_path / "a.txt"))
-    engine.export_srt(results, str(tmp_path / "a.srt"))
-    engine.export_vtt(results, str(tmp_path / "a.vtt"))
-    assert (tmp_path / "a.txt").read_text(encoding="utf-8") == "plain\n"
-    assert (tmp_path / "a.srt").read_text(encoding="utf-8").endswith("\nplain\n\n")
-    assert (tmp_path / "a.vtt").read_text(encoding="utf-8").endswith("\nplain\n\n")

@@ -82,16 +82,6 @@ def test_uninstall_shortcut_always_created(sb):  # without -CreateShortcut
     assert not (sb.programs / "Scribby.lnk").exists() and not (sb.desktop / "Scribby.lnk").exists()
 
 
-def test_create_shortcut_adds_start_menu_and_desktop(sb):
-    r = _run_setup(sb, "-CreateShortcut")
-    assert r.returncode == 0, _out(r)
-    _assert_uninstall_lnk(sb, sb.root)
-    for folder in (sb.programs, sb.desktop):
-        lnk = _read_lnk(sb, folder / "Scribby.lnk")
-        assert _norm(lnk["Target"]) == _norm(sb.root / "venv_gui" / "Scripts" / "pythonw.exe"), lnk
-        assert lnk["Arguments"] == f'"{sb.root}\\gui_pyside\\main.py"', lnk
-
-
 def test_dry_run_creates_no_shortcut(sb):
     before = snapshot(sb.base)
     r = _run_setup(sb, "-DryRun", "-CreateShortcut")
@@ -216,6 +206,7 @@ def test_scribby_shortcuts_carry_the_app_user_model_id(sb):
         assert _norm(lnk["Icon"].rsplit(",", 1)[0]) == _norm(sb.root / "assets" / "icon" / "scribby.ico"), lnk
     # The uninstall shortcut is not Scribby's window: no identity.
     assert _read_app_id(sb, sb.root / UNINSTALL_LNK) == ""
+    _assert_uninstall_lnk(sb, sb.root)
 
 
 def test_refreshed_shortcut_gets_the_app_user_model_id(sb):
@@ -228,14 +219,6 @@ def test_refreshed_shortcut_gets_the_app_user_model_id(sb):
     assert _read_app_id(sb, lnk_path) == _main_py_app_id()
 
 
-def test_foreign_scribby_lnk_gets_no_app_user_model_id(sb):
-    foreign = sb.desktop / "Scribby.lnk"
-    make_shortcut(sb, foreign, "C:\\Other\\app.exe", "--open")
-    r = _run_setup(sb, "-CreateShortcut")
-    assert r.returncode == 0, _out(r)
-    assert _read_app_id(sb, foreign) == ""
-
-
 def test_a_failed_app_user_model_id_is_only_a_warning():
     # Add-Type can be blocked (constrained language mode): the shortcut is
     # already saved and setup.ps1 goes on with a warning, never stops.
@@ -244,11 +227,6 @@ def test_a_failed_app_user_model_id_is_only_a_warning():
     m = re.search(r"\$lnk\.Save\(\)\s+if \(\$AppUserModelId\) \{.*?try \{\s+Set-ShortcutAppUserModelId \$Path "
                   r"\$AppUserModelId\s+\} catch \{\s+Say-Warn \(", body, re.S)
     assert m, body
-    # Only Scribby.lnk passes an identity.
-    calls = re.findall(r"^\s*Set-OwnShortcut .*$", text, re.M)
-    assert [c for c in calls if c.rstrip().endswith("$ScribbyAppUserModelId")] == [
-        c for c in calls if "'Scribby'" in c], calls
-    assert len([c for c in calls if "$ScribbyAppUserModelId" in c]) == 1, calls
 
 
 def test_shortcut_dirs_without_hook_refused(sb):

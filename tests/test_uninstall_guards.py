@@ -4,10 +4,13 @@ Every run is a COPY of the script inside a sandbox under tmp_path (see
 uninstall_harness.py); the project's own uninstall.ps1 is never executed.
 Exit code 3 = refused; snapshot() proves nothing changed.
 """
+import os
+import subprocess
 import sys
 
 import pytest
 
+import conftest
 from uninstall_harness import (
     PROJECT_ROOT, ROOT_MARKERS, ROOT_PARAMS, SANDBOX_MARKER, Sandbox, call_ps,
     fake_install, make_sandbox, ps_quote, run_uninstall, snapshot, write_root_markers,
@@ -163,3 +166,61 @@ def test_conftest_guard_notices_a_change(tmp_path):
 def test_harness_refuses_a_root_outside_the_sandbox(sb, tmp_path):
     with pytest.raises(AssertionError):
         run_uninstall(sb, overrides={"AppDataRoot": tmp_path / "elsewhere"})
+
+
+# App-data isolation. Engine modules compute app-data paths at IMPORT time from
+# APPDATA, and child processes inherit the environment, not monkeypatches, so
+# conftest points APPDATA at a session scratch folder before anything is
+# imported and blocks (and fails the test for) any in-process write under the
+# real folder. A test that left the real hash check in place once rewrote the
+# developer's real %APPDATA%\Scribby\verified_model_hashes.json.
+
+def _under(path, root):
+    path = os.path.normcase(os.path.abspath(path))
+    root = os.path.normcase(os.path.abspath(root)).rstrip("\\/")
+    return path == root or path.startswith(root + os.sep)
+
+
+def test_appdata_env_is_not_the_real_one():
+    assert conftest.REAL_APPDATA
+    assert not _under(os.environ["APPDATA"], conftest.REAL_APPDATA)
+
+
+def test_engine_app_data_paths_are_not_under_the_real_appdata(engine):
+    import summarize
+
+    for path in (engine.MODEL_HASH_STAMPS_PATH, summarize.SUMMARY_HASH_STAMPS_PATH,
+                 str(summarize.USER_TEMPLATES_DIR)):
+        assert not _under(path, conftest.REAL_APPDATA), path
+
+
+def test_child_processes_inherit_the_scratch_appdata():
+    out = subprocess.run(
+        [sys.executable, "-I", "-c", "import os; print(os.environ.get('APPDATA', ''))"],
+        capture_output=True, text=True, timeout=60, check=True,
+    ).stdout.strip()
+    assert out
+    assert not _under(out, conftest.REAL_APPDATA)
+
+
+def test_in_process_write_under_a_guarded_folder_is_blocked_and_recorded(tmp_path):
+    """Proves the write guard against a stand-in folder, never the real one."""
+    fake_real = tmp_path / "fake_real_appdata" / "Scribby"
+    conftest._GUARDED_ROOTS.append(os.path.normcase(str(fake_real)))
+    try:
+        with pytest.raises(conftest.RealAppDataWriteBlocked):
+            os.makedirs(fake_real, exist_ok=True)
+        with pytest.raises(conftest.RealAppDataWriteBlocked):
+            open(fake_real / "x.json", "w", encoding="utf-8").close()
+        # A best-effort engine writer that swallows OSError can't hide it:
+        # the block is not an OSError, and it is recorded either way.
+        with pytest.raises(conftest.RealAppDataWriteBlocked):
+            try:
+                open(fake_real / "y.json", "w", encoding="utf-8").close()
+            except OSError:
+                pass
+        assert not fake_real.exists()
+        assert len(conftest._BLOCKED_WRITES) == 3
+    finally:
+        conftest._GUARDED_ROOTS.pop()
+        conftest._BLOCKED_WRITES.clear()  # expected here; must not fail this test

@@ -242,16 +242,13 @@ def test_hub_path_parity_with_huggingface_hub(name, tmp_path):
     assert os.path.normcase(ps) == os.path.normcase(os.path.normpath(py))
 
 
-@pytest.mark.parametrize("value", ["", "relative\\hub", "~nope", "C:relative", "\\rooted-no-drive"])
-def test_empty_or_relative_hub_path_is_ignored(value, tmp_path):  # Review Focus 2
+@pytest.mark.parametrize("variable, value", [
+    *[("HF_HUB_CACHE", v) for v in ("", "relative\\hub", "~nope", "C:relative", "\\rooted-no-drive")],
+    ("HF_HOME", ""), ("HF_HOME", "relative"),
+])
+def test_empty_or_relative_hub_location_is_ignored(variable, value, tmp_path):  # Review Focus 2
     sb = make_sandbox(tmp_path)
-    assert call_ps(sb, "Get-HubCachePath", env={"HF_HUB_CACHE": value}) is None
-
-
-@pytest.mark.parametrize("value", ["", "relative"])
-def test_empty_or_relative_hf_home_is_ignored(value, tmp_path):
-    sb = make_sandbox(tmp_path)
-    assert call_ps(sb, "Get-HubCachePath", env={"HF_HOME": value}) is None
+    assert call_ps(sb, "Get-HubCachePath", env={variable: value}) is None
 
 
 def test_test_mode_hub_parameter_wins(tmp_path):

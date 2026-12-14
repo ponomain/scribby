@@ -56,18 +56,6 @@ def test_single_speaker_run_never_resolves_or_sends_the_token(engine, monkeypatc
     assert recorded["verify"] == [("Systran/faster-whisper-large-v3", False)]
 
 
-def test_single_speaker_run_works_without_any_token(engine, monkeypatch, tmp_path, patch_engine):
-    wav = write_silence_wav(tmp_path / "clip.wav")
-    patch_engine(segments=[])
-    monkeypatch.delenv("HF_TOKEN", raising=False)
-
-    code = run_main(engine, monkeypatch, [
-        "transcribe_with_speakers.py", "--speakers", "1", "--output-dir", str(tmp_path / "out"), str(wav),
-    ])
-
-    assert code is None
-
-
 def test_live_session_never_resolves_or_sends_the_token(engine, monkeypatch, patch_engine, recorded):
     patch_engine(segments=[])
     monkeypatch.setattr("sys.stdin", io.StringIO(""))

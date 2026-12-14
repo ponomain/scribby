@@ -167,19 +167,11 @@ def test_preflight_long_path(env, tmp_path, system32):
     assert not any(l.startswith("BLOCK|path_long") for l in preflight(env, long_root, system32))
 
 
-def test_preflight_vcruntime_all_present_no_line(env, root, system32):
-    assert not any("no_vcruntime" in l for l in preflight(env, root, system32))
-
-
-def test_preflight_vcruntime_one_missing(env, root, system32):
-    (system32 / "msvcp140.dll").unlink()
-    assert "BLOCK|no_vcruntime|msvcp140.dll" in preflight(env, root, system32)
-
-
-def test_preflight_vcruntime_two_missing(env, root, system32):
-    (system32 / "msvcp140.dll").unlink()
-    (system32 / "vcruntime140_1.dll").unlink()
-    assert "BLOCK|no_vcruntime|msvcp140.dll,vcruntime140_1.dll" in preflight(env, root, system32)
+@pytest.mark.parametrize("missing", [["msvcp140.dll"], ["msvcp140.dll", "vcruntime140_1.dll"]])
+def test_preflight_vcruntime_missing_blocks_and_names_the_files(env, root, system32, missing):
+    for name in missing:
+        (system32 / name).unlink()
+    assert f"BLOCK|no_vcruntime|{','.join(missing)}" in preflight(env, root, system32)
 
 
 def test_preflight_several_blocks_together(env, root, system32):
@@ -289,35 +281,27 @@ def _make_tar_gz(path, members):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_install_python_wrong_hash_keeps_old(env, root, tmp_path):
+@pytest.mark.parametrize("members, wrong_hash, reason", [
+    ({"python/python.exe": b"x"}, True, "FAIL|hash_mismatch"),
+    (None, False, "FAIL|"),  # random bytes with their real hash: any FAIL reason
+    ({"other/readme.txt": b"x"}, False, "FAIL|bad_archive"),
+    ({"python/python.exe": b"not a program"}, False, "FAIL|version_check"),
+], ids=["wrong_hash", "garbage", "no_python_folder", "not_a_program"])
+def test_install_python_bad_archive_keeps_old(env, root, tmp_path, members, wrong_hash, reason):
     before = _old_python(root)
     archive = tmp_path / "py.tar.gz"
-    _make_tar_gz(archive, {"python/python.exe": b"x"})
-    lines = _install(env, root, archive, "0" * 64)
-    assert lines == ["FAIL|hash_mismatch"]
+    if members is None:
+        archive.write_bytes(os.urandom(4096))
+        sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+    else:
+        sha = _make_tar_gz(archive, members)
+    lines = _install(env, root, archive, "0" * 64 if wrong_hash else sha)
+    if reason == "FAIL|":
+        assert len(lines) == 1 and lines[0].startswith(reason), lines
+    else:
+        assert lines == [reason]
     assert sorted(p.relative_to(root) for p in root.rglob("*")) == before
     assert (root / "python" / "python.exe").read_bytes() == b"old"
-
-
-def test_install_python_garbage_archive_keeps_old(env, root, tmp_path):
-    before = _old_python(root)
-    archive = tmp_path / "py.tar.gz"
-    archive.write_bytes(os.urandom(4096))
-    lines = _install(env, root, archive, hashlib.sha256(archive.read_bytes()).hexdigest())
-    assert len(lines) == 1 and lines[0].startswith("FAIL|"), lines
-    assert sorted(p.relative_to(root) for p in root.rglob("*")) == before
-
-
-@pytest.mark.parametrize("members,reason", [
-    ({"other/readme.txt": b"x"}, "FAIL|bad_archive"),
-    ({"python/python.exe": b"not a program"}, "FAIL|version_check"),
-])
-def test_install_python_wrong_content_keeps_old(env, root, tmp_path, members, reason):
-    before = _old_python(root)
-    archive = tmp_path / "py.tar.gz"
-    sha = _make_tar_gz(archive, members)
-    assert _install(env, root, archive, sha) == [reason]
-    assert sorted(p.relative_to(root) for p in root.rglob("*")) == before
 
 
 def test_install_python_cleanup_never_follows_a_junction(env, root, tmp_path):

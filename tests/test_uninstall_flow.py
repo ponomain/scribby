@@ -19,8 +19,8 @@ import pytest
 
 from uninstall_harness import (
     FAKE_APPDATA_FILES, FAKE_CHUNK_DIR, FAKE_INSTALLER_LOG, FAKE_LIVE_FILES, FAKE_MODEL, FAKE_PYTHON_FILES,
-    FAKE_SETUP_LOG, POWERSHELL, PROJECT_ROOT, PYTHON_MARKER, call_ps, fake_install, make_junction,
-    make_sandbox, make_shortcut, ps_quote, registry_values, run_uninstall, run_uninstall_in_console,
+    FAKE_SETUP_LOG, POWERSHELL, PROJECT_ROOT, PYTHON_MARKER, call_ps, fake_install, hold_open, make_junction,
+    make_sandbox, make_shortcut, registry_values, run_uninstall, run_uninstall_in_console,
     snapshot, write_private_python, write_root_markers,
 )
 
@@ -62,18 +62,6 @@ def _start(args, **kwargs):
 def _stop(proc):
     proc.kill()
     proc.wait(timeout=30)
-
-
-def _hold_open(sb, path):
-    """A helper powershell that holds `path` open with FileShare.None until killed."""
-    proc = subprocess.Popen(
-        POWERSHELL + ["-Command",
-                      f"$f = [IO.File]::Open({ps_quote(path)}, 'Open', 'Read', 'None'); "
-                      "[Console]::Out.WriteLine('ready'); [Console]::Out.Flush(); Start-Sleep 120"],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        cwd=str(sb.base), text=True)
-    assert proc.stdout.readline().strip() == "ready"
-    return proc
 
 
 KEPT_HEADING = "Not deleted (Scribby couldn't confirm it created them):"
@@ -304,7 +292,7 @@ def test_live_move_failure_keeps_temp_scribby(sb):  # Review Focus 4
     live = sb.temp / "Scribby" / "live_recordings"
     for name in ("a_live.wav", "b_live.wav", "c_live.wav"):
         (live / name).write_bytes(name.encode("ascii"))
-    holder = _hold_open(sb, live / "b_live.wav")
+    holder = hold_open(sb, live / "b_live.wav")
     try:
         r = run_uninstall(sb, "-Yes")
     finally:
@@ -574,7 +562,7 @@ def test_rerun_and_partial_install(tmp_path, git_sb):  # spec case 10
 
 def test_failure_keeps_the_uninstaller_for_a_second_run(sb):
     held = sb.root / "venv312" / "Lib" / "site-packages" / "mod.py"
-    holder = _hold_open(sb, held)
+    holder = hold_open(sb, held)
     try:
         r = run_uninstall(sb, "-Yes")
     finally:
@@ -590,11 +578,13 @@ def test_failure_keeps_the_uninstaller_for_a_second_run(sb):
     for rel in ("uninstall.ps1", "uninstall-manifest.txt", "setup.ps1", "scribby_version.py",
                 "gui_pyside/main.py", "Uninstall Scribby.lnk"):
         assert (sb.root / rel).is_file(), rel
+    # The Installed apps entry is how a user runs the uninstaller again.
+    assert _registry(sb)["UninstallKey"] == {"InstallLocation": str(sb.root)}
     r2 = run_uninstall(sb, "-Yes")
     assert r2.returncode == 0, _out(r2)
     assert "Scribby has been removed." in r2.stdout.splitlines()
     assert "partly" not in r2.stdout
-    assert not sb.root.exists()
+    assert not sb.root.exists() and "UninstallKey" not in _registry(sb)
 
 
 @pytest.mark.parametrize("how", [("-Yes", "-GitAnswer", "no"), ("-Yes",)])
@@ -667,12 +657,15 @@ def test_cwd_inside_root_reports_could_not_delete(sb):  # Review Focus 1
 def test_unusual_root_names(tmp_path, name):  # Review Focus 3
     sb = make_sandbox(tmp_path, root_name=name)
     fake_install(sb)
+    dry = run_uninstall(sb, "-DryRun")
+    assert dry.returncode == 0, _out(dry)
+    assert ENTRY_LINE in dry.stdout.splitlines()
     r = run_uninstall(sb, "-Yes")
     assert r.returncode == 0, _out(r)
-    assert not sb.root.exists()
+    assert not sb.root.exists() and not (sb.temp / FAKE_INSTALLER_LOG).exists()
     assert not (sb.programs / "Scribby.lnk").exists()
-    assert json.loads(sb.registry_json.read_text(encoding="utf-8"))["MuiCache"] == \
-        ["C:\\Other\\app.exe.FriendlyAppName"]
+    assert _registry(sb) == {"MuiCache": ["C:\\Other\\app.exe.FriendlyAppName"],
+                             "Store": [f"{sb.root}2\\venv312\\Scripts\\python.exe"]}
 
 
 def test_forbidden_root_exit_3_end_to_end(sb):  # spec case 12
@@ -812,20 +805,6 @@ def test_uninstall_key_removed_only_for_this_root(sb, entry, removed):
     assert after["Store"] == [f"{sb.root}2\\venv312\\Scripts\\python.exe"]
 
 
-def test_uninstall_key_stays_until_nothing_is_left_to_retry(sb):
-    # The Installed apps entry is how a user runs the uninstaller again.
-    holder = _hold_open(sb, sb.root / "venv312" / "Lib" / "site-packages" / "mod.py")
-    try:
-        r = run_uninstall(sb, "-Yes")
-    finally:
-        _stop(holder)
-    assert r.returncode == 4, _out(r)
-    assert _registry(sb)["UninstallKey"] == {"InstallLocation": str(sb.root)}
-    r2 = run_uninstall(sb, "-Yes")
-    assert r2.returncode == 0, _out(r2)
-    assert "UninstallKey" not in _registry(sb) and not sb.root.exists()
-
-
 def test_value_delete_failure_keeps_the_key_and_the_script(sb):  # review F1
     # A registry file that cannot be written stands for DeleteValue failing.
     os.chmod(sb.registry_json, stat.S_IREAD)
@@ -872,7 +851,7 @@ def test_link_inside_python_is_unlinked_not_followed(sb):  # review F3
 
 
 def test_locked_file_in_python_keeps_marker_for_a_second_run(sb):  # review F3
-    holder = _hold_open(sb, sb.root / "python" / "python312.dll")
+    holder = hold_open(sb, sb.root / "python" / "python312.dll")
     try:
         r = run_uninstall(sb, "-Yes")
     finally:
@@ -980,19 +959,6 @@ def test_installer_log_alone_shows_the_temp_line(tmp_path):
     assert ENTRY_LINE not in r.stdout
 
 
-def test_installed_copy_with_cyrillic_and_space_root(tmp_path):
-    sb = make_sandbox(tmp_path, root_name="\u0418\u0432\u0430\u043d Scribby")
-    fake_install(sb)
-    dry = run_uninstall(sb, "-DryRun")
-    assert dry.returncode == 0, _out(dry)
-    assert ENTRY_LINE in dry.stdout.splitlines()
-    r = run_uninstall(sb, "-Yes")
-    assert r.returncode == 0, _out(r)
-    assert not sb.root.exists() and not (sb.temp / FAKE_INSTALLER_LOG).exists()
-    assert _registry(sb) == {"MuiCache": ["C:\\Other\\app.exe.FriendlyAppName"],
-                             "Store": [f"{sb.root}2\\venv312\\Scripts\\python.exe"]}
-
-
 # ---------------------------------------------------------------------------
 # Double-click window: every message waits for Enter. These runs get a real
 # console as stdin (run_uninstall_in_console), as a double-clicked shortcut
@@ -1014,39 +980,36 @@ def _assert_paused_after(run, message, code):
     assert out.count(PAUSE) == 1, out
 
 
-def test_refusal_waits_for_enter(sb):
-    before = snapshot(sb.base)
-    run = run_uninstall_in_console(sb, "-Bogus", steps=[ENTER_AT_PAUSE])
-    _assert_paused_after(run, "Refusing to uninstall: unknown parameter '-Bogus'", 3)
-    assert snapshot(sb.base) == before
+_NOTHING_DELETED = {
+    "refusal": ("Refusing to uninstall: unknown parameter '-Bogus'", 3),
+    "cancel": ("Cancelled. Nothing was deleted.", 1),
+    "still_running": ("Close Scribby and run the uninstaller again. Nothing was deleted.", 2),
+    "unexpected_error": ("Refusing to uninstall: unexpected error:", 3),
+}
 
 
-def test_cancel_waits_for_enter(sb):
-    before = snapshot(sb.base)
-    run = run_uninstall_in_console(sb, steps=[("Type yes to delete", 0, "no\r"), ENTER_AT_PAUSE])
-    _assert_paused_after(run, "Cancelled. Nothing was deleted.", 1)
-    assert snapshot(sb.base) == before
-
-
-def test_still_running_waits_for_enter(sb):
-    fake = sb.root / "venv_gui" / "Scripts" / "python.exe"
-    shutil.copyfile(PING, fake)
-    proc = _start([str(fake), "-n", "120", "127.0.0.1"])
+@pytest.mark.parametrize("case", list(_NOTHING_DELETED))
+def test_nothing_deleted_message_waits_for_enter(sb, case):
+    message, code = _NOTHING_DELETED[case]
+    args, steps, proc = [], [ENTER_AT_PAUSE], None
+    if case == "refusal":
+        args = ["-Bogus"]
+    elif case == "cancel":
+        steps = [("Type yes to delete", 0, "no\r"), ENTER_AT_PAUSE]
+    elif case == "still_running":
+        fake = sb.root / "venv_gui" / "Scripts" / "python.exe"
+        shutil.copyfile(PING, fake)
+        proc = _start([str(fake), "-n", "120", "127.0.0.1"])
+    else:
+        sb.registry_json.write_text("{ not json", encoding="ascii")
     try:
         before = snapshot(sb.base)
-        run = run_uninstall_in_console(sb, steps=[ENTER_AT_PAUSE])
-        _assert_paused_after(run, "Close Scribby and run the uninstaller again. Nothing was deleted.", 2)
+        run = run_uninstall_in_console(sb, *args, steps=steps)
+        _assert_paused_after(run, message, code)
         assert snapshot(sb.base) == before
     finally:
-        _stop(proc)
-
-
-def test_unexpected_error_waits_for_enter(sb):
-    sb.registry_json.write_text("{ not json", encoding="ascii")
-    before = snapshot(sb.base)
-    run = run_uninstall_in_console(sb, steps=[ENTER_AT_PAUSE])
-    _assert_paused_after(run, "Refusing to uninstall: unexpected error:", 3)
-    assert snapshot(sb.base) == before
+        if proc is not None:
+            _stop(proc)
 
 
 def test_summary_waits_for_enter(sb):

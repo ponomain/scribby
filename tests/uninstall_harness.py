@@ -443,6 +443,19 @@ def ps_quote(value: os.PathLike | str) -> str:
     return "'" + os.fspath(value).replace("'", "''") + "'"
 
 
+def hold_open(sb: Sandbox, path: os.PathLike | str) -> subprocess.Popen:
+    """A helper powershell that holds `path` open with FileShare.None until
+    killed; returns once the file is held."""
+    proc = subprocess.Popen(
+        POWERSHELL + ["-Command",
+                      f"$f = [IO.File]::Open({ps_quote(path)}, 'Open', 'Read', 'None'); "
+                      "[Console]::Out.WriteLine('ready'); [Console]::Out.Flush(); Start-Sleep 120"],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        cwd=str(sb.base), text=True)
+    assert proc.stdout.readline().strip() == "ready"
+    return proc
+
+
 def call_ps(sb: Sandbox, snippet: str, env: dict | None = None, timeout: int = 120) -> Any:
     """Dot-source the sandbox copy (functions only) and return the snippet's
     output as JSON. Non-ASCII is escaped inside PowerShell, so the console code

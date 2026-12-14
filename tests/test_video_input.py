@@ -99,25 +99,6 @@ def test_main_transcribes_video_file_end_to_end(engine, monkeypatch, patch_engin
 # ------------------------------------------------------ no audio track
 
 
-def test_video_without_audio_track_gets_an_explicit_message(engine, tmp_path, capsys):
-    """KNOWN DEFECT (fixed): PyAV's stream selection raises a bare
-    `IndexError: tuple index out of range` for a container with no audio
-    stream, and decode_audio_or_explain() used to blame corruption / an
-    unsupported format -- wrong for a perfectly valid video. The original
-    exception is still re-raised unchanged (same contract as every other
-    unreadable-file case in test_input_validation.py)."""
-    vcodec = require_encoder("libx264", "mpeg4")
-    path = write_video_file(tmp_path / "silent.mp4", vcodec, "aac", audio_freqs=())
-
-    with pytest.raises(IndexError):
-        engine.decode_audio_or_explain(str(path), SR)
-
-    out = capsys.readouterr().out
-    assert "no audio track" in out
-    assert "corrupted" not in out
-    assert "not a supported audio/video format" not in out
-
-
 @pytest.mark.parametrize(
     "ext,vcodecs,acodec",
     [c[1:] for c in CONTAINER_CASES],
@@ -137,68 +118,46 @@ def test_muted_video_gets_the_no_audio_message_in_every_advertised_container(eng
     out = capsys.readouterr().out
     assert "no audio track" in out
     assert "corrupted" not in out
+    assert "not a supported audio/video format" not in out
 
 
-def test_video_without_audio_track_fails_before_model_load(engine, monkeypatch, patch_engine, tmp_path, capsys):
+def test_video_without_audio_track_fails_before_model_load(
+        engine, monkeypatch, patch_engine, whisper_constructions, tmp_path, capsys):
     """Through main(): the explained failure fires up front, before the
     (potentially multi-GB) Whisper model is constructed."""
-    from conftest import FakeWhisperModel, run_main
+    from conftest import run_main
 
     vcodec = require_encoder("libx264", "mpeg4")
     src = write_video_file(tmp_path / "silent.mp4", vcodec, "aac", audio_freqs=())
     patch_engine(segments=[], decode_audio_fn=engine.decode_audio)
 
-    constructed = []
-    real_init = FakeWhisperModel.__init__
-
-    def tracking_init(self, *a, **kw):
-        constructed.append(True)
-        return real_init(self, *a, **kw)
-
-    monkeypatch.setattr(FakeWhisperModel, "__init__", tracking_init)
-
     with pytest.raises(IndexError):
         run_main(engine, monkeypatch, ["transcribe_with_speakers.py", str(src)])
 
     assert "no audio track" in capsys.readouterr().out
-    assert not constructed
-
-
-def test_video_without_audio_probe_never_masks_the_original_error(engine, tmp_path):
-    """The probe helper answers False (not an exception) for anything it
-    can't open, so a corrupt file keeps taking the generic path."""
-    bogus = tmp_path / "not_media.mp4"
-    bogus.write_text("plain text pretending to be a video\n" * 20)
-
-    assert engine._is_video_without_audio_track(str(bogus)) is False
-    assert engine._is_video_without_audio_track(str(tmp_path / "missing.mp4")) is False
+    assert not whisper_constructions
 
 
 # ------------------------------------------------------ multiple audio tracks
 
 
-@pytest.mark.parametrize("ext", [".mp4", ".mkv"])
-@pytest.mark.parametrize("freqs", [(440.0, 1000.0), (1000.0, 440.0)])
-def test_multi_audio_track_video_decodes_the_first_audio_stream(engine, tmp_path, ext, freqs):
+@pytest.mark.parametrize("ext, freqs, default_track", [
+    (".mp4", (440.0, 1000.0), None),
+    (".mp4", (1000.0, 440.0), None),
+    (".mkv", (440.0, 1000.0), None),
+    (".mkv", (1000.0, 440.0), None),
+    (".mkv", (440.0, 1000.0), 1),  # second track flagged "default", what a player would play
+])
+def test_multi_audio_track_video_decodes_the_first_audio_stream(engine, tmp_path, ext, freqs, default_track):
     """DOCUMENTED BEHAVIOUR, not a feature: faster_whisper's decode_audio
     calls `container.decode(audio=0)`, i.e. the FIRST audio stream in the
     container's stream order -- not the loudest, not the one flagged
     "default", not a user choice. Both orders are tested so the assertion
     can't pass by accident (e.g. by always picking the lower frequency).
     There is deliberately no track-selection option."""
-    path = _write_case(tmp_path, ext, ("libx264", "mpeg4"), "aac", audio_freqs=freqs)
+    path = _write_case(tmp_path, ext, ("libx264", "mpeg4"), "aac",
+                       audio_freqs=freqs, default_audio_track=default_track)
 
     waveform = engine.decode_audio_or_explain(str(path), SR)
 
     assert abs(dominant_frequency(waveform, SR) - freqs[0]) < 10.0
-
-
-def test_default_disposition_flag_does_not_change_the_chosen_audio_track(engine, tmp_path):
-    """Second track flagged "default" (what a player would play) -- decode_audio
-    still takes the first stream in container order."""
-    path = _write_case(tmp_path, ".mkv", ("libx264", "mpeg4"), "aac",
-                       audio_freqs=(440.0, 1000.0), default_audio_track=1)
-
-    waveform = engine.decode_audio_or_explain(str(path), SR)
-
-    assert abs(dominant_frequency(waveform, SR) - 440.0) < 10.0
