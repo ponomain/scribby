@@ -35,10 +35,9 @@ def isolated_settings_path(tmp_path, monkeypatch):
     settings_path = settings_dir / "settings.json"
     monkeypatch.setattr(store, "SETTINGS_DIR", str(settings_dir))
     monkeypatch.setattr(store, "SETTINGS_PATH", str(settings_path))
-    # TaskTab/SettingsTab construction also seeds the preset glossaries (and
-    # reads voice profiles / PII patterns): keep those in tmp_path too, as
-    # no_live_workers does -- this test once seeded android.json/java.json
-    # into the app-data glossaries folder (QA, 2026-11-29).
+    # TaskTab/SettingsTab construction also reads the preset glossaries,
+    # voice profiles and PII patterns: keep those in tmp_path too, as
+    # no_live_workers does, so nothing touches the real app-data folder.
     import glossaries
     import pii_patterns
     import speaker_profiles

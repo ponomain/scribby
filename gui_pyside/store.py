@@ -27,8 +27,7 @@ DEFAULT_SETTINGS = {
     "second_language": "",
     "compute_type": "int8_float16",
     "beam_size": 5,
-    # No terminology preset by default (was "android" before 2026-11-12; the
-    # seeded android/java presets stay available as examples).
+    # Id of a user-created terminology preset (glossaries.py), or "none".
     "prompt_preset": "none",
     "device": "cuda",
     "vad": True,

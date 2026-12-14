@@ -8,15 +8,18 @@ language, no preset").
   params.spoken_language_for_ui_locale(ui_language). While automatic, a UI
   language switch moves it too; any pick in the Language combo makes it
   explicit for good.
-- An existing settings.json keeps its saved values: "ru" + "android" stay,
-  also across a UI language switch.
+- An existing settings.json keeps its saved values: "ru" stays, also across
+  a UI language switch, and "android" (a built-in preset in older versions)
+  stays while the user's android.json exists, else falls back to "none".
 
 Goes through the REAL store.load_settings()/save_settings() against a
 settings.json in tmp_path, never the real %APPDATA%."""
 import json
+from pathlib import Path
 
 import pytest
 
+import glossaries
 import params
 import store
 
@@ -212,17 +215,25 @@ OLD_SETTINGS_JSON = """{
 }"""
 
 
-def test_existing_settings_keep_russian_and_android(make_window, real_store):
+@pytest.mark.parametrize("preset_file_exists, expected_preset", [(True, "android"), (False, "none")])
+def test_existing_settings_keep_russian_and_their_preset_if_its_file_exists(
+        make_window, real_store, preset_file_exists, expected_preset):
+    if preset_file_exists:
+        glossaries_dir = Path(glossaries.GLOSSARIES_DIR)
+        glossaries_dir.mkdir(parents=True)
+        (glossaries_dir / "android.json").write_text(
+            json.dumps({"name": "Android", "text": "Kotlin, Gradle."}), encoding="utf-8")
     real_store.write_text(OLD_SETTINGS_JSON, encoding="utf-8")
     win = make_window()
     sc = win.settings_tab.collect()
     assert sc["language"] == "ru"
-    assert sc["prompt_preset"] == "android"
+    assert sc["prompt_preset"] == expected_preset
     win.settings_tab._persist()
     data = _on_disk(real_store)
     assert data["language"] == "ru"
-    assert data["prompt_preset"] == "android"
+    assert data["prompt_preset"] == expected_preset
     assert data["model"] == "large-v3"
+    assert glossaries.get_glossary_text("android") == ("Kotlin, Gradle." if preset_file_exists else None)
 
 
 def test_existing_language_does_not_follow_a_ui_switch(make_window, real_store):

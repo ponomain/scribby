@@ -22,7 +22,6 @@ def QT_TRANSLATE_NOOP(_context, text):
 MODELS = ["tiny", "base", "small", "medium", "large-v2", "large-v3"]
 COMPUTE_TYPES = ["int8", "int8_float16", "float16", "float32"]
 BEAM_SIZES = [1, 2, 3, 5, 8, 10]
-PROMPT_PRESETS = ["none", "android", "java"]
 
 # Spoken-language list. Code set (everything except "auto") is
 # the exact 100-entry faster_whisper.tokenizer._LANGUAGE_CODES tuple from

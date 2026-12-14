@@ -25,9 +25,8 @@ on English-only websites. Translated, they would be harder to look up.
   `.srt`, `_result.json`, `_speakers.json`, `setup.ps1`, `cublas64_13.dll`,
   `cublasLt64_13.dll`.
 - Setting values: model sizes (`tiny` … `large-v3`), precisions (`int8`,
-  `int8_float16`, `float16`, `float32`), `cuda`, `cpu`, `auto`, the
-  terminology preset ids (`android`, `java`), the language codes on the Task tab
-  chips (`fr`, `en + ru`), and `VAD`.
+  `int8_float16`, `float16`, `float32`), `cuda`, `cpu`, `auto`, the language
+  codes on the Task tab chips (`fr`, `en + ru`), and `VAD`.
 - Names: `Scribby`, `Hugging Face`, `GitHub`, `pyannote`, `llama.cpp`,
   `faster-whisper`, `NVIDIA CUDA Toolkit 13.x`, `CUDA 13`, `SHA256`, and model
   labels such as `Qwen2.5-7B-Instruct (best quality)`.

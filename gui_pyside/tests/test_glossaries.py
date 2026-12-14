@@ -21,54 +21,40 @@ def isolated_glossaries_dir(tmp_path, monkeypatch):
     return path
 
 
-# ---------------------------------------------------------------- list_glossaries / seeding
+# ---------------------------------------------------------------- list_glossaries
 
-def test_list_glossaries_seeds_defaults_on_first_call(isolated_glossaries_dir):
+def test_list_glossaries_is_empty_on_first_call_and_creates_nothing(isolated_glossaries_dir):
+    assert glossaries.list_glossaries() == []
     assert not os.path.isdir(isolated_glossaries_dir)
-
-    result = glossaries.list_glossaries()
-
-    names = sorted(info.name for info in result)
-    assert names == ["Android", "Java"]
-    assert os.path.isfile(isolated_glossaries_dir / "android.json")
-    assert os.path.isfile(isolated_glossaries_dir / "java.json")
-
-
-def test_list_glossaries_does_not_reseed_once_directory_exists(isolated_glossaries_dir):
-    glossaries.list_glossaries()
-    glossaries.delete_glossary("java")
-
-    result = glossaries.list_glossaries()
-
-    assert [info.id for info in result] == ["android"]
 
 
 def test_list_glossaries_is_sorted_by_name_case_insensitively(isolated_glossaries_dir):
-    glossaries.list_glossaries()  # seeds Android / Java
+    glossaries.create_glossary("Gamma", "Some text")
     glossaries.create_glossary("backend basics", "Some text")
+    glossaries.create_glossary("Alpha", "Some text")
 
     result = glossaries.list_glossaries()
 
-    assert [info.name for info in result] == ["Android", "backend basics", "Java"]
+    assert [info.name for info in result] == ["Alpha", "backend basics", "Gamma"]
 
 
 def test_list_glossaries_skips_a_corrupt_json_file_without_raising(isolated_glossaries_dir):
-    glossaries.list_glossaries()  # seeds defaults, creates the directory
+    glossaries.create_glossary("Backend", "Some text")
     (isolated_glossaries_dir / "broken.json").write_text("{not valid json", encoding="utf-8")
 
     result = glossaries.list_glossaries()
 
-    assert sorted(info.id for info in result) == ["android", "java"]
+    assert [info.id for info in result] == ["backend"]
 
 
 def test_list_glossaries_skips_a_json_file_missing_expected_keys(isolated_glossaries_dir):
-    glossaries.list_glossaries()
+    glossaries.create_glossary("Backend", "Some text")
     (isolated_glossaries_dir / "malformed.json").write_text(
         json.dumps({"unexpected": "shape"}), encoding="utf-8")
 
     result = glossaries.list_glossaries()
 
-    assert sorted(info.id for info in result) == ["android", "java"]
+    assert [info.id for info in result] == ["backend"]
 
 
 def test_list_glossaries_skips_a_file_with_non_string_name_without_raising(isolated_glossaries_dir):
@@ -78,23 +64,23 @@ def test_list_glossaries_skips_a_file_with_non_string_name_without_raising(isola
     # AttributeError on info.name.lower() inside the .sort() call --
     # crashing MainWindow.__init__ (via SettingsTab._reload_preset_combo())
     # at startup with no error message pointing at the real cause.
-    glossaries.list_glossaries()  # seeds defaults, creates the directory
+    glossaries.create_glossary("Backend", "Some text")
     (isolated_glossaries_dir / "bad-name.json").write_text(
         json.dumps({"name": 42, "text": "Some text"}), encoding="utf-8")
 
     result = glossaries.list_glossaries()  # must not raise
 
-    assert sorted(info.id for info in result) == ["android", "java"]
+    assert [info.id for info in result] == ["backend"]
 
 
 def test_list_glossaries_skips_a_file_with_non_string_text_without_raising(isolated_glossaries_dir):
-    glossaries.list_glossaries()  # seeds defaults, creates the directory
+    glossaries.create_glossary("Backend", "Some text")
     (isolated_glossaries_dir / "bad-text.json").write_text(
         json.dumps({"name": "Bad Text", "text": ["not", "a", "string"]}), encoding="utf-8")
 
     result = glossaries.list_glossaries()  # must not raise
 
-    assert sorted(info.id for info in result) == ["android", "java"]
+    assert [info.id for info in result] == ["backend"]
 
 
 # ---------------------------------------------------------------- get_glossary_text
@@ -109,12 +95,6 @@ def test_get_glossary_text_returns_none_for_literal_none_string():
 
 def test_get_glossary_text_returns_none_for_unknown_id(isolated_glossaries_dir):
     assert glossaries.get_glossary_text("does-not-exist") is None
-
-
-def test_get_glossary_text_returns_saved_text_for_default_android_id(isolated_glossaries_dir):
-    text = glossaries.get_glossary_text("android")
-    assert text is not None
-    assert "Kotlin" in text
 
 
 def test_get_glossary_text_returns_none_for_non_string_text(isolated_glossaries_dir):
@@ -151,10 +131,10 @@ def test_create_glossary_rejects_empty_text(isolated_glossaries_dir):
 
 
 def test_create_glossary_rejects_duplicate_name_case_insensitively(isolated_glossaries_dir):
-    glossaries.list_glossaries()  # seeds "Android"
+    glossaries.create_glossary("Backend", "Some text")
 
     with pytest.raises(glossaries.GlossaryError):
-        glossaries.create_glossary("android", "Different text")
+        glossaries.create_glossary("backend", "Different text")
 
 
 def test_create_glossary_slugifies_name_into_id(isolated_glossaries_dir):
@@ -192,11 +172,11 @@ def test_update_glossary_allows_keeping_its_own_name(isolated_glossaries_dir):
 
 
 def test_update_glossary_rejects_renaming_to_another_presets_name(isolated_glossaries_dir):
-    glossaries.list_glossaries()  # seeds "Android" / "Java"
+    glossaries.create_glossary("Frontend", "Some text")
     info = glossaries.create_glossary("Backend", "Some text")
 
     with pytest.raises(glossaries.GlossaryError):
-        glossaries.update_glossary(info.id, "Android", "Some text")
+        glossaries.update_glossary(info.id, "Frontend", "Some text")
 
 
 def test_update_glossary_rejects_empty_name_or_text(isolated_glossaries_dir):
@@ -263,17 +243,14 @@ def test_non_latin_glossary_stored_as_literal_utf8_not_escaped(isolated_glossari
     assert "普通话" in raw
 
 
-def test_non_latin_glossary_coexists_with_seeded_defaults_without_special_casing(isolated_glossaries_dir):
-    """android/java aren't hardcoded/protected ids that a non-Latin preset
-    could somehow collide with or be blocked by -- they're just two more
-    ordinary presets in the same listing."""
-    glossaries.list_glossaries()  # seeds Android/Java
+def test_non_latin_glossary_coexists_with_latin_presets(isolated_glossaries_dir):
+    glossaries.create_glossary("Backend", "Some text")
     glossaries.create_glossary("中文术语", _ZH_TEXT)
     glossaries.create_glossary("مصطلحات عربية", _AR_TEXT)
 
     names = sorted(info.name for info in glossaries.list_glossaries())
 
-    assert names == ["Android", "Java", "مصطلحات عربية", "中文术语"]
+    assert names == ["Backend", "مصطلحات عربية", "中文术语"]
 
 
 def test_non_latin_glossary_update_round_trips(isolated_glossaries_dir):

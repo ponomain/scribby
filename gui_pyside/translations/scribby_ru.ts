@@ -64,21 +64,21 @@
 <context>
     <name>Glossaries</name>
     <message>
-        <location filename="../glossaries.py" line="183"/>
-        <location filename="../glossaries.py" line="200"/>
+        <location filename="../glossaries.py" line="152"/>
+        <location filename="../glossaries.py" line="169"/>
         <source>Name and terms can&apos;t be empty.</source>
         <extracomment>Shown in the terminology-preset edit dialog when Save is pressed with an empty name or an empty terms box.</extracomment>
         <translation>Название и термины не могут быть пустыми.</translation>
     </message>
     <message>
-        <location filename="../glossaries.py" line="187"/>
-        <location filename="../glossaries.py" line="209"/>
+        <location filename="../glossaries.py" line="156"/>
+        <location filename="../glossaries.py" line="178"/>
         <source>A preset named &quot;{name}&quot; already exists.</source>
         <extracomment>Terminology-preset edit dialog. {name} is the preset name the user typed.</extracomment>
         <translation>Пресет с названием «{name}» уже существует.</translation>
     </message>
     <message>
-        <location filename="../glossaries.py" line="204"/>
+        <location filename="../glossaries.py" line="173"/>
         <source>Preset &quot;{preset_id}&quot; no longer exists.</source>
         <extracomment>Terminology-preset edit dialog: the preset was deleted (e.g. in another Scribby window) while it was being edited. {preset_id} is its file id.</extracomment>
         <translation>Пресет «{preset_id}» больше не существует.</translation>
@@ -87,32 +87,32 @@
 <context>
     <name>GlossaryEditDialog</name>
     <message>
-        <location filename="../settings_tab.py" line="362"/>
+        <location filename="../settings_tab.py" line="361"/>
         <source>Edit terminology preset</source>
         <translation>Изменить пресет терминологии</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="362"/>
+        <location filename="../settings_tab.py" line="361"/>
         <source>New terminology preset</source>
         <translation>Новый пресет терминологии</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="372"/>
+        <location filename="../settings_tab.py" line="371"/>
         <source>Name</source>
         <translation>Название</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="377"/>
+        <location filename="../settings_tab.py" line="376"/>
         <source>Terms</source>
         <translation>Термины</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="392"/>
+        <location filename="../settings_tab.py" line="391"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="396"/>
+        <location filename="../settings_tab.py" line="395"/>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
@@ -538,507 +538,507 @@
 <context>
     <name>Languages</name>
     <message>
-        <location filename="../params.py" line="53"/>
+        <location filename="../params.py" line="52"/>
         <source>Auto-detect</source>
         <translation>Автоопределение</translation>
     </message>
     <message>
-        <location filename="../params.py" line="54"/>
+        <location filename="../params.py" line="53"/>
         <source>Afrikaans</source>
         <translation>Африкаанс</translation>
     </message>
     <message>
-        <location filename="../params.py" line="55"/>
+        <location filename="../params.py" line="54"/>
         <source>Amharic</source>
         <translation>Амхарский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="56"/>
+        <location filename="../params.py" line="55"/>
         <source>Arabic</source>
         <translation>Арабский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="57"/>
+        <location filename="../params.py" line="56"/>
         <source>Assamese</source>
         <translation>Ассамский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="58"/>
+        <location filename="../params.py" line="57"/>
         <source>Azerbaijani</source>
         <translation>Азербайджанский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="59"/>
+        <location filename="../params.py" line="58"/>
         <source>Bashkir</source>
         <translation>Башкирский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="60"/>
+        <location filename="../params.py" line="59"/>
         <source>Belarusian</source>
         <translation>Белорусский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="61"/>
+        <location filename="../params.py" line="60"/>
         <source>Bulgarian</source>
         <translation>Болгарский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="62"/>
+        <location filename="../params.py" line="61"/>
         <source>Bengali</source>
         <translation>Бенгальский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="63"/>
+        <location filename="../params.py" line="62"/>
         <source>Tibetan</source>
         <translation>Тибетский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="64"/>
+        <location filename="../params.py" line="63"/>
         <source>Breton</source>
         <translation>Бретонский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="65"/>
+        <location filename="../params.py" line="64"/>
         <source>Bosnian</source>
         <translation>Боснийский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="66"/>
+        <location filename="../params.py" line="65"/>
         <source>Catalan</source>
         <translation>Каталанский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="67"/>
+        <location filename="../params.py" line="66"/>
         <source>Czech</source>
         <translation>Чешский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="68"/>
+        <location filename="../params.py" line="67"/>
         <source>Welsh</source>
         <translation>Валлийский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="69"/>
+        <location filename="../params.py" line="68"/>
         <source>Danish</source>
         <translation>Датский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="70"/>
+        <location filename="../params.py" line="69"/>
         <source>German</source>
         <translation>Немецкий</translation>
     </message>
     <message>
-        <location filename="../params.py" line="71"/>
+        <location filename="../params.py" line="70"/>
         <source>Greek</source>
         <translation>Греческий</translation>
     </message>
     <message>
-        <location filename="../params.py" line="72"/>
+        <location filename="../params.py" line="71"/>
         <source>English</source>
         <translation>Английский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="73"/>
+        <location filename="../params.py" line="72"/>
         <source>Spanish</source>
         <translation>Испанский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="74"/>
+        <location filename="../params.py" line="73"/>
         <source>Estonian</source>
         <translation>Эстонский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="75"/>
+        <location filename="../params.py" line="74"/>
         <source>Basque</source>
         <translation>Баскский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="76"/>
+        <location filename="../params.py" line="75"/>
         <source>Persian</source>
         <translation>Персидский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="77"/>
+        <location filename="../params.py" line="76"/>
         <source>Finnish</source>
         <translation>Финский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="78"/>
+        <location filename="../params.py" line="77"/>
         <source>Faroese</source>
         <translation>Фарерский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="79"/>
+        <location filename="../params.py" line="78"/>
         <source>French</source>
         <translation>Французский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="80"/>
+        <location filename="../params.py" line="79"/>
         <source>Galician</source>
         <translation>Галисийский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="81"/>
+        <location filename="../params.py" line="80"/>
         <source>Gujarati</source>
         <translation>Гуджарати</translation>
     </message>
     <message>
-        <location filename="../params.py" line="82"/>
+        <location filename="../params.py" line="81"/>
         <source>Hausa</source>
         <translation>Хауса</translation>
     </message>
     <message>
-        <location filename="../params.py" line="83"/>
+        <location filename="../params.py" line="82"/>
         <source>Hawaiian</source>
         <translation>Гавайский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="84"/>
+        <location filename="../params.py" line="83"/>
         <source>Hebrew</source>
         <translation>Иврит</translation>
     </message>
     <message>
-        <location filename="../params.py" line="85"/>
+        <location filename="../params.py" line="84"/>
         <source>Hindi</source>
         <translation>Хинди</translation>
     </message>
     <message>
-        <location filename="../params.py" line="86"/>
+        <location filename="../params.py" line="85"/>
         <source>Croatian</source>
         <translation>Хорватский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="87"/>
+        <location filename="../params.py" line="86"/>
         <source>Haitian Creole</source>
         <translation>Гаитянский креольский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="88"/>
+        <location filename="../params.py" line="87"/>
         <source>Hungarian</source>
         <translation>Венгерский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="89"/>
+        <location filename="../params.py" line="88"/>
         <source>Armenian</source>
         <translation>Армянский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="90"/>
+        <location filename="../params.py" line="89"/>
         <source>Indonesian</source>
         <translation>Индонезийский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="91"/>
+        <location filename="../params.py" line="90"/>
         <source>Icelandic</source>
         <translation>Исландский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="92"/>
+        <location filename="../params.py" line="91"/>
         <source>Italian</source>
         <translation>Итальянский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="93"/>
+        <location filename="../params.py" line="92"/>
         <source>Japanese</source>
         <translation>Японский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="94"/>
+        <location filename="../params.py" line="93"/>
         <source>Javanese</source>
         <translation>Яванский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="95"/>
+        <location filename="../params.py" line="94"/>
         <source>Georgian</source>
         <translation>Грузинский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="96"/>
+        <location filename="../params.py" line="95"/>
         <source>Kazakh</source>
         <translation>Казахский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="97"/>
+        <location filename="../params.py" line="96"/>
         <source>Khmer</source>
         <translation>Кхмерский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="98"/>
+        <location filename="../params.py" line="97"/>
         <source>Kannada</source>
         <translation>Каннада</translation>
     </message>
     <message>
-        <location filename="../params.py" line="99"/>
+        <location filename="../params.py" line="98"/>
         <source>Korean</source>
         <translation>Корейский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="100"/>
+        <location filename="../params.py" line="99"/>
         <source>Latin</source>
         <translation>Латинский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="101"/>
+        <location filename="../params.py" line="100"/>
         <source>Luxembourgish</source>
         <translation>Люксембургский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="102"/>
+        <location filename="../params.py" line="101"/>
         <source>Lingala</source>
         <translation>Лингала</translation>
     </message>
     <message>
-        <location filename="../params.py" line="103"/>
+        <location filename="../params.py" line="102"/>
         <source>Lao</source>
         <translation>Лаосский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="104"/>
+        <location filename="../params.py" line="103"/>
         <source>Lithuanian</source>
         <translation>Литовский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="105"/>
+        <location filename="../params.py" line="104"/>
         <source>Latvian</source>
         <translation>Латышский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="106"/>
+        <location filename="../params.py" line="105"/>
         <source>Malagasy</source>
         <translation>Малагасийский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="107"/>
+        <location filename="../params.py" line="106"/>
         <source>Maori</source>
         <translation>Маори</translation>
     </message>
     <message>
-        <location filename="../params.py" line="108"/>
+        <location filename="../params.py" line="107"/>
         <source>Macedonian</source>
         <translation>Македонский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="109"/>
+        <location filename="../params.py" line="108"/>
         <source>Malayalam</source>
         <translation>Малаялам</translation>
     </message>
     <message>
-        <location filename="../params.py" line="110"/>
+        <location filename="../params.py" line="109"/>
         <source>Mongolian</source>
         <translation>Монгольский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="111"/>
+        <location filename="../params.py" line="110"/>
         <source>Marathi</source>
         <translation>Маратхи</translation>
     </message>
     <message>
-        <location filename="../params.py" line="112"/>
+        <location filename="../params.py" line="111"/>
         <source>Malay</source>
         <translation>Малайский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="113"/>
+        <location filename="../params.py" line="112"/>
         <source>Maltese</source>
         <translation>Мальтийский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="114"/>
+        <location filename="../params.py" line="113"/>
         <source>Myanmar</source>
         <translation>Бирманский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="115"/>
+        <location filename="../params.py" line="114"/>
         <source>Nepali</source>
         <translation>Непальский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="116"/>
+        <location filename="../params.py" line="115"/>
         <source>Dutch</source>
         <translation>Нидерландский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="117"/>
+        <location filename="../params.py" line="116"/>
         <source>Nynorsk</source>
         <translation>Нюнорск</translation>
     </message>
     <message>
-        <location filename="../params.py" line="118"/>
+        <location filename="../params.py" line="117"/>
         <source>Norwegian</source>
         <translation>Норвежский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="119"/>
+        <location filename="../params.py" line="118"/>
         <source>Occitan</source>
         <translation>Окситанский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="120"/>
+        <location filename="../params.py" line="119"/>
         <source>Punjabi</source>
         <translation>Панджаби</translation>
     </message>
     <message>
-        <location filename="../params.py" line="121"/>
+        <location filename="../params.py" line="120"/>
         <source>Polish</source>
         <translation>Польский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="122"/>
+        <location filename="../params.py" line="121"/>
         <source>Pashto</source>
         <translation>Пушту</translation>
     </message>
     <message>
-        <location filename="../params.py" line="123"/>
+        <location filename="../params.py" line="122"/>
         <source>Portuguese</source>
         <translation>Португальский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="124"/>
+        <location filename="../params.py" line="123"/>
         <source>Romanian</source>
         <translation>Румынский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="125"/>
+        <location filename="../params.py" line="124"/>
         <source>Russian</source>
         <translation>Русский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="126"/>
+        <location filename="../params.py" line="125"/>
         <source>Sanskrit</source>
         <translation>Санскрит</translation>
     </message>
     <message>
-        <location filename="../params.py" line="127"/>
+        <location filename="../params.py" line="126"/>
         <source>Sindhi</source>
         <translation>Синдхи</translation>
     </message>
     <message>
-        <location filename="../params.py" line="128"/>
+        <location filename="../params.py" line="127"/>
         <source>Sinhala</source>
         <translation>Сингальский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="129"/>
+        <location filename="../params.py" line="128"/>
         <source>Slovak</source>
         <translation>Словацкий</translation>
     </message>
     <message>
-        <location filename="../params.py" line="130"/>
+        <location filename="../params.py" line="129"/>
         <source>Slovenian</source>
         <translation>Словенский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="131"/>
+        <location filename="../params.py" line="130"/>
         <source>Shona</source>
         <translation>Шона</translation>
     </message>
     <message>
-        <location filename="../params.py" line="132"/>
+        <location filename="../params.py" line="131"/>
         <source>Somali</source>
         <translation>Сомалийский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="133"/>
+        <location filename="../params.py" line="132"/>
         <source>Albanian</source>
         <translation>Албанский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="134"/>
+        <location filename="../params.py" line="133"/>
         <source>Serbian</source>
         <translation>Сербский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="135"/>
+        <location filename="../params.py" line="134"/>
         <source>Sundanese</source>
         <translation>Сунданский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="136"/>
+        <location filename="../params.py" line="135"/>
         <source>Swedish</source>
         <translation>Шведский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="137"/>
+        <location filename="../params.py" line="136"/>
         <source>Swahili</source>
         <translation>Суахили</translation>
     </message>
     <message>
-        <location filename="../params.py" line="138"/>
+        <location filename="../params.py" line="137"/>
         <source>Tamil</source>
         <translation>Тамильский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="139"/>
+        <location filename="../params.py" line="138"/>
         <source>Telugu</source>
         <translation>Телугу</translation>
     </message>
     <message>
-        <location filename="../params.py" line="140"/>
+        <location filename="../params.py" line="139"/>
         <source>Tajik</source>
         <translation>Таджикский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="141"/>
+        <location filename="../params.py" line="140"/>
         <source>Thai</source>
         <translation>Тайский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="142"/>
+        <location filename="../params.py" line="141"/>
         <source>Turkmen</source>
         <translation>Туркменский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="143"/>
+        <location filename="../params.py" line="142"/>
         <source>Tagalog</source>
         <translation>Тагальский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="144"/>
+        <location filename="../params.py" line="143"/>
         <source>Turkish</source>
         <translation>Турецкий</translation>
     </message>
     <message>
-        <location filename="../params.py" line="145"/>
+        <location filename="../params.py" line="144"/>
         <source>Tatar</source>
         <translation>Татарский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="146"/>
+        <location filename="../params.py" line="145"/>
         <source>Ukrainian</source>
         <translation>Украинский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="147"/>
+        <location filename="../params.py" line="146"/>
         <source>Urdu</source>
         <translation>Урду</translation>
     </message>
     <message>
-        <location filename="../params.py" line="148"/>
+        <location filename="../params.py" line="147"/>
         <source>Uzbek</source>
         <translation>Узбекский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="149"/>
+        <location filename="../params.py" line="148"/>
         <source>Vietnamese</source>
         <translation>Вьетнамский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="150"/>
+        <location filename="../params.py" line="149"/>
         <source>Yiddish</source>
         <translation>Идиш</translation>
     </message>
     <message>
-        <location filename="../params.py" line="151"/>
+        <location filename="../params.py" line="150"/>
         <source>Yoruba</source>
         <translation>Йоруба</translation>
     </message>
     <message>
-        <location filename="../params.py" line="152"/>
+        <location filename="../params.py" line="151"/>
         <source>Cantonese</source>
         <translation>Кантонский</translation>
     </message>
     <message>
-        <location filename="../params.py" line="153"/>
+        <location filename="../params.py" line="152"/>
         <source>Chinese</source>
         <translation>Китайский</translation>
     </message>
@@ -1172,32 +1172,32 @@ It may take a few seconds to actually stop -- a single in-progress generation st
 <context>
     <name>PIIPatternEditDialog</name>
     <message>
-        <location filename="../settings_tab.py" line="462"/>
+        <location filename="../settings_tab.py" line="461"/>
         <source>Edit PII pattern</source>
         <translation>Изменить PII-паттерн</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="462"/>
+        <location filename="../settings_tab.py" line="461"/>
         <source>New PII pattern</source>
         <translation>Новый PII-паттерн</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="472"/>
+        <location filename="../settings_tab.py" line="471"/>
         <source>Label</source>
         <translation>Метка</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="477"/>
+        <location filename="../settings_tab.py" line="476"/>
         <source>Pattern (regular expression)</source>
         <translation>Паттерн (регулярное выражение)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="491"/>
+        <location filename="../settings_tab.py" line="490"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="495"/>
+        <location filename="../settings_tab.py" line="494"/>
         <source>Save</source>
         <translation>Сохранить</translation>
     </message>
@@ -1242,13 +1242,13 @@ It may take a few seconds to actually stop -- a single in-progress generation st
 <context>
     <name>RedactionWorker</name>
     <message>
-        <location filename="../workers.py" line="1149"/>
+        <location filename="../workers.py" line="1151"/>
         <source>Failed to start redaction: {error}</source>
         <extracomment>Quoted in the &quot;Couldn&apos;t export redacted transcript&quot; dialog. {error} is the operating system&apos;s error text.</extracomment>
         <translation>Не удалось запустить маскирование: {error}</translation>
     </message>
     <message>
-        <location filename="../workers.py" line="1166"/>
+        <location filename="../workers.py" line="1168"/>
         <source>exit code {code}</source>
         <extracomment>Quoted in the &quot;Couldn&apos;t export redacted transcript&quot; dialog when the redaction helper process failed without saying why. {code} is its numeric exit code.</extracomment>
         <translation>код завершения {code}</translation>
@@ -1333,639 +1333,639 @@ This can happen if another Scribby window saved a profile with the same name at 
 <context>
     <name>SettingsTab</name>
     <message>
-        <location filename="../settings_tab.py" line="628"/>
+        <location filename="../settings_tab.py" line="627"/>
         <source>Speech recognition model size. Bigger = more accurate but slower and more memory-hungry. tiny/base = rough draft, small/medium = good balance, large-v2/large-v3 = max accuracy, needs a powerful GPU.</source>
         <translation>Размер модели распознавания речи. Больше = точнее, но медленнее и требовательнее к памяти. tiny/base — черновой вариант, small/medium — хороший баланс, large-v2/large-v3 — максимальная точность, нужен мощный GPU.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="634"/>
+        <location filename="../settings_tab.py" line="633"/>
         <source>Computation precision, trading quality for speed/memory. int8 = most economical, noticeable quality loss. int8_float16 = economical, minimal quality loss (usual GPU choice). float16 = more accurate, more VRAM. float32 = max accuracy, very memory-hungry. On CPU only int8 makes sense.</source>
         <translation>Точность вычислений — компромисс между качеством и скоростью/памятью. int8 — самый экономный, заметная потеря качества. int8_float16 — экономно, минимальная потеря качества (обычный выбор для GPU). float16 — точнее, больше VRAM. float32 — максимальная точность, очень требователен к памяти. На CPU имеет смысл только int8.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="641"/>
+        <location filename="../settings_tab.py" line="640"/>
         <source>How many transcription candidates the model considers before picking the best one. 1 = fast but more errors. 5 = default, good balance. 8-10 = slightly more accurate but noticeably slower.</source>
         <translation>Сколько вариантов распознавания модель рассматривает перед выбором лучшего. 1 — быстро, но больше ошибок. 5 — значение по умолчанию, хороший баланс. 8–10 — немного точнее, но заметно медленнее.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="646"/>
+        <location filename="../settings_tab.py" line="645"/>
         <source>Language spoken in the recording. Specifying it is more accurate than auto. auto = model detects it itself, useful when unknown in advance, but can be less accurate on mixed speech. Type to search the full list (faster-whisper&apos;s ~100 supported languages).</source>
         <translation>Язык речи в записи. Указать его точнее, чем auto. auto — модель определяет язык сама, удобно, если язык заранее неизвестен, но может быть менее точно на смешанной речи. Начните печатать, чтобы искать по полному списку (~100 языков, поддерживаемых faster-whisper).</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="652"/>
-        <source>Hints the model about expected terminology, so English terms don&apos;t turn into phonetic mush. android = Android dev terms, java = Java/backend dev terms, none = no hint. Also used by summarization (see &apos;Summary model&apos; below) if enabled, so the summary doesn&apos;t mangle the same terms.</source>
-        <translation>Подсказывает модели ожидаемую терминологию, чтобы английские термины не превращались в фонетическую кашу. android — термины Android-разработки, java — термины Java/бэкенда, none — без подсказки. Также используется при саммаризации (см. «Модель для саммари» ниже), если она включена, чтобы саммари не коверкало те же термины.</translation>
+        <location filename="../settings_tab.py" line="651"/>
+        <source>Hints the model about expected terminology, so English terms don&apos;t turn into phonetic mush. none = no hint. Also used by summarization (see &apos;Summary model&apos; below) if enabled, so the summary doesn&apos;t mangle the same terms.</source>
+        <translation>Подсказывает модели ожидаемую терминологию, чтобы английские термины не превращались в фонетическую кашу. none — без подсказки. Также используется при саммаризации (см. «Модель для саммари» ниже), если она включена, чтобы саммари не коверкало те же термины.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="659"/>
+        <location filename="../settings_tab.py" line="657"/>
         <source>Where to run computation. cuda = NVIDIA GPU, several times faster. cpu = works everywhere but slowly. If cuda is unavailable, no suitable GPU was found or drivers/libraries are misconfigured.</source>
         <translation>Где выполнять вычисления. cuda — GPU NVIDIA, в несколько раз быстрее. cpu — работает везде, но медленно. Если cuda недоступна — не найден подходящий GPU или неверно настроены драйверы/библиотеки.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="665"/>
+        <location filename="../settings_tab.py" line="663"/>
         <source>Cuts out silent stretches before recognition. Speeds up processing and removes hallucinated text during pauses. Usually best left on.</source>
         <translation>Вырезает тихие участки перед распознаванием. Ускоряет обработку и убирает «галлюцинации» модели во время пауз. Обычно лучше оставить включённым.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="677"/>
+        <location filename="../settings_tab.py" line="675"/>
         <source>Translates the speech to English text instead of transcribing it in its original language (faster-whisper&apos;s own task=translate, not a separate translation pass). Output filenames get an &apos;_en&apos; suffix, so a translated run never overwrites a plain transcription of the same file.</source>
         <translation>Переводит речь на английский текст вместо транскрибации на исходном языке (встроенный режим faster-whisper task=translate, а не отдельный проход перевода). К именам выходных файлов добавляется суффикс «_en», поэтому прогон с переводом никогда не перезаписывает обычную транскрибацию того же файла.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="684"/>
+        <location filename="../settings_tab.py" line="682"/>
         <source>After a run, suggests renaming a detected speaker to a name you&apos;ve previously confirmed (e.g. &apos;Speaker 1&apos; -&gt; &apos;Nikolai&apos;), based on voice similarity -- never automatic, always a suggestion you confirm in the Rename speakers dialog. When on, the app computes and can save a voice profile for EVERY speaker in a recording you confirm, not just your own voice -- other participants may not know this is happening. Getting their consent is your responsibility, the same way it already is for recording the conversation at all. Off by default. Saved profiles are listed below and can be deleted at any time, including after turning this off.</source>
         <translation>После прогона предлагает переименовать обнаруженного говорящего в имя, которое вы уже подтверждали ранее (например, «Speaker 1» → «Николай»), на основе схожести голоса — никогда автоматически, только как предложение, которое вы подтверждаете в диалоге «Переименовать говорящих». При включении приложение вычисляет и может сохранить голосовой профиль для КАЖДОГО говорящего в записи, которого вы подтвердите, а не только для вашего собственного голоса — остальные участники могут не знать об этом. Получение их согласия — ваша ответственность, так же как и для самой записи разговора. По умолчанию выключено. Сохранённые профили перечислены ниже и могут быть удалены в любой момент, в том числе после отключения этой функции.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="710"/>
+        <location filename="../settings_tab.py" line="708"/>
         <source>After transcription finishes, also generate a text summary using a local LLM (llama.cpp). Runs after speech recognition/diarization are done and their GPU memory is freed, so it doesn&apos;t compete with them for VRAM. Needs a one-time model download (see &apos;Summary model&apos; below for sizes).</source>
         <translation>После завершения транскрибации дополнительно сгенерировать текстовое саммари локальной LLM (llama.cpp). Запускается после того, как распознавание речи/диаризация завершены и освободили память GPU, поэтому не конкурирует с ними за VRAM. Требует однократной загрузки модели (размеры — см. «Модель для саммари» ниже).</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="723"/>
+        <location filename="../settings_tab.py" line="721"/>
         <source>Which local LLM to use for the summary. Hover an item in the list for what it&apos;s best for.</source>
         <translation>Какую локальную LLM использовать для саммари. Наведите на пункт списка, чтобы узнать, для чего он лучше всего подходит.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="729"/>
+        <location filename="../settings_tab.py" line="727"/>
         <source>The section structure the summary is written to (Overview, Key topics, Decisions, ...). &apos;Add template...&apos; lets you use your own structure from a .md file; &apos;Export&apos; saves the selected template&apos;s markdown so you can inspect or edit it.</source>
         <translation>Структура разделов, по которой пишется саммари (Overview, Key topics, Decisions, ...). «Добавить шаблон…» позволяет использовать свою структуру из .md-файла; «Экспорт» сохраняет markdown выбранного шаблона, чтобы его можно было посмотреть или изменить.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="738"/>
+        <location filename="../settings_tab.py" line="736"/>
         <source>Use only models that are already downloaded. Scribby will not contact Hugging Face or GitHub: no downloads, no online integrity checks and no update check. A model that isn&apos;t downloaded yet stops the run with an error until you turn this off.</source>
         <extracomment>Tooltip of Settings -&gt; General -&gt; &quot;Offline mode&quot;. Hugging Face is the model hosting site, GitHub hosts Scribby&apos;s releases (the update check); keep both names as is.</extracomment>
         <translation>Использовать только уже скачанные модели. Scribby не будет обращаться к Hugging Face и GitHub: ни загрузок, ни проверок целостности через интернет, ни проверки обновлений. Если модель ещё не скачана, запуск завершится ошибкой, пока вы не выключите этот режим.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="751"/>
-        <location filename="../settings_tab.py" line="2540"/>
+        <location filename="../settings_tab.py" line="749"/>
+        <location filename="../settings_tab.py" line="2538"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="759"/>
-        <location filename="../settings_tab.py" line="794"/>
-        <location filename="../settings_tab.py" line="2542"/>
-        <location filename="../settings_tab.py" line="2547"/>
+        <location filename="../settings_tab.py" line="757"/>
+        <location filename="../settings_tab.py" line="792"/>
+        <location filename="../settings_tab.py" line="2540"/>
+        <location filename="../settings_tab.py" line="2545"/>
         <source>Recognition</source>
         <translation>Распознавание</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="801"/>
-        <location filename="../settings_tab.py" line="2548"/>
+        <location filename="../settings_tab.py" line="799"/>
+        <location filename="../settings_tab.py" line="2546"/>
         <source>Model</source>
         <translation>Модель</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="802"/>
-        <location filename="../settings_tab.py" line="2550"/>
+        <location filename="../settings_tab.py" line="800"/>
+        <location filename="../settings_tab.py" line="2548"/>
         <source>Precision</source>
         <translation>Точность</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="803"/>
-        <location filename="../settings_tab.py" line="2552"/>
+        <location filename="../settings_tab.py" line="801"/>
+        <location filename="../settings_tab.py" line="2550"/>
         <source>Beam size</source>
         <translation>Ширина луча (beam size)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="858"/>
-        <location filename="../settings_tab.py" line="2555"/>
+        <location filename="../settings_tab.py" line="856"/>
+        <location filename="../settings_tab.py" line="2553"/>
         <source>Language</source>
         <translation>Язык</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="867"/>
-        <location filename="../settings_tab.py" line="2557"/>
+        <location filename="../settings_tab.py" line="865"/>
+        <location filename="../settings_tab.py" line="2555"/>
         <source>Second language</source>
         <translation>Второй язык</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="877"/>
-        <location filename="../settings_tab.py" line="2561"/>
+        <location filename="../settings_tab.py" line="875"/>
+        <location filename="../settings_tab.py" line="2559"/>
         <source>Translate to English</source>
         <translation>Перевести на английский</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="878"/>
-        <location filename="../settings_tab.py" line="2562"/>
+        <location filename="../settings_tab.py" line="876"/>
+        <location filename="../settings_tab.py" line="2560"/>
         <source>Output text in English instead of the spoken language</source>
         <translation>Вывести текст на английском вместо исходного языка речи</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="885"/>
-        <location filename="../settings_tab.py" line="2564"/>
+        <location filename="../settings_tab.py" line="883"/>
+        <location filename="../settings_tab.py" line="2562"/>
         <source>Terms glossary</source>
         <translation>Глоссарий терминов</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="889"/>
+        <location filename="../settings_tab.py" line="887"/>
         <source>GPU (cuda)</source>
         <translation>GPU (cuda)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="889"/>
-        <location filename="../settings_tab.py" line="1337"/>
-        <location filename="../settings_tab.py" line="2637"/>
+        <location filename="../settings_tab.py" line="887"/>
+        <location filename="../settings_tab.py" line="1335"/>
+        <location filename="../settings_tab.py" line="2635"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="891"/>
-        <location filename="../settings_tab.py" line="2566"/>
+        <location filename="../settings_tab.py" line="889"/>
+        <location filename="../settings_tab.py" line="2564"/>
         <source>Device</source>
         <translation>Устройство</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="898"/>
-        <location filename="../settings_tab.py" line="2569"/>
+        <location filename="../settings_tab.py" line="896"/>
+        <location filename="../settings_tab.py" line="2567"/>
         <source>VAD filter</source>
         <translation>VAD-фильтр</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="898"/>
-        <location filename="../settings_tab.py" line="2570"/>
+        <location filename="../settings_tab.py" line="896"/>
+        <location filename="../settings_tab.py" line="2568"/>
         <source>Skip stretches without speech</source>
         <translation>Пропускать участки без речи</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1206"/>
-        <location filename="../settings_tab.py" line="1216"/>
-        <location filename="../settings_tab.py" line="2618"/>
-        <location filename="../settings_tab.py" line="2619"/>
+        <location filename="../settings_tab.py" line="1204"/>
+        <location filename="../settings_tab.py" line="1214"/>
+        <location filename="../settings_tab.py" line="2616"/>
+        <location filename="../settings_tab.py" line="2617"/>
         <source>Appearance</source>
         <translation>Оформление</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1226"/>
-        <location filename="../settings_tab.py" line="2620"/>
+        <location filename="../settings_tab.py" line="1224"/>
+        <location filename="../settings_tab.py" line="2618"/>
         <source>Interface language</source>
         <translation>Язык интерфейса</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="905"/>
-        <location filename="../settings_tab.py" line="2572"/>
+        <location filename="../settings_tab.py" line="903"/>
+        <location filename="../settings_tab.py" line="2570"/>
         <source>Reset to recommended</source>
         <translation>Сбросить к рекомендуемым</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="913"/>
-        <location filename="../settings_tab.py" line="1485"/>
-        <location filename="../settings_tab.py" line="2574"/>
+        <location filename="../settings_tab.py" line="911"/>
+        <location filename="../settings_tab.py" line="1483"/>
+        <location filename="../settings_tab.py" line="2572"/>
         <source>Terminology presets</source>
         <translation>Пресеты терминологии</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="929"/>
-        <location filename="../settings_tab.py" line="1060"/>
-        <location filename="../settings_tab.py" line="2575"/>
-        <location filename="../settings_tab.py" line="2602"/>
+        <location filename="../settings_tab.py" line="927"/>
+        <location filename="../settings_tab.py" line="1058"/>
+        <location filename="../settings_tab.py" line="2573"/>
+        <location filename="../settings_tab.py" line="2600"/>
         <source>New…</source>
         <translation>Новый…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="932"/>
-        <location filename="../settings_tab.py" line="1063"/>
-        <location filename="../settings_tab.py" line="2576"/>
-        <location filename="../settings_tab.py" line="2603"/>
+        <location filename="../settings_tab.py" line="930"/>
+        <location filename="../settings_tab.py" line="1061"/>
+        <location filename="../settings_tab.py" line="2574"/>
+        <location filename="../settings_tab.py" line="2601"/>
         <source>Edit…</source>
         <translation>Изменить…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="935"/>
-        <location filename="../settings_tab.py" line="1003"/>
-        <location filename="../settings_tab.py" line="1066"/>
-        <location filename="../settings_tab.py" line="2577"/>
-        <location filename="../settings_tab.py" line="2592"/>
-        <location filename="../settings_tab.py" line="2604"/>
+        <location filename="../settings_tab.py" line="933"/>
+        <location filename="../settings_tab.py" line="1001"/>
+        <location filename="../settings_tab.py" line="1064"/>
+        <location filename="../settings_tab.py" line="2575"/>
+        <location filename="../settings_tab.py" line="2590"/>
+        <location filename="../settings_tab.py" line="2602"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="957"/>
-        <location filename="../settings_tab.py" line="1486"/>
-        <location filename="../settings_tab.py" line="2580"/>
+        <location filename="../settings_tab.py" line="955"/>
+        <location filename="../settings_tab.py" line="1484"/>
+        <location filename="../settings_tab.py" line="2578"/>
         <source>Voice identification</source>
         <translation>Идентификация голоса</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="968"/>
-        <location filename="../settings_tab.py" line="2581"/>
+        <location filename="../settings_tab.py" line="966"/>
+        <location filename="../settings_tab.py" line="2579"/>
         <source>Recognize speakers across recordings</source>
         <translation>Распознавать говорящих между записями</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="969"/>
-        <location filename="../settings_tab.py" line="2582"/>
+        <location filename="../settings_tab.py" line="967"/>
+        <location filename="../settings_tab.py" line="2580"/>
         <source>Saves a voice profile for everyone in the recording, not just you</source>
         <translation>Сохраняет голосовой профиль для всех участников записи, а не только для вас</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1000"/>
-        <location filename="../settings_tab.py" line="2591"/>
+        <location filename="../settings_tab.py" line="998"/>
+        <location filename="../settings_tab.py" line="2589"/>
         <source>Rename…</source>
         <translation>Переименовать…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1025"/>
-        <location filename="../settings_tab.py" line="1487"/>
-        <location filename="../settings_tab.py" line="2595"/>
+        <location filename="../settings_tab.py" line="1023"/>
+        <location filename="../settings_tab.py" line="1485"/>
+        <location filename="../settings_tab.py" line="2593"/>
         <source>PII masking</source>
         <translation>Маскирование персональных данных</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1036"/>
-        <location filename="../settings_tab.py" line="2596"/>
+        <location filename="../settings_tab.py" line="1034"/>
+        <location filename="../settings_tab.py" line="2594"/>
         <source>Mask PII in redacted export</source>
         <translation>Маскировать персональные данные в экспорте с маскированием</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1037"/>
-        <location filename="../settings_tab.py" line="2597"/>
+        <location filename="../settings_tab.py" line="1035"/>
+        <location filename="../settings_tab.py" line="2595"/>
         <source>Phone/email/card/ID numbers -- built-in patterns plus your own</source>
         <translation>Телефоны/email/номера карт/документов — встроенные паттерны плюс ваши собственные</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1047"/>
-        <location filename="../settings_tab.py" line="2600"/>
+        <location filename="../settings_tab.py" line="1045"/>
+        <location filename="../settings_tab.py" line="2598"/>
         <source>Custom patterns (e.g. case numbers, patient IDs) applied in addition to the built-in detectors above.</source>
         <translation>Пользовательские паттерны (например, номера дел, ID пациентов), применяются в дополнение к встроенным детекторам выше.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="760"/>
-        <location filename="../settings_tab.py" line="1082"/>
-        <location filename="../settings_tab.py" line="2543"/>
-        <location filename="../settings_tab.py" line="2606"/>
+        <location filename="../settings_tab.py" line="758"/>
+        <location filename="../settings_tab.py" line="1080"/>
+        <location filename="../settings_tab.py" line="2541"/>
+        <location filename="../settings_tab.py" line="2604"/>
         <source>Summarization</source>
         <translation>Саммаризация</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="759"/>
-        <location filename="../settings_tab.py" line="2542"/>
+        <location filename="../settings_tab.py" line="757"/>
+        <location filename="../settings_tab.py" line="2540"/>
         <source>Privacy</source>
         <translation>Приватность</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="760"/>
-        <location filename="../settings_tab.py" line="2543"/>
+        <location filename="../settings_tab.py" line="758"/>
+        <location filename="../settings_tab.py" line="2541"/>
         <source>General</source>
         <translation>Общие</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1093"/>
-        <location filename="../settings_tab.py" line="2607"/>
+        <location filename="../settings_tab.py" line="1091"/>
+        <location filename="../settings_tab.py" line="2605"/>
         <location filename="../task_tab.py" line="1433"/>
         <source>Generate summary</source>
         <translation>Генерировать саммари</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1094"/>
-        <location filename="../settings_tab.py" line="2608"/>
+        <location filename="../settings_tab.py" line="1092"/>
+        <location filename="../settings_tab.py" line="2606"/>
         <source>Local LLM, runs after transcription</source>
         <translation>Локальная LLM, запускается после транскрибации</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1141"/>
-        <location filename="../settings_tab.py" line="2610"/>
+        <location filename="../settings_tab.py" line="1139"/>
+        <location filename="../settings_tab.py" line="2608"/>
         <source>Summary model</source>
         <translation>Модель для саммари</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1184"/>
-        <location filename="../settings_tab.py" line="2615"/>
+        <location filename="../settings_tab.py" line="1182"/>
+        <location filename="../settings_tab.py" line="2613"/>
         <source>Add template…</source>
         <translation>Добавить шаблон…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1187"/>
-        <location filename="../settings_tab.py" line="2616"/>
+        <location filename="../settings_tab.py" line="1185"/>
+        <location filename="../settings_tab.py" line="2614"/>
         <source>Export</source>
         <translation>Экспорт</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1173"/>
-        <location filename="../settings_tab.py" line="2613"/>
+        <location filename="../settings_tab.py" line="1171"/>
+        <location filename="../settings_tab.py" line="2611"/>
         <source>Summary template</source>
         <translation>Шаблон саммари</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="670"/>
+        <location filename="../settings_tab.py" line="668"/>
         <source>Use when the recording has speech in two languages: Scribby picks one of the two for each speech segment. Set the main language in &apos;Language&apos; (not auto). Needs the VAD filter (kept on automatically) and is slower, about 1.4x on large-v3, more on smaller models. Live mode uses only the main language.</source>
         <translation>Используйте, если в записи звучат два языка: Scribby выбирает один из двух для каждого фрагмента речи. Основной язык задайте в поле «Язык» (не «Автоопределение»). Требуется VAD-фильтр (включается автоматически), а распознавание идёт медленнее: примерно в 1,4 раза на large-v3, на меньших моделях — ещё больше. В режиме «В реальном времени» используется только основной язык.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="697"/>
+        <location filename="../settings_tab.py" line="695"/>
         <source>Regex-only first pass over common, well-structured PII shapes -- phone numbers, email addresses, credit/debit card numbers, and SSN/passport-shaped national IDs -- plus any custom patterns you add below. This is a best-effort detector, not a guarantee: it can both miss real PII in an unusual format and flag ordinary numbers (a date, a case number) that happen to look like one of these shapes -- always review a redacted export before sharing it. When on, a new &apos;Export redacted&apos; button appears next to the other export buttons; it never changes the existing TXT/SRT/VTT/DOCX/PDF exports, which always stay the full, unredacted transcript.</source>
         <translation>Первый проход только по регулярным выражениям — для распространённых, чётко структурированных форм персональных данных: телефонных номеров, адресов электронной почты, номеров банковских карт и национальных идентификаторов в формате SSN или паспорта, — плюс любые ваши собственные паттерны, добавленные ниже. Это детектор «по мере возможности», а не гарантия: он может как пропустить реальные персональные данные в нестандартном формате, так и пометить обычные числа (дату, номер дела), которые случайно похожи на один из этих форматов — всегда проверяйте экспорт с маскированием, прежде чем им поделиться. При включении рядом с другими кнопками экспорта появляется кнопка «Экспорт с маскированием»; она никогда не меняет существующие экспорты в TXT/SRT/VTT/DOCX/PDF — они всегда остаются полным, немаскированным транскриптом.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="983"/>
-        <location filename="../settings_tab.py" line="2585"/>
+        <location filename="../settings_tab.py" line="981"/>
+        <location filename="../settings_tab.py" line="2583"/>
         <source>Saved voice profiles. These identify real people. Deleting a profile also removes that voice from the _speakers.json file it was saved from (if Scribby recorded that file). Other _speakers.json files next to your transcripts keep every speaker&apos;s voice until you delete them -- turning this feature off doesn&apos;t delete them.</source>
         <translation>Сохранённые голосовые профили. По ним можно опознать реальных людей. При удалении профиля его голос стирается и из файла _speakers.json, из которого профиль был сохранён (если Scribby запомнил путь к этому файлу). Другие файлы _speakers.json рядом с вашими транскриптами хранят голоса всех говорящих, пока вы не удалите эти файлы, — отключение этой функции их не удаляет.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1142"/>
-        <location filename="../settings_tab.py" line="1775"/>
+        <location filename="../settings_tab.py" line="1140"/>
+        <location filename="../settings_tab.py" line="1773"/>
         <source>Picked automatically for this PC</source>
         <translation>Выбрано автоматически для этого компьютера</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1240"/>
-        <location filename="../settings_tab.py" line="2622"/>
+        <location filename="../settings_tab.py" line="1238"/>
+        <location filename="../settings_tab.py" line="2620"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
         <translation>Сеть</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1250"/>
-        <location filename="../settings_tab.py" line="2623"/>
+        <location filename="../settings_tab.py" line="1248"/>
+        <location filename="../settings_tab.py" line="2621"/>
         <source>Offline mode</source>
         <translation>Офлайн-режим</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1252"/>
-        <location filename="../settings_tab.py" line="2624"/>
+        <location filename="../settings_tab.py" line="1250"/>
+        <location filename="../settings_tab.py" line="2622"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
         <translation>Только скачанные модели, без выхода в интернет</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1271"/>
-        <location filename="../settings_tab.py" line="2627"/>
+        <location filename="../settings_tab.py" line="1269"/>
+        <location filename="../settings_tab.py" line="2625"/>
         <source>Updates</source>
         <extracomment>Settings -&gt; General section header: the installed version and the check for a newer Scribby release.</extracomment>
         <translation>Обновления</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1281"/>
-        <location filename="../settings_tab.py" line="2629"/>
+        <location filename="../settings_tab.py" line="1279"/>
+        <location filename="../settings_tab.py" line="2627"/>
         <source>Check for updates</source>
         <extracomment>Settings -&gt; General -&gt; Updates button: asks GitHub whether a newer Scribby release exists.</extracomment>
         <translation>Проверить обновления</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1304"/>
-        <location filename="../settings_tab.py" line="2630"/>
+        <location filename="../settings_tab.py" line="1302"/>
+        <location filename="../settings_tab.py" line="2628"/>
         <source>Open release page</source>
         <extracomment>Settings -&gt; General -&gt; Updates link shown with a newer version: opens the Scribby releases page on GitHub in the browser.</extracomment>
         <translation>Открыть страницу релиза</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1315"/>
-        <location filename="../settings_tab.py" line="2631"/>
+        <location filename="../settings_tab.py" line="1313"/>
+        <location filename="../settings_tab.py" line="2629"/>
         <source>Check every week</source>
         <extracomment>Settings -&gt; General -&gt; Updates switch: the automatic check.</extracomment>
         <translation>Проверять каждую неделю</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1317"/>
-        <location filename="../settings_tab.py" line="2632"/>
+        <location filename="../settings_tab.py" line="1315"/>
+        <location filename="../settings_tab.py" line="2630"/>
         <source>When Scribby starts, at most once a week. Never in Offline mode.</source>
         <extracomment>Caption under &quot;Check every week&quot;.</extracomment>
         <translation>При запуске Scribby, не чаще раза в неделю. В офлайн-режиме — никогда.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1327"/>
-        <location filename="../settings_tab.py" line="2635"/>
+        <location filename="../settings_tab.py" line="1325"/>
+        <location filename="../settings_tab.py" line="2633"/>
         <source>System</source>
         <translation>Система</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1327"/>
-        <location filename="../settings_tab.py" line="2636"/>
+        <location filename="../settings_tab.py" line="1325"/>
+        <location filename="../settings_tab.py" line="2634"/>
         <source>Rescan</source>
         <translation>Пересканировать</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1337"/>
-        <location filename="../settings_tab.py" line="2637"/>
+        <location filename="../settings_tab.py" line="1335"/>
+        <location filename="../settings_tab.py" line="2635"/>
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1337"/>
-        <location filename="../settings_tab.py" line="2637"/>
+        <location filename="../settings_tab.py" line="1335"/>
+        <location filename="../settings_tab.py" line="2635"/>
         <source>RAM</source>
         <translation>RAM</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1463"/>
+        <location filename="../settings_tab.py" line="1461"/>
         <source>Dark theme</source>
         <extracomment>Screen-reader name of the Appearance switch (&quot;checked&quot; means dark).</extracomment>
         <translation>Тёмная тема</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1469"/>
+        <location filename="../settings_tab.py" line="1467"/>
         <source>Help</source>
         <extracomment>Screen-reader name of the &quot;?&quot; help buttons next to setting labels; the button&apos;s description is the help text itself.</extracomment>
         <translation>Справка</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1509"/>
-        <location filename="../settings_tab.py" line="1846"/>
+        <location filename="../settings_tab.py" line="1507"/>
+        <location filename="../settings_tab.py" line="1844"/>
         <source>None</source>
         <translation>Нет</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1671"/>
+        <location filename="../settings_tab.py" line="1669"/>
         <source>Pick a specific Language first: two languages can&apos;t be combined with Auto-detect.</source>
         <translation>Сначала выберите конкретный язык: второй язык нельзя сочетать с автоопределением языка.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1673"/>
+        <location filename="../settings_tab.py" line="1671"/>
         <source>A second language spoken in the recording. VAD filter stays on.</source>
         <translation>Второй язык, на котором говорят в записи. VAD-фильтр остаётся включённым.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1675"/>
+        <location filename="../settings_tab.py" line="1673"/>
         <source>Always on while a second language is set.</source>
         <translation>Всегда включён, пока задан второй язык.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1779"/>
+        <location filename="../settings_tab.py" line="1777"/>
         <source>Recommended for this PC: {model}</source>
         <translation>Рекомендуется для этого компьютера: {model}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1907"/>
+        <location filename="../settings_tab.py" line="1905"/>
         <source>Delete terminology preset</source>
         <translation>Удалить пресет терминологии</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1908"/>
-        <location filename="../settings_tab.py" line="2057"/>
+        <location filename="../settings_tab.py" line="1906"/>
+        <location filename="../settings_tab.py" line="2055"/>
         <source>Delete &quot;{name}&quot;? This can&apos;t be undone.</source>
         <translation>Удалить «{name}»? Это действие нельзя отменить.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1932"/>
+        <location filename="../settings_tab.py" line="1930"/>
         <source>{name}  ·  saved {date}</source>
         <translation>{name}  ·  сохранён {date}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1966"/>
+        <location filename="../settings_tab.py" line="1964"/>
         <source>Rename voice profile</source>
         <translation>Переименовать голосовой профиль</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1966"/>
+        <location filename="../settings_tab.py" line="1964"/>
         <source>Name</source>
         <translation>Название</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1972"/>
+        <location filename="../settings_tab.py" line="1970"/>
         <source>Couldn&apos;t rename profile</source>
         <translation>Не удалось переименовать профиль</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1983"/>
+        <location filename="../settings_tab.py" line="1981"/>
         <source>Delete voice profile</source>
         <translation>Удалить голосовой профиль</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1985"/>
+        <location filename="../settings_tab.py" line="1983"/>
         <source>Delete the saved voice profile &quot;{name}&quot;? This can&apos;t be undone -- the app will no longer suggest this name for that voice in future recordings.</source>
         <translation>Удалить сохранённый голосовой профиль «{name}»? Это действие нельзя отменить — приложение больше не будет предлагать это имя для этого голоса в будущих записях.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2056"/>
+        <location filename="../settings_tab.py" line="2054"/>
         <source>Delete PII pattern</source>
         <translation>Удалить PII-паттерн</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2115"/>
+        <location filename="../settings_tab.py" line="2113"/>
         <source>Add summary template</source>
         <translation>Добавить шаблон саммари</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2115"/>
-        <location filename="../settings_tab.py" line="2141"/>
+        <location filename="../settings_tab.py" line="2113"/>
+        <location filename="../settings_tab.py" line="2139"/>
         <source>Markdown files (*.md)</source>
         <translation>Файлы Markdown (*.md)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2122"/>
+        <location filename="../settings_tab.py" line="2120"/>
         <source>Add template</source>
         <translation>Добавить шаблон</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2134"/>
-        <location filename="../settings_tab.py" line="2152"/>
+        <location filename="../settings_tab.py" line="2132"/>
+        <location filename="../settings_tab.py" line="2150"/>
         <source>Export template</source>
         <translation>Экспорт шаблона</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2139"/>
+        <location filename="../settings_tab.py" line="2137"/>
         <source>Export summary template</source>
         <translation>Экспорт шаблона саммари</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2152"/>
+        <location filename="../settings_tab.py" line="2150"/>
         <source>Couldn&apos;t save &apos;{path}&apos;: {error}</source>
         <translation>Не удалось сохранить «{path}»: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2183"/>
+        <location filename="../settings_tab.py" line="2181"/>
         <source>Scanning (first run, ~10s)…</source>
         <translation>Сканирование (первый запуск, ~10с)…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2183"/>
+        <location filename="../settings_tab.py" line="2181"/>
         <source>Scanning…</source>
         <translation>Сканирование…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2228"/>
+        <location filename="../settings_tab.py" line="2226"/>
         <source>Failed to run: {error}</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan could not be started. {error} is the operating system&apos;s error text.</extracomment>
         <translation>Не удалось запустить: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2232"/>
+        <location filename="../settings_tab.py" line="2230"/>
         <source>empty output</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan ended without printing a result. Shown after &quot;Error: &quot;.</extracomment>
         <translation>пустой вывод</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2235"/>
+        <location filename="../settings_tab.py" line="2233"/>
         <source>Error: {error}</source>
         <translation>Ошибка: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2245"/>
+        <location filename="../settings_tab.py" line="2243"/>
         <source>{gpu} · CUDA not working</source>
         <translation>{gpu} · CUDA не работает</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2247"/>
+        <location filename="../settings_tab.py" line="2245"/>
         <source>No CUDA detected</source>
         <translation>CUDA не обнаружена</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2284"/>
+        <location filename="../settings_tab.py" line="2282"/>
         <source>Installed version: {version}</source>
         <extracomment>Settings -&gt; General -&gt; Updates, first row. {version} is the installed Scribby version, digits and dots like 0.1.0.</extracomment>
         <translation>Установленная версия: {version}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2290"/>
+        <location filename="../settings_tab.py" line="2288"/>
         <source>Turn off Offline mode to check for updates.</source>
         <extracomment>Caption under the installed version while Offline mode is on (the &quot;Check for updates&quot; button is disabled then).</extracomment>
         <translation>Выключите офлайн-режим, чтобы проверить обновления.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2295"/>
+        <location filename="../settings_tab.py" line="2293"/>
         <source>Asks GitHub for the latest version number. GitHub sees your IP address and that the request is from Scribby; no files or settings are sent.</source>
         <extracomment>Caption under the installed version: what the check sends. GitHub is the site that hosts Scribby, keep the name as is. Must stay literally true: the request carries the IP address (as every connection does) and a fixed &quot;Scribby&quot; User-Agent, nothing else.</extracomment>
         <translation>Запрашивает у GitHub номер последней версии. GitHub видит ваш IP-адрес и то, что запрос отправлен из Scribby; файлы и настройки не отправляются.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2303"/>
+        <location filename="../settings_tab.py" line="2301"/>
         <source>Version {version} is available.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result. {version} is the newer version, digits and dots like 0.2.0.</extracomment>
         <translation>Доступна версия {version}.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2306"/>
+        <location filename="../settings_tab.py" line="2304"/>
         <source>You have the latest version.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: nothing newer exists.</extracomment>
         <translation>У вас последняя версия.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2310"/>
+        <location filename="../settings_tab.py" line="2308"/>
         <source>No releases have been published yet.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: the project has not published any release on GitHub yet.</extracomment>
         <translation>Релизы ещё не опубликованы.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2313"/>
+        <location filename="../settings_tab.py" line="2311"/>
         <source>Couldn&apos;t check for updates. Try again later.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: no network, GitHub did not answer, or the answer could not be read.</extracomment>
         <translation>Не удалось проверить обновления. Повторите попытку позже.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2346"/>
+        <location filename="../settings_tab.py" line="2344"/>
         <source>Checking for updates…</source>
         <extracomment>Settings -&gt; General -&gt; Updates, while a check the user started runs.</extracomment>
         <translation>Проверка обновлений…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2242"/>
-        <location filename="../settings_tab.py" line="2250"/>
+        <location filename="../settings_tab.py" line="2240"/>
+        <location filename="../settings_tab.py" line="2248"/>
         <source>{gb} GB</source>
         <translation>{gb} ГБ</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2251"/>
+        <location filename="../settings_tab.py" line="2249"/>
         <source>{n} threads</source>
         <translation>{n} потоков</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2256"/>
-        <location filename="../settings_tab.py" line="2568"/>
+        <location filename="../settings_tab.py" line="2254"/>
+        <location filename="../settings_tab.py" line="2566"/>
         <source>CUDA not detected</source>
         <translation>CUDA не обнаружена</translation>
     </message>

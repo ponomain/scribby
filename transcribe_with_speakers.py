@@ -208,9 +208,7 @@ import torch
 # purpose -- that module cannot import this one (this file pulls in
 # torch/faster_whisper/pyannote.audio at module top level, none of which
 # are installed in venv_gui; see gui_pyside/transcript_export.py's own
-# module docstring for the full rationale, the same "cross-venv import is
-# impossible" constraint already documented for PROMPT_PRESETS below vs.
-# summarize.py's _GLOSSARY_PRESETS). If the TXT/SRT/VTT format changes here,
+# module docstring for the full rationale). If the TXT/SRT/VTT format changes here,
 # update the copies there too by hand -- tests/test_export_parity.py
 # guards against silent drift between the two.
 def format_timestamp(seconds):
@@ -847,23 +845,6 @@ class DiarizationProgress:
     def __call__(self, step_name, step_artifact, file=None, total=None, completed=None):
         if total and completed is not None and total > 0:
             emit_progress(f"diarize:{step_name}", completed / total * 100)
-
-
-PROMPT_PRESETS = {    "android": (
-        "Technical conversation of an Android developer. Terms: Kotlin, Java, "
-        "Jetpack Compose, Coroutines, Flow, StateFlow, LiveData, ViewModel, "
-        "Activity, Fragment, Lifecycle, Room, Retrofit, OkHttp, Dagger, Hilt, "
-        "Koin, Gradle, Multiplatform, KMP, Clean Architecture, MVVM, MVI, "
-        "RecyclerView, Espresso, JUnit, Mockito, Proguard, ANR, Play Console."
-    ),
-    "java": (
-        "Technical conversation of a Java developer. Terms: Spring Boot, "
-        "Hibernate, Kafka, Docker, Kubernetes, microservices, heap, "
-        "garbage collector, multithreading, concurrency, REST API, "
-        "SQL, JVM, Maven, Gradle, JUnit, CI/CD."
-    ),
-    "none": None,
-}
 
 
 # ---------------------------------------------------------------------------
@@ -1776,12 +1757,8 @@ def parse_args():
         help="Beam width during decoding. Bigger = more accurate and slower (default 5)"
     )
     parser.add_argument(
-        "--prompt-preset", default="none", choices=sorted(PROMPT_PRESETS.keys()),
-        help="Ready-made set of terms to hint the model (android, java, none)"
-    )
-    parser.add_argument(
         "--prompt", default=None,
-        help="Your own model hint. Overrides --prompt-preset"
+        help="Terms to hint the model, e.g. names and jargon in the recording"
     )
     parser.add_argument(
         "--no-vad", action="store_true",
@@ -1987,7 +1964,7 @@ def main():
     num_speakers = args.speakers
     output_dir = args.output_dir
 
-    initial_prompt = args.prompt if args.prompt else PROMPT_PRESETS.get(args.prompt_preset)
+    initial_prompt = args.prompt or None
     language = None if args.language == "auto" else args.language
 
     # A single-speaker run never loads pyannote (see

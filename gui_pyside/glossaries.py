@@ -9,9 +9,9 @@ this storage -- gui_pyside/task_tab.py resolves the text here and passes
 it through the engine's existing free-text `--prompt <text>` flag instead.
 summarize.py (venv_gui, in-process) no longer looks presets up by id
 either -- it takes the already-resolved `glossary_text` string directly.
-This closes the "two hardcoded dicts kept in sync by hand" duplication
-that used to exist between transcribe_with_speakers.py's PROMPT_PRESETS
-and summarize.py's _GLOSSARY_PRESETS.
+No presets ship with the app: a new installation has an empty list, and
+GLOSSARIES_DIR is created by the first save. Existing preset files are
+the user's data and are never deleted except through delete_glossary().
 
 GLOSSARIES_DIR is a module-level global, read at call time (not captured
 in a default argument) -- exactly like gui_pyside/store.py's
@@ -30,28 +30,6 @@ from PySide6.QtCore import QCoreApplication
 
 GLOSSARIES_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Scribby", "glossaries")
 
-# Ported verbatim from transcribe_with_speakers.py's PROMPT_PRESETS /
-# summarize.py's _GLOSSARY_PRESETS at the moment this module replaced
-# both -- used only to seed the two default preset files the very first
-# time GLOSSARIES_DIR doesn't exist yet (see _seed_defaults_if_missing()).
-# After seeding, these are ordinary user-editable/deletable presets like
-# any other -- nothing here protects the ids "android"/"java" specially.
-_DEFAULT_PRESETS = [
-    ("android", "Android", (
-        "Technical conversation of an Android developer. Terms: Kotlin, Java, "
-        "Jetpack Compose, Coroutines, Flow, StateFlow, LiveData, ViewModel, "
-        "Activity, Fragment, Lifecycle, Room, Retrofit, OkHttp, Dagger, Hilt, "
-        "Koin, Gradle, Multiplatform, KMP, Clean Architecture, MVVM, MVI, "
-        "RecyclerView, Espresso, JUnit, Mockito, Proguard, ANR, Play Console."
-    )),
-    ("java", "Java", (
-        "Technical conversation of a Java developer. Terms: Spring Boot, "
-        "Hibernate, Kafka, Docker, Kubernetes, microservices, heap, "
-        "garbage collector, multithreading, concurrency, REST API, "
-        "SQL, JVM, Maven, Gradle, JUnit, CI/CD."
-    )),
-]
-
 
 class GlossaryError(Exception):
     """Validation or name-collision error raised by create_glossary()/
@@ -65,14 +43,6 @@ class GlossaryInfo:
     id: str
     name: str
     text: str
-
-
-def _seed_defaults_if_missing():
-    if os.path.isdir(GLOSSARIES_DIR):
-        return
-    os.makedirs(GLOSSARIES_DIR, exist_ok=True)
-    for preset_id, name, text in _DEFAULT_PRESETS:
-        _write(preset_id, name, text)
 
 
 def _path(preset_id: str) -> str:
@@ -118,15 +88,18 @@ def _unique_id(base_id: str) -> str:
 
 
 def list_glossaries() -> List[GlossaryInfo]:
-    """Scans GLOSSARIES_DIR (seeding the two built-in defaults first if the
-    directory doesn't exist yet), sorted by name (case-insensitive). A file
+    """Scans GLOSSARIES_DIR, sorted by name (case-insensitive); [] if the
+    directory doesn't exist yet. A file
     that fails to parse as the expected {"name", "text"} JSON shape is
     skipped rather than raising -- one corrupted preset must not make every
     other preset disappear from the GUI (same tolerance
     store.load_settings() already applies to a corrupted settings.json)."""
-    _seed_defaults_if_missing()
+    try:
+        fnames = os.listdir(GLOSSARIES_DIR)
+    except FileNotFoundError:
+        return []
     result = []
-    for fname in os.listdir(GLOSSARIES_DIR):
+    for fname in fnames:
         if not fname.endswith(".json"):
             continue
         preset_id = fname[:-len(".json")]
@@ -151,15 +124,11 @@ def list_glossaries() -> List[GlossaryInfo]:
 def get_glossary_text(preset_id: Optional[str]) -> Optional[str]:
     """None for None/""/"none"/an id that no longer resolves to a file --
     callers never need a separate "is there a glossary" branch beyond a
-    truthiness check on the return value. Seeds the built-in defaults if
-    GLOSSARIES_DIR doesn't exist yet, same as list_glossaries() -- a caller
-    (e.g. task_tab.py's _build_args()) may call this directly, without ever
-    calling list_glossaries() first, e.g. with an older settings.json whose
-    prompt_preset is "android" (the default before 2026-11-12; it is "none"
-    now)."""
+    truthiness check on the return value. An older settings.json may still
+    name a preset id whose file is gone (e.g. "android", once shipped as a
+    built-in preset); that resolves to None, i.e. no hint."""
     if not preset_id or preset_id == "none":
         return None
-    _seed_defaults_if_missing()
     path = _path(preset_id)
     if not os.path.isfile(path):
         return None

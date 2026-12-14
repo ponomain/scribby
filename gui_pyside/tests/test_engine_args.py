@@ -127,25 +127,24 @@ def test_build_args_sends_no_prompt_flag_by_default(main_window):
 
 
 def test_build_args_sends_prompt_flag_with_resolved_glossary_text(main_window):
-    """A selected preset (here the seeded "android") -- _build_args() must
-    resolve that id to its actual text via glossaries.get_glossary_text() and
-    send it through the engine's existing free-text --prompt flag, not the
-    old --prompt-preset <id> flag."""
+    """A selected preset -- _build_args() must resolve that id to its
+    actual text via glossaries.get_glossary_text() and send it through the
+    engine's free-text --prompt flag, not the preset id."""
     tt = main_window.task_tab
     tt.audio_path = r"C:\fake\interview.wav"
-    tt.settings_tab._reload_preset_combo(select_key="android")
+    info = glossaries.create_glossary("Backend", "Spring Boot, Kafka, Kubernetes.")
+    tt.settings_tab._reload_preset_combo(select_key=info.id)
 
     args = tt._build_args()
 
     assert "--prompt-preset" not in args
-    assert f"--prompt={glossaries.get_glossary_text('android')}" in args
-    assert "Kotlin" in glossaries.get_glossary_text("android")
+    assert "--prompt=Spring Boot, Kafka, Kubernetes." in args
 
 
 def test_build_args_sends_non_latin_glossary_text_unmodified(main_window):
     """Non-Latin scripts -- a Chinese-language terminology preset,
     created through the real glossaries.py CRUD API, must flow into
-    --prompt exactly as stored, same as the existing android/java presets
+    --prompt exactly as stored, same as any other preset
     (no ASCII-only assumption anywhere in this path)."""
     tt = main_window.task_tab
     st = tt.settings_tab

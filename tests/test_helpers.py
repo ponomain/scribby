@@ -66,12 +66,6 @@ def test_emit_progress_clamps_out_of_range_values(engine, capsys):
     assert lines[1] == "[PROGRESS]stage|0.0"
 
 
-def test_prompt_presets_all_have_none_option(engine):
-    assert "none" in engine.PROMPT_PRESETS
-    assert engine.PROMPT_PRESETS["none"] is None
-    assert engine.PROMPT_PRESETS["android"] and "Kotlin" in engine.PROMPT_PRESETS["android"]
-
-
 def test_detect_hardware_survives_torch_cuda_exception(engine, monkeypatch):
     """FINDING check: detect_hardware() wraps torch.cuda calls in a bare
     except Exception, so a broken CUDA install must not crash --detect-hardware."""

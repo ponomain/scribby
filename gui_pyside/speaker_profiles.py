@@ -22,8 +22,7 @@ pattern only protects a single write from being observed half-finished, it
 does not stop two racing callers from both deciding "no existing profile"
 before either writes (QA finding, fixed 2026-09-14 -- see _ProfilesLock).
 
-Unlike glossaries.py, there is no seeding of default profiles (there is
-no meaningful "default voice") and no `create_glossary`-style bare "New"
+There are no default profiles and, unlike glossaries.py, no `create_glossary`-style bare "New"
 path from Settings -- profiles are only ever created via
 create_or_update_profile(), called from task_tab.py's RenameSpeakersDialog
 when the user explicitly checks "Save this voice as a profile" next to a
@@ -273,8 +272,7 @@ def list_profiles() -> List[ProfileInfo]:
     glossaries.list_glossaries(). A profile file that fails to parse as
     the expected shape is skipped, not raised -- one corrupted profile
     must not make the whole "Voice profiles" list (or matching) disappear.
-    Returns [] (not an error) if SPEAKER_PROFILES_DIR doesn't exist yet --
-    unlike glossaries, there is nothing to seed."""
+    Returns [] (not an error) if SPEAKER_PROFILES_DIR doesn't exist yet."""
     if not os.path.isdir(SPEAKER_PROFILES_DIR):
         return []
     result = []

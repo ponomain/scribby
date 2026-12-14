@@ -19,8 +19,10 @@ On the first start Scribby scans the computer for about 10 seconds ("Scanning
 (first run, ~10s)" in Settings, General, System) and picks the Whisper model
 from your GPU's memory: `large-v3` with 7 GB or more, `medium` with 5 to 7 GB,
 `small` with 3.5 to 5 GB, `base` below that. Without a working CUDA GPU it
-picks `small` with 16 GB of RAM or more and `base` otherwise. No terminology
-preset is selected. You can change the model in Settings, Recognition.
+picks `small` with 16 GB of RAM or more and `base` otherwise. You can change
+the model in Settings, Recognition. Terminology presets, lists of names and
+jargon that help the model spell them, are created under "Terminology presets"
+on the same tab; none exist until you add one.
 
 Check two settings before the first run:
 
@@ -94,8 +96,9 @@ venv312\Scripts\python.exe transcribe_with_speakers.py lecture.mp4 --speakers 1 
 ```
 
 The defaults are `--model large-v3` and `--language ru`, unlike the GUI's. Pass
-`--language en`, another code or `auto` for other speech. No terminology
-preset is used unless you pass `--prompt-preset`. The engine writes TXT, SRT,
+`--language en`, another code or `auto` for other speech. `--prompt` passes
+names and jargon to the model, for example `--prompt "Kubernetes, gRPC"`;
+terminology presets exist only in the GUI. The engine writes TXT, SRT,
 VTT and JSON as in [Result files](#result-files); DOCX, PDF and summaries come
 only from the GUI. `--version` prints the version (the main window title shows
 it too), and `--detect-hardware` prints the GPU, VRAM and RAM as JSON without

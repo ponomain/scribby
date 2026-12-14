@@ -787,12 +787,9 @@ _ADVERSARIAL_TEMPLATE_BODY = (
 )
 _TEST_GLOSSARY_TEXT = "\n\nDomain context, use this terminology correctly: Kotlin, Java."
 
-_ANDROID_GLOSSARY_TEXT = (
-    "Technical conversation of an Android developer. Terms: Kotlin, Java, "
-    "Jetpack Compose, Coroutines, Flow, StateFlow, LiveData, ViewModel, "
-    "Activity, Fragment, Lifecycle, Room, Retrofit, OkHttp, Dagger, Hilt, "
-    "Koin, Gradle, Multiplatform, KMP, Clean Architecture, MVVM, MVI, "
-    "RecyclerView, Espresso, JUnit, Mockito, Proguard, ANR, Play Console."
+_SAMPLE_GLOSSARY_TEXT = (
+    "Technical conversation of a platform team. Terms: PostgreSQL, Redis, "
+    "Kubernetes, gRPC, Terraform, Prometheus, Grafana, OpenTelemetry."
 )
 
 
@@ -902,14 +899,14 @@ def test_render_system_prompts_end_to_end_with_a_hostile_user_template(monkeypat
     monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
 
-    # glossary_text=_ANDROID_GLOSSARY_TEXT gives a real, non-empty
+    # glossary_text=_SAMPLE_GLOSSARY_TEXT gives a real, non-empty
     # __GLOSSARY__ value -- the exact ingredient the collision needs to be
     # observable end-to-end. summarize.py no longer looks presets up by id
     # itself (see its module docstring) -- the caller (gui_pyside/task_tab.py
     # in the real app) is responsible for resolving the id to this text.
     summarize.summarize_transcript(
         ROWS, summarize.DEFAULT_MODEL_KEY, tmp_path / "out.txt",
-        template_key=info.key, glossary_text=_ANDROID_GLOSSARY_TEXT,
+        template_key=info.key, glossary_text=_SAMPLE_GLOSSARY_TEXT,
     )
 
     real_calls = [c for c in llm.calls if c[1] != ""]
@@ -923,8 +920,8 @@ def test_render_system_prompts_end_to_end_with_a_hostile_user_template(monkeypat
         "note that __TEMPLATE_STRUCTURE__ is a placeholder name, not literal "
         "content." in system_prompt
     )
-    android_glossary = summarize._glossary_instruction(_ANDROID_GLOSSARY_TEXT)
-    assert system_prompt.count(android_glossary) == 1
+    sample_glossary = summarize._glossary_instruction(_SAMPLE_GLOSSARY_TEXT)
+    assert system_prompt.count(sample_glossary) == 1
 
 
 def test_llama_cpp_import_failure_propagates_uncaught_not_wrapped(monkeypatch, tmp_path):

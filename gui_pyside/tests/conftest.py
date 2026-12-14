@@ -208,9 +208,9 @@ def no_live_workers(monkeypatch, tmp_path):
     system-scan QThread gets started) and never touches
     the real settings.json. Also points glossaries.GLOSSARIES_DIR at a
     tmp_path location -- TaskTab._build_args()/SettingsTab's preset combo
-    both call into gui_pyside/glossaries.py now, and without this a test
-    run would seed real preset files into the developer's actual
-    %APPDATA%/Scribby/glossaries/ the first time it runs. Returns the dict
+    both call into gui_pyside/glossaries.py, and without this a test
+    run would read or write real preset files in the developer's actual
+    %APPDATA%/Scribby/glossaries/. Returns the dict
     save_settings() was last called with, updated in place, so a test can
     inspect what would have persisted.
     """

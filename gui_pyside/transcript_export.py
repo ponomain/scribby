@@ -13,11 +13,8 @@ it does `from faster_whisper import WhisperModel`, `from pyannote.audio
 import Pipeline`, `import torch` at module top level, none of which are
 installed in `venv_gui` (confirmed: a bare `import transcribe_with_speakers`
 from this venv is a hard ImportError, not a hypothetical). Cross-venv import
-is impossible in this project -- the same constraint that forces the
-TXT/SRT/VTT exporters below to be duplicated rather than shared is also
-why gui_pyside/glossaries.py (not this module) owns terminology-preset
-storage independently of transcribe_with_speakers.py's own unrelated
-PROMPT_PRESETS dict for direct CLI use.
+is impossible in this project, which forces the TXT/SRT/VTT exporters
+below to be duplicated rather than shared.
 
 `format_timestamp`/`format_timestamp_vtt`/`_write_txt_line`/
 `_write_srt_block`/`_write_vtt_block`/`export_txt`/`export_srt`/
