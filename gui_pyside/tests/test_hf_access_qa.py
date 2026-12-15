@@ -18,7 +18,6 @@ test_a11y_names_all_windows.py."""
 import builtins
 import gc
 import os
-import socket
 import threading
 import time
 
@@ -37,29 +36,17 @@ from conftest import FAKE_HF_TOKEN
 from hf_access import AccessResult, AccessState
 from hf_access_dialog import HfAccessDialog
 from task_tab import QueuedFile
+from test_hf_access import _http, _no_sockets  # noqa: F401 -- _no_sockets is autouse
+from test_hf_access import _raising as _raiser
+from test_hf_access_dialog import checks, make  # noqa: F401 -- fixtures
 from test_hf_access_gate import FakeTranscribeWorker, _audio, _ready
 from workers import HfAccessCheckWorker
 
-URL = "https://huggingface.co/api/models/" + hf_access.DIARIZATION_REPO_ID + "/auth-check"
 FILE_TOKEN = "hf_FileTokenQaCanary000000000000000"
 ENV_TOKEN = "hf_EnvTokenQaCanary0000000000000000"
 
 
 # ------------------------------------------------------------------ fixtures / helpers
-
-@pytest.fixture(autouse=True)
-def _no_sockets(monkeypatch):
-    opened = []
-
-    def refuse(*a, **k):
-        opened.append(a)
-        raise OSError("socket opened in a test")
-
-    monkeypatch.setattr(socket.socket, "connect", refuse)
-    monkeypatch.setattr(socket, "create_connection", refuse)
-    yield
-    assert opened == [], "a test opened a network connection"
-
 
 @pytest.fixture(autouse=True)
 def _fake_engine(monkeypatch):
@@ -79,20 +66,6 @@ def token_file(monkeypatch, tmp_path):
     path.parent.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(hf_token, "token_file_path", lambda: str(path))
     return path
-
-
-def _response(status):
-    return httpx.Response(status, request=httpx.Request("GET", URL))
-
-
-def _http(cls, status):
-    return cls(f"{status} Client Error for {URL}", response=_response(status))
-
-
-def _raiser(exc):
-    def fake(token):
-        raise exc
-    return fake
 
 
 # Every outcome the worker can emit, as an _auth_check fake.
@@ -454,6 +427,7 @@ def test_stop_during_a_real_in_flight_check_discards_the_late_result(main_window
     assert isinstance(worker, QThread) and worker.isRunning()
     tt._on_run_clicked()   # Stop
     assert tt._access_check_worker is None and worker in tt._finishing_threads, "kept until finished"
+    assert not tt._is_busy() and tt.run_btn.text() == "▶  Start"
     assert tt.status_label.text() == "Check cancelled. Nothing was started."
     blocker.release.set()
     _settle(qapp, tt)
@@ -712,38 +686,6 @@ def test_file_deleted_while_the_gate_dialog_is_open_is_not_handed_to_the_engine(
 
 # ------------------------------------------------------------------ the paste field (dialog level)
 
-class Checks:
-    def __init__(self):
-        self.calls = []
-        self.cancelled = 0
-
-    def start(self, on_result, token=None, save=False):
-        self.calls.append({"cb": on_result, "token": token, "save": save})
-
-    def cancel(self):
-        self.cancelled += 1
-
-
-@pytest.fixture
-def checks():
-    return Checks()
-
-
-@pytest.fixture
-def make(qapp, checks):
-    made = []
-
-    def build(state=AccessState.NO_TOKEN, gate=True, **kw):
-        dlg = HfAccessDialog(True, gate=gate, initial=AccessResult(state), start_check=checks.start,
-                             cancel_check=checks.cancel, login_command="", **kw)
-        made.append(dlg)
-        return dlg
-
-    yield build
-    for d in made:
-        d.close()
-        d.deleteLater()
-
 
 @pytest.mark.parametrize("text", [
     "", "   ", "\n", "\r\n", "\t",
@@ -760,7 +702,7 @@ def test_implausible_paste_is_rejected_locally(make, checks, text):
     dlg.save_btn.click()
     assert checks.calls == [], "nothing sent"
     assert dlg.token_edit.text() == "" and dlg.state() is AccessState.NO_TOKEN
-    assert "not saved" in dlg.status_view.toPlainText().lower() or dlg._paste_rejected
+    assert "doesn't look like a Hugging Face token" in dlg.status_view.toPlainText()
 
 
 @pytest.mark.parametrize("text,sent", [
@@ -797,11 +739,13 @@ def test_existing_token_file_overwrite_path_sends_once(make, checks, token_file)
     dlg.token_edit.setText("hf_replacementQa1234567890")
     dlg.save_btn.click()
     assert checks.calls == [] and dlg.confirm_frame.isVisibleTo(dlg)
+    assert "already exists" in dlg.confirm_label.text()
     dlg.save_btn.click()                           # asking again doesn't send either
     assert checks.calls == []
     dlg.replace_btn.click()
     dlg.replace_btn.click()                        # disabled while checking
     assert [(c["token"], c["save"]) for c in checks.calls] == [("hf_replacementQa1234567890", True)]
+    assert not dlg.confirm_frame.isVisibleTo(dlg) and dlg.token_edit.text() == ""
     assert token_file.read_text(encoding="utf-8") == FILE_TOKEN, "the dialog itself never writes"
 
 
@@ -1102,13 +1046,6 @@ def test_try_anyway_needs_a_local_token_and_starts_exactly_one_run(main_window, 
     _settle(qapp, tt)
     assert visible == [True]
     assert len(FakeTranscribeWorker.instances) == 1, "two clicks, one run"
-
-
-def test_try_anyway_never_offered_without_a_local_token(make, monkeypatch):
-    monkeypatch.delenv("HF_TOKEN", raising=False)
-    for state in (AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN):
-        dlg = make(state=state, cached=True)
-        assert not dlg.try_anyway_btn.isVisibleTo(dlg)
 
 
 # ------------------------------------------------------------------ dismissing with Esc / window close

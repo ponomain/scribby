@@ -23,15 +23,11 @@ EXPECTED_4_7 = {
 }
 
 
-@pytest.mark.parametrize("locale,expected", sorted(EXPECTED_4_7.items()))
-def test_format_decimal_per_ui_locale(monkeypatch, locale, expected):
+@pytest.mark.parametrize("locale", i18n.SUPPORTED_UI_LOCALE_CODES)
+def test_format_decimal_per_ui_locale(monkeypatch, locale):
     monkeypatch.setattr(i18n, "_current_locale", locale)
-    assert i18n.format_decimal(4.7) == expected
+    assert i18n.format_decimal(4.7) == EXPECTED_4_7[locale]
     assert re.fullmatch(r"[0-9.,]+", i18n.format_decimal(1234.5)), "Latin digits, no grouping"
-
-
-def test_every_supported_locale_is_covered():
-    assert set(EXPECTED_4_7) == set(i18n.SUPPORTED_UI_LOCALE_CODES)
 
 
 @pytest.mark.parametrize("locale", ["en", "ru", "ar"])
@@ -61,7 +57,8 @@ def pending_qwen7b(monkeypatch, main_window):
     _switch(main_window, "en")
 
 
-@pytest.mark.parametrize("locale", ["en", "ru", "de", "ar"])
+# Per-locale output is pinned above; the call sites only need both separators.
+@pytest.mark.parametrize("locale", ["en", "ru"])
 def test_download_banner_uses_the_ui_locale(pending_qwen7b, locale):
     tt = pending_qwen7b.task_tab
     _switch(pending_qwen7b, locale)
@@ -74,7 +71,7 @@ def test_download_banner_uses_the_ui_locale(pending_qwen7b, locale):
     assert "{" not in note
 
 
-@pytest.mark.parametrize("locale", ["en", "ru", "fr", "ar"])
+@pytest.mark.parametrize("locale", ["en", "ru"])
 def test_download_status_suffix_uses_the_ui_locale(pending_qwen7b, locale):
     tt = pending_qwen7b.task_tab
     _switch(pending_qwen7b, locale)

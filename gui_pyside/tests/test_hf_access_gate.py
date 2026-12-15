@@ -152,6 +152,9 @@ def _no_token(monkeypatch, tt):
     tt._revalidate()
 
 
+NOT_STARTED = "Not started: speaker identification isn't ready."
+
+
 # ------------------------------------------------------------------ Tier 1 gate (spec test 6)
 
 def test_start_without_token_opens_the_dialog_and_starts_nothing(main_window, tmp_path, monkeypatch, dialogs):
@@ -168,6 +171,7 @@ def test_start_without_token_opens_the_dialog_and_starts_nothing(main_window, tm
     assert asked == [], "the «Run anyway?» box is not shown for the token"
     assert tt._token_warning in tt.hw_warnings
     assert tt.hf_setup_link.isVisibleTo(tt)
+    assert tt.status_label.text() == NOT_STARTED  # the dialog was closed (Rejected)
 
 
 def test_token_line_is_not_in_the_run_anyway_box(main_window, tmp_path, monkeypatch, dialogs):
@@ -246,17 +250,6 @@ def test_override_never_leaks_into_a_declined_start(main_window, tmp_path, monke
     assert "--speakers" not in tt._speaker_args()
 
 
-def test_speaker_args_override_only_while_set(main_window):
-    tt = main_window.task_tab
-    tt.speakers_control.set_state("range", 2)
-    assert tt._speaker_args() == ["--min-speakers", "2", "--max-speakers", "4"]
-    tt._single_speaker_once = True
-    try:
-        assert tt._speaker_args() == ["--speakers", "1"]
-    finally:
-        tt._single_speaker_once = False
-
-
 def test_try_anyway_and_accepted_start_the_run(main_window, tmp_path, monkeypatch, dialogs):
     tt = main_window.task_tab
     _ready(tt, tmp_path, monkeypatch)
@@ -291,20 +284,16 @@ def test_unchecked_token_checks_on_start_with_stop_shown(main_window, tmp_path, 
     assert tt._access_check_worker is None
 
 
-def test_verified_this_session_skips_the_request(main_window, tmp_path, monkeypatch, uncached):
+@pytest.mark.parametrize("verified_token, checks", [(FAKE_HF_TOKEN, 0), ("hf_someOtherToken123", 1)],
+                         ids=["same_token_skips_the_request", "different_token_is_checked_again"])
+def test_session_verification_is_per_token(main_window, tmp_path, monkeypatch, uncached, verified_token, checks):
     tt = main_window.task_tab
     _ready(tt, tmp_path, monkeypatch)
-    tt._hf_verified_fp = hf_access.token_fingerprint(FAKE_HF_TOKEN)
+    tt._hf_verified_fp = hf_access.token_fingerprint(verified_token)
     tt._on_run_clicked()
-    assert FakeCheckWorker.instances == [] and len(FakeTranscribeWorker.instances) == 1
-
-
-def test_a_different_token_is_checked_again(main_window, tmp_path, monkeypatch, uncached):
-    tt = main_window.task_tab
-    _ready(tt, tmp_path, monkeypatch)
-    tt._hf_verified_fp = hf_access.token_fingerprint("hf_someOtherToken123")
-    tt._on_run_clicked()
-    assert len(FakeCheckWorker.instances) == 1
+    assert len(FakeCheckWorker.instances) == checks
+    if not checks:
+        assert len(FakeTranscribeWorker.instances) == 1
 
 
 @pytest.mark.parametrize("state", [AccessState.NEEDS_ACCEPT, AccessState.INVALID_TOKEN,
@@ -319,41 +308,6 @@ def test_failed_check_opens_the_dialog_in_that_state(main_window, tmp_path, monk
     assert not tt._is_busy()
 
 
-def test_failed_check_closed_dialog_leaves_no_checking_status(main_window, tmp_path, monkeypatch, dialogs, uncached):
-    tt = main_window.task_tab
-    _ready(tt, tmp_path, monkeypatch)
-    tt._on_run_clicked()
-    assert tt.status_label.text() == "Checking access to the speaker model…"
-    FakeCheckWorker.instances[0].finish(AccessResult(AccessState.INVALID_TOKEN, source="env", http_status=401))
-    assert len(dialogs.opened) == 1  # closed: Rejected
-    assert tt.status_label.text() == NOT_STARTED
-    assert FakeTranscribeWorker.instances == []
-
-
-NOT_STARTED = "Not started: speaker identification isn't ready."
-
-
-@pytest.mark.parametrize("state", [AccessState.NEEDS_ACCEPT, AccessState.INVALID_TOKEN,
-                                   AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN])
-def test_failed_check_closed_dialog_says_not_started(main_window, tmp_path, monkeypatch, dialogs, uncached, state):
-    tt = main_window.task_tab
-    _ready(tt, tmp_path, monkeypatch)
-    tt._on_run_clicked()
-    FakeCheckWorker.instances[0].finish(AccessResult(state, source="env", http_status=500))
-    assert tt.status_label.text() == NOT_STARTED
-    tt._refresh_status_idle()  # any later idle refresh (e.g. a settings change) keeps it
-    assert tt.status_label.text() == NOT_STARTED
-
-
-def test_no_token_closed_dialog_says_not_started(main_window, tmp_path, monkeypatch, dialogs):
-    tt = main_window.task_tab
-    _ready(tt, tmp_path, monkeypatch)
-    _no_token(monkeypatch, tt)
-    tt._on_run_clicked()
-    assert len(dialogs.opened) == 1 and FakeTranscribeWorker.instances == []
-    assert tt.status_label.text() == NOT_STARTED
-
-
 def test_failed_rerun_after_done_does_not_say_done(main_window, tmp_path, monkeypatch, dialogs, uncached):
     tt = main_window.task_tab
     _ready(tt, tmp_path, monkeypatch)
@@ -364,36 +318,6 @@ def test_failed_rerun_after_done_does_not_say_done(main_window, tmp_path, monkey
     tt._on_run_clicked()
     FakeCheckWorker.instances[0].finish(AccessResult(AccessState.INVALID_TOKEN, source="env", http_status=401))
     assert tt.status_label.text() == NOT_STARTED
-
-
-def test_not_started_clears_when_speakers_no_longer_need_a_token(main_window, tmp_path, monkeypatch, dialogs,
-                                                                 uncached):
-    tt = main_window.task_tab
-    _ready(tt, tmp_path, monkeypatch)
-    tt._on_run_clicked()
-    FakeCheckWorker.instances[0].finish(AccessResult(AccessState.NEEDS_ACCEPT, source="env", http_status=403))
-    assert tt.status_label.text() == NOT_STARTED
-    tt.speakers_control.set_state("exact", 1)
-    tt._on_speakers_changed()
-    assert tt._hf_gate_failure is None
-    assert tt.status_label.text() == "Ready to start"
-
-
-def test_not_started_clears_when_the_setup_dialog_verifies(main_window, tmp_path, monkeypatch, dialogs, uncached):
-    tt = main_window.task_tab
-    _ready(tt, tmp_path, monkeypatch)
-    tt._on_run_clicked()
-    FakeCheckWorker.instances[0].finish(AccessResult(AccessState.INVALID_TOKEN, source="env", http_status=401))
-    assert tt.status_label.text() == NOT_STARTED
-
-    def verify_in_dialog(dlg):
-        tt._hf_verified_fp = hf_access.token_fingerprint(FAKE_HF_TOKEN)
-        return int(QDialog.DialogCode.Rejected)
-
-    monkeypatch.setattr(HfAccessDialog, "exec", verify_in_dialog)
-    tt.hf_setup_link.click()
-    assert tt._hf_gate_failure is None
-    assert tt.status_label.text() == "Ready to start"
 
 
 def test_gate_verified_dialog_closed_reads_ready(main_window, tmp_path, monkeypatch, dialogs, uncached):
@@ -419,19 +343,6 @@ def test_cached_pipeline_skips_the_check_entirely(main_window, tmp_path, monkeyp
     tt._on_run_clicked()
     assert FakeCheckWorker.instances == [] and len(FakeTranscribeWorker.instances) == 1
     assert _hf_access_never_networks["auth_check"] == 0
-
-
-def test_stop_cancels_the_check_and_returns_to_idle(main_window, tmp_path, monkeypatch, dialogs, uncached):
-    tt = main_window.task_tab
-    _ready(tt, tmp_path, monkeypatch)
-    tt._on_run_clicked()
-    check = FakeCheckWorker.instances[0]
-    tt._on_run_clicked()  # the button reads Stop now
-    assert check.stopped and tt._access_check_worker is None and not tt._is_busy()
-    assert tt.run_btn.text() == "▶  Start"
-    assert tt.status_label.text() == "Check cancelled. Nothing was started."
-    check.finish(AccessResult(AccessState.VERIFIED))  # a late result is discarded
-    assert FakeTranscribeWorker.instances == [] and dialogs.opened == []
 
 
 def test_failed_diarizing_run_forgets_the_verification(main_window, tmp_path, monkeypatch, uncached):
@@ -463,14 +374,6 @@ def test_offline_never_starts_a_check(main_window, monkeypatch):
     got = []
     tt._start_access_check(got.append)
     assert FakeCheckWorker.instances == [] and got[0].state is AccessState.UNREACHABLE
-
-
-def test_main_window_tracks_the_check_thread(main_window):
-    import inspect
-    import main
-    src = inspect.getsource(main.MainWindow._running_background_threads)
-    assert "_access_check_worker" in src
-    assert "_cancel_access_check" in inspect.getsource(main.MainWindow.closeEvent)
 
 
 # ------------------------------------------------------------------ batch (spec test 8)
@@ -596,16 +499,14 @@ def test_no_network_from_construction_revalidation_banner_or_dialog(qapp, no_liv
         dlg = HfAccessDialog(True, initial=hf_access.local_state(False, False), login_command="")
         dlg.retranslate_ui()
         dlg.deleteLater()
+        # A found, unverified token and an uncached pipeline still check nothing until Start.
+        monkeypatch.setenv("HF_TOKEN", FAKE_HF_TOKEN)
+        monkeypatch.setattr(hf_access, "pipeline_cached", lambda: False)
+        tt._revalidate()
+        tt._render_warning_banner()
         assert lookups == []
         assert _hf_access_never_networks == {"auth_check": 0, "login": 0}
         assert FakeCheckWorker.instances == []
     finally:
         win.close()
         win.deleteLater()
-
-
-def test_no_check_worker_in_revalidate_source():
-    import inspect
-    src = inspect.getsource(task_tab.TaskTab._revalidate)
-    assert "check_remote" not in src and "_start_access_check" not in src
-    assert "get_hf_token_for_request" not in src

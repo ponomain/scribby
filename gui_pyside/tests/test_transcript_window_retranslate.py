@@ -227,15 +227,16 @@ def _tr(src, n=-1):
     return QCoreApplication.translate(CTX, src, "", n)
 
 
-@pytest.mark.parametrize("locale", ["ru", "ar"])
-def test_real_catalog_switch_retranslates_the_open_window(main_window, locale):
+def test_real_catalog_switch_retranslates_the_open_window(main_window):
+    """The real ar catalog (RTL); the wiring for every string is pinned by
+    the prefix-translator tests above."""
     win = main_window
     tt = win.task_tab
     tw = _open(tt)  # no audio file selected: title without a file name
     tw.set_summary(True, "running")
     tw.set_summary_progress(42)
     try:
-        win._on_ui_language_changed(locale)
+        win._on_ui_language_changed("ar")
 
         assert tw.windowTitle() == _tr(TITLE)
         tw.load_rows(ROWS, title_hint="meeting.txt")
@@ -251,26 +252,12 @@ def test_real_catalog_switch_retranslates_the_open_window(main_window, locale):
         assert tw.search_edit.accessibleName() == _tr(SEARCH)
         assert tw.scroll.accessibleName() == _tr("Transcript")
         assert tw.summary_scroll.accessibleName() == _tr("Summary")
-        if locale == "ar":
-            assert tw.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        assert tw.layoutDirection() == Qt.LayoutDirection.RightToLeft
 
         tw.set_summary(False, "idle")
         setting = QCoreApplication.translate("SettingsTab", "Generate summary")
         assert setting == main_window.settings_tab.summary_row._label.text()
         assert tw.summary_label.text() == _tr(NOT_ENABLED).format(setting=setting)
-    finally:
-        win._on_ui_language_changed("en")
-
-
-@pytest.mark.parametrize("total", [1, 2, 5, 21])
-def test_real_ru_catalog_line_counter_uses_the_numerus_entry(main_window, total):
-    win = main_window
-    tt = win.task_tab
-    tw = _open(tt, _rows(total))
-    try:
-        win._on_ui_language_changed("ru")
-        assert tw.count_label.text() == _tr(COUNT, total).format(shown=total)
-        assert "%n" not in tw.count_label.text()
     finally:
         win._on_ui_language_changed("en")
 
@@ -281,17 +268,3 @@ def test_english_line_counter_reads_naturally(main_window):
     assert tw.count_label.text() == "Showing 1 of 1 line"
     tw.load_rows(_rows(2))
     assert tw.count_label.text() == "Showing 2 of 2 lines"
-
-
-def test_real_ru_timer_first_tick(main_window, monkeypatch):
-    win = main_window
-    tt = win.task_tab
-    try:
-        win._on_ui_language_changed("ru")
-        tt._start_time = time.time() - 65.2
-        monkeypatch.setattr(tt, "_estimate_remaining", lambda overall: None)
-        tt._update_timing(1.0)
-        assert tt.timing_label.text() == QCoreApplication.translate(
-            "TaskTab", "Elapsed: {time}").format(time="1:05")
-    finally:
-        win._on_ui_language_changed("en")

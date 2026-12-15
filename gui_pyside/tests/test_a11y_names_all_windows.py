@@ -166,6 +166,8 @@ def test_settings_names_follow_a_language_switch(main_window):
     win = main_window
     st = win.settings_tab
     try:
+        assert win.settings_dialog._scroll.accessibleName() == win.settings_dialog.windowTitle() == "Settings"
+        assert win.page_scroll.accessibleName() == win.task_tab.page_title.text() != ""
         st.ui_lang_combo.setCurrentIndex(st.ui_lang_combo.findData("ru"))
         for s in (st.model_slider, st.compute_slider, st.beam_slider):
             assert s.slider.accessibleName() == s.label.text()
@@ -179,12 +181,6 @@ def test_settings_names_follow_a_language_switch(main_window):
     finally:
         _en(win)
     assert win.settings_dialog._scroll.accessibleName() == "Settings"
-
-
-def test_settings_dialog_scroll_area_and_page_scroll_named(main_window):
-    win = main_window
-    assert win.settings_dialog._scroll.accessibleName() == win.settings_dialog.windowTitle() == "Settings"
-    assert win.page_scroll.accessibleName() == win.task_tab.page_title.text() != ""
 
 
 # ---------------------------------------------------------------- main window page

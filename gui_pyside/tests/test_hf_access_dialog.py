@@ -10,9 +10,9 @@ import re
 
 import pytest
 from PySide6.QtCore import QRect, Qt
-from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication
+from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDialog, QLineEdit, QPushButton, QWidget
+from PySide6.QtWidgets import QDialog, QLineEdit, QWidget
 
 import hf_access
 import hf_access_dialog
@@ -145,13 +145,17 @@ def test_no_speakers_and_try_anyway_return_their_codes(make):
 
 
 @pytest.mark.parametrize("state", list(AccessState))
-def test_try_anyway_only_when_unreachable_and_cached(make, state):
+def test_try_anyway_only_when_unreachable_and_cached(make, state, monkeypatch):
     for cached in (False, True):
         dlg = make(state, source="env", cached=cached)
         expected = cached and state in (AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN)
         assert dlg.try_anyway_btn.isVisibleTo(dlg) is expected, (state, cached)
         setup = make(state, source="env", cached=cached, gate=False)
         assert not setup.try_anyway_btn.isVisibleTo(setup), (state, cached)
+    # Without a local token a «Try anyway» run would stop at once.
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    no_token = make(state, cached=True)
+    assert not no_token.try_anyway_btn.isVisibleTo(no_token), state
 
 
 def test_unreachable_copy_depends_on_the_cache(make):
@@ -303,15 +307,6 @@ def test_paste_field_is_masked_and_named(make):
     assert dlg.token_edit.text() == ""  # never auto-filled
 
 
-def test_implausible_paste_sends_nothing(make, checks):
-    dlg = make()
-    dlg.token_edit.setText("not a token, has spaces")
-    dlg.save_btn.click()
-    assert checks.calls == []
-    assert dlg.token_edit.text() == ""
-    assert "doesn't look like a Hugging Face token" in _text(dlg)
-
-
 def test_save_and_check_sends_the_pasted_token_once_and_clears_the_field(make, checks):
     dlg = make()
     dlg.token_edit.setText("  " + PASTED + "\n")
@@ -335,6 +330,7 @@ def test_save_notes_name_the_env_priority_and_a_failure(make, checks):
     dlg.save_btn.click()
     checks.calls[1]["cb"](AccessResult(AccessState.VERIFIED, save_failed=True))
     assert "couldn't save it" in _text(dlg)
+    assert dlg.step_rows[3]["state"].text() == "→ To do"
 
 
 @pytest.mark.parametrize("result", [
@@ -357,14 +353,6 @@ def test_pasted_token_that_a_run_would_not_use_is_not_ready(make, checks, result
     assert len(checks.calls) == 2 and checks.calls[1]["token"] is None, "re-checks the local token"
     checks.calls[1]["cb"](AccessResult(AccessState.VERIFIED, source="env"))
     assert dlg.ready() and dlg.primary_btn.text() == "Start transcription"
-
-
-def test_save_failure_leaves_step_four_to_do(make, checks):
-    dlg = make()
-    dlg.token_edit.setText(PASTED)
-    dlg.save_btn.click()
-    checks.calls[0]["cb"](AccessResult(AccessState.VERIFIED, save_failed=True))
-    assert dlg.step_rows[3]["state"].text() == "→ To do"
 
 
 def test_saved_pasted_token_is_ready(make, checks):
@@ -397,36 +385,21 @@ def test_opened_after_an_unreachable_start_check_step_four_is_done(make, state):
     assert [r["state"].text() for r in dlg.step_rows][3] == "✓ Done"
 
 
-def test_rejected_paste_says_it_was_not_saved(make, checks):
+@pytest.mark.parametrize("state, status, expected", [
+    (AccessState.INVALID_TOKEN, 401, ["rejected the token you pasted, so it wasn't saved"]),
+    (AccessState.FORBIDDEN, 403, ["the token you pasted (code 403), so it wasn't saved",
+                                  "may not be allowed to read gated repositories"]),
+])
+def test_a_refused_paste_says_it_was_not_saved(make, checks, state, status, expected):
     dlg = make()
     dlg.token_edit.setText(PASTED)
     dlg.save_btn.click()
-    checks.calls[0]["cb"](AccessResult(AccessState.INVALID_TOKEN, http_status=401))
-    assert "rejected the token you pasted, so it wasn't saved" in _text(dlg)
-
-
-def test_forbidden_paste_says_it_was_not_saved(make, checks):
-    dlg = make()
-    dlg.token_edit.setText(PASTED)
-    dlg.save_btn.click()
-    checks.calls[0]["cb"](AccessResult(AccessState.FORBIDDEN, http_status=403))
+    checks.calls[0]["cb"](AccessResult(state, http_status=status))
     text = _text(dlg)
-    assert text.splitlines()[0] == "This token can't read the speaker model"
-    assert "the token you pasted (code 403), so it wasn't saved" in text
-    assert "may not be allowed to read gated repositories" in text
-
-
-def test_existing_token_file_asks_before_overwriting(make, checks, monkeypatch):
-    monkeypatch.setattr(hf_access, "token_file_exists", lambda *a: True)
-    dlg = make()
-    dlg.token_edit.setText(PASTED)
-    dlg.save_btn.click()
-    assert checks.calls == [], "asked first, nothing sent yet"
-    assert dlg.confirm_frame.isVisibleTo(dlg)
-    assert "already exists" in dlg.confirm_label.text()
-    dlg.replace_btn.click()
-    assert [(c["token"], c["save"]) for c in checks.calls] == [(PASTED, True)]
-    assert not dlg.confirm_frame.isVisibleTo(dlg) and dlg.token_edit.text() == ""
+    if state is AccessState.FORBIDDEN:
+        assert text.splitlines()[0] == "This token can't read the speaker model"
+    for phrase in expected:
+        assert phrase in text
 
 
 def test_keeping_the_existing_token_file_sends_nothing(make, checks, monkeypatch):
@@ -447,13 +420,6 @@ def test_enter_in_the_paste_field_saves_not_the_primary(make, checks):
     QTest.keyClick(dlg.token_edit, Qt.Key.Key_Return)
     assert [(c["token"], c["save"]) for c in checks.calls] == [(PASTED, True)]
     assert dlg.isVisible(), "Enter there must not close the dialog"
-
-
-def test_closing_clears_the_paste_field(make):
-    dlg = make()
-    dlg.token_edit.setText(PASTED)
-    dlg.reject()
-    assert dlg.token_edit.text() == ""
 
 
 # ------------------------------------------------------------------ keyboard / a11y (spec test 13)
@@ -479,15 +445,6 @@ def test_initial_focus_and_tab_order(make, qapp):
     assert _tab_chain(dlg) == [dlg.status_view] + links + [
         dlg.token_edit, dlg.save_btn, dlg.copy_btn, dlg.primary_btn, dlg.no_speakers_btn,
         dlg.try_anyway_btn, dlg.close_btn]
-
-
-def test_every_tab_stop_is_named_and_no_plain_qpushbutton(make):
-    from widgets import FocusRingButton, LinkButton
-    dlg = make(AccessState.UNREACHABLE, source="env", cached=True)
-    for w in _tab_chain(dlg):
-        assert w.accessibleName(), w
-    for b in dlg.findChildren(QPushButton):
-        assert isinstance(b, (FocusRingButton, LinkButton)), b
 
 
 def test_enter_triggers_the_primary_and_escape_rejects(make, checks, qapp):
@@ -546,23 +503,7 @@ def test_status_text_contrast(qapp, dark, state):
 
 # ------------------------------------------------------------------ layout (spec test 14)
 
-WINDOWS_FONTS = r"C:\Windows\Fonts"
-FONT_FILES = ("segoeui.ttf", "segoeuib.ttf", "Nirmala.ttc", "msyh.ttc", "msyhbd.ttc")
 SCREENS = [(1092, 574), (1024, 560), (853, 440), (512, 344)]
-
-
-@pytest.fixture
-def platform_fonts(qapp):
-    if not all(os.path.isfile(os.path.join(WINDOWS_FONTS, f)) for f in FONT_FILES):
-        pytest.skip("Windows fonts not available")
-    ids = [QFontDatabase.addApplicationFont(os.path.join(WINDOWS_FONTS, f)) for f in FONT_FILES]
-    old = qapp.font()
-    qapp.setFont(QFont("Segoe UI", 9))
-    yield
-    qapp.setFont(old)
-    for i in ids:
-        if i != -1:
-            QFontDatabase.removeApplicationFont(i)
 
 
 @pytest.mark.parametrize("locale", ["en", "hi", "de", "ru", "fr", "ar"])

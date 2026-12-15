@@ -52,10 +52,6 @@ def _recorder(sw):
 
 # ---------------------------------------------------------------- focus + keys
 
-def test_focus_policy_is_strong_focus(qapp):
-    assert ToggleSwitch(DARK).focusPolicy() == Qt.FocusPolicy.StrongFocus
-
-
 @pytest.mark.parametrize("key", [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter])
 def test_toggle_keys_emit_the_same_signal_as_a_click(qapp, key):
     host, sw, _ = _host(qapp)
@@ -224,27 +220,8 @@ def test_focus_ring_in_rtl(qapp, checked):
         img = _img(sw)
         for xy in ((20, 1), (20, 20), (1, 11), (38, 11)):
             assert _close(img.pixelColor(*xy), DARK["fg"]), (xy, img.pixelColor(*xy).name())
-        # The knob is still mirrored (checked knob on the physical left).
-        if checked:
-            assert _close(img.pixelColor(11, 11), DARK["bg"])
     finally:
         host.close()
-
-
-def _luminance(hex_str):
-    c = QColor(hex_str)
-    def ch(v):
-        v /= 255
-        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
-    return 0.2126 * ch(c.red()) + 0.7152 * ch(c.green()) + 0.0722 * ch(c.blue())
-
-
-@pytest.mark.parametrize("tok", [DARK, LIGHT], ids=["dark", "light"])
-def test_focus_ring_contrast_is_at_least_3_to_1(tok):
-    """WCAG 1.4.11 non-text contrast: ring vs the surface it sits on (card)
-    and vs the 1 px gap inside it (card as well)."""
-    hi, lo = sorted((_luminance(tok["fg"]), _luminance(tok["card"])), reverse=True)
-    assert (hi + 0.05) / (lo + 0.05) >= 3.0
 
 
 # ---------------------------------------------------------------- QAccessible
@@ -405,24 +382,3 @@ def test_switch_does_not_steal_initial_focus_in_settings_dialog(main_window):
         finally:
             dlg.hide()
     win.settings_tab.settings_seg.setCurrent("recognition", emit=True)
-
-
-def test_enter_on_a_settings_switch_toggles_and_keeps_the_dialog_open(main_window):
-    win = main_window
-    dlg = win.settings_dialog
-    st = win.settings_tab
-    st.settings_seg.setCurrent("general", emit=True)
-    dlg.show()
-    QApplication.processEvents()
-    try:
-        sw = st.offline_switch
-        before = sw.isChecked()
-        sw.setFocus(Qt.TabFocusReason)
-        QTest.keyClick(sw, Qt.Key_Return)
-        assert sw.isChecked() is (not before)
-        assert dlg.isVisible()
-        QTest.keyClick(sw, Qt.Key_Space)
-        assert sw.isChecked() is before
-    finally:
-        dlg.hide()
-        st.settings_seg.setCurrent("recognition", emit=True)

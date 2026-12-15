@@ -20,27 +20,10 @@ from PySide6.QtCore import QTranslator, QUrl
 from PySide6.QtWidgets import QApplication, QWidget
 
 import settings_tab as settings_tab_module
-import store
 import update_check
+from test_settings_updates_section import real_store  # noqa: F401 -- fixture
 
-_REAL_LOAD = store.load_settings
-_REAL_SAVE = store.save_settings
 MAIN_PY = Path(__file__).resolve().parent.parent / "main.py"
-
-
-@pytest.fixture
-def real_store(monkeypatch, tmp_path, no_live_workers):
-    from conftest import FAKE_SYSTEM
-
-    settings_dir = tmp_path / "appdata" / "Scribby"
-    settings_dir.mkdir(parents=True)
-    path = settings_dir / "settings.json"
-    monkeypatch.setattr(store, "SETTINGS_DIR", str(settings_dir))
-    monkeypatch.setattr(store, "SETTINGS_PATH", str(path))
-    monkeypatch.setattr(store, "load_settings", lambda: _REAL_LOAD())
-    monkeypatch.setattr(store, "save_settings", lambda s: _REAL_SAVE(s))
-    path.write_text(json.dumps({"first_run_done": True, "system": dict(FAKE_SYSTEM)}), encoding="utf-8")
-    return path
 
 
 @pytest.fixture
@@ -144,17 +127,6 @@ def test_bar_does_not_take_focus(window, qapp):
     assert not win.update_bar.isAncestorOf(QApplication.focusWidget())
 
 
-def test_bar_buttons_are_named_focus_ring_buttons(window):
-    from widgets import FocusRingButton
-
-    win = window()
-    win.update_bar.show_version("0.2.0")
-    for button in (win.update_bar.open_button, win.update_bar.close_button):
-        assert isinstance(button, FocusRingButton)
-        assert button.accessibleName().strip()
-    assert win.update_bar.text_label.wordWrap()
-
-
 def test_bar_announces_itself_to_screen_readers_without_focus(window, qapp, monkeypatch):
     """Proposed after the task-5 UX check: the bar carries its message as its
     accessible name and sends an Alert event when shown, so a screen reader
@@ -185,17 +157,6 @@ def test_bar_announces_itself_to_screen_readers_without_focus(window, qapp, monk
     bar.hide()
     bar.show_version("not a version")
     assert not [e for e in sent if e[0] == QAccessible.Event.Alert]
-
-
-def test_bar_accessible_name_follows_language(window, monkeypatch):
-    from main import UpdateNoticeBar
-
-    win = window()
-    win.update_bar.show_version("0.2.0")
-    monkeypatch.setattr(UpdateNoticeBar, "tr", lambda self, text, *a: "XX " + text)
-    win._on_ui_language_changed("ru")
-    assert win.update_bar.accessibleName().startswith("XX ")
-    assert win.update_bar.accessibleName() == win.update_bar.text_label.text()
 
 
 class _LengtheningTranslator(QTranslator):
@@ -233,11 +194,12 @@ def test_notice_bar_does_not_widen_window(window, qapp, locale):
             qapp.removeTranslator(translator)
 
 
-def test_bar_retranslates(window, qapp, monkeypatch):
+def test_bar_text_and_accessible_name_follow_a_language_switch(window, qapp, monkeypatch):
     from main import UpdateNoticeBar
 
     win = window()
     win.settings_tab.updateAvailable.emit("0.2.0")
+    assert win.update_bar.text_label.wordWrap()
     before = win.update_bar.text_label.text()
     monkeypatch.setattr(UpdateNoticeBar, "tr", lambda self, text, *a: "XX " + text)
     win._on_ui_language_changed("ru")
@@ -246,6 +208,7 @@ def test_bar_retranslates(window, qapp, monkeypatch):
     assert after.startswith("XX ")
     assert "0.2.0" in after
     assert win.update_bar.open_button.text().startswith("XX ")
+    assert win.update_bar.accessibleName() == after
 
 
 def test_bar_accent_stripe_is_on_the_text_side(window, qapp):

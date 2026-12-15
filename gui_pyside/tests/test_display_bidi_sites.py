@@ -64,31 +64,24 @@ class _FakeTranscribeWorker:
 
 # --------------------------------------------------------------- exports
 
-@pytest.mark.parametrize("kind", ["docx", "pdf"])
-def test_export_status_and_log_lines_show_a_clean_name(main_window, monkeypatch, tmp_path, kind):
+@pytest.mark.parametrize("kind, suffix", [("docx", ".docx"), ("pdf", ".pdf"), ("redacted", "_redacted.txt")])
+def test_export_status_and_log_lines_show_a_clean_name(main_window, monkeypatch, tmp_path, kind, suffix):
     tt = main_window.task_tab
-    target = str(tmp_path / f"{SPOOF}.{kind}")
-    written = []
-    monkeypatch.setattr(tt, "_expected_json_path", lambda: str(tmp_path / "r_result.json"))
-    monkeypatch.setattr(tt, f"_expected_{kind}_path", lambda: target)
-    monkeypatch.setattr(transcript_export, "load_result_json", lambda p: [{"text": "hi"}])
-    monkeypatch.setattr(transcript_export, f"export_{kind}", lambda results, path: written.append(path))
+    target = str(tmp_path / f"{SPOOF}{suffix}")
+    if kind == "redacted":
+        tt._on_redaction_finished_ok(target)
+    else:
+        written = []
+        monkeypatch.setattr(tt, "_expected_json_path", lambda: str(tmp_path / "r_result.json"))
+        monkeypatch.setattr(tt, f"_expected_{kind}_path", lambda: target)
+        monkeypatch.setattr(transcript_export, "load_result_json", lambda p: [{"text": "hi"}])
+        monkeypatch.setattr(transcript_export, f"export_{kind}", lambda results, path: written.append(path))
+        getattr(tt, f"_export_{kind}")()
+        assert written == [target]  # the real path is used for the file itself
 
-    getattr(tt, f"_export_{kind}")()
-
-    assert written == [target]  # the real path is used for the file itself
-    assert tt.status_label.text() == f"Exported {CLEAN}.{kind}"
+    assert tt.status_label.text() == f"Exported {CLEAN}{suffix}"
     last = tt._log_lines[-1]
-    assert _clean(last) and last.endswith(f"{CLEAN}.{kind}"), last
-
-
-def test_redacted_export_status_and_log_lines_show_a_clean_name(main_window, tmp_path):
-    tt = main_window.task_tab
-    path = str(tmp_path / f"{SPOOF}_redacted.txt")
-    tt._on_redaction_finished_ok(path)
-    assert tt.status_label.text() == f"Exported {CLEAN}_redacted.txt"
-    last = tt._log_lines[-1]
-    assert _clean(last) and last.endswith(f"{CLEAN}_redacted.txt"), last
+    assert _clean(last) and last.endswith(f"{CLEAN}{suffix}"), last
 
 
 # ----------------------------------------------------------------- batch line

@@ -1,13 +1,7 @@
 # coding: utf-8
-"""Coverage for MainWindow.closeEvent()'s "transcription running" confirm
-dialog -- explicitly called out for QA: a past note says this on_close
-confirmation was ported from gui_transcribe.py, and it had no test in this
-suite verifying it still behaves correctly after the redesign (the
-TaskTab/SettingsTab split, the modal SettingsDialog, etc. all landed after
-that port). Uses a lightweight fake worker (isRunning()/stop()) instead of a
-real TranscribeWorker so this doesn't need an actual subprocess -- only
-MainWindow.closeEvent()'s own branching is under test here.
-"""
+"""MainWindow.closeEvent(): the "transcription running" confirmation and
+waiting for background threads. A fake worker (isRunning()/stop()) stands in
+for TranscribeWorker so no subprocess is needed."""
 import time
 
 import pytest
@@ -16,86 +10,41 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMessageBox
 
 
-class FakeRunningWorker:
-    def __init__(self):
+class FakeWorker:
+    def __init__(self, running):
+        self.running = running
         self.stopped = False
 
     def isRunning(self):
-        return True
+        return self.running
 
     def stop(self):
         self.stopped = True
 
 
-def test_close_with_running_job_asks_and_ignores_close_on_no(main_window, monkeypatch):
+# A finished worker whose reference TaskTab hasn't cleared yet must not
+# trigger the prompt either.
+@pytest.mark.parametrize("attr, running, answer, accepted, asks, stops", [
+    ("_worker", True, QMessageBox.StandardButton.No, False, True, False),
+    ("_worker", True, QMessageBox.StandardButton.Yes, True, True, True),
+    ("_worker", None, QMessageBox.StandardButton.Yes, True, False, False),
+    ("_worker", False, QMessageBox.StandardButton.Yes, True, False, False),
+    ("_summarize_worker", False, QMessageBox.StandardButton.Yes, True, False, False),
+], ids=["running_no", "running_yes", "no_worker", "finished_worker", "finished_summarize_worker"])
+def test_close_asks_only_while_a_job_runs(main_window, monkeypatch, attr, running, answer, accepted, asks, stops):
     win = main_window
-    fake = FakeRunningWorker()
-    win.task_tab._worker = fake
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
-
-    event = QCloseEvent()
-    win.closeEvent(event)
-
-    assert not event.isAccepted(), "closing must be cancelled when the user answers No"
-    assert not fake.stopped, "the running job must not be stopped when the close is cancelled"
-
-
-def test_close_with_running_job_stops_worker_and_accepts_on_yes(main_window, monkeypatch):
-    win = main_window
-    fake = FakeRunningWorker()
-    win.task_tab._worker = fake
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
-
-    event = QCloseEvent()
-    win.closeEvent(event)
-
-    assert event.isAccepted()
-    assert fake.stopped, "confirming the close must stop the running worker"
-
-
-def test_close_with_no_running_job_closes_without_prompting(main_window, monkeypatch):
-    win = main_window
-    win.task_tab._worker = None
+    fake = None if running is None else FakeWorker(running)
+    setattr(win.task_tab, attr, fake)
     asked = []
-    monkeypatch.setattr(
-        QMessageBox, "question",
-        lambda *a, **k: asked.append(1) or QMessageBox.StandardButton.Yes,
-    )
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: asked.append(1) or answer)
 
     event = QCloseEvent()
     win.closeEvent(event)
 
-    assert event.isAccepted()
-    assert not asked, "no confirmation dialog should appear when nothing is running"
-
-
-@pytest.mark.parametrize("attr", ["_worker", "_summarize_worker"])
-def test_close_with_finished_worker_object_still_present_does_not_prompt(main_window, monkeypatch, attr):
-    """A worker that already finished (isRunning() False) but whose
-    reference TaskTab hasn't cleared yet must not trigger the prompt --
-    mirrors _on_finished() setting self._worker = None, but guards against
-    any future code path that leaves a stale, finished worker object
-    around."""
-    win = main_window
-
-    class FakeFinishedWorker(FakeRunningWorker):
-        def isRunning(self):
-            return False
-
-    finished = FakeFinishedWorker()
-    setattr(win.task_tab, attr, finished)
-    asked = []
-    monkeypatch.setattr(
-        QMessageBox, "question",
-        lambda *a, **k: asked.append(1) or QMessageBox.StandardButton.Yes,
-    )
-
-    event = QCloseEvent()
-    win.closeEvent(event)
-
-    assert event.isAccepted()
-    assert not asked
-    assert not finished.stopped, "stop() must not be called on a worker that already finished"
+    assert event.isAccepted() is accepted
+    assert bool(asked) is asks
+    if fake is not None:
+        assert fake.stopped is stops
 
 
 def test_close_main_window_while_settings_dialog_is_modally_open(main_window):

@@ -17,9 +17,11 @@ scrollbar at the default size).
 
 Geometry is compared against the widgets' own size hints and positions, so
 offscreen font metrics don't matter."""
+import pytest
 from PySide6.QtCore import QMargins, QPoint, QRect, QSize
 from PySide6.QtGui import QColor
 
+LAPTOP_AVAILABLE = QRect(0, 0, 1366, 728)  # 1366x768 at 100 %, minus a 40 px taskbar
 SMALL_LAPTOP = QRect(0, 0, 1093, 576)   # 1366x768 at 125 %, minus the taskbar
 WIN_FRAME = QMargins(8, 31, 8, 8)
 
@@ -43,13 +45,24 @@ def _in_viewport(scroll, widget):
     return QRect(widget.mapTo(vp, QPoint(0, 0)), widget.size())
 
 
-def test_window_fits_the_available_area_of_a_1366x768_screen_at_125_percent(main_window, qapp):
-    win = _place_small(main_window, qapp)
+@pytest.mark.parametrize("available", [LAPTOP_AVAILABLE, SMALL_LAPTOP], ids=["1366x768_100", "1366x768_125"])
+def test_window_fits_the_available_area_of_a_1366x768_screen(main_window, qapp, available):
+    from main import place_on_screen
 
-    outer = QRect(win.pos(), win.size().grownBy(WIN_FRAME))
-    assert SMALL_LAPTOP.contains(outer), f"window + frame {outer} leaves the available area {SMALL_LAPTOP}"
-    assert win.minimumHeight() <= SMALL_LAPTOP.height() - WIN_FRAME.top() - WIN_FRAME.bottom()
-    assert win.minimumWidth() <= SMALL_LAPTOP.width() - WIN_FRAME.left() - WIN_FRAME.right()
+    win = main_window
+    place_on_screen(win, available=available)
+    _settle(qapp)
+    # Not shown yet, so no native frame: place_on_screen must already have
+    # reserved room for one so the first map is inside the screen.
+    for shown in (False, True):
+        outer = QRect(win.pos(), win.size().grownBy(WIN_FRAME))
+        assert available.contains(outer), f"shown={shown}: window + frame {outer} leaves {available}"
+        assert win.height() >= win.minimumHeight()
+        assert win.width() >= win.minimumSizeHint().width()
+        win.show()
+        _settle(qapp)
+    assert win.minimumHeight() <= available.height() - WIN_FRAME.top() - WIN_FRAME.bottom()
+    assert win.minimumWidth() <= available.width() - WIN_FRAME.left() - WIN_FRAME.right()
 
 
 def test_minimum_height_fits_1366x768_at_150_percent():

@@ -246,30 +246,10 @@ def no_live_workers(monkeypatch, tmp_path):
 
 @pytest.fixture(autouse=True)
 def _default_question_answers_yes(monkeypatch):
-    """Suite-wide safety net against an indefinite process hang, not just
-    test hygiene: MainWindow.closeEvent() (main.py) pops a real, modal
-    QMessageBox.question() whenever task_tab._worker or
-    task_tab._summarize_worker still reports isRunning() == True --
-    including from the `main_window` fixture's own teardown below
-    (`win.close()`), which dispatches a real closeEvent() using whatever
-    object a test happened to leave in `_worker`/`_summarize_worker` when it
-    returned. Under the offscreen QPA platform there is no user to click a
-    button, and an un-mocked QMessageBox.question() blocks forever -- this
-    silently hangs the whole pytest process with no F/E mark and no
-    indication of which test caused it (discovered via
-    test_summarize_pipeline_gating.py: several of its tests legitimately
-    leave a "still running" FakeSummarizeWorker behind to assert gating
-    behavior, and that file never mocked QMessageBox.question itself).
-
-    Defaults every unmocked QMessageBox.question() call in this suite to
-    "Yes" (proceed/close) so a test that doesn't care about the confirmation
-    dialog can't take down the whole process by omission. Any test that
-    actually exercises the dialog's Yes/No branching (see
-    test_close_confirmation.py, test_summarize_worker.py) still calls its
-    own `monkeypatch.setattr(QMessageBox, "question", ...)`, which simply
-    shadows this default for the remainder of that test -- both patches
-    share the same function-scoped `monkeypatch` fixture instance, so the
-    test's own patch wins until it's undone at teardown."""
+    """A real modal QMessageBox.question() blocks forever offscreen and hangs
+    the whole run with no F/E mark; MainWindow.closeEvent() asks one whenever
+    a test leaves a "running" worker behind, including at main_window
+    teardown. Tests of the Yes/No branch patch question() themselves."""
     from PySide6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
@@ -446,6 +426,26 @@ def install_translator(qapp):
     yield _install
     for t in installed:
         qapp.removeTranslator(t)
+
+
+@pytest.fixture
+def platform_fonts(qapp):
+    """Segoe UI 9 pt with the Nirmala UI and Microsoft YaHei UI fallbacks the
+    offscreen platform lacks; without them layout sizes mean nothing, so skip."""
+    from PySide6.QtGui import QFont, QFontDatabase
+
+    fonts_dir = r"C:\Windows\Fonts"
+    files = ("segoeui.ttf", "segoeuib.ttf", "Nirmala.ttc", "msyh.ttc", "msyhbd.ttc")
+    if not all(os.path.isfile(os.path.join(fonts_dir, f)) for f in files):
+        pytest.skip("Windows fonts not available: layout sizes would not be meaningful")
+    ids = [QFontDatabase.addApplicationFont(os.path.join(fonts_dir, f)) for f in files]
+    old = qapp.font()
+    qapp.setFont(QFont("Segoe UI", 9))
+    yield
+    qapp.setFont(old)
+    for i in ids:
+        if i != -1:
+            QFontDatabase.removeApplicationFont(i)
 
 
 @pytest.fixture

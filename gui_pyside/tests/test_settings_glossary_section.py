@@ -1,12 +1,7 @@
 # coding: utf-8
-"""Qt tests (offscreen) for the "Terminology presets" management section
-added to SettingsTab -- the dynamic
-"Terms glossary" combo, the New/Edit/Delete list, and GlossaryEditDialog's
-own validation. Uses the same main_window/no_live_workers fixtures as the
-rest of gui_pyside/tests/ -- no_live_workers isolates both settings.json
-and glossaries.GLOSSARIES_DIR (see conftest.py) so nothing here touches the
-real %APPDATA%/Scribby/.
-"""
+"""The "Terminology presets" section of SettingsTab: the preset combo, the
+New/Edit/Delete list and GlossaryEditDialog's validation. no_live_workers
+points glossaries.GLOSSARIES_DIR at tmp_path."""
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
@@ -41,21 +36,17 @@ def test_collect_reads_prompt_preset_from_combo_current_data(presets, main_windo
 
 def test_collect_falls_back_to_none_for_unmatched_selection(main_window):
     st = main_window.settings_tab
-    st.preset_combo.setCurrentIndex(st.preset_combo.findData("none"))
+    st.preset_combo.setCurrentIndex(-1)
     assert st.collect()["prompt_preset"] == "none"
 
 
 # ---------------------------------------------------------------- list <-> buttons gating
 
-def test_edit_and_delete_buttons_disabled_with_no_selection(main_window):
+def test_edit_and_delete_buttons_follow_the_list_selection(presets, main_window):
     st = main_window.settings_tab
     st.glossary_list.setCurrentRow(-1)
     assert not st.edit_glossary_btn.isEnabled()
     assert not st.delete_glossary_btn.isEnabled()
-
-
-def test_edit_and_delete_buttons_enabled_once_a_row_is_selected(presets, main_window):
-    st = main_window.settings_tab
     st.glossary_list.setCurrentRow(0)
     assert st.edit_glossary_btn.isEnabled()
     assert st.delete_glossary_btn.isEnabled()
@@ -110,16 +101,20 @@ def test_edit_glossary_button_passes_current_selection_to_dialog(presets, main_w
 
 # ---------------------------------------------------------------- Delete
 
-def test_delete_glossary_button_removes_it_and_confirms_via_message_box(presets, main_window, monkeypatch):
+@pytest.mark.parametrize("answer", [QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No])
+def test_delete_glossary_asks_first_and_removes_it_only_on_yes(presets, main_window, monkeypatch, answer):
     st = main_window.settings_tab
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answer)
     st._reload_glossary_list(select_id="frontend")
 
     st._on_delete_glossary_clicked()
 
     combo_ids = [st.preset_combo.itemData(i) for i in range(st.preset_combo.count())]
-    assert "frontend" not in combo_ids
-    assert glossaries.get_glossary_text("frontend") is None
+    if answer == QMessageBox.StandardButton.Yes:
+        assert "frontend" not in combo_ids
+        assert glossaries.get_glossary_text("frontend") is None
+    else:
+        assert glossaries.get_glossary_text("frontend") is not None
 
 
 def test_delete_glossary_falls_back_combo_to_none_when_current_selection_deleted(presets, main_window, monkeypatch):
@@ -133,49 +128,23 @@ def test_delete_glossary_falls_back_combo_to_none_when_current_selection_deleted
     assert st.preset_combo.currentData() == "none"
 
 
-def test_delete_glossary_declined_confirmation_keeps_the_preset(presets, main_window, monkeypatch):
-    st = main_window.settings_tab
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.No)
-    st._reload_glossary_list(select_id="frontend")
-
-    st._on_delete_glossary_clicked()
-
-    assert glossaries.get_glossary_text("frontend") is not None
-
-
 # ---------------------------------------------------------------- GlossaryEditDialog validation
 
-def test_dialog_rejects_empty_name(qapp, no_live_workers):
+@pytest.mark.parametrize("name, text, error", [
+    ("", "Some text", ""),
+    ("Backend", "", ""),
+    ("Backend", "Some text", "already exists"),     # "Backend" is one of the presets
+], ids=["empty_name", "empty_text", "duplicate_name"])
+def test_dialog_rejects_invalid_input(qapp, presets, name, text, error):
     dialog = GlossaryEditDialog(None, "", "", dark=True)
-    dialog.name_edit.setText("")
-    dialog.text_edit.setPlainText("Some text")
+    dialog.name_edit.setText(name)
+    dialog.text_edit.setPlainText(text)
 
     dialog._on_save()
 
     assert dialog.saved_info is None
     assert dialog.error_lbl.text()
-
-
-def test_dialog_rejects_empty_text(qapp, no_live_workers):
-    dialog = GlossaryEditDialog(None, "", "", dark=True)
-    dialog.name_edit.setText("Backend")
-    dialog.text_edit.setPlainText("")
-
-    dialog._on_save()
-
-    assert dialog.saved_info is None
-    assert dialog.error_lbl.text()
-
-
-def test_dialog_rejects_duplicate_name(qapp, presets):
-    dialog = GlossaryEditDialog(None, "", "", dark=True)
-    dialog.name_edit.setText("Backend")
-    dialog.text_edit.setPlainText("Some text")
-
-    dialog._on_save()
-
-    assert dialog.saved_info is None
-    assert "already exists" in dialog.error_lbl.text()
+    assert error in dialog.error_lbl.text()
 
 
 def test_dialog_creates_preset_on_valid_input(qapp, no_live_workers):

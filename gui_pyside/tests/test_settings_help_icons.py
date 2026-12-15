@@ -1,13 +1,7 @@
 # coding: utf-8
-"""Coverage for the Settings "?" help-tooltip affordance (settings_tab.py's
-HELP_TEXT dict + widgets.HelpIcon). Before this, settings_tab.py had no
-tooltip mechanism at all for any Recognition/Parameters row -- these tests
-guard the rows that are supposed to have one, and that the affordance is
-visibly distinct (not the near-invisible low-opacity dot the old
-gui_transcribe.py shipped). Started at 7 rows (Recognition/Parameters);
-"generate_summary"/"summary_model" (Summarization card) were added later,
-same pattern.
-"""
+"""The Settings "?" help icons (settings_tab.HELP_TEXT + widgets.HelpIcon):
+which rows carry one, their text and translation, and an opaque fill unlike
+the near-invisible dot of the old GUI."""
 import theme as th
 from settings_tab import HELP_TEXT, SettingsTab
 from widgets import HelpIcon, wrap_tooltip
@@ -64,39 +58,40 @@ def test_offline_mode_help_mentions_the_update_check(qapp, no_live_workers):
     tab.deleteLater()
 
 
-def test_second_language_help_text_follows_ui_language_switch(qapp, no_live_workers):
-    """The Second language "?" must be re-translated by retranslate_ui(),
-    like every other row's icon (not left on the construction-time text)."""
+def test_every_help_icon_follows_a_ui_language_switch(qapp, no_live_workers):
+    """retranslate_ui() re-translates every "?" (tooltip and screen-reader
+    description), not only the construction-time text."""
     from PySide6.QtCore import QTranslator
 
     class _T(QTranslator):
         def translate(self, context, source, disambiguation=None, n=-1):
-            if source.startswith("Use when the recording has speech in two"):
-                return "SECOND-LANG-HELP-XX"
-            return None
+            return "XX-" + source
 
         def isEmpty(self):
             return False
 
     tab = SettingsTab(lambda: "")
-    icon = tab.second_lang_combo.parent()._help_icon
-    assert isinstance(icon, HelpIcon)
-    assert "two languages" in icon.toolTip()
+    icons = {"model": tab.model_slider.help_icon, "precision": tab.compute_slider.help_icon,
+             "beam_size": tab.beam_slider.help_icon, **_row_help_icons(tab)}
     tr = _T()
     qapp.installTranslator(tr)
     try:
         tab.retranslate_ui()
-        assert "SECOND-LANG-HELP-XX" in icon.toolTip()
+        for key, icon in icons.items():
+            text = tab._help_texts[key]
+            assert text.startswith("XX-"), key
+            assert icon.toolTip() == wrap_tooltip(text), key
+            assert icon.accessibleDescription() == text, key
     finally:
         qapp.removeTranslator(tr)
     tab.retranslate_ui()
-    assert "two languages" in icon.toolTip()
+    for key, icon in icons.items():
+        assert icon.toolTip() == wrap_tooltip(HELP_TEXT[key]), key
     tab.deleteLater()
 
 
 def test_appearance_row_has_no_help_icon(qapp, no_live_workers):
-    """Appearance/System rows are out of scope for this pass -- only the 7
-    Recognition/Parameters rows listed in HELP_TEXT get a "?" icon."""
+    """Only the rows keyed in HELP_TEXT get a "?" icon."""
     tab = SettingsTab(lambda: "")
     assert tab.theme_toggle.parent()._help_icon is None
     tab.deleteLater()
@@ -114,13 +109,3 @@ def test_help_icon_uses_solid_high_contrast_styling_not_low_opacity(qapp):
     assert tok["acc_solid"] in style
     assert "#ffffff" in style
     icon.deleteLater()
-
-
-def test_settings_dialog_construction_still_works_with_help_icons(qapp, no_live_workers):
-    """Sanity check that the layout changes (widened LabeledSlider label
-    column, nested label+icon HBox in _param_row) don't break normal
-    settings round-tripping."""
-    tab = SettingsTab(lambda: "")
-    tab.model_slider.set_by_value("large-v3")
-    assert tab.collect()["model"] == "large-v3"
-    tab.deleteLater()

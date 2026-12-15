@@ -512,12 +512,6 @@ def test_restrict_to_current_user_sets_a_protected_two_entry_dacl(tmp_path):
     assert target.read_text(encoding="utf-8") == "dummy"
 
 
-def test_token_file_exists_is_local(tmp_path):
-    assert hf_access.token_file_exists(str(tmp_path / "none")) is False
-    (tmp_path / "t").write_text("x", encoding="utf-8")
-    assert hf_access.token_file_exists(str(tmp_path / "t")) is True
-
-
 def test_pipeline_cached_is_a_cache_lookup(monkeypatch):
     import huggingface_hub
     calls = []

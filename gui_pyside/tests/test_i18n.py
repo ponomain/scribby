@@ -1,34 +1,7 @@
 # coding: utf-8
-"""Tests for the C4a UI-language mechanism (i18n.py + translations/scribby_*.ts).
-
-Four things this file is responsible for verifying:
-
-1. Catalog completeness/parity -- every string pyside6-lupdate can find in
-   gui_pyside's source right now has a real (non-empty, "finished")
-   translation in translations/scribby_ru.ts. Runs the real lupdate binary
-   against the real source files and merges into a COPY of the committed
-   .ts (never overwrites the real file) -- catches "a new self.tr(...) call
-   was added but never translated" as a hard test failure, not a silent
-   English fallback discovered only by a human clicking through the UI.
-2. Placeholder-token parity -- every {name} token in a <source> appears in
-   its <translation> (and every numerusform), for every locale. Catches the
-   exact "en.json's {filename} silently dropped from ru.json" class of bug,
-   adapted to the .ts/.qm
-   shape instead of a JSON dict shape.
-3. Plural-form completeness -- every numerus="yes" message has exactly the
-   number of forms its locale's CLDR rule requires (ru: 3, en: 2), each
-   non-empty.
-4. A genuine runtime language switch changes real, already-on-screen widget
-   text to real Russian strings (not just that a signal fired) -- the same
-   "live-verify" standard the rest of this project's history already holds
-   itself to, encoded as a permanent regression test.
-
-Does NOT re-verify Qt's own %n plural-selection engine itself (that's
-Qt/PySide6's own tested behavior, confirmed empirically once during this
-task's own investigation: with no translator installed, %n is substituted
-verbatim) -- this
-file only verifies THIS project's catalog content and wiring.
-"""
+"""UI-language tests: catalog completeness, placeholder and plural-form parity
+in translations/scribby_*.ts, and real runtime switching of on-screen text.
+Qt's own %n selection engine is not re-tested here."""
 import os
 import re
 import subprocess
@@ -36,26 +9,19 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
+import i18n
+
 GUI_PYSIDE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TRANSLATIONS_DIR = os.path.join(GUI_PYSIDE_DIR, "translations")
-# The lupdate file list: every gui_pyside module with a tr()/translate()
-# call. workers.py, glossaries.py, pii_patterns.py and speaker_profiles.py
-# joined on 2026-11-23 (their user-visible error messages are translated);
-# summary_errors.py (summarize.py's error messages, context SummarizeErrors)
-# on 2026-11-24; hf_access_dialog.py (the first-run token dialog, context
-# HfAccessDialog) also on 2026-11-24.
+# The lupdate file list: every gui_pyside module with a tr()/translate() call.
 SOURCE_FILES = [
     "main.py", "settings_tab.py", "task_tab.py", "params.py",
     "workers.py", "glossaries.py", "pii_patterns.py", "speaker_profiles.py",
     "summary_errors.py", "hf_access_dialog.py",
 ]
 
-# The real lupdate binary this task's own extraction pass used (see
-# the extraction pass) -- PySide6's actual compiled tool,
-# under site-packages/PySide6/, not the Scripts/pyside6-lupdate.exe wrapper
-# (found, during this task's own investigation, to fail silently in this
-# environment, so calling the real binary directly is what makes this
-# check trustworthy).
+# PySide6's real binaries, not the Scripts/pyside6-lupdate.exe wrapper, which
+# fails silently in this environment.
 import PySide6  # noqa: E402
 
 _LUPDATE = os.path.join(os.path.dirname(os.path.abspath(PySide6.__file__)), "lupdate.exe")
@@ -108,14 +74,8 @@ def freshly_extracted_ru_ts(tmp_path_factory):
 
 
 def test_every_current_source_string_has_a_finished_ru_translation(freshly_extracted_ru_ts):
-    """If this fails, a self.tr("...") call was added to gui_pyside's
-    source (new UI copy, or an edited existing string -- lupdate treats a
-    changed source string as a new/unfinished entry, not silently keeping
-    the old translation) without updating translations/scribby_ru.ts to
-    match -- exactly the "Incomplete" severity class: a key exists in source
-    but is missing from a
-    translated locale, silently falling back instead of erroring. This
-    test is the mechanical enforcement of that rule."""
+    """A new or edited tr() string without a ru translation would silently
+    fall back to English."""
     unfinished = []
     for name, src, _numerus, translation_el in _parse_ts(freshly_extracted_ru_ts):
         if translation_el.get("type") == "unfinished":
@@ -129,44 +89,11 @@ def test_every_current_source_string_has_a_finished_ru_translation(freshly_extra
     )
 
 
-def test_ru_qm_is_not_stale_relative_to_ru_ts():
-    """Catches "translations/scribby_ru.ts was hand-edited but nobody
-    reran lrelease" -- a real, non-hypothetical failure mode for a
-    compiled-artifact-plus-source-file pair like this one (the .qm files are
-    committed because this project has no packaging step that would build
-    them)."""
-    ts_path = os.path.join(TRANSLATIONS_DIR, "scribby_ru.ts")
-    committed_qm_path = os.path.join(TRANSLATIONS_DIR, "scribby_ru.qm")
-    with open(committed_qm_path, "rb") as f:
-        committed_qm = f.read()
-
-    import tempfile
-    with tempfile.TemporaryDirectory() as tmp:
-        fresh_qm_path = os.path.join(tmp, "fresh.qm")
-        result = subprocess.run(
-            [_LRELEASE, ts_path, "-qm", fresh_qm_path], capture_output=True, text=True)
-        assert result.returncode == 0, f"lrelease failed: {result.stderr}"
-        with open(fresh_qm_path, "rb") as f:
-            fresh_qm = f.read()
-
-    assert committed_qm == fresh_qm, (
-        "translations/scribby_ru.qm is stale relative to scribby_ru.ts -- "
-        "recompile it: run lrelease.exe from venv_gui\\Lib\\site-packages\\PySide6 on "
-        "scribby_ru.ts (-qm scribby_ru.qm), then commit both files together."
-    )
-
-
-@pytest.mark.parametrize("ts_filename", ["scribby_ru.ts", "scribby_en.ts"])
-def test_placeholder_tokens_match_between_source_and_translation(ts_filename):
-    """A {name} token present in <source> but missing from a <translation>/
-    <numerusform> is a runtime KeyError waiting to happen the moment
-    .format(**kwargs) is called against that translated string with the
-    caller's original kwargs (a "Blocking"-severity bug). scribby_en.ts is
-    included even though most
-    of its entries are deliberately left untranslated (falls back to
-    source, see i18n.py's docstring) -- the ones that ARE translated (the
-    six %n-plural messages) still need checking."""
-    path = os.path.join(TRANSLATIONS_DIR, ts_filename)
+@pytest.mark.parametrize("locale", i18n.SUPPORTED_UI_LOCALE_CODES)
+def test_placeholder_tokens_match_between_source_and_translation(locale):
+    """A {name} token missing from a translation is a KeyError at .format()
+    time. en counts too: its %n messages are translated."""
+    path = os.path.join(TRANSLATIONS_DIR, f"scribby_{locale}.ts")
     mismatches = []
     for name, src, numerus, translation_el in _parse_ts(path):
         src_tokens = _placeholder_names(src)
@@ -188,74 +115,21 @@ def test_placeholder_tokens_match_between_source_and_translation(ts_filename):
     )
 
 
-def test_ru_numerus_messages_have_all_three_required_forms():
-    """Russian needs one/few/many (3 forms), not English's one/other (2) --
-    never a naive count==1 ternary. Verifies the actual shipped
-    scribby_ru.ts, not the freshly-extracted copy, so this also catches a
-    hand-edit that accidentally dropped a numerusform."""
-    path = os.path.join(TRANSLATIONS_DIR, "scribby_ru.ts")
-    checked = 0
-    for name, src, numerus, translation_el in _parse_ts(path):
-        if not numerus:
-            continue
-        checked += 1
-        forms = translation_el.findall("numerusform")
-        assert len(forms) == 3, f"[{name}] {src!r}: expected 3 ru numerusforms (one/few/many), got {len(forms)}"
-        assert all(f.text for f in forms), f"[{name}] {src!r}: has an empty numerusform"
-    assert checked > 0, "expected at least one numerus=\"yes\" message in scribby_ru.ts"
-
-
-def test_en_numerus_messages_have_both_required_forms():
-    """English needs one/other (2 forms). scribby_en.ts intentionally only
-    translates the %n-plural messages (see i18n.py's module docstring for
-    why plain strings don't need a real English translation but plurals
-    do) -- this only checks the entries that ARE translated."""
-    path = os.path.join(TRANSLATIONS_DIR, "scribby_en.ts")
-    checked = 0
-    for name, src, numerus, translation_el in _parse_ts(path):
-        if not numerus:
-            continue
-        forms = translation_el.findall("numerusform")
-        if not forms:
-            continue  # left unfinished is fine for en -- falls back to the %n-literal source text
-        checked += 1
-        assert len(forms) == 2, f"[{name}] {src!r}: expected 2 en numerusforms (one/other), got {len(forms)}"
-        assert all(f.text for f in forms), f"[{name}] {src!r}: has an empty numerusform"
-    assert checked > 0, "expected the six %n-plural messages to be translated in scribby_en.ts"
-
-
 # ------------------------------------------------------------------ runtime switching
 
 
 def _reset_to_english(win):
-    """QTranslator objects installed via QApplication.installTranslator()
-    are a session-wide resource (this suite's `qapp` fixture -- conftest.py
-    -- is session-scoped, one QApplication for the whole pytest process),
-    while `main_window` is function-scoped and torn down per test *before*
-    it ever removes its own translators (MainWindow.closeEvent()/__del__
-    don't call i18n.install_locale(..., "en", ...) on the way out). Without
-    an explicit reset, a test in this file that switches to "ru" would leak
-    Russian-translated widget text into every OTHER test file's assertions
-    that happen to run afterward in the same process -- not a hypothetical,
-    this is exactly what happened the first time this test file was written
-    (test_warnings_summary.py and others started failing with Russian
-    text). Every test below that switches language calls this explicitly,
-    before the `main_window` fixture's own teardown runs, rather than via a
-    separate autouse fixture -- teardown ordering between two independent
-    function-scoped fixtures isn't guaranteed to run this after
-    main_window's, so "explicit call at the end of the test body itself"
-    is the reliable option here, not a fixture."""
+    """Translators live on the session-wide qapp and MainWindow never removes
+    them, so a test that switches language must switch back before
+    main_window's teardown, or later test files see translated text. Called
+    from the test body: fixture teardown order is not guaranteed."""
     en_index = win.settings_tab.ui_lang_combo.findData("en")
     win.settings_tab.ui_lang_combo.setCurrentIndex(en_index)
 
 
 def test_ui_language_switch_changes_real_widget_text(main_window):
-    """Live verification, encoded as a permanent regression test rather
-    than a one-off manual check: real offscreen-Qt MainWindow, switch the
-    language at runtime via the actual Settings-tab combo (not a direct
-    i18n.install_locale() call -- goes through the exact signal chain a
-    real user's click would), confirm actual on-screen widget text changes
-    to real Russian strings, not just that a signal fired."""
+    """Switches through the real Settings combo, the same signal chain a
+    user's click takes."""
     win = main_window
     tt = win.task_tab
     st = win.settings_tab
@@ -284,9 +158,7 @@ def test_ui_language_switch_changes_real_widget_text(main_window):
 
 
 def _set_queue_length(tt, n):
-    """The visible %n-plural label used for these checks: the batch queue's
-    "%n more file(s) queued" (the earlier probe, a hidden warning-count
-    badge, was removed together with the security check on 2026-11-22)."""
+    """Drives the batch queue's visible "%n more file(s) queued" label."""
     from task_tab import QueuedFile
     tt._batch_queue = [QueuedFile(rf"C:\fake\q{i}.wav", {}) for i in range(n)]
     tt._update_queue_ui()
@@ -302,47 +174,14 @@ def _assert_ru_queue_plural_forms(tt):
     assert tt.queue_label.text() == "5 файлов в очереди"
 
 
-def test_ui_language_switch_translates_plural_text(main_window):
-    """The %n-plural mechanism specifically -- switching to Russian must
-    select a genuinely different grammatical form depending on count, not
-    just swap "file(s)" for a Russian word with the English "(s)"
-    hedge still baked in (the bug this test would have caught, see
-    i18n.py's module docstring for why English itself needed a real
-    scribby_en.qm for its OWN plural forms to resolve correctly, not only
-    Russian's)."""
-    win = main_window
-    tt = win.task_tab
-    st = win.settings_tab
-    try:
-        _set_queue_length(tt, 1)
-        assert tt.queue_label.text() == "1 more file queued"
-
-        _set_queue_length(tt, 2)
-        assert tt.queue_label.text() == "2 more files queued"
-
-        ru_index = st.ui_lang_combo.findData("ru")
-        st.ui_lang_combo.setCurrentIndex(ru_index)
-
-        _assert_ru_queue_plural_forms(tt)
-    finally:
-        tt._batch_queue = []
-        tt._update_queue_ui()
-        _reset_to_english(win)
-
-
 # ------------------------------------------------------------------ settings persistence
 
 
 def test_settings_json_without_ui_language_key_loads_default_en(monkeypatch, tmp_path):
-    """Regression test for the exact scenario the task called out:
-    settings.json written before this feature existed (no "ui_language"
-    key at all) must still load with a sane, non-crashing default -- and
-    that default must be "en" (i18n.DEFAULT_UI_LOCALE), matching every
-    literal actually written in gui_pyside's own source, so an upgrade
-    never silently flips an existing installation's displayed language."""
+    """A settings.json from before the UI-language feature must keep an
+    upgraded install in English."""
     import json
     import store
-    import i18n
 
     settings_path = tmp_path / "settings.json"
     old_settings = {k: v for k, v in store.DEFAULT_SETTINGS.items() if k != "ui_language"}
@@ -355,16 +194,9 @@ def test_settings_json_without_ui_language_key_loads_default_en(monkeypatch, tmp
 
 
 def test_main_window_starts_in_russian_when_settings_say_so(qapp, no_live_workers, monkeypatch):
-    """Covers the OTHER half of language application this file's runtime-
-    switch tests don't: a settings.json that already says "ru" (saved from
-    a previous session) must produce a MainWindow that's in Russian from
-    its very first constructed frame -- not just correctly switchable
-    after the fact. Exercises MainWindow.__init__'s own
-    i18n.install_locale() call, which runs before any tab is constructed,
-    separately from SettingsTab.uiLanguageChanged (this test never touches
-    the combo at all)."""
+    """MainWindow.__init__'s own install_locale() call, without touching the
+    combo."""
     import store
-    import i18n
     from main import MainWindow
     from conftest import make_fake_settings
 
@@ -379,149 +211,45 @@ def test_main_window_starts_in_russian_when_settings_say_so(qapp, no_live_worker
         win.deleteLater()
 
 
-def test_settings_json_with_unsupported_ui_language_falls_back_gracefully(tmp_path):
-    """A hand-edited or future-version settings.json carrying a locale code
-    this build doesn't ship a catalog for must not crash -- install_locale()
-    falls back to installing the default "en" locale's catalog (same as
-    passing "en" directly) rather than raising or leaving a half-installed
-    state."""
-    import i18n
-    from PySide6.QtWidgets import QApplication
+def test_settings_json_with_unsupported_ui_language_falls_back_gracefully(qapp):
+    """A locale code this build has no catalog for installs the English one."""
+    from PySide6.QtCore import QCoreApplication, Qt
 
-    app = QApplication.instance() or QApplication(["scribby-tests"])
-    for t in i18n.install_locale(app, "xx-not-a-real-locale"):
-        app.removeTranslator(t)  # cleanup before the next assertion re-installs
-    installed_unsupported = i18n.install_locale(app, "xx-not-a-real-locale")
-    for t in installed_unsupported:
-        app.removeTranslator(t)
-    installed_default = i18n.install_locale(app, i18n.DEFAULT_UI_LOCALE)
+    _remove_all_app_translators(qapp)
+    installed_unsupported = i18n.install_locale(qapp, "xx-not-a-real-locale")
+    try:
+        assert qapp.layoutDirection() == Qt.LeftToRight
+        # Only the en catalog turns the %n source into a singular sentence.
+        assert QCoreApplication.translate("TaskTab", "Discard %n live recording(s)?", "", 1) == (
+            "Discard live recording?")
+    finally:
+        for t in installed_unsupported:
+            qapp.removeTranslator(t)
+    installed_default = i18n.install_locale(qapp, i18n.DEFAULT_UI_LOCALE)
     for t in installed_default:
-        app.removeTranslator(t)
+        qapp.removeTranslator(t)
     assert len(installed_unsupported) == len(installed_default)
 
 
-# ------------------------------------------------------------------ QA 2026-09-14: adversarial findings
-
-
-def test_install_locale_survives_a_corrupted_app_qm_file(tmp_path, monkeypatch):
-    """Adversarial-QA finding (2026-09-14): a truncated/corrupted
-    translations/scribby_<locale>.qm on disk (a bad install, a disk error
-    mid-write, hand-tampering) must degrade to "app-level translator not
-    installed, falls back to English source text" -- never raise. Confirmed
-    live: QTranslator.load() already returns False for garbage bytes, so
-    install_locale() was already safe here; this pins that down as a
-    permanent regression test rather than relying on it having been true
-    only by inspection."""
-    import i18n
-    from PySide6.QtWidgets import QApplication
-
+@pytest.mark.parametrize("damage", ["corrupted_qm", "missing_directory"])
+def test_install_locale_survives_a_damaged_translations_directory(tmp_path, monkeypatch, damage):
+    """A broken install must degrade to English source text, never raise.
+    At most qtbase_ru.qm (bundled with PySide6) may still load."""
     fake_translations_dir = tmp_path / "translations"
-    fake_translations_dir.mkdir()
-    (fake_translations_dir / "scribby_ru.qm").write_bytes(b"not a real qm file" * 5)
+    if damage == "corrupted_qm":
+        fake_translations_dir.mkdir()
+        (fake_translations_dir / "scribby_ru.qm").write_bytes(b"not a real qm file" * 5)
     monkeypatch.setattr(i18n, "TRANSLATIONS_DIR", str(fake_translations_dir))
 
-    app = QApplication.instance() or QApplication(["scribby-tests"])
-    installed = i18n.install_locale(app, "ru")  # must not raise
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    installed = i18n.install_locale(app, "ru")
     try:
-        # The corrupted app-level catalog must not have been installed --
-        # at most qtbase_ru.qm (a real file bundled with PySide6, untouched
-        # by this test) may still have loaded alongside it.
         assert len(installed) <= 1
     finally:
         for t in installed:
             app.removeTranslator(t)
             t.deleteLater()
-
-
-def test_install_locale_survives_a_missing_translations_directory(tmp_path, monkeypatch):
-    """Adversarial-QA finding (2026-09-14): the whole translations/
-    directory missing (a broken/partial install) must not raise either --
-    same degrade as the corrupted-file case above, just one level up."""
-    import i18n
-    from PySide6.QtWidgets import QApplication
-
-    monkeypatch.setattr(i18n, "TRANSLATIONS_DIR", str(tmp_path / "does_not_exist_at_all"))
-
-    app = QApplication.instance() or QApplication(["scribby-tests"])
-    installed = i18n.install_locale(app, "ru")  # must not raise
-    try:
-        assert isinstance(installed, list)
-    finally:
-        for t in installed:
-            app.removeTranslator(t)
-            t.deleteLater()
-
-
-def test_repeated_language_switching_does_not_leak_qtranslator_objects(qapp):
-    """Regression test for adversarial-QA finding #3 (2026-09-14):
-    each QTranslator install_locale() creates is parented to `app` (which
-    lives for the whole process); removeTranslator() only unregisters it
-    from translation lookup, it does not destroy the C++ object. Before the
-    fix, 100 rapid language switches left +200 retained QTranslator
-    children of `app` (confirmed live) -- deleteLater() on the outgoing
-    translators (now called by install_locale() itself) schedules real
-    destruction on the next event-loop pass instead. This test forces that
-    pass explicitly (QCoreApplication.sendPostedEvents(None, DeferredDelete))
-    since the offscreen test process never runs a real app.exec() loop the
-    way the shipped GUI does."""
-    import i18n
-    from PySide6.QtCore import QCoreApplication, QEvent
-    from PySide6.QtWidgets import QApplication
-
-    app = QApplication.instance()
-    before = len(app.children())
-    prev = []
-    for i in range(100):
-        locale = "ru" if i % 2 == 0 else "en"
-        prev = i18n.install_locale(app, locale, prev)
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    QCoreApplication.processEvents()
-    after = len(app.children())
-
-    for t in prev:
-        app.removeTranslator(t)
-        t.deleteLater()
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    QCoreApplication.processEvents()
-
-    assert after - before <= 4, (
-        f"app gained {after - before} retained children after 100 language "
-        f"switches (expected roughly 0, allowing a small margin) -- "
-        f"QTranslator objects are leaking instead of being deleted "
-        f"(adversarial-QA finding #3, 2026-09-14)"
-    )
-
-
-# ------------------------------------------------------------------ 2026-09-16: 7-locale expansion (RTL)
-
-
-def test_switching_to_arabic_flips_layout_direction_and_back(qapp):
-    """i18n.py's module docstring / RTL_LOCALES note: QTranslator only
-    supplies text substitution + numerus rules, it does NOT flip widget
-    layout direction on its own -- install_locale() has its own explicit
-    QApplication.setLayoutDirection() call for this. Not a full visual RTL
-    audit (icon mirroring, custom-painted widget alignment) -- just pins
-    down that the one Qt-level flag this mechanism is responsible for
-    actually flips on "ar" and restores on switching to any other locale,
-    the same live-verify standard the rest of this file already holds
-    itself to."""
-    import i18n
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QApplication
-
-    app = QApplication.instance() or QApplication(["scribby-tests"])
-    assert app.layoutDirection() != Qt.RightToLeft, "test assumes LTR before it starts"
-
-    installed = i18n.install_locale(app, "ar")
-    try:
-        assert app.layoutDirection() == Qt.RightToLeft
-    finally:
-        installed = i18n.install_locale(app, "en", installed)
-        for t in installed:
-            app.removeTranslator(t)
-            t.deleteLater()
-
-    assert app.layoutDirection() == Qt.LeftToRight
 
 
 def test_all_nine_locales_are_selectable_and_load_a_real_app_catalog(qapp):
@@ -549,16 +277,8 @@ def test_all_nine_locales_are_selectable_and_load_a_real_app_catalog(qapp):
 
 
 def test_hindi_has_no_upstream_qtbase_catalog_and_degrades_to_app_translator_only(qapp):
-    """Known, flagged gap (task write-up for the 7-locale expansion): PySide6
-    6.11.2 does not ship a qtbase_hi.qm (confirmed directly against the
-    installed venv_gui/Lib/site-packages/PySide6/translations/ directory --
-    every other 8 locales in SUPPORTED_UI_LOCALES DO have one). This pins
-    that "hi" degrades cleanly rather than silently expecting two
-    translators like every other locale: exactly one (this app's own
-    scribby_hi.qm) gets installed, install_locale() doesn't raise or return
-    a padded/fake second entry, and native QMessageBox button text simply
-    stays English for this one locale -- documented, not a crash."""
-    import i18n
+    """PySide6 ships no qtbase_hi.qm: hi gets only the app translator, and
+    native QMessageBox buttons stay English."""
     import PySide6
 
     qtbase_dir = os.path.join(os.path.dirname(os.path.abspath(PySide6.__file__)), "translations")
@@ -582,113 +302,54 @@ def test_hindi_has_no_upstream_qtbase_catalog_and_degrades_to_app_translator_onl
             t.deleteLater()
 
 
-def test_switching_to_hi_repeatedly_does_not_leak_the_missing_qtbase_translator(qapp):
-    """Performance-audit finding, 2026-09-17: install_locale() constructed
-    `qtbase_translator = QTranslator(app)` -- parenting it to `app` -- BEFORE
-    checking whether .load() actually succeeded. For "hi" (the one locale
-    with no qtbase_hi.qm, see
-    test_hindi_has_no_upstream_qtbase_catalog_and_degrades_to_app_translator_only
-    above), that load always fails, so the translator was never appended to
-    `installed` -- never handed back to the caller, and therefore never
-    reached ANY future call's removeTranslator()/deleteLater() cleanup loop
-    either. Each switch TO "hi" permanently orphaned one QTranslator C++
-    object for the remaining lifetime of the process. Measured live: 5
-    switches to "hi" leaked exactly 5 QTranslator objects (confirmed via
-    QApplication.children() filtered to QTranslator instances, flushed with
-    QCoreApplication.sendPostedEvents(None, DeferredDelete) so a merely-
-    scheduled-not-yet-destroyed deleteLater() doesn't read as "still
-    leaked"). This is the same leak class test_rapid_switching_through_
-    all_nine_locales_does_not_leak_or_crash (below/above in this file) was
-    ALREADY meant to catch -- it cycles through all 9 locales including
-    "hi" -- but that test's assert threshold (<=4) happened to pass in a
-    full suite run only because an earlier test in the same session-scoped
-    qapp already absorbed some of the leak into its own "before" snapshot;
-    run in isolation (`pytest -k test_rapid_switching_through_all_nine...`)
-    it failed with "app gained 8 retained children" before this fix. This
-    test isolates the "hi"-specific mechanism directly and doesn't depend on
-    test execution order to catch a regression."""
-    import i18n
-    from PySide6.QtCore import QCoreApplication, QEvent, QTranslator
+def test_rapid_switching_through_all_nine_locales_does_not_leak_or_crash(qapp):
+    """removeTranslator() does not destroy a QTranslator parented to the app;
+    install_locale() must deleteLater() every one it drops, including the
+    failed qtbase_hi load. Counts only QTranslators so earlier tests cannot
+    absorb a leak into the baseline; DeferredDelete is flushed by hand
+    because no app.exec() loop runs here."""
+    from PySide6.QtCore import QCoreApplication, QEvent, Qt, QTranslator
 
-    def flush_and_count_translators():
+    def flush():
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         QCoreApplication.processEvents()
-        return sum(1 for c in qapp.children() if isinstance(c, QTranslator))
+        children = qapp.children()
+        return len(children), sum(1 for c in children if isinstance(c, QTranslator))
 
-    before = flush_and_count_translators()
-    prev = []
-    for i in range(10):
-        locale = "hi" if i % 2 == 0 else "en"
-        prev = i18n.install_locale(qapp, locale, prev)
-    after = flush_and_count_translators()
-
-    for t in prev:
-        qapp.removeTranslator(t)
-        t.deleteLater()
-    flush_and_count_translators()
-
-    assert after - before <= 2, (
-        f"switching to 'hi' 5 times (alternated with 'en') left "
-        f"{after - before} more QTranslator objects parented to the "
-        f"QApplication than before (expected <=2, the final locale's own "
-        f"steady-state translator(s)) -- the missing-qtbase_hi.qm load "
-        f"failure is leaking an orphaned QTranslator per switch instead of "
-        f"being cleaned up, see this test's docstring"
-    )
-
-
-def test_rapid_switching_through_all_nine_locales_does_not_leak_or_crash(qapp):
-    """Extends finding #3's regression test (which only alternated ru/en) to
-    the full, current 9-locale set, including the one with no qtbase
-    counterpart (hi) and the one that also flips layoutDirection (ar) --
-    both are exactly the cases most likely to behave differently from the
-    ru/en pair the original leak fix was verified against."""
-    import i18n
-    from PySide6.QtCore import QCoreApplication, QEvent
-
-    before = len(qapp.children())
+    children_before, translators_before = flush()
     prev = []
     locales = i18n.SUPPORTED_UI_LOCALE_CODES
-    for i in range(50):
+    for i in range(6 * len(locales)):
         locale = locales[i % len(locales)]
         prev = i18n.install_locale(qapp, locale, prev)
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    QCoreApplication.processEvents()
-    after = len(qapp.children())
+        expected = Qt.RightToLeft if locale == "ar" else Qt.LeftToRight
+        assert qapp.layoutDirection() == expected, locale
+    children_after, translators_after = flush()
 
-    for t in prev:
-        qapp.removeTranslator(t)
-        t.deleteLater()
     prev = i18n.install_locale(qapp, i18n.DEFAULT_UI_LOCALE, prev)
     for t in prev:
         qapp.removeTranslator(t)
         t.deleteLater()
-    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    QCoreApplication.processEvents()
+    flush()
 
-    assert after - before <= 4, (
-        f"app gained {after - before} retained children after 50 switches "
-        f"cycling through all 9 supported locales (expected roughly 0)"
-    )
-    # Layout direction must have settled back to LTR, not stuck RTL from
-    # whichever cycle landed on "ar" last before the final reset above.
-    from PySide6.QtCore import Qt
-    assert qapp.layoutDirection() != Qt.RightToLeft
+    # The last locale keeps at most its own app + qtbase translators.
+    assert translators_after - translators_before <= 2
+    assert children_after - children_before <= 4
+    assert qapp.layoutDirection() == Qt.LeftToRight
 
 
 def test_switching_through_every_locale_and_back_to_ru_still_resolves_the_correct_plural_form(main_window):
-    """State-leak probe: cycle the real Settings-tab combo through every one
-    of the 9 supported locales (not just a ru<->en toggle) and land back on
-    "ru" -- the %n-plural queue count must still resolve to ru's genuine
-    one/few/many forms, not a stale form left behind by whichever locale
-    (e.g. "ar", which has its own distinct plural-category system) was
-    installed immediately before it."""
-    import i18n
-
+    """en needs its own catalog for "1 more file queued"; after every other
+    locale (ar has six plural categories), ru must still pick one/few/many."""
     win = main_window
     tt = win.task_tab
     st = win.settings_tab
     try:
+        _set_queue_length(tt, 1)
+        assert tt.queue_label.text() == "1 more file queued"
+        _set_queue_length(tt, 2)
+        assert tt.queue_label.text() == "2 more files queued"
+
         for code in i18n.SUPPORTED_UI_LOCALE_CODES:
             idx = st.ui_lang_combo.findData(code)
             assert idx >= 0, f"locale {code!r} missing from the real Settings combo"
@@ -706,17 +367,12 @@ def test_switching_through_every_locale_and_back_to_ru_still_resolves_the_correc
 
 # ------------------------------------------------------------------ 2026-11-07: all-locale catalog checks + consent dialog
 
-ALL_LOCALES = ["en", "ru", "zh_CN", "hi", "es", "fr", "ar", "pt_BR", "de"]
+ALL_LOCALES = list(i18n.SUPPORTED_UI_LOCALE_CODES)
 TRANSLATED_LOCALES = [loc for loc in ALL_LOCALES if loc != "en"]
 # Qt numerus-form counts per locale (CLDR plural categories as Qt's lupdate
 # lays them out): ru one/few/many, ar zero/one/two/few/many/other, zh_CN one
 # form, everything else (incl. fr/pt_BR/hi/de/es/en) two.
 NUMERUS_FORM_COUNT = {"en": 2, "ru": 3, "ar": 6, "zh_CN": 1, "hi": 2, "es": 2, "fr": 2, "pt_BR": 2, "de": 2}
-
-
-def test_the_nine_locales_here_match_the_app_locale_list():
-    import i18n
-    assert sorted(ALL_LOCALES) == sorted(i18n.SUPPORTED_UI_LOCALE_CODES)
 
 
 @pytest.mark.parametrize("locale", TRANSLATED_LOCALES)
@@ -755,13 +411,6 @@ def test_qm_is_not_stale_relative_to_ts_for_every_locale(locale, tmp_path):
     assert result.returncode == 0, result.stderr
     with open(qm_path, "rb") as a, open(fresh, "rb") as b:
         assert a.read() == b.read(), f"scribby_{locale}.qm is stale: re-run lrelease on scribby_{locale}.ts"
-
-
-@pytest.mark.parametrize("locale", TRANSLATED_LOCALES)
-def test_placeholder_tokens_match_in_every_translated_locale(locale):
-    """test_placeholder_tokens_match_between_source_and_translation covers
-    ru and en only; the same {name} parity must hold in all 9 catalogs."""
-    test_placeholder_tokens_match_between_source_and_translation(f"scribby_{locale}.ts")
 
 
 def test_live_consent_strings_are_extractable_by_lupdate(freshly_extracted_ru_ts):
@@ -859,10 +508,7 @@ def test_every_numerus_message_resolves_for_the_probe_counts(qapp, locale):
     from PySide6.QtCore import QCoreApplication
     ru_path = os.path.join(TRANSLATIONS_DIR, "scribby_ru.ts")
     messages = [(n, s) for n, s, numerus, _tr in _parse_ts(ru_path) if numerus]
-    # Exactly the 10 %n messages the catalog has now (15 before 2026-11-22:
-    # the security check's four and the warning badge's "%n warning(s)" left
-    # with it). A floor, so a new plural message never needs this edited --
-    # it only guards against the extraction silently finding fewer.
+    # A floor: guards against the parse silently finding fewer messages.
     assert len(messages) >= 10
     # Isolate this param: Qt consults the most recently installed translator
     # first and falls through to older ones for a message the newer one lacks.

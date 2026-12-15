@@ -170,25 +170,20 @@ def _assert_ring_on(qapp, buttons):
         assert _img(btn) != before, f"{name}: no visible focus indicator"
 
 
-def test_real_main_window_buttons_show_the_ring(main_window, qapp):
+def test_real_main_window_and_settings_buttons_show_the_ring(main_window, qapp):
     win = main_window
-    win.show()
-    qapp.processEvents()
     try:
+        win.show()
+        qapp.processEvents()
         _assert_ring_on(qapp, (("output_browse", win.task_tab.output_browse_btn),
                                ("dropzone browse", win.task_tab.dropzone.browse_btn)))
-    finally:
         win.hide()
-
-
-def test_real_settings_dialog_buttons_show_the_ring(main_window, qapp):
-    win = main_window
-    win.settings_dialog.show()
-    qapp.processEvents()
-    try:
+        win.settings_dialog.show()
+        qapp.processEvents()
         _assert_ring_on(qapp, (("Done", win.settings_dialog.done_btn),))
     finally:
         win.settings_dialog.hide()
+        win.hide()
 
 
 @pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])

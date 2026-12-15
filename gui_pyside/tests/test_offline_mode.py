@@ -6,9 +6,8 @@ network:
 
 - the persisted `offline_mode` setting (default, type sanitising, round-trip,
   a settings.json with and without the key);
-- the env every engine child gets (HF_HUB_OFFLINE=1 + TRANSFORMERS_OFFLINE=1
-  only when on) and that TaskTab passes the LIVE switch state to the batch,
-  Live and summary workers;
+- that TaskTab passes the LIVE switch state to the batch, Live and summary
+  workers (the child env they build: test_hf_telemetry_env.py);
 - the in-process summary path: cache only, no network call at all (a
   network function that fails the test is patched in), the verified-hash
   stamp reused, and an explicit message for a model that isn't cached;
@@ -42,10 +41,6 @@ def settings_file(tmp_path, monkeypatch):
 def _write_settings(path, data):
     os.makedirs(path.parent, exist_ok=True)
     path.write_text(json.dumps(data), encoding="utf-8")
-
-
-def test_offline_mode_defaults_to_off():
-    assert store.DEFAULT_SETTINGS["offline_mode"] is False
 
 
 def test_settings_file_without_the_key_loads_offline_mode_off(settings_file):
@@ -99,72 +94,6 @@ def test_settings_switch_starts_on_when_saved_on(qapp, no_live_workers, monkeypa
         assert tab.general_page.isAncestorOf(tab.offline_row)
     finally:
         tab.deleteLater()
-
-
-# ---------------------------------------------------------------- engine child env
-
-def test_child_env_has_no_offline_variables_when_off(monkeypatch):
-    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
-    monkeypatch.delenv("TRANSFORMERS_OFFLINE", raising=False)
-    env = workers.venv312_child_env(unbuffered=True, offline=False)
-    assert "HF_HUB_OFFLINE" not in env and "TRANSFORMERS_OFFLINE" not in env
-    assert env["PYANNOTE_METRICS_ENABLED"] == "0"
-    assert env["PYTHONUNBUFFERED"] == "1"
-
-
-def test_child_env_sets_both_offline_variables_when_on(monkeypatch):
-    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
-    env = workers.venv312_child_env(unbuffered=True, offline=True)
-    assert env["HF_HUB_OFFLINE"] == "1"
-    assert env["TRANSFORMERS_OFFLINE"] == "1"
-    assert env["PYANNOTE_METRICS_ENABLED"] == "0"
-
-
-def test_child_env_off_keeps_a_users_own_hf_hub_offline(monkeypatch):
-    """Off means "Scribby doesn't force it", not "Scribby removes it"."""
-    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
-    assert workers.venv312_child_env(offline=False)["HF_HUB_OFFLINE"] == "1"
-
-
-def test_child_env_never_changes_this_process_env(monkeypatch):
-    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
-    workers.venv312_child_env(offline=True)
-    assert "HF_HUB_OFFLINE" not in os.environ
-
-
-class _SpawnRefused(Exception):
-    pass
-
-
-@pytest.fixture
-def captured_env(monkeypatch):
-    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
-    monkeypatch.delenv("TRANSFORMERS_OFFLINE", raising=False)
-    captured = {}
-
-    def fake_spawn(args, **kwargs):
-        captured.clear()
-        captured.update(kwargs["env"])
-        raise _SpawnRefused("no real subprocess in tests")
-
-    monkeypatch.setattr(workers.subprocess, "Popen", fake_spawn)
-    return captured
-
-
-@pytest.mark.parametrize("worker_cls", [workers.TranscribeWorker, workers.LiveTranscribeWorker])
-@pytest.mark.parametrize("offline", [False, True])
-def test_engine_workers_pass_offline_env_to_the_child(qapp, captured_env, worker_cls, offline):
-    worker_cls(["engine"], offline=offline).run()
-    assert ("HF_HUB_OFFLINE" in captured_env) is offline
-    assert ("TRANSFORMERS_OFFLINE" in captured_env) is offline
-    if offline:
-        assert captured_env["HF_HUB_OFFLINE"] == "1"
-        assert captured_env["TRANSFORMERS_OFFLINE"] == "1"
-
-
-def test_engine_workers_default_to_online(qapp, captured_env):
-    workers.TranscribeWorker(["engine"]).run()
-    assert "HF_HUB_OFFLINE" not in captured_env
 
 
 # ---------------------------------------------------------------- TaskTab -> workers

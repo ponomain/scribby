@@ -127,11 +127,14 @@ def test_manual_check_rows(pinned_version, make_tab, real_store, fake_check, qap
     _seed(real_store, update_latest_seen="0.3.0", update_next_check="")
     tab = make_tab()
     fake_check["result"] = result
+    emitted = []
+    tab.updateAvailable.connect(emitted.append)
     before = datetime.now(timezone.utc)
 
     assert tab.start_update_check() is True
     _settle(tab, qapp)
 
+    assert emitted == [], "only the start-up check raises the notice bar"
     text = tab.update_result_label.text()
     assert text.strip()
     assert _shown(tab.update_result_label)
@@ -143,9 +146,13 @@ def test_manual_check_rows(pinned_version, make_tab, real_store, fake_check, qap
     else:
         assert "0.2.0" not in text
     if result.outcome is Outcome.FAILED:
-        # A failed manual check keeps the older finding and the due date.
+        # A failed manual check keeps the older finding and the due date,
+        # and the kept link's line says which version it is about.
         assert on_disk["update_next_check"] == ""
         assert _shown(tab.update_open_button)
+        failed, found = text.split("\n")
+        assert failed == tab._update_result_text(CheckResult(Outcome.FAILED))
+        assert "0.3.0" in found
     else:
         due = datetime.fromisoformat(on_disk["update_next_check"])
         assert due.utcoffset() == timedelta(0)
@@ -173,12 +180,8 @@ def test_each_outcome_has_its_own_text(make_tab, fake_check, qapp):
     ("9.9.9 <b>x</b>", False),
     ("v0.2.0", False),
 ])
-def test_latest_seen_shown_after_restart_without_request(make_tab, real_store, _update_check_never_networks,
-                                                         monkeypatch, seen, shown):
-    monkeypatch.setattr(scribby_version, "__version__", "0.1.0")
-    # newer_seen()'s default argument was bound at import: pin it too.
-    monkeypatch.setattr(update_check, "newer_seen",
-                        lambda s, current="0.1.0", _real=update_check.newer_seen: _real(s, current))
+def test_latest_seen_shown_after_restart_without_request(pinned_version, make_tab, real_store,
+                                                         _update_check_never_networks, seen, shown):
     _seed(real_store, update_latest_seen=seen)
     tab = make_tab()
     assert _shown(tab.update_open_button) is shown
@@ -253,21 +256,37 @@ def test_switch_writes_setting_at_once(make_tab, real_store):
     assert "update_check_auto" not in tab.collect()
 
 
-def test_auto_failure_is_silent(make_tab, real_store, fake_check, qapp):
+@pytest.mark.parametrize("earlier_finding", ["", "0.3.0"], ids=["no_earlier_line", "earlier_line_kept"])
+def test_auto_failure_is_silent(pinned_version, make_tab, real_store, fake_check, qapp, earlier_finding):
+    """The button is disabled during any check, so the start-up check shows
+    the same "Checking…" text while it runs (review 2026-12-12); a failure
+    then restores the line as it was and retries in a day."""
+    _seed(real_store, update_latest_seen=earlier_finding)
     tab = make_tab()
+    fake_check["gate"] = threading.Event()
     fake_check["result"] = CheckResult(Outcome.FAILED)
     emitted = []
     tab.updateAvailable.connect(emitted.append)
     text_before = tab.update_result_label.text()
     hidden_before = tab.update_result_label.isHidden()
+    if earlier_finding:
+        assert earlier_finding in text_before
     before = datetime.now(timezone.utc)
-
-    assert tab.start_update_check(auto=True) is True
+    try:
+        assert tab.start_update_check(auto=True) is True
+        assert not tab.update_check_button.isEnabled()
+        assert tab.update_result_label.text() == tab.tr("Checking for updates…")
+        assert _shown(tab.update_result_label)
+    finally:
+        fake_check["gate"].set()
     _settle(tab, qapp)
 
     assert emitted == []
     assert tab.update_result_label.text() == text_before
     assert tab.update_result_label.isHidden() == hidden_before
+    assert tab.update_check_button.isEnabled()
+    if earlier_finding:
+        assert _shown(tab.update_open_button)
     due = datetime.fromisoformat(_on_disk(real_store)["update_next_check"])
     assert before + timedelta(days=1) - timedelta(minutes=1) <= due <= before + timedelta(days=1, minutes=1)
 
@@ -283,40 +302,6 @@ def test_auto_newer_emits_signal_once(make_tab, real_store, fake_check, qapp):
 
     assert emitted == ["0.2.0"]
     assert _on_disk(real_store)["update_latest_seen"] == "0.2.0"
-    assert _shown(tab.update_open_button)
-
-
-def test_auto_check_shows_checking_while_it_runs(make_tab, fake_check, qapp):
-    """Review 2026-12-12: the button is disabled during ANY check, so the
-    start-up check explains it too, with the existing "Checking…" text."""
-    tab = make_tab()
-    fake_check["gate"] = threading.Event()
-    fake_check["result"] = CheckResult(Outcome.FAILED)
-    text_before = tab.update_result_label.text()
-    hidden_before = tab.update_result_label.isHidden()
-    try:
-        assert tab.start_update_check(auto=True) is True
-        assert not tab.update_check_button.isEnabled()
-        assert tab.update_result_label.text() == tab.tr("Checking for updates…")
-        assert _shown(tab.update_result_label)
-    finally:
-        fake_check["gate"].set()
-    _settle(tab, qapp)
-    # The failure stays silent: the line is what it was before the check.
-    assert tab.update_result_label.text() == text_before
-    assert tab.update_result_label.isHidden() == hidden_before
-    assert tab.update_check_button.isEnabled()
-
-
-def test_auto_failure_keeps_an_earlier_line(pinned_version, make_tab, real_store, fake_check, qapp):
-    _seed(real_store, update_latest_seen="0.3.0")
-    tab = make_tab()
-    text_before = tab.update_result_label.text()
-    assert "0.3.0" in text_before
-    fake_check["result"] = CheckResult(Outcome.FAILED)
-    assert tab.start_update_check(auto=True) is True
-    _settle(tab, qapp)
-    assert tab.update_result_label.text() == text_before
     assert _shown(tab.update_open_button)
 
 
@@ -339,16 +324,6 @@ def test_auto_newer_after_offline_switched_on_shows_no_bar(make_tab, real_store,
     assert "0.2.0" in tab.update_result_label.text()
 
 
-def test_manual_newer_does_not_emit_signal(make_tab, fake_check, qapp):
-    tab = make_tab()
-    fake_check["result"] = CheckResult(Outcome.NEWER, "0.2.0")
-    emitted = []
-    tab.updateAvailable.connect(emitted.append)
-    assert tab.start_update_check() is True
-    _settle(tab, qapp)
-    assert emitted == []
-
-
 # ------------------------------------------------------------------ threads
 
 def test_second_click_while_running_is_ignored(make_tab, fake_check, qapp):
@@ -363,26 +338,6 @@ def test_second_click_while_running_is_ignored(make_tab, fake_check, qapp):
     assert fake_check["calls"] == 1
     assert tab._update_worker is None
     assert not any(isinstance(w, QThread) and w.isRunning() for w in tab._workers)
-
-
-def test_update_worker_is_counted_as_running(qapp, real_store, fake_check):
-    from main import MainWindow
-
-    win = MainWindow()
-    try:
-        fake_check["gate"] = threading.Event()
-        assert win.settings_tab.start_update_check() is True
-        worker = win.settings_tab._update_worker
-        assert worker in win._running_background_threads()
-        fake_check["gate"].set()
-        _settle(win.settings_tab, qapp)
-        assert worker not in win._running_background_threads()
-    finally:
-        if fake_check["gate"] is not None:
-            fake_check["gate"].set()
-        _settle(win.settings_tab, qapp)
-        win.close()
-        win.deleteLater()
 
 
 def test_close_while_update_check_runs_defers_until_it_finishes(qapp, real_store, fake_check):
@@ -455,12 +410,6 @@ def test_open_release_page_uses_constant(make_tab, monkeypatch):
     assert opened == [QUrl(update_check.RELEASES_PAGE_URL)] * 2
 
 
-def test_updates_section_a11y(make_tab):
-    tab = make_tab()
-    for widget in (tab.update_check_button, tab.update_open_button, tab.update_auto_switch):
-        assert widget.accessibleName().strip(), widget
-
-
 def test_block_retranslates_result(make_tab, fake_check, qapp, monkeypatch):
     """The result is kept as a CheckResult and re-rendered by
     retranslate_ui() (no stale text after a language switch)."""
@@ -472,21 +421,6 @@ def test_block_retranslates_result(make_tab, fake_check, qapp, monkeypatch):
     tab.retranslate_ui()
     assert tab.update_result_label.text().startswith("XX ")
     assert "0.2.0" in tab.update_result_label.text()
-
-
-def test_failed_check_names_the_earlier_finding(pinned_version, make_tab, real_store, fake_check, qapp):
-    """UX review (task 5): after a failed check the kept "Open release page"
-    link must not stand next to the failure alone -- the line also says which
-    version it is about."""
-    _seed(real_store, update_latest_seen="0.3.0")
-    tab = make_tab()
-    fake_check["result"] = CheckResult(Outcome.FAILED)
-    assert tab.start_update_check() is True
-    _settle(tab, qapp)
-    failed, found = tab.update_result_label.text().split("\n")
-    assert failed == tab._update_result_text(CheckResult(Outcome.FAILED))
-    assert "0.3.0" in found
-    assert _shown(tab.update_open_button)
 
 
 def test_installed_version_line_does_not_wrap(make_tab):

@@ -105,7 +105,6 @@ gui_pyside/tests/test_persist_no_clobber.py
 gui_pyside/tests/test_pii_patterns.py
 gui_pyside/tests/test_pii_redaction.py
 gui_pyside/tests/test_progress_math.py
-gui_pyside/tests/test_pyannote_telemetry_env.py
 gui_pyside/tests/test_redaction_and_tooltip_strings_translated.py
 gui_pyside/tests/test_remaining_strings_translated.py
 gui_pyside/tests/test_rename_speakers.py

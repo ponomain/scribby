@@ -128,10 +128,15 @@ def test_dropzone_clear_button_click_emits_clear_not_browse(qapp, tmp_path):
     assert browsed == []
 
 
-def test_dropzone_clear_button_is_keyboard_reachable_and_named(qapp):
+def test_dropzone_clear_button_is_keyboard_reachable_and_named_after_retranslate(qapp):
     zone = DropZone(th.tokens(True))
     btn = zone.clear_btn
     assert btn.focusPolicy() & Qt.FocusPolicy.TabFocus
+    assert btn.toolTip() == "Clear selection"
+    assert btn.accessibleName() == "Clear selection"
+    btn.setToolTip("stale")
+    btn.setAccessibleName("stale")
+    zone.retranslate_ui()
     assert btn.toolTip() == "Clear selection"
     assert btn.accessibleName() == "Clear selection"
 
@@ -143,101 +148,73 @@ def test_dropzone_clear_button_sits_before_browse_in_tab_order(qapp):
 
 # ---------------------------------------------------------------- TaskTab: visibility
 
-def test_clear_button_hidden_on_a_fresh_tab(main_window):
-    tt = main_window.task_tab
-    assert tt.dropzone.clear_btn.isHidden()
-    assert not tt.run_btn.isEnabled()
-
-
-def test_clear_button_shown_after_a_file_is_chosen(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt._on_files_chosen([_make_audio(tmp_path, "a.wav")])
-    assert not tt.dropzone.clear_btn.isHidden()
-    assert tt.run_btn.isEnabled()
-
-
-def test_clear_button_hidden_while_transcribing_and_back_afterwards(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt._on_files_chosen([_make_audio(tmp_path, "a.wav")])
-
+def _transcribing(tt):
     tt.settings_tab.summary_switch.setChecked(False)
     tt._start_transcription_worker()
     assert tt._is_busy()
-    assert tt.dropzone.clear_btn.isHidden()
 
+
+def _transcribing_ends(tt):
     tt._start_time = None
     tt._on_finished(0)
-    assert not tt.dropzone.clear_btn.isHidden()
 
 
-def test_clear_button_hidden_while_summarizing(main_window, tmp_path):
+def _set_and_refresh(attr, value, refresh):
+    def step(tt):
+        setattr(tt, attr, value)
+        getattr(tt, refresh)()
+    return step
+
+
+# (start being busy, stop being busy through the real hook for that kind)
+BUSY_KINDS = {
+    "transcribing": (_transcribing, _transcribing_ends),
+    "summarizing": (_set_and_refresh("_summarize_worker", object(), "_update_run_button_state"),
+                    _set_and_refresh("_summarize_worker", None, "_update_run_button_state")),
+    "live_recording": (_set_and_refresh("_live_capture_worker", object(), "_update_clear_selection_button"),
+                       _set_and_refresh("_live_capture_worker", None, "_update_clear_selection_button")),
+    # Both live threads gone: _maybe_finish_live_stop() is the real hook.
+    "live_transcribing": (_set_and_refresh("_live_transcribe_worker", object(), "_update_clear_selection_button"),
+                          _set_and_refresh("_live_transcribe_worker", None, "_maybe_finish_live_stop")),
+}
+
+
+@pytest.mark.parametrize("kind", BUSY_KINDS)
+def test_clear_button_hidden_while_busy_and_back_afterwards(main_window, tmp_path, kind):
     tt = main_window.task_tab
     tt._on_files_chosen([_make_audio(tmp_path, "a.wav")])
-    tt._summarize_worker = object()
+    start, stop = BUSY_KINDS[kind]
+    start(tt)
     try:
-        tt._update_run_button_state()
         assert tt.dropzone.clear_btn.isHidden()
     finally:
-        tt._summarize_worker = None
-        tt._update_run_button_state()
+        stop(tt)
     assert not tt.dropzone.clear_btn.isHidden()
 
 
-def test_clear_button_hidden_while_live_is_recording(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt._on_files_chosen([_make_audio(tmp_path, "a.wav")])
-    tt._live_capture_worker = object()
-    try:
-        tt._update_clear_selection_button()
-        assert tt.dropzone.clear_btn.isHidden()
-    finally:
-        tt._live_capture_worker = None
-    tt._update_clear_selection_button()
-    assert not tt.dropzone.clear_btn.isHidden()
-
-
-def test_live_threads_ending_re_shows_the_clear_button(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt._on_files_chosen([_make_audio(tmp_path, "a.wav")])
-    tt._live_transcribe_worker = object()
-    tt._update_clear_selection_button()
-    assert tt.dropzone.clear_btn.isHidden()
-
-    tt._live_transcribe_worker = None
-    tt._maybe_finish_live_stop()  # the real "both live threads are gone" hook
-    assert not tt.dropzone.clear_btn.isHidden()
-
-
-def test_clear_is_a_no_op_while_busy(main_window, tmp_path):
+@pytest.mark.parametrize("attr", ["_worker", "_live_capture_worker"])
+def test_clear_is_a_no_op_while_busy(main_window, tmp_path, attr):
     tt = main_window.task_tab
     f1 = _make_audio(tmp_path, "a.wav")
     tt._on_files_chosen([f1])
-    tt._worker = object()
+    setattr(tt, attr, object())
     try:
         tt._on_clear_selection()
         assert tt.audio_path == f1
         assert tt.dropzone._file_path == f1
     finally:
-        tt._worker = None
-
-
-def test_clear_is_a_no_op_while_live_is_recording(main_window, tmp_path):
-    tt = main_window.task_tab
-    f1 = _make_audio(tmp_path, "a.wav")
-    tt._on_files_chosen([f1])
-    tt._live_capture_worker = object()
-    try:
-        tt._on_clear_selection()
-        assert tt.audio_path == f1
-    finally:
-        tt._live_capture_worker = None
+        setattr(tt, attr, None)
 
 
 # ---------------------------------------------------------------- TaskTab: clearing
 
 def test_clicking_clear_resets_selection_and_disables_start(main_window, tmp_path):
     tt = main_window.task_tab
+    assert tt.dropzone.clear_btn.isHidden()  # fresh tab
+    assert not tt.run_btn.isEnabled()
     tt._on_files_chosen([_make_audio(tmp_path, "a.wav")])
+    assert not tt.dropzone.clear_btn.isHidden()
+    assert tt.run_btn.isEnabled()
 
     tt.dropzone.clear_btn.click()
 
@@ -295,23 +272,14 @@ def test_clear_resets_an_auto_filled_save_to_folder(main_window, tmp_path):
     assert tt.output_dir_edit.text() == str(tmp_path / "second")
 
 
-def test_clear_keeps_a_save_to_folder_the_user_chose(main_window, tmp_path):
-    tt = main_window.task_tab
-    tt.output_dir_edit.setText("")
-    tt._on_files_chosen([_make_audio(tmp_path / "first", "a.wav")])
-    chosen = str(tmp_path / "my_outputs")
-    tt.output_dir_edit.setText(chosen)
-
-    tt._on_clear_selection()
-
-    assert tt.output_dir_edit.text() == chosen
-
-
-def test_clear_keeps_a_save_to_folder_set_before_the_file(main_window, tmp_path):
+@pytest.mark.parametrize("set_before_the_file", [False, True])
+def test_clear_keeps_a_save_to_folder_the_user_chose(main_window, tmp_path, set_before_the_file):
     tt = main_window.task_tab
     chosen = str(tmp_path / "my_outputs")
-    tt.output_dir_edit.setText(chosen)
+    tt.output_dir_edit.setText(chosen if set_before_the_file else "")
     tt._on_files_chosen([_make_audio(tmp_path / "first", "a.wav")])
+    if not set_before_the_file:
+        tt.output_dir_edit.setText(chosen)
 
     tt._on_clear_selection()
 
@@ -381,14 +349,6 @@ def test_new_file_while_running_still_queues(main_window, tmp_path):
 
 # ---------------------------------------------------------------- Live recordings
 
-@pytest.fixture
-def live_dir(monkeypatch, tmp_path):
-    d = tmp_path / "Scribby" / "live_recordings"
-    d.mkdir(parents=True)
-    monkeypatch.setattr(task_tab, "LIVE_RECORDINGS_TEMP_DIR", str(d))
-    return d
-
-
 def _kept_live_recording(tt, live_dir):
     wav = live_dir / "live_recording_2026-01-01_10-00-00.wav"
     wav.write_bytes(b"x")
@@ -453,12 +413,3 @@ def test_new_file_after_a_failed_live_run_queues_instead_of_dropping_it(main_win
     assert [q.path for q in tt._batch_queue] == [f2]
 
 
-# ---------------------------------------------------------------- i18n plumbing
-
-def test_retranslate_reapplies_clear_button_texts(qapp):
-    zone = DropZone(th.tokens(True))
-    zone.clear_btn.setToolTip("stale")
-    zone.clear_btn.setAccessibleName("stale")
-    zone.retranslate_ui()
-    assert zone.clear_btn.toolTip() == "Clear selection"
-    assert zone.clear_btn.accessibleName() == "Clear selection"

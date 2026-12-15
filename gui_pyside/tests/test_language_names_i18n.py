@@ -48,22 +48,29 @@ def _collation_ok(locale, names):
 
 # ---------------------------------------------------------------- translated names
 
-def test_english_ui_shows_the_english_source_names(main_window):
+@pytest.mark.parametrize("locale, names, second_names, first_last", [
+    ("en", {"auto": "Auto-detect", "ru": "Russian", "en": "English"}, {"": "None"}, None),
+    ("ru", {"auto": "Автоопределение", "ru": "Русский", "en": "Английский", "de": "Немецкий"},
+     {"": "Нет", "fr": "Французский"}, ("Азербайджанский", "Японский")),
+    ("zh_CN", {"ja": "日语"}, {}, None),
+    ("ar", {"ru": "الروسية"}, {}, None),
+])
+def test_ui_locale_shows_its_language_names(main_window, switch, locale, names, second_names, first_last):
+    """en is the startup state, without a switch."""
     st = main_window.settings_tab
+    if locale != "en":
+        switch(locale)
     items = dict(_items(st.lang_combo))
-    assert items["auto"] == "Auto-detect"
-    assert items["ru"] == "Russian" and items["en"] == "English"
-    assert dict(_items(st.second_lang_combo))[""] == "None"
-
-
-def test_russian_ui_translates_names_and_the_auto_item(main_window, switch):
-    switch("ru")
-    st = main_window.settings_tab
-    items = dict(_items(st.lang_combo))
-    assert items["auto"] == "Автоопределение"
-    assert (items["ru"], items["en"], items["de"]) == ("Русский", "Английский", "Немецкий")
-    assert dict(_items(st.second_lang_combo))[""] == "Нет"
-    assert dict(_items(st.second_lang_combo))["fr"] == "Французский"
+    for code, name in names.items():
+        assert items[code] == name, code
+    second = dict(_items(st.second_lang_combo))
+    for code, name in second_names.items():
+        assert second[code] == name, code
+    if first_last:
+        shown = [t for _, t in _items(st.lang_combo)[1:]]
+        assert (shown[0], shown[-1]) == first_last
+    expected = Qt.RightToLeft if locale == "ar" else Qt.LeftToRight
+    assert QCoreApplication.instance().layoutDirection() == expected
 
 
 @pytest.mark.parametrize("locale", NON_EN)
@@ -78,15 +85,6 @@ def test_every_locale_shows_a_non_empty_name_per_code(main_window, switch, local
         assert all(text != params.LANGUAGE_NAMES[code] for code, text in _items(st.lang_combo))
 
 
-def test_chinese_and_arabic_samples(main_window, switch):
-    st = main_window.settings_tab
-    switch("zh_CN")
-    assert dict(_items(st.lang_combo))["ja"] == "日语"
-    switch("ar")
-    assert dict(_items(st.lang_combo))["ru"] == "الروسية"
-    assert QCoreApplication.instance().layoutDirection() == Qt.RightToLeft
-
-
 # ---------------------------------------------------------------- ordering
 
 @pytest.mark.parametrize("locale", ["en", "ru", "de", "zh_CN", "hi", "ar"])
@@ -99,17 +97,8 @@ def test_items_are_ordered_by_translated_name_for_the_ui_locale(main_window, swi
     assert second[0][0] == ""                    # None always first
     assert [c for c, _ in lang[1:]] == [c for c, _ in second[1:]]
     assert sorted(c for c, _ in lang[1:]) == sorted(c for c in params.LANGUAGES if c != "auto")
+    assert len(lang) == len(params.LANGUAGE_NAMES) == 101 and params.LANGUAGES[0] == "auto"
     assert _collation_ok(locale, [t for _, t in lang[1:]])
-
-
-def test_russian_order_differs_from_the_english_one(main_window, switch):
-    st = main_window.settings_tab
-    english = [c for c, _ in _items(st.lang_combo)]
-    switch("ru")
-    russian = [c for c, _ in _items(st.lang_combo)]
-    assert english != russian
-    names = [t for _, t in _items(st.lang_combo)[1:]]
-    assert names[0] == "Азербайджанский" and names[-1] == "Японский"
 
 
 def test_back_to_english_restores_the_english_names_and_order(main_window, switch):
@@ -190,16 +179,6 @@ def test_user_edit_after_a_switch_still_persists(main_window, switch, monkeypatc
 
 # ---------------------------------------------------------------- completer
 
-def test_completer_finds_a_translated_name(main_window, switch):
-    switch("ru")
-    st = main_window.settings_tab
-    c = st.lang_combo.completer()
-    c.setCompletionPrefix("нем")
-    assert c.completionCount() == 1 and c.currentCompletion() == "Немецкий"
-    c.setCompletionPrefix("ПОРТУГ")                        # case-insensitive
-    assert c.currentCompletion() == "Португальский"
-
-
 def test_completer_also_finds_the_english_name_and_selects_the_code(main_window, switch):
     switch("ru")
     st = main_window.settings_tab
@@ -224,11 +203,17 @@ def test_completer_has_no_duplicate_entries_and_second_combo_has_none(main_windo
 
 def test_completer_follows_the_switch(main_window, switch):
     st = main_window.settings_tab
-    st.lang_combo.completer().setCompletionPrefix("japan")
-    assert st.lang_combo.completer().currentCompletion() == "Japanese"
+    c = st.lang_combo.completer()
+    c.setCompletionPrefix("japan")
+    assert c.completionCount() == 1 and c.currentCompletion() == "Japanese"
     switch("ru")
-    st.lang_combo.completer().setCompletionPrefix("япон")
-    assert st.lang_combo.completer().currentCompletion() == "Японский"
+    c = st.lang_combo.completer()
+    c.setCompletionPrefix("япон")
+    assert c.currentCompletion() == "Японский"
+    c.setCompletionPrefix("нем")
+    assert c.completionCount() == 1 and c.currentCompletion() == "Немецкий"
+    c.setCompletionPrefix("ПОРТУГ")                        # case-insensitive
+    assert c.currentCompletion() == "Португальский"
 
 
 # ---------------------------------------------------------------- helpers / catalogs
@@ -236,11 +221,6 @@ def test_completer_follows_the_switch(main_window, switch):
 def test_display_name_helper_falls_back(qapp):
     assert params.language_display_name("not-a-code") == "not-a-code"
     assert params.language_display_name("ja") == "Japanese"      # no ja-name translator: English source
-
-
-def test_params_stays_stdlib_importable_and_codes_unchanged():
-    assert params.LANGUAGE_NAMES["ru"] == "Russian" and params.LANGUAGE_NAMES["auto"] == "Auto-detect"
-    assert len(params.LANGUAGE_NAMES) == 101 and params.LANGUAGES[0] == "auto"
 
 
 def _languages_context(locale):

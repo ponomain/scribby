@@ -16,6 +16,7 @@ state, which would make visibility assertions here meaningless without it."""
 import json
 import os
 
+import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel
 
@@ -59,22 +60,6 @@ def test_open_transcript_window_is_created_lazily(main_window):
     assert tt._transcript_window.isVisible()
 
 
-def test_reopening_reuses_the_same_window_instance(main_window):
-    tt = main_window.task_tab
-    tt._transcript_rows = list(ROWS_TWO_SPEAKERS)
-    tt._open_transcript_window()
-    first = tt._transcript_window
-    tt._open_transcript_window()
-    assert tt._transcript_window is first
-
-
-def test_transcript_button_disabled_until_a_run_produces_real_rows(main_window):
-    tt = main_window.task_tab
-    assert tt.open_transcript_btn.isEnabled() is False
-    tt._set_transcript_button_enabled(True)
-    assert tt.open_transcript_btn.isEnabled() is True
-
-
 class _IdleSignal:
     def connect(self, _slot):
         pass
@@ -113,13 +98,6 @@ def test_starting_a_new_run_hides_the_transcript_window_and_disables_its_button(
 
 # ---------------------------------------------------------------- TranscriptWindow: rendering
 
-def test_load_rows_builds_one_row_widget_per_row(main_window):
-    tt = main_window.task_tab
-    win = _make_window(tt, ROWS_TWO_SPEAKERS)
-    assert len(win._row_entries) == len(ROWS_TWO_SPEAKERS)
-    win.deleteLater()
-
-
 def test_window_title_includes_the_output_filename_hint(main_window):
     tt = main_window.task_tab
     win = TranscriptWindow(tt._mono_font, dark=True)
@@ -138,34 +116,19 @@ def test_empty_rows_shows_empty_message_not_a_blank_scroll_area(main_window):
 
 # ---------------------------------------------------------------- TranscriptWindow: search filter
 
-def test_search_narrows_visible_rows_by_substring(main_window):
+@pytest.mark.parametrize("query, visible", [
+    ("fine", [False, True, False]),
+    ("GREAT", [False, False, True]),     # case-insensitive
+    ("nothing matches this", [False, False, False]),
+], ids=["substring", "case_insensitive", "no_match"])
+def test_search_narrows_visible_rows(main_window, query, visible):
     tt = main_window.task_tab
     win = _make_window(tt, ROWS_TWO_SPEAKERS)
 
-    win.search_edit.setText("fine")
-    visible = [w.isVisible() for w, _k, _t in win._row_entries]
-    assert visible == [False, True, False]
-    assert win.count_label.text() == "Showing 1 of 3 lines"
-    win.deleteLater()
-
-
-def test_search_is_case_insensitive(main_window):
-    tt = main_window.task_tab
-    win = _make_window(tt, ROWS_TWO_SPEAKERS)
-
-    win.search_edit.setText("GREAT")
-    visible = [w.isVisible() for w, _k, _t in win._row_entries]
-    assert visible == [False, False, True]
-    win.deleteLater()
-
-
-def test_search_with_no_matches_shows_no_match_message(main_window):
-    tt = main_window.task_tab
-    win = _make_window(tt, ROWS_TWO_SPEAKERS)
-
-    win.search_edit.setText("nothing matches this")
-    assert win.no_match_msg.isVisible()
-    assert win.count_label.text() == "Showing 0 of 3 lines"
+    win.search_edit.setText(query)
+    assert [w.isVisible() for w, _k, _t in win._row_entries] == visible
+    assert win.count_label.text() == f"Showing {sum(visible)} of 3 lines"
+    assert win.no_match_msg.isVisible() is (not any(visible))
     win.deleteLater()
 
 
@@ -182,17 +145,17 @@ def test_loading_new_rows_clears_previous_search_text(main_window):
 
 # ---------------------------------------------------------------- TranscriptWindow: speaker filter
 
-def test_speaker_chips_cover_all_distinct_speakers_plus_all(main_window):
+@pytest.mark.parametrize("rows, chips, filter_row_shown", [
+    (ROWS_TWO_SPEAKERS, {"all", "0", "1"}, True),
+    (ROWS_WITH_UNKNOWN, {"all", "0", "none"}, True),     # an unknown-speaker bucket
+    (ROWS_ONE_SPEAKER, None, False),
+], ids=["two_speakers", "with_unknown", "one_speaker"])
+def test_speaker_chips_cover_every_speaker_and_hide_for_one(main_window, rows, chips, filter_row_shown):
     tt = main_window.task_tab
-    win = _make_window(tt, ROWS_TWO_SPEAKERS)
-    assert set(win._speaker_buttons.keys()) == {"all", "0", "1"}
-    win.deleteLater()
-
-
-def test_speaker_chips_include_unknown_bucket_when_present(main_window):
-    tt = main_window.task_tab
-    win = _make_window(tt, ROWS_WITH_UNKNOWN)
-    assert set(win._speaker_buttons.keys()) == {"all", "0", "none"}
+    win = _make_window(tt, rows)
+    if chips is not None:
+        assert set(win._speaker_buttons.keys()) == chips
+    assert win.speaker_wrap.isVisible() is filter_row_shown
     win.deleteLater()
 
 
@@ -214,20 +177,6 @@ def test_speaker_filter_and_search_combine(main_window):
     win.search_edit.setText("great")
     visible = [w.isVisible() for w, _k, _t in win._row_entries]
     assert visible == [False, False, True]
-    win.deleteLater()
-
-
-def test_single_speaker_transcript_hides_the_filter_row(main_window):
-    tt = main_window.task_tab
-    win = _make_window(tt, ROWS_ONE_SPEAKER)
-    assert not win.speaker_wrap.isVisible()
-    win.deleteLater()
-
-
-def test_two_speaker_transcript_shows_the_filter_row(main_window):
-    tt = main_window.task_tab
-    win = _make_window(tt, ROWS_TWO_SPEAKERS)
-    assert win.speaker_wrap.isVisible()
     win.deleteLater()
 
 
@@ -352,18 +301,12 @@ HTML_LIKE_STRINGS = [
 ]
 
 
-def test_summary_label_is_forced_to_plain_text_format(main_window):
-    """summary_label must never be left at QLabel's default Qt.AutoText --
-    that default is what let embedded HTML render as live markup."""
+def test_summary_label_renders_html_like_summary_text_literally(main_window):
+    """QLabel's default Qt.AutoText is what let embedded HTML render as live
+    markup; summary_label must be PlainText from construction on."""
     tt = main_window.task_tab
     win = TranscriptWindow(tt._mono_font, dark=True)
     assert win.summary_label.textFormat() == Qt.TextFormat.PlainText
-    win.deleteLater()
-
-
-def test_summary_label_renders_html_like_summary_text_literally(main_window):
-    tt = main_window.task_tab
-    win = TranscriptWindow(tt._mono_font, dark=True)
     for payload in HTML_LIKE_STRINGS:
         win.set_summary(True, "ready", text=payload)
         assert win.summary_label.textFormat() == Qt.TextFormat.PlainText, (

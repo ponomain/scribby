@@ -13,11 +13,8 @@ Regressions pinned here:
   to «Replace it» below the fold: nothing visibly happened, the keyboard
   focus was off view; Tab from Close back to the status block left it
   scrolled away too."""
-import os
-
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
-from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QLabel, QWidget
 
@@ -28,27 +25,11 @@ from hf_access_dialog import HfAccessDialog, _FitTextView
 
 LOCALES = list(i18n.SUPPORTED_UI_LOCALE_CODES)
 CMD = "& 'C:\\Scribby\\venv312\\Scripts\\hf.exe' auth login"
-WINDOWS_FONTS = r"C:\Windows\Fonts"
-FONT_FILES = ("segoeui.ttf", "segoeuib.ttf", "Nirmala.ttc", "msyh.ttc", "msyhbd.ttc")
 SMALL = QRect(0, 0, 1024, 546)   # 1280x720 at 125 % minus a taskbar
 
 
 def _noop_check(cb, token=None, save=False):
     pass
-
-
-@pytest.fixture
-def platform_fonts(qapp):
-    if not all(os.path.isfile(os.path.join(WINDOWS_FONTS, f)) for f in FONT_FILES):
-        pytest.skip("Windows fonts not available")
-    ids = [QFontDatabase.addApplicationFont(os.path.join(WINDOWS_FONTS, f)) for f in FONT_FILES]
-    old = qapp.font()
-    qapp.setFont(QFont("Segoe UI", 9))
-    yield
-    qapp.setFont(old)
-    for i in ids:
-        if i != -1:
-            QFontDatabase.removeApplicationFont(i)
 
 
 def _paste_result(saved, failed, source):

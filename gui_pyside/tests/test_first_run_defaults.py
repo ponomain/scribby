@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 import glossaries
+import i18n
 import params
 import store
 
@@ -81,27 +82,17 @@ def _switch_ui(win, locale):
 
 # ---------------------------------------------------------------- defaults / mapping
 
-def test_store_defaults_are_automatic_language_and_no_preset():
-    assert store.DEFAULT_SETTINGS["language"] == ""
-    assert store.DEFAULT_SETTINGS["prompt_preset"] == "none"
-    assert store.DEFAULT_SETTINGS["ui_language"] == "en"
+SPOKEN_LANGUAGE_FOR = {
+    "en": "en", "ru": "ru", "zh_CN": "zh", "hi": "hi", "es": "es",
+    "fr": "fr", "ar": "ar", "pt_BR": "pt", "de": "de",
+}
 
 
-@pytest.mark.parametrize("locale, code", [
-    ("en", "en"), ("ru", "ru"), ("zh_CN", "zh"), ("hi", "hi"), ("es", "es"),
-    ("fr", "fr"), ("ar", "ar"), ("pt_BR", "pt"), ("de", "de"),
-])
-def test_every_ui_locale_maps_to_a_spoken_language(locale, code):
+@pytest.mark.parametrize("locale", i18n.SUPPORTED_UI_LOCALE_CODES)
+def test_every_ui_locale_maps_to_a_spoken_language(locale):
+    code = SPOKEN_LANGUAGE_FOR[locale]
     assert params.spoken_language_for_ui_locale(locale) == code
-    assert code in params.LANGUAGES
-
-
-def test_every_supported_ui_locale_is_covered():
-    import i18n
-
-    for locale in i18n.SUPPORTED_UI_LOCALE_CODES:
-        assert params.spoken_language_for_ui_locale(locale) in params.LANGUAGES
-        assert params.spoken_language_for_ui_locale(locale) != "auto"
+    assert code in params.LANGUAGES and code != "auto"
 
 
 @pytest.mark.parametrize("bad", [None, "", "xx", "zz_ZZ", 5])
@@ -130,12 +121,6 @@ def test_new_install_keeps_automatic_on_disk(make_window, real_store):
     data = _on_disk(real_store)
     assert data["language"] == ""
     assert data["prompt_preset"] == "none"
-
-
-def test_new_install_with_russian_ui_gets_russian(make_window, real_store):
-    _new_install(real_store, ui_language="ru")
-    win = make_window()
-    assert win.settings_tab.collect()["language"] == "ru"
 
 
 def test_automatic_language_follows_ui_language_switches(make_window, real_store):

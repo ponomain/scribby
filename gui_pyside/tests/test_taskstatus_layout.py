@@ -15,11 +15,8 @@ Regressions pinned here:
 - L7: after a failed gate (invalid token etc.) «Fix it, then press Start»
   offered no control; «Set up speaker identification…» only existed for
   NO_TOKEN."""
-import os
-
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QLabel, QMessageBox
 
 import i18n
@@ -27,12 +24,10 @@ from hf_access import AccessResult, AccessState
 from hf_access_dialog import HfAccessDialog
 from task_tab import QueuedFile, WrappingStatusLabel
 from test_hf_access_gate import (  # noqa: F401 -- fixtures are used by name
-    FakeCheckWorker, FakeTranscribeWorker, _audio, _ready, dialogs, fakes, uncached,
+    NOT_STARTED, FakeCheckWorker, FakeTranscribeWorker, _audio, _ready, dialogs, fakes, uncached,
 )
 
 LOCALES = list(i18n.SUPPORTED_UI_LOCALE_CODES)
-WINDOWS_FONTS = r"C:\Windows\Fonts"
-FONT_FILES = ("segoeui.ttf", "segoeuib.ttf", "Nirmala.ttc", "msyh.ttc", "msyhbd.ttc")
 DEFAULT_WIDTH = 932
 FIRST_RUN_MESSAGES = (
     "Batch paused: speaker identification isn't set up. Fix it, then press Start.",
@@ -42,20 +37,6 @@ FIRST_RUN_MESSAGES = (
 )
 FAILED_STATES = (AccessState.INVALID_TOKEN, AccessState.NEEDS_ACCEPT,
                  AccessState.UNREACHABLE, AccessState.OTHER_HTTP, AccessState.FORBIDDEN)
-
-
-@pytest.fixture
-def platform_fonts(qapp):
-    if not all(os.path.isfile(os.path.join(WINDOWS_FONTS, f)) for f in FONT_FILES):
-        pytest.skip("Windows fonts not available")
-    ids = [QFontDatabase.addApplicationFont(os.path.join(WINDOWS_FONTS, f)) for f in FONT_FILES]
-    old = qapp.font()
-    qapp.setFont(QFont("Segoe UI", 9))
-    yield
-    qapp.setFont(old)
-    for i in ids:
-        if i != -1:
-            QFontDatabase.removeApplicationFont(i)
 
 
 def _settle(qapp):
@@ -99,18 +80,6 @@ def test_first_run_messages_wrap_and_are_never_elided(main_window, qapp, platfor
                     assert lbl.height() <= tt.run_btn.height(), (where, "wrapping grew the action row")
     finally:
         i18n.install_locale(qapp, "en", translators)
-
-
-def test_unbreakable_text_still_elides_on_one_line(main_window, qapp):
-    win, tt = main_window, main_window.task_tab
-    win.resize(DEFAULT_WIDTH, 800)
-    win.show()
-    _settle(qapp)
-    text = "Exported " + "very_long_recording_name_" * 12 + ".docx"
-    tt.status_label.setText(text)
-    _settle(qapp)
-    shown = QLabel.text(tt.status_label)
-    assert "\n" not in shown and "…" in shown and shown.endswith(".docx")
 
 
 def test_status_label_is_plain_text(main_window):
@@ -206,18 +175,35 @@ def test_setup_action_after_a_closed_gate_dialog(main_window, tmp_path, monkeypa
     check = _start_check(tt, tmp_path, monkeypatch)
     check.finish(AccessResult(state, source="env", http_status=500))
     assert len(dialogs.opened) == 1  # closed: Rejected
+    assert tt.status_label.text() == NOT_STARTED
+    assert _setup_reachable(tt)
+    tt._refresh_status_idle()  # any later idle refresh (e.g. a settings change) keeps it
+    assert tt.status_label.text() == NOT_STARTED
+
+
+def _fail_access(route, tt, tmp_path, monkeypatch, state):
+    """A failed access check, from a closed Start gate dialog or a batch pause."""
+    if route == "gate":
+        _start_check(tt, tmp_path, monkeypatch).finish(AccessResult(state, source="env", http_status=500))
+        assert tt.status_label.text() == NOT_STARTED
+    else:
+        _pause_batch_on(tt, tmp_path, monkeypatch, state)
+        assert tt.status_label.text().startswith("Batch paused")
     assert _setup_reachable(tt)
 
 
+@pytest.mark.parametrize("route, state", [("gate", AccessState.NEEDS_ACCEPT), ("batch", AccessState.INVALID_TOKEN)])
 def test_setup_action_hidden_once_speakers_no_longer_need_a_token(main_window, tmp_path, monkeypatch, dialogs,
-                                                                   uncached):
+                                                                   uncached, route, state):
     tt = main_window.task_tab
-    _pause_batch_on(tt, tmp_path, monkeypatch, AccessState.INVALID_TOKEN)
-    assert _setup_reachable(tt)
+    _fail_access(route, tt, tmp_path, monkeypatch, state)
     tt.speakers_control.set_state("exact", 1)
     tt._on_speakers_changed()
+    assert tt._hf_gate_failure is None
     assert not tt.hf_setup_link.isVisibleTo(tt)
     assert not tt.warning_frame.isVisibleTo(tt) or tt.warning_label.text()
+    if route == "gate":
+        assert tt.status_label.text() == "Ready to start"
 
 
 def test_setup_action_hidden_once_the_gate_passes(main_window, tmp_path, monkeypatch, dialogs, uncached):
@@ -231,9 +217,11 @@ def test_setup_action_hidden_once_the_gate_passes(main_window, tmp_path, monkeyp
     assert not tt.hf_setup_link.isVisibleTo(tt)
 
 
-def test_setup_action_hidden_after_setup_dialog_verifies(main_window, tmp_path, monkeypatch, dialogs, uncached):
+@pytest.mark.parametrize("route, state", [("gate", AccessState.INVALID_TOKEN), ("batch", AccessState.NEEDS_ACCEPT)])
+def test_setup_action_hidden_after_setup_dialog_verifies(main_window, tmp_path, monkeypatch, dialogs, uncached,
+                                                         route, state):
     tt = main_window.task_tab
-    _pause_batch_on(tt, tmp_path, monkeypatch, AccessState.NEEDS_ACCEPT)
+    _fail_access(route, tt, tmp_path, monkeypatch, state)
 
     def verify_in_dialog(dlg):
         tt._hf_verified_fp = FakeCheckWorker.instances[-1].checked_fingerprint
@@ -241,4 +229,7 @@ def test_setup_action_hidden_after_setup_dialog_verifies(main_window, tmp_path, 
 
     monkeypatch.setattr(HfAccessDialog, "exec", verify_in_dialog)
     tt.hf_setup_link.click()
+    assert tt._hf_gate_failure is None
     assert not tt.hf_setup_link.isVisibleTo(tt)
+    if route == "gate":
+        assert tt.status_label.text() == "Ready to start"

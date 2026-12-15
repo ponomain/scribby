@@ -93,68 +93,19 @@ def test_initial_geometry_respects_a_secondary_screen_origin():
     assert left_monitor.contains(_outer(client, WIN_FRAME))
 
 
-def test_place_on_screen_fits_the_real_main_window(main_window, qapp):
-    from main import place_on_screen
-
-    win = main_window
-    place_on_screen(win, available=LAPTOP_AVAILABLE)
-    _settle(qapp)
-
-    assert win.height() >= win.minimumHeight()
-    assert win.width() >= win.minimumSizeHint().width()
-    # Not shown yet -> no native frame; win.pos() is where the frame's
-    # top-left will go, and place_on_screen must have reserved room for a
-    # frame so the first map is already inside the screen.
-    outer = QRect(win.pos(), win.size().grownBy(WIN_FRAME))
-    assert LAPTOP_AVAILABLE.contains(outer), f"window + Windows frame {outer} leaves {LAPTOP_AVAILABLE}"
-
-
 def test_main_places_the_window_before_and_after_showing_it(monkeypatch):
     """main() must not open a fixed-size window: one placement before show()
     (estimated frame -- the first map is already on-screen) and one after
-    (real frame -- exact fit)."""
+    (real frame -- exact fit). The weekly update check starts last."""
     import main as main_module
 
-    events = []
-
-    class FakeApp:
-        def __init__(self, argv):
-            pass
-
-        def exec(self):
-            return 0
-
-    class FakeTaskTab:
-        def start_live_retention_checks(self):
-            pass  # main() starts the in-app Live WAV retention timer
-
-    class FakeSettingsTab:
-        def start_update_check(self, auto=False):
-            events.append("update_check")  # main() starts the weekly update check last
-            return False
-
-    class FakeWindow:
-        task_tab = FakeTaskTab()
-        settings_tab = FakeSettingsTab()
-
-        def resize(self, *a):
-            events.append("resize")
-
-        def show(self):
-            events.append("show")
-
-    monkeypatch.setattr(main_module, "QApplication", FakeApp)
-    monkeypatch.setattr(main_module, "MainWindow", FakeWindow)
-    monkeypatch.setattr(main_module, "place_on_screen", lambda win: events.append("place"))
-    monkeypatch.setattr(main_module.live_capture, "sweep_stale_live_leftovers", lambda *a, **k: None)
-    monkeypatch.setattr(main_module.sys, "exit", lambda code=0: None)
     if main_module.sys.platform == "win32":
         import ctypes
         monkeypatch.setattr(ctypes.windll.shell32, "SetCurrentProcessExplicitAppUserModelID", lambda *_: 0)
+    events = []
+    _run_main_with_fakes(monkeypatch, main_module, events)
 
-    main_module.main()
-
-    assert events == ["place", "show", "place", "update_check"]
+    assert events == ["app", "place", "show", "place", "update_check"]
 
 
 # ------------------------------------------------------------------ 2. chips row
@@ -314,6 +265,8 @@ def test_speakers_segment_stays_put_and_unclipped_in_a_long_locale(qapp):
 # call never stops the app.
 
 def _run_main_with_fakes(monkeypatch, main_module, events):
+    """Runs main() with a fake app and window; records app construction,
+    placements, show() and the start of the update check."""
     class FakeApp:
         def __init__(self, argv):
             events.append("app")
@@ -327,18 +280,22 @@ def _run_main_with_fakes(monkeypatch, main_module, events):
 
     class FakeSettingsTab:
         def start_update_check(self, auto=False):
+            events.append("update_check")
             return False
 
     class FakeWindow:
         task_tab = FakeTaskTab()
         settings_tab = FakeSettingsTab()
 
+        def resize(self, *a):
+            events.append("resize")
+
         def show(self):
             events.append("show")
 
     monkeypatch.setattr(main_module, "QApplication", FakeApp)
     monkeypatch.setattr(main_module, "MainWindow", FakeWindow)
-    monkeypatch.setattr(main_module, "place_on_screen", lambda win: None)
+    monkeypatch.setattr(main_module, "place_on_screen", lambda win: events.append("place"))
     monkeypatch.setattr(main_module.live_capture, "sweep_stale_live_leftovers", lambda *a, **k: None)
     monkeypatch.setattr(main_module.sys, "exit", lambda code=0: None)
     main_module.main()
@@ -375,7 +332,7 @@ def test_a_failed_app_user_model_id_does_not_stop_startup(monkeypatch, failure):
     assert main_module.set_process_app_user_model_id() is False
     events = []
     _run_main_with_fakes(monkeypatch, main_module, events)
-    assert events == ["app", "show"], events
+    assert events == ["app", "place", "show", "place", "update_check"], events
 
 
 def test_app_user_model_id_is_a_no_op_off_windows(monkeypatch):

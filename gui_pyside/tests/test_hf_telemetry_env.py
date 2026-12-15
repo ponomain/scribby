@@ -1,19 +1,13 @@
 # coding: utf-8
-"""huggingface_hub's optional usage telemetry is off in every process
-Scribby runs, Offline mode or not.
+"""The env of every venv312 child (engine, Live, system scan) and the GUI
+process itself: telemetry off, Offline mode variables only when it is on.
 
-With HF_HUB_DISABLE_TELEMETRY (and HF_HUB_OFFLINE) unset when huggingface_hub
-is imported, every request header it builds runs detect_agent(), which
-fetches https://huggingface.co/api/agent-harnesses (at most once per 24 h)
-and adds the torch version to the user agent. Pinned here:
-
-- every venv312 child env (engine, Live, system scan) has
-  HF_HUB_DISABLE_TELEMETRY=1, with Offline mode on and off, and a value the
-  user set explicitly is kept (setdefault);
-- the GUI process itself: importing main.py sets the variable before
-  huggingface_hub (via settings_tab -> summarize) is first imported, and
-  building request headers afterwards makes no network request. Fresh
-  interpreter on purpose: the library reads the variable once, at import.
+huggingface_hub with HF_HUB_DISABLE_TELEMETRY unset fetches
+huggingface.co/api/agent-harnesses while building request headers.
+pyannote.audio's OpenTelemetry metrics are on by default; the engine turns
+them off itself (tests/test_pyannote_telemetry.py) and the GUI forces
+PYANNOTE_METRICS_ENABLED=0 in every child as a second layer, overriding
+the user. Scribby's other variables are setdefault: a user's value wins.
 """
 import os
 import subprocess
@@ -24,29 +18,40 @@ import pytest
 import workers
 
 GUI_PYSIDE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_SCRIBBY_VARS = ("HF_HUB_DISABLE_TELEMETRY", "HF_HUB_DISABLE_SYMLINKS_WARNING",
+                 "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE")
 
 
 # ---------------------------------------------------------------- child env
 
 @pytest.mark.parametrize("offline", [False, True])
-def test_child_env_always_disables_hf_telemetry(monkeypatch, offline):
-    monkeypatch.delenv("HF_HUB_DISABLE_TELEMETRY", raising=False)
-    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+def test_child_env_sets_telemetry_and_offline_variables(monkeypatch, offline):
+    for name in _SCRIBBY_VARS + ("PYANNOTE_METRICS_ENABLED",):
+        monkeypatch.delenv(name, raising=False)
     env = workers.venv312_child_env(unbuffered=True, offline=offline)
     assert env["HF_HUB_DISABLE_TELEMETRY"] == "1"
+    assert env["HF_HUB_DISABLE_SYMLINKS_WARNING"] == "1"
     assert env["PYANNOTE_METRICS_ENABLED"] == "0"
+    assert env["PYTHONUNBUFFERED"] == "1"
+    if offline:
+        assert env["HF_HUB_OFFLINE"] == "1"
+        assert env["TRANSFORMERS_OFFLINE"] == "1"
+    else:
+        assert "HF_HUB_OFFLINE" not in env and "TRANSFORMERS_OFFLINE" not in env
+    assert [name for name in _SCRIBBY_VARS + ("PYANNOTE_METRICS_ENABLED",) if name in os.environ] == [], \
+        "the child env must be a copy, never this process's env"
 
 
 @pytest.mark.parametrize("offline", [False, True])
-def test_child_env_keeps_a_users_explicit_value(monkeypatch, offline):
+def test_child_env_keeps_a_users_explicit_values(monkeypatch, offline):
+    """Offline off means "Scribby doesn't force it", not "Scribby removes it"."""
     monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "0")
-    assert workers.venv312_child_env(offline=offline)["HF_HUB_DISABLE_TELEMETRY"] == "0"
-
-
-def test_child_env_never_changes_this_process_env(monkeypatch):
-    monkeypatch.delenv("HF_HUB_DISABLE_TELEMETRY", raising=False)
-    workers.venv312_child_env()
-    assert "HF_HUB_DISABLE_TELEMETRY" not in os.environ
+    monkeypatch.setenv("HF_HUB_DISABLE_SYMLINKS_WARNING", "0")
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    env = workers.venv312_child_env(offline=offline)
+    assert env["HF_HUB_DISABLE_TELEMETRY"] == "0"
+    assert env["HF_HUB_DISABLE_SYMLINKS_WARNING"] == "0"
+    assert env["HF_HUB_OFFLINE"] == "1"
 
 
 class _SpawnRefused(Exception):
@@ -55,7 +60,9 @@ class _SpawnRefused(Exception):
 
 @pytest.fixture
 def captured_env(monkeypatch):
-    monkeypatch.delenv("HF_HUB_DISABLE_TELEMETRY", raising=False)
+    for name in _SCRIBBY_VARS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PYANNOTE_METRICS_ENABLED", "true")
     captured = {}
 
     def fake_spawn(args, **kwargs):
@@ -67,20 +74,29 @@ def captured_env(monkeypatch):
     return captured
 
 
-def test_transcribe_worker_spawn_env_disables_hf_telemetry(qapp, captured_env):
-    workers.TranscribeWorker(["engine"]).run()
+def _spawn_json_script():
+    assert "error" in workers._run_json_script(["system_scan"], timeout=1)
+
+
+@pytest.mark.parametrize("spawn, offline", [
+    (lambda: workers.TranscribeWorker(["engine"]).run(), False),     # default is online
+    (lambda: workers.TranscribeWorker(["engine"], offline=False).run(), False),
+    (lambda: workers.TranscribeWorker(["engine"], offline=True).run(), True),
+    (lambda: workers.LiveTranscribeWorker(["engine"]).run(), False),
+    (lambda: workers.LiveTranscribeWorker(["engine"], offline=False).run(), False),
+    (lambda: workers.LiveTranscribeWorker(["engine"], offline=True).run(), True),
+    (_spawn_json_script, False),
+], ids=["transcribe_default", "transcribe_online", "transcribe_offline",
+        "live_default", "live_online", "live_offline", "json_script"])
+def test_every_spawn_point_passes_the_child_env(qapp, captured_env, spawn, offline):
+    spawn()
     assert captured_env["HF_HUB_DISABLE_TELEMETRY"] == "1"
-
-
-def test_live_transcribe_worker_spawn_env_disables_hf_telemetry(qapp, captured_env):
-    workers.LiveTranscribeWorker(["engine"]).run()
-    assert captured_env["HF_HUB_DISABLE_TELEMETRY"] == "1"
-
-
-def test_json_script_spawn_env_disables_hf_telemetry(captured_env):
-    result = workers._run_json_script(["system_scan"], timeout=1)
-    assert "error" in result
-    assert captured_env["HF_HUB_DISABLE_TELEMETRY"] == "1"
+    assert captured_env["PYANNOTE_METRICS_ENABLED"] == "0", "the user's 'true' must be overridden"
+    assert ("HF_HUB_OFFLINE" in captured_env) is offline
+    assert ("TRANSFORMERS_OFFLINE" in captured_env) is offline
+    if offline:
+        assert captured_env["HF_HUB_OFFLINE"] == "1"
+        assert captured_env["TRANSFORMERS_OFFLINE"] == "1"
 
 
 # ---------------------------------------------------------------- GUI process

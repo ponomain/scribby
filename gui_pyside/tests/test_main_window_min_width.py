@@ -142,6 +142,7 @@ def test_a_long_status_message_elides_instead_of_widening_the_window(main_window
     assert lbl.toolTip() == long_text
     shown = QLabel.text(lbl)
     assert shown != long_text and "…" in shown, f"expected an ellipsized display, got {shown!r}"
+    assert "\n" not in shown and shown.endswith(".docx"), "elided in the middle, on one line"
     assert lbl.fontMetrics().horizontalAdvance(shown) <= lbl.contentsRect().width()
 
 

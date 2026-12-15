@@ -19,7 +19,6 @@ import os
 
 import pytest
 from PySide6.QtCore import QRect, Qt
-from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog, QWidget
 
@@ -27,9 +26,6 @@ import consent_dialog
 import i18n
 import task_tab
 from consent_dialog import ConsentDialog
-
-WINDOWS_FONTS = r"C:\Windows\Fonts"
-FONT_FILES = ("segoeui.ttf", "segoeuib.ttf", "Nirmala.ttc", "msyh.ttc", "msyhbd.ttc")
 
 LOCALES = ["en", "ru", "zh_CN", "hi", "es", "fr", "ar", "pt_BR", "de"]
 SHORT_FOLDER = r"C:\Users\ab\AppData\Local\Temp\Scribby\live_recordings"
@@ -47,20 +43,6 @@ SCREEN_IDS = [f"{w}x{h}" for w, h in SCREENS]
 
 
 # ------------------------------------------------------------------ fixtures / helpers
-
-@pytest.fixture
-def platform_fonts(qapp):
-    if not all(os.path.isfile(os.path.join(WINDOWS_FONTS, f)) for f in FONT_FILES):
-        pytest.skip("Windows fonts not available: dialog heights would not be meaningful")
-    ids = [QFontDatabase.addApplicationFont(os.path.join(WINDOWS_FONTS, f)) for f in FONT_FILES]
-    old = qapp.font()
-    qapp.setFont(QFont("Segoe UI", 9))
-    yield
-    qapp.setFont(old)
-    for i in ids:
-        if i != -1:
-            QFontDatabase.removeApplicationFont(i)
-
 
 @pytest.fixture
 def locale_set(qapp):
@@ -144,7 +126,7 @@ def _simple(dark=True, text="One.\n\nTwo.\n\nThree."):
 @pytest.mark.parametrize("screen", SCREENS, ids=SCREEN_IDS)
 @pytest.mark.parametrize("size", ["short", "long"])
 @pytest.mark.parametrize("loc", LOCALES)
-def test_dialog_never_exceeds_the_screen_and_buttons_are_always_visible(
+def test_dialog_fits_the_screen_and_scrolls_only_when_the_text_does_not_fit(
         platform_fonts, locale_set, consent_texts, monkeypatch, loc, size, screen):
     avail_w, avail_h = screen
     _small_screen(monkeypatch, avail_h, avail_w)
@@ -166,20 +148,7 @@ def test_dialog_never_exceeds_the_screen_and_buttons_are_always_visible(
             assert b.isVisible() and b.isEnabled()
             assert d.rect().contains(b.mapTo(d, b.rect().topLeft()))
             assert d.rect().contains(b.mapTo(d, b.rect().bottomRight()))
-    finally:
-        d.close()
-        d.deleteLater()
 
-
-@pytest.mark.parametrize("screen", SCREENS, ids=SCREEN_IDS)
-@pytest.mark.parametrize("size", ["short", "long"])
-@pytest.mark.parametrize("loc", LOCALES)
-def test_scroll_bar_appears_only_when_the_text_does_not_fit(
-        platform_fonts, locale_set, consent_texts, monkeypatch, loc, size, screen):
-    _small_screen(monkeypatch, screen[1], screen[0])
-    locale_set(loc)
-    d = _build(consent_texts, loc, size)
-    try:
         native = d.text_view.verticalScrollBar()
         scrolls = native.maximum() > 0
         assert scrolls == d.needs_scroll()
@@ -195,23 +164,6 @@ def test_scroll_bar_appears_only_when_the_text_does_not_fit(
     finally:
         d.close()
         d.deleteLater()
-
-
-def test_hindi_does_not_fit_a_small_screen_so_it_scrolls_and_english_does_not(
-        platform_fonts, locale_set, consent_texts, monkeypatch):
-    _small_screen(monkeypatch, 574)
-    locale_set("hi")
-    hi = _build(consent_texts, "hi")
-    locale_set("en")
-    en = _build(consent_texts, "en")
-    try:
-        assert hi.needs_scroll() and _scrollbar_shown(hi)
-        assert hi._content_height() > 574 - ConsentDialog.FRAME_ESTIMATE  # the old box would not fit
-        assert not en.needs_scroll() and not _scrollbar_shown(en)
-    finally:
-        for d in (hi, en):
-            d.close()
-            d.deleteLater()
 
 
 @pytest.mark.parametrize("loc", ["en", "zh_CN", "ar", "pt_BR", "es", "de"])
@@ -322,19 +274,6 @@ def test_a_parent_at_a_screen_corner_leaves_the_dialog_fully_on_screen(qapp, cor
 
 # ------------------------------------------------------------------ text
 
-def test_three_paragraphs_stay_three_separate_blocks_with_the_same_text(qapp):
-    text = "First paragraph.\n\nSecond one, with {folder-less} text.\n\nThird."
-    d = _simple(text=text)
-    try:
-        doc = d.text_view.document()
-        assert doc.blockCount() == 3
-        assert d.text_view.toPlainText().split("\n") == ["First paragraph.",
-                                                         "Second one, with {folder-less} text.", "Third."]
-    finally:
-        d.close()
-        d.deleteLater()
-
-
 def test_the_real_consent_text_is_shown_unchanged(main_window):
     tt = main_window.task_tab
     d = ConsentDialog(tt._live_consent_title(), tt._live_consent_text(), tt.dark, tt)
@@ -385,74 +324,51 @@ def _opened(**kw):
     return d
 
 
-def test_ok_accepts(qapp):
+def _focus_and_press(button, key):
+    button.setFocus()
+    QTest.keyClick(button, key)
+
+
+@pytest.mark.parametrize("action, expected", [
+    ("click_ok", QDialog.DialogCode.Accepted),
+    ("click_cancel", QDialog.DialogCode.Rejected),
+    ("escape_in_text_view", QDialog.DialogCode.Rejected),
+    ("escape_on_ok_button", QDialog.DialogCode.Rejected),
+    ("escape_on_cancel_button", QDialog.DialogCode.Rejected),
+    ("close_window", QDialog.DialogCode.Rejected),
+    ("enter_on_focused_ok", QDialog.DialogCode.Accepted),
+    ("space_on_focused_ok", QDialog.DialogCode.Accepted),
+])
+def test_each_way_out_of_the_dialog_gives_its_result_and_hides_it(qapp, action, expected):
     d = _opened()
-    QTest.mouseClick(d.ok_button, Qt.MouseButton.LeftButton)
-    assert d.result() == QDialog.DialogCode.Accepted and not d.isVisible()
-    d.deleteLater()
-
-
-def test_cancel_rejects(qapp):
-    d = _opened()
-    QTest.mouseClick(d.cancel_button, Qt.MouseButton.LeftButton)
-    assert d.result() == QDialog.DialogCode.Rejected and not d.isVisible()
-    d.deleteLater()
-
-
-def test_escape_rejects_from_the_text_and_from_a_button(qapp):
-    for target in ("text_view", "ok_button", "cancel_button"):
-        d = _opened()
-        QTest.keyClick(getattr(d, target), Qt.Key.Key_Escape)
-        assert d.result() == QDialog.DialogCode.Rejected and not d.isVisible(), target
+    try:
+        {
+            "click_ok": lambda: QTest.mouseClick(d.ok_button, Qt.MouseButton.LeftButton),
+            "click_cancel": lambda: QTest.mouseClick(d.cancel_button, Qt.MouseButton.LeftButton),
+            "escape_in_text_view": lambda: QTest.keyClick(d.text_view, Qt.Key.Key_Escape),
+            "escape_on_ok_button": lambda: QTest.keyClick(d.ok_button, Qt.Key.Key_Escape),
+            "escape_on_cancel_button": lambda: QTest.keyClick(d.cancel_button, Qt.Key.Key_Escape),
+            "close_window": d.close,
+            "enter_on_focused_ok": lambda: _focus_and_press(d.ok_button, Qt.Key.Key_Return),
+            "space_on_focused_ok": lambda: _focus_and_press(d.ok_button, Qt.Key.Key_Space),
+        }[action]()
+        assert d.result() == expected and not d.isVisible()
+    finally:
         d.deleteLater()
-
-
-def test_closing_the_window_rejects(qapp):
-    d = _opened()
-    d.close()
-    assert d.result() == QDialog.DialogCode.Rejected
-    d.deleteLater()
 
 
 def test_cancel_is_the_default_button_so_enter_in_the_text_does_not_consent(qapp):
-    d = _opened()
-    try:
-        assert d.cancel_button.isDefault() and not d.ok_button.isDefault()
-        QTest.keyClick(d.text_view, Qt.Key.Key_Return)
-        assert d.result() == QDialog.DialogCode.Rejected
-    finally:
-        d.deleteLater()
-
-
-def test_the_default_survives_show_when_the_button_box_would_pick_ok(qapp):
     """QDialogButtonBox hands the default to the first accept button when
     the window is shown unless the dialog already registered another one --
     setDefault() on Cancel before the box is inside the dialog loses that."""
-    d = ConsentDialog("T", "a\n\nb\n\nc", True)
-    assert d.cancel_button.isDefault()
-    d.show()
-    QTest.qWait(0)
-    assert d.cancel_button.isDefault() and not d.ok_button.isDefault()
-    d.close()
-    d.deleteLater()
-
-
-def test_enter_on_the_focused_ok_button_accepts(qapp):
-    d = _opened()
+    d = ConsentDialog("Before you record", "One.\n\nTwo.\n\nThree.", True)
     try:
-        d.ok_button.setFocus()
-        QTest.keyClick(d.ok_button, Qt.Key.Key_Return)
-        assert d.result() == QDialog.DialogCode.Accepted
-    finally:
-        d.deleteLater()
-
-
-def test_space_on_the_focused_ok_button_accepts(qapp):
-    d = _opened()
-    try:
-        d.ok_button.setFocus()
-        QTest.keyClick(d.ok_button, Qt.Key.Key_Space)
-        assert d.result() == QDialog.DialogCode.Accepted
+        assert d.cancel_button.isDefault()
+        d.open()
+        QTest.qWait(0)
+        assert d.cancel_button.isDefault() and not d.ok_button.isDefault()
+        QTest.keyClick(d.text_view, Qt.Key.Key_Return)
+        assert d.result() == QDialog.DialogCode.Rejected
     finally:
         d.deleteLater()
 
@@ -484,6 +400,10 @@ def test_the_text_scrolls_with_page_keys_and_home_end(platform_fonts, locale_set
     locale_set("hi")
     d = _build(consent_texts, "hi")
     try:
+        # Hindi does not fit a 1366x768 laptop at 125 %, so it scrolls (en at
+        # the same size: ..._does_not_scroll[en]).
+        assert d.needs_scroll() and _scrollbar_shown(d)
+        assert d._content_height() > 574 - ConsentDialog.FRAME_ESTIMATE  # the old box would not fit
         bar = d.text_view.verticalScrollBar()
         assert bar.maximum() > 0 and bar.value() == 0
         QTest.keyClick(d.text_view, Qt.Key.Key_PageDown)
@@ -511,22 +431,14 @@ def test_screen_reader_names(qapp):
         d.deleteLater()
 
 
-def test_the_icon_is_the_platform_warning_icon(qapp):
-    d = _simple()
-    try:
-        pm = d.icon_label.pixmap()
-        assert pm is not None and not pm.isNull()
-        assert d.icon_label.focusPolicy() == Qt.FocusPolicy.NoFocus
-    finally:
-        d.close()
-        d.deleteLater()
-
-
 # ------------------------------------------------------------------ RTL
 
 def test_ltr_layout_icon_left_ok_before_cancel(qapp):
     d = _simple()
     try:
+        pm = d.icon_label.pixmap()
+        assert pm is not None and not pm.isNull()
+        assert d.icon_label.focusPolicy() == Qt.FocusPolicy.NoFocus
         assert d.layoutDirection() == Qt.LayoutDirection.LeftToRight
         assert d.icon_label.x() < d.text_view.x()
         assert d.ok_button.x() < d.cancel_button.x()
@@ -555,26 +467,23 @@ def test_arabic_mirrors_icon_text_and_buttons(platform_fonts, locale_set, consen
 # ------------------------------------------------------------------ theme
 
 @pytest.mark.parametrize("dark", [True, False])
-def test_colours_come_from_the_theme_tokens(qapp, dark):
+def test_colours_come_from_the_theme_tokens_and_follow_apply_theme(qapp, dark):
     import theme as th
-    tok = th.tokens(dark)
-    d = _simple(dark=dark)
-    try:
+
+    def assert_tokens(is_dark):
+        tok = th.tokens(is_dark)
         qss = d.styleSheet()
         for key in ("bg", "fg", "btn", "btnLine", "btnHi", "acc"):
-            assert tok[key] in qss, key
+            assert tok[key] in qss, (is_dark, key)
         assert tok["line"] in d.footer_line.styleSheet()
-    finally:
-        d.close()
-        d.deleteLater()
 
-
-def test_apply_theme_switches_the_palette(qapp):
-    d = _simple(dark=True)
+    d = _simple(dark=dark)
     try:
-        dark_qss = d.styleSheet()
-        d.apply_theme(False)
-        assert d.styleSheet() != dark_qss
+        assert_tokens(dark)
+        first_qss = d.styleSheet()
+        d.apply_theme(not dark)
+        assert d.styleSheet() != first_qss
+        assert_tokens(not dark)
     finally:
         d.close()
         d.deleteLater()

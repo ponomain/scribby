@@ -41,33 +41,26 @@ def _result_buttons(tt):
             tt.export_pdf_btn, tt.export_redacted_btn]
 
 
-def _disable_result_buttons(tt):
-    tt._set_transcript_button_enabled(False)
-    tt._set_rename_button_enabled(False)
-    tt._set_export_docx_button_enabled(False)
-    tt._set_export_pdf_button_enabled(False)
-    tt._set_export_redacted_button_enabled(False)
+def _set_result_buttons_enabled(tt, enabled):
+    tt._set_transcript_button_enabled(enabled)
+    tt._set_rename_button_enabled(enabled)
+    tt._set_export_docx_button_enabled(enabled)
+    tt._set_export_pdf_button_enabled(enabled)
+    tt._set_export_redacted_button_enabled(enabled)
 
 
-def test_no_transcript_tooltips_go_through_tr(main_window, prefixing_translator):
+def test_no_transcript_tooltips_go_through_tr_and_follow_a_language_switch(main_window, install_translator):
     tt = main_window.task_tab
-    _disable_result_buttons(tt)
-    assert [b.toolTip() for b in _result_buttons(tt)] == [NO_TRANSCRIPT] * 5
-
-
-def test_no_transcript_tooltips_follow_a_language_switch(main_window, qapp):
-    tt = main_window.task_tab
-    _disable_result_buttons(tt)
+    _set_result_buttons_enabled(tt, False)
     tt._set_export_pdf_button_enabled(True)
-    translator = _PrefixingTranslator()
-    qapp.installTranslator(translator)
-    try:
-        tt.retranslate_ui()
-        tips = [b.toolTip() for b in _result_buttons(tt)]
-    finally:
-        qapp.removeTranslator(translator)
-    assert tips == [NO_TRANSCRIPT, NO_TRANSCRIPT, NO_TRANSCRIPT, "", NO_TRANSCRIPT]
+    install_translator(_PrefixingTranslator())
+    tt.retranslate_ui()
+    assert [b.toolTip() for b in _result_buttons(tt)] == [NO_TRANSCRIPT, NO_TRANSCRIPT, NO_TRANSCRIPT, "",
+                                                          NO_TRANSCRIPT]
     assert tt.export_pdf_btn.isEnabled() is True, "retranslate must not change enabled state"
+    _set_result_buttons_enabled(tt, True)
+    _set_result_buttons_enabled(tt, False)  # the setters themselves go through tr()
+    assert [b.toolTip() for b in _result_buttons(tt)] == [NO_TRANSCRIPT] * 5
 
 
 def test_remove_from_queue_tooltip_goes_through_tr(main_window, prefixing_translator, tmp_path):

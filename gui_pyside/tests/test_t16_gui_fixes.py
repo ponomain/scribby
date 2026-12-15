@@ -140,16 +140,14 @@ def _assertion_from(filename):
     raise RuntimeError("unreachable")
 
 
-def test_soundcard_mix_format_assert_is_unsupported_format():
-    error = _assertion_from(os.path.join("site-packages", "soundcard", "mediafoundation.py"))
-    assert workers.classify_capture_error(error) == (workers.CAPTURE_UNSUPPORTED_FORMAT, "", "AssertionError")
-
-
-def test_other_errors_keep_their_text_and_type():
-    assert workers.classify_capture_error(RuntimeError("device unplugged")) == (
-        workers.CAPTURE_OTHER, "device unplugged", "RuntimeError")
-    error = _assertion_from("somewhere_else.py")
-    assert workers.classify_capture_error(error) == (workers.CAPTURE_OTHER, "", "AssertionError")
+@pytest.mark.parametrize("make_error, expected", [
+    (lambda: _assertion_from(os.path.join("site-packages", "soundcard", "mediafoundation.py")),
+     (workers.CAPTURE_UNSUPPORTED_FORMAT, "", "AssertionError")),     # soundcard's mix-format assert
+    (lambda: RuntimeError("device unplugged"), (workers.CAPTURE_OTHER, "device unplugged", "RuntimeError")),
+    (lambda: _assertion_from("somewhere_else.py"), (workers.CAPTURE_OTHER, "", "AssertionError")),
+], ids=["soundcard_assert", "other_error", "other_assert"])
+def test_classify_capture_error(make_error, expected):
+    assert workers.classify_capture_error(make_error()) == expected
 
 
 def _show_capture_error(main_window, monkeypatch, *args):
@@ -162,19 +160,17 @@ def _show_capture_error(main_window, monkeypatch, *args):
     return tt, shown[0]
 
 
-def test_empty_microphone_error_says_windows_gave_no_reason(main_window, monkeypatch):
-    tt, text = _show_capture_error(main_window, monkeypatch, workers.CAPTURE_OTHER, "", "AssertionError")
-    assert "Windows didn't give a reason" in text
+@pytest.mark.parametrize("kind, message", [
+    (workers.CAPTURE_OTHER, "Windows didn't give a reason"),
+    (workers.CAPTURE_UNSUPPORTED_FORMAT, "can't read audio in this microphone's format"),
+])
+def test_microphone_error_without_text_gets_a_message_and_hint(main_window, monkeypatch, kind, message):
+    tt, text = _show_capture_error(main_window, monkeypatch, kind, "", "AssertionError")
+    assert message in text
     assert "Try another microphone" in text
     assert "failed: \n" not in text and not tt.status_label.text().endswith(": ")
-
-
-def test_unsupported_microphone_format_gets_its_own_message_and_hint(main_window, monkeypatch):
-    tt, text = _show_capture_error(
-        main_window, monkeypatch, workers.CAPTURE_UNSUPPORTED_FORMAT, "", "AssertionError")
-    assert "can't read audio in this microphone's format" in text
-    assert "Try another microphone" in text
-    assert "can't read audio in this microphone's format" in tt.status_label.text()
+    if kind == workers.CAPTURE_UNSUPPORTED_FORMAT:
+        assert message in tt.status_label.text()
 
 
 # ---------------------------------------------------------------- #7 elapsed ticker + silence hint
@@ -220,15 +216,6 @@ def test_elapsed_ticker_does_nothing_when_no_run(main_window):
     tt._on_elapsed_tick()
     assert tt.timing_label.text() == before
     assert not tt._elapsed_timer.isActive()
-
-
-# ---------------------------------------------------------------- #10 child env
-
-def test_engine_child_env_silences_the_symlink_warning(monkeypatch):
-    monkeypatch.delenv("HF_HUB_DISABLE_SYMLINKS_WARNING", raising=False)
-    assert workers.venv312_child_env()["HF_HUB_DISABLE_SYMLINKS_WARNING"] == "1"
-    monkeypatch.setenv("HF_HUB_DISABLE_SYMLINKS_WARNING", "0")
-    assert workers.venv312_child_env()["HF_HUB_DISABLE_SYMLINKS_WARNING"] == "0"
 
 
 # ---------------------------------------------------------------- #15 dialog start folder
