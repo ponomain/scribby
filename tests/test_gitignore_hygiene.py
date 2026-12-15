@@ -5,14 +5,14 @@ of the repo. The glob also matched the SOURCE module `hf_token.py`, which the
 engine, the GUI and the tests import, so a published
 checkout would have failed at import time. Nothing guarded against its return.
 
-What this file pins (all against the REAL `.gitignore`, without needing a git
-repository in the project folder -- there is none yet):
+What this file pins (all against the REAL `.gitignore`, queried through real
+git in a throwaway temp repo; the project's own checkout is never touched):
 
 1. Every first-party module that shipped code actually imports (resolved by
    AST-parsing the imports of the root modules, `gui_pyside`, and both test
    suites) is NOT ignored, and neither is any other `.py` file except the three
    deliberate throwaway scripts.
-2. Files that must be public are not ignored (docs, setup/requirements, the
+2. Files that must be public exist and are not ignored (docs, setup/requirements, the
    version module, pytest.ini files, translations, icon, summary template,
    issue templates, `.gitignore` itself).
 3. Files that must stay private ARE ignored (internal docs, agent files, venvs,
@@ -23,24 +23,11 @@ repository in the project folder -- there is none yet):
 5. Mutation checks: the same check function is fed a temp copy of `.gitignore`
    with the G1 rule (`hf_token*`) and several similar mistakes added, and must
    report them (the real `.gitignore` is never edited).
-
-Two engines answer "is this path ignored?":
-- (a) real git: the `.gitignore` text is written into a throwaway temp repo
-  and queried with `git check-ignore --no-index -v` (skipped, with a reason,
-  if `git` is not on PATH). The project folder itself is never touched.
-- (b) a small pure-Python matcher, enough for the pattern shapes this file
-  uses. It is cross-checked against (a) on every path this suite asks about,
-  and against the `pathspec` library when that happens to be installed.
-
-Case: git on Windows runs with `core.ignorecase=true`, so (a) is
-case-insensitive there; (b) is case-sensitive. Every path asked about uses the
-exact on-disk spelling, so the two agree.
 """
 import ast
 import fnmatch
 import functools
 import os
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -61,14 +48,11 @@ DELIBERATELY_IGNORED_PY = {
 }
 
 _GIT = shutil.which("git")
-needs_git = pytest.mark.skipif(
-    _GIT is None, reason="git is not on PATH; the real-git engine (a) cannot run"
+# Every guard here asks real git; without it the G1 protection must show up as skipped.
+pytestmark = pytest.mark.skipif(
+    _GIT is None, reason="git is not on PATH: the .gitignore guards (G1) cannot run"
 )
 
-
-# --------------------------------------------------------------------------
-# Engine (a): real git in a throwaway repo
-# --------------------------------------------------------------------------
 
 def git_check_ignore(gitignore_text, paths, workdir):
     """{path: rule} for every path git ignores under `gitignore_text`
@@ -98,94 +82,6 @@ def git_check_ignore(gitignore_text, paths, workdir):
         if pattern and not pattern.startswith("!"):
             out[path] = f"{source}:{lineno}:{pattern}"
     return out
-
-
-# --------------------------------------------------------------------------
-# Engine (b): minimal pure-Python gitignore matcher
-# --------------------------------------------------------------------------
-
-def _glob_to_regex(glob):
-    """gitignore glob -> regex source: `*`/`?` never cross `/`, `[...]` is a
-    character class, `**` crosses directories."""
-    i, n, out = 0, len(glob), []
-    while i < n:
-        c = glob[i]
-        if c == "*":
-            if glob.startswith("**/", i):
-                out.append("(?:.*/)?")
-                i += 3
-                continue
-            if glob.startswith("**", i):
-                out.append(".*")
-                i += 2
-                continue
-            out.append("[^/]*")
-        elif c == "?":
-            out.append("[^/]")
-        elif c == "[":
-            j = glob.find("]", i + 2)
-            if j == -1:
-                out.append(re.escape(c))
-            else:
-                body = glob[i + 1:j]
-                if body.startswith("!"):
-                    body = "^" + body[1:]
-                out.append("[" + body.replace("\\", "\\\\") + "]")
-                i = j
-        elif c == "\\" and i + 1 < n:
-            i += 1
-            out.append(re.escape(glob[i]))
-        else:
-            out.append(re.escape(c))
-        i += 1
-    return "".join(out)
-
-
-def parse_gitignore(text):
-    """-> list of (negated, dir_only, anchored, compiled regex)."""
-    rules = []
-    for raw in text.splitlines():
-        line = raw.rstrip()
-        if not line or line.startswith("#"):
-            continue
-        negated = line.startswith("!")
-        if negated:
-            line = line[1:]
-        dir_only = line.endswith("/")
-        line = line.rstrip("/")
-        anchored = "/" in line
-        line = line.lstrip("/")
-        rules.append((negated, dir_only, anchored, re.compile(_glob_to_regex(line) + r"\Z")))
-    return rules
-
-
-def python_is_ignored(rules, path, is_dir=False):
-    """Git's rule: a path is ignored if the LAST matching rule for it (or for
-    one of its parent directories, which then cannot be re-included) ignores."""
-    comps = [c for c in path.replace("\\", "/").split("/") if c]
-    for depth in range(1, len(comps) + 1):
-        dir_here = depth < len(comps) or is_dir
-        prefix = "/".join(comps[:depth])
-        state = False
-        for negated, dir_only, anchored, rx in rules:
-            if dir_only and not dir_here:
-                continue
-            if rx.match(prefix if anchored else comps[depth - 1]):
-                state = not negated
-        if state:
-            return True
-    return False
-
-
-def python_check_ignore(gitignore_text, paths, workdir=None):
-    rules = parse_gitignore(gitignore_text)
-    return {p: "python" for p in paths if python_is_ignored(rules, p)}
-
-
-ENGINES = [
-    pytest.param(git_check_ignore, id="git", marks=needs_git),
-    pytest.param(python_check_ignore, id="python"),
-]
 
 
 @pytest.fixture
@@ -278,12 +174,12 @@ def first_party_imports():
     return {k: list(v) for k, v in _first_party_imports_cached().items()}
 
 
-def check_no_ignored_sources(gitignore_text, check_ignore, workdir):
+def check_no_ignored_sources(gitignore_text, workdir):
     """Raises AssertionError naming each ignored import target / .py file."""
     imports = first_party_imports()
     all_py = {_rel(p) for p in candidate_py_files()}
     asked = sorted(set(imports) | all_py)
-    ignored = check_ignore(gitignore_text, asked, workdir)
+    ignored = git_check_ignore(gitignore_text, asked, workdir)
     problems = []
     for path in asked:
         if path in ignored:
@@ -310,17 +206,15 @@ def test_discovery_finds_the_known_core_modules():
     assert not set(imports) & DELIBERATELY_IGNORED_PY
 
 
-@pytest.mark.parametrize("check_ignore", ENGINES)
-def test_no_imported_or_shipped_python_file_is_ignored(check_ignore, workdir):
-    check_no_ignored_sources(GITIGNORE.read_text(encoding="utf-8"), check_ignore, workdir)
+def test_no_imported_or_shipped_python_file_is_ignored(workdir):
+    check_no_ignored_sources(GITIGNORE.read_text(encoding="utf-8"), workdir)
 
 
-@pytest.mark.parametrize("check_ignore", ENGINES)
-def test_deliberately_ignored_throwaway_scripts_stay_ignored(check_ignore, workdir):
+def test_deliberately_ignored_throwaway_scripts_stay_ignored(workdir):
     present = [p for p in sorted(DELIBERATELY_IGNORED_PY) if (ROOT / p).is_file()]
     if not present:
         pytest.skip("the throwaway GUI scripts no longer exist")
-    ignored = check_ignore(GITIGNORE.read_text(encoding="utf-8"), present, workdir)
+    ignored = git_check_ignore(GITIGNORE.read_text(encoding="utf-8"), present, workdir)
     assert sorted(ignored) == present
 
 
@@ -328,7 +222,7 @@ def test_deliberately_ignored_throwaway_scripts_stay_ignored(check_ignore, workd
 # Public / private lists
 # --------------------------------------------------------------------------
 
-# Relative globs (posix). Entries matching nothing on disk are skipped.
+# Relative paths or globs (posix). Literal paths must exist; globs matching nothing are skipped.
 MUST_BE_PUBLIC = [
     ".gitignore", ".gitattributes",
     "README.md", "LICENSE", "NOTICE.md", "SECURITY.md", "CHANGELOG.md",
@@ -379,19 +273,19 @@ def _expand(globs):
 
 
 @pytest.mark.parametrize("entry", MUST_BE_PUBLIC)
-@pytest.mark.parametrize("check_ignore", ENGINES)
-def test_public_files_are_not_ignored(entry, check_ignore, workdir):
+def test_public_files_are_not_ignored(entry, workdir):
     paths = _expand([entry])
-    if not paths:
+    if not any(c in entry for c in "*?["):
+        assert (ROOT / entry).is_file(), f"{entry} must be public but does not exist"
+    elif not paths:
         pytest.skip(f"{entry}: nothing on disk matches yet")
-    ignored = check_ignore(GITIGNORE.read_text(encoding="utf-8"), paths, workdir)
+    ignored = git_check_ignore(GITIGNORE.read_text(encoding="utf-8"), paths, workdir)
     assert not ignored, f"must be public but ignored: {ignored}"
 
 
-@pytest.mark.parametrize("check_ignore", ENGINES)
-def test_private_files_are_ignored(check_ignore, workdir):
+def test_private_files_are_ignored(workdir):
     paths = sorted(set(MUST_BE_PRIVATE) | set(_expand(MUST_BE_PRIVATE_GLOBS)))
-    ignored = check_ignore(GITIGNORE.read_text(encoding="utf-8"), paths, workdir)
+    ignored = git_check_ignore(GITIGNORE.read_text(encoding="utf-8"), paths, workdir)
     leaked = [p for p in paths if p not in ignored]
     assert not leaked, f"must stay private but would be published: {leaked}"
 
@@ -427,9 +321,8 @@ EXPECTED_IGNORED_SOURCE_LIKE = [
 
 
 def _walk_project():
-    """Yield (relpath, is_dir) for the project tree, not descending into
-    directories the Python engine already ignores (git doesn't either)."""
-    rules = parse_gitignore(GITIGNORE.read_text(encoding="utf-8"))
+    """Yield (relpath, is_dir). Directories are yielded before pruning, so an
+    unexpectedly ignored one still reaches the census; expected ones are not entered."""
     stack = [ROOT]
     while stack:
         d = stack.pop()
@@ -439,22 +332,21 @@ def _walk_project():
                 continue
             if entry.is_dir(follow_symlinks=False):
                 yield rel, True
-                if not python_is_ignored(rules, rel, is_dir=True):
+                if not any(fnmatch.fnmatch(entry.name, g) for g in EXPECTED_IGNORED_DIRS):
                     stack.append(Path(entry.path))
             else:
                 yield rel, False
 
 
-@pytest.mark.parametrize("check_ignore", ENGINES)
-def test_census_no_unexpected_ignored_source(check_ignore, workdir):
+def test_census_no_unexpected_ignored_source(workdir):
     text = GITIGNORE.read_text(encoding="utf-8")
     entries = list(_walk_project())
-    # Directory-only rules (`models/`) need the path to be a directory; both
-    # engines see that through a child path, so ask about a probe file inside.
+    # Directory-only rules (`models/`) need the path to be a directory; git
+    # sees that through a child path, so ask about a probe file inside.
     asked = {}
     for rel, is_dir in entries:
         asked[rel + "/.probe" if is_dir else rel] = (rel, is_dir)
-    ignored = check_ignore(text, sorted(asked), workdir)
+    ignored = git_check_ignore(text, sorted(asked), workdir)
     unexpected = []
     for key in sorted(ignored):
         rel, is_dir = asked[key]
@@ -485,12 +377,11 @@ def _mutated(extra_line):
     return GITIGNORE.read_text(encoding="utf-8").rstrip("\n") + "\n" + extra_line + "\n"
 
 
-@pytest.mark.parametrize("check_ignore", ENGINES)
-def test_mutation_g1_rule_is_caught(check_ignore, workdir):
+def test_mutation_g1_rule_is_caught(workdir):
     """Putting `hf_token*` back must make the import check fail, naming
     hf_token.py. If this test ever fails, the guard above is toothless."""
     with pytest.raises(AssertionError, match=r"hf_token\.py"):
-        check_no_ignored_sources(_mutated("hf_token*"), check_ignore, workdir)
+        check_no_ignored_sources(_mutated("hf_token*"), workdir)
 
 
 @pytest.mark.parametrize("bad_rule, victim", [
@@ -510,55 +401,17 @@ def test_mutation_g1_rule_is_caught(check_ignore, workdir):
     ("summary_templates/", "summary_templates/default.md"),
     ("LICENSE", "LICENSE"),
 ])
-@pytest.mark.parametrize("check_ignore", ENGINES)
-def test_mutation_bad_rules_hit_the_public_files(check_ignore, workdir, bad_rule, victim):
+def test_mutation_bad_rules_hit_the_public_files(workdir, bad_rule, victim):
     """Each plausible over-broad rule must be seen hitting a must-be-public
-    path by the engines the public-file test uses."""
-    ignored = check_ignore(_mutated(bad_rule), [victim], workdir)
+    path by the check the public-file test uses."""
+    ignored = git_check_ignore(_mutated(bad_rule), [victim], workdir)
     assert victim in ignored, f"`{bad_rule}` was not detected as ignoring {victim}"
 
 
-@pytest.mark.parametrize("check_ignore", ENGINES)
-def test_mutation_missing_private_rule_is_caught(check_ignore, workdir):
+def test_mutation_missing_private_rule_is_caught(workdir):
     text = "\n".join(
         line for line in GITIGNORE.read_text(encoding="utf-8").splitlines()
         if line.strip() not in ("/HANDOFF.md", "hf_token.txt")
     )
-    ignored = check_ignore(text, ["HANDOFF.md", "hf_token.txt"], workdir)
+    ignored = git_check_ignore(text, ["HANDOFF.md", "hf_token.txt"], workdir)
     assert ignored == {}, "removing the rules should un-ignore both files"
-
-
-# --------------------------------------------------------------------------
-# Engine agreement: (b) must not drift from (a) / pathspec
-# --------------------------------------------------------------------------
-
-def _agreement_paths():
-    paths = set(MUST_BE_PRIVATE) | set(_expand(MUST_BE_PUBLIC)) | set(first_party_imports())
-    paths |= {"hf_token.py", "hf_token", "gui_pyside/hf_token.txt", "a/b/token_x.txt",
-              "models/x/y.bin", "docs/models/readme.md", "build/lib/x.py",
-              "x.pyc", "x.pyo", "x.pyd", "x.pya", "out.log", "sub/out.log",
-              "unused.txt", "sub/unused.txt", "gui_pyside/harness.py", "harness.py",
-              "a_result.json", "x/a_speakers.json", "env/x", "src/env.py",
-              ".env", ".env.local", "k.pem", "x/y.key", "x.gguf", "CLAUDE.md",
-              "sub/CLAUDE.md", "sub/HANDOFF.md", "WORKLOGfoo.md", "docs/WORKLOG.md"}
-    return sorted(paths)
-
-
-@needs_git
-def test_python_matcher_agrees_with_real_git(workdir):
-    text = GITIGNORE.read_text(encoding="utf-8")
-    paths = _agreement_paths()
-    via_git = set(git_check_ignore(text, paths, workdir))
-    via_python = set(python_check_ignore(text, paths))
-    assert via_python == via_git, (
-        f"python-only: {sorted(via_python - via_git)}; git-only: {sorted(via_git - via_python)}"
-    )
-
-
-def test_python_matcher_agrees_with_pathspec_when_installed():
-    pathspec = pytest.importorskip("pathspec", reason="pathspec is not installed in this venv")
-    text = GITIGNORE.read_text(encoding="utf-8")
-    spec = pathspec.PathSpec.from_lines("gitwildmatch", text.splitlines())
-    paths = _agreement_paths()
-    via_spec = {p for p in paths if spec.match_file(p)}
-    assert via_spec == set(python_check_ignore(text, paths))

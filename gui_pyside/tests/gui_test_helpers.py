@@ -131,3 +131,47 @@ class FakeSummarizeWorker:
 
     def stop(self):
         self.stopped = True
+
+
+def clickable_frame(tok):
+    """A ClickableFrame styled like the Live/Settings header buttons."""
+    from PySide6.QtWidgets import QHBoxLayout, QLabel
+    from widgets import ClickableFrame
+
+    f = ClickableFrame()
+    lay = QHBoxLayout(f)
+    lay.setContentsMargins(13, 6, 13, 6)
+    lay.addWidget(QLabel("Settings"))
+    f.setStyleSheet(f"ClickableFrame {{ background: {tok['card2']}; border: 1px solid {tok['line2']}; border-radius: 6px; }}")
+    f.set_focus_colors(tok["fg"], tok["card2"])
+    f.setAccessibleName("Settings")
+    return f
+
+
+def assert_focus_cue(off, on, fg, underline=False, tol=12):
+    """In the 4 px edge band, >= 1/3 of the pixels `on` changes over `off` must be `fg` (the rest:
+    anti-aliasing, gap line), reaching all four edges (a ring) or exactly the bottom 2 rows (an underline)."""
+    from PySide6.QtGui import QColor, QImage
+
+    off = off.convertToFormat(QImage.Format.Format_ARGB32)
+    on = on.convertToFormat(QImage.Format.Format_ARGB32)
+    e = QColor(fg)
+    want = (e.red(), e.green(), e.blue())
+    w, h = on.width() - 1, on.height() - 1
+    xs, ys, changed = [], [], 0
+    for y in range(h + 1):
+        for x in range(w + 1):
+            p = on.pixel(x, y)
+            if min(x, y, w - x, h - y) > 3 or p == off.pixel(x, y):
+                continue
+            changed += 1
+            if all(abs(((p >> s) & 255) - c) <= tol for s, c in zip((16, 8, 0), want)):
+                xs.append(x)
+                ys.append(y)
+    box = (min(xs), min(ys), max(xs), max(ys)) if xs else None
+    assert 3 * len(xs) >= changed > 0, f"focus cue is not drawn in fg {fg}: {len(xs)} of {changed} px"
+    if underline:
+        assert box == (0, h - 1, w, h), f"no fg underline along the bottom edge: {box}"
+    else:
+        assert box[0] <= 1 and box[1] <= 1 and box[2] >= w - 1 and box[3] >= h - 1, (
+            f"no fg ring around the {w + 1}x{h + 1} control: {box}")

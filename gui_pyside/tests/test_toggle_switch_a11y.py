@@ -4,23 +4,22 @@
 accessible name, so a keyboard-only or Narrator user could neither reach nor
 identify any of the six Settings switches.
 
-Headless (offscreen) checks: focus policy and key handling, the focus ring via
-grabbed pixels, the QAccessible view (role/state/name/action), the accessible
-name following a UI-language switch, and the Settings dialog's tab order.
+Headless (offscreen) checks: focus policy and key handling, the QAccessible
+view (role/state/name/action), the accessible name following a UI-language
+switch, and the Settings dialog's tab order.
 """
 import gc
 
 import pytest
 import theme
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QAccessible, QAccessibleActionInterface, QColor, QFocusEvent, QKeyEvent
+from PySide6.QtGui import QAccessible, QAccessibleActionInterface, QKeyEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QPushButton, QVBoxLayout, QWidget
 
 from widgets import ToggleSwitch
 
 DARK = theme.tokens(dark=True)
-LIGHT = theme.tokens(dark=False)
 
 
 def _host(qapp, tok=DARK, with_button=False):
@@ -147,82 +146,7 @@ def test_tab_and_backtab_still_move_focus(qapp):
         host.close()
 
 
-# ---------------------------------------------------------------- focus ring
-
-def _img(sw):
-    return sw.grab().toImage()
-
-
-def _close(color, hex_str, tol=8):
-    e = QColor(hex_str)
-    return all(abs(a - b) <= tol for a, b in ((color.red(), e.red()), (color.green(), e.green()), (color.blue(), e.blue())))
-
-
-@pytest.mark.parametrize("tok", [DARK, LIGHT], ids=["dark", "light"])
-@pytest.mark.parametrize("checked", [False, True])
-def test_focus_ring_painted_only_when_focused(qapp, tok, checked):
-    host, sw, _ = _host(qapp, tok)
-    try:
-        sw.setChecked(checked)
-        before = _img(sw)
-        sw.setFocus(Qt.TabFocusReason)
-        qapp.processEvents()
-        assert sw.hasFocus()
-        focused = _img(sw)
-        assert focused != before, "no visible focus indicator"
-        # Ring colour at the top and bottom edge midpoints, and both sides.
-        for xy in ((20, 1), (20, 20), (1, 11), (38, 11)):
-            assert _close(focused.pixelColor(*xy), tok["fg"]), (xy, focused.pixelColor(*xy).name())
-        sw.clearFocus()
-        qapp.processEvents()
-        assert _img(sw) == before, "ring left behind after focus loss"
-    finally:
-        host.close()
-
-
-def test_focus_ring_hidden_after_mouse_click_but_shown_by_next_key(qapp):
-    host, sw, _ = _host(qapp)
-    try:
-        before = _img(sw)
-        sw.setFocus(Qt.MouseFocusReason)
-        qapp.processEvents()
-        assert _img(sw) == before
-        QTest.keyClick(sw, Qt.Key_Space)   # toggles, and shows the ring
-        sw.setChecked(False)
-        assert _close(_img(sw).pixelColor(20, 1), DARK["fg"])
-    finally:
-        host.close()
-
-
-def test_focus_ring_survives_window_deactivation_and_reactivation(qapp):
-    """Alt-Tab away and back delivers FocusOut/FocusIn with
-    ActiveWindowFocusReason; a keyboard user must not lose the ring."""
-    host, sw, _ = _host(qapp)
-    try:
-        sw.setFocus(Qt.TabFocusReason)
-        qapp.processEvents()
-        ringed = _img(sw)
-        QApplication.sendEvent(sw, QFocusEvent(QEvent.FocusOut, Qt.ActiveWindowFocusReason))
-        QApplication.sendEvent(sw, QFocusEvent(QEvent.FocusIn, Qt.ActiveWindowFocusReason))
-        assert _img(sw) == ringed
-    finally:
-        host.close()
-
-
-@pytest.mark.parametrize("checked", [False, True])
-def test_focus_ring_in_rtl(qapp, checked):
-    host, sw, _ = _host(qapp)
-    try:
-        sw.setLayoutDirection(Qt.RightToLeft)
-        sw.setChecked(checked)
-        sw.setFocus(Qt.TabFocusReason)
-        qapp.processEvents()
-        img = _img(sw)
-        for xy in ((20, 1), (20, 20), (1, 11), (38, 11)):
-            assert _close(img.pixelColor(*xy), DARK["fg"]), (xy, img.pixelColor(*xy).name())
-    finally:
-        host.close()
-
+# Focus ring: test_focus_ring_buttons.py::test_focus_cue_only_for_keyboard_focus.
 
 # ---------------------------------------------------------------- QAccessible
 

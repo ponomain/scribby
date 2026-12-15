@@ -3,17 +3,19 @@
 than ToggleSwitch (that one: test_toggle_switch_a11y.py) -- a11y pass of
 2026-11-23: ClickableFrame (the Live/Settings header buttons),
 ThemeDayNightToggle, SegmentedControl (incl. the Settings page tabs),
-HelpIcon and LinkButton. Headless (offscreen); focus rings are checked on
-grabbed pixels, the screen-reader side via QAccessible.queryAccessibleInterface.
+HelpIcon and LinkButton. Headless (offscreen); the screen-reader side via
+QAccessible.queryAccessibleInterface. Their keyboard-only focus ring:
+test_focus_ring_buttons.py::test_focus_cue_only_for_keyboard_focus.
 """
 import pytest
 import theme
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QAccessible, QAccessibleActionInterface, QColor, QFocusEvent
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAccessible, QAccessibleActionInterface, QColor
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel, QPushButton, QToolTip, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QPushButton, QToolTip, QVBoxLayout, QWidget
 
-from widgets import ClickableFrame, HelpIcon, LinkButton, SegmentedControl, ThemeDayNightToggle
+from gui_test_helpers import assert_focus_cue, clickable_frame
+from widgets import HelpIcon, LinkButton, SegmentedControl, ThemeDayNightToggle
 
 DARK = theme.tokens(dark=True)
 LIGHT = theme.tokens(dark=False)
@@ -58,15 +60,8 @@ def _press(w):
 
 # ================================================================ ClickableFrame
 
-def _frame(tok=DARK):
-    f = ClickableFrame()
-    lay = QHBoxLayout(f)
-    lay.setContentsMargins(13, 6, 13, 6)
-    lay.addWidget(QLabel("Settings"))
-    f.setStyleSheet(f"ClickableFrame {{ background: {tok['card2']}; border: 1px solid {tok['line2']}; border-radius: 6px; }}")
-    f.set_focus_colors(tok["fg"], tok["card2"])
-    f.setAccessibleName("Settings")
-    return f
+def _frame():
+    return clickable_frame(DARK)
 
 
 @pytest.mark.parametrize("key", [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter])
@@ -112,27 +107,6 @@ def test_clickable_frame_enter_does_not_reach_the_default_button(qapp):
         f.setFocus(Qt.TabFocusReason)
         QTest.keyClick(f, Qt.Key_Return)
         assert clicked == []
-    finally:
-        host.close()
-
-
-@pytest.mark.parametrize("tok", THEMES)
-def test_clickable_frame_focus_ring_only_when_keyboard_focused(qapp, tok):
-    f = _frame(tok)
-    host, _ = _show(qapp, f)
-    try:
-        before = _img(f)
-        f.setFocus(Qt.TabFocusReason)
-        qapp.processEvents()
-        ringed = _img(f)
-        assert ringed != before
-        assert _close(ringed.pixelColor(f.width() // 2, 1), tok["fg"])
-        f.clearFocus()
-        qapp.processEvents()
-        assert _img(f) == before
-        f.setFocus(Qt.MouseFocusReason)
-        qapp.processEvents()
-        assert _img(f) == before, "ring shown after a mouse click"
     finally:
         host.close()
 
@@ -216,26 +190,6 @@ def test_theme_toggle_ignores_repeat_other_keys_and_disabled(qapp):
         sw.setEnabled(False)
         QTest.keyClick(sw, Qt.Key_Space)
         assert got == []
-    finally:
-        host.close()
-
-
-@pytest.mark.parametrize("tok", THEMES)
-def test_theme_toggle_focus_ring(qapp, tok):
-    sw = ThemeDayNightToggle(tok is DARK, tok)
-    sw.setDark(tok is DARK, animate=False)
-    host, _ = _show(qapp, sw)
-    try:
-        before = _img(sw)
-        sw.setFocus(Qt.TabFocusReason)
-        qapp.processEvents()
-        ringed = _img(sw)
-        assert ringed != before
-        for xy in ((22, 1), (22, 22), (1, 12), (42, 12)):
-            assert _close(ringed.pixelColor(*xy), tok["fg"]), (xy, ringed.pixelColor(*xy).name())
-        sw.clearFocus()
-        qapp.processEvents()
-        assert _img(sw) == before
     finally:
         host.close()
 
@@ -399,13 +353,12 @@ def test_segment_focus_ring_after_arrow_key(qapp, tok):
     host, _ = _show(qapp, seg)
     try:
         btn = seg._buttons["b"]
-        before = _img(btn)
         seg._buttons["a"].setFocus(Qt.TabFocusReason)
         QTest.keyClick(seg._buttons["a"], Qt.Key_Right)
         qapp.processEvents()
         ringed = _img(btn)
-        assert ringed != before
-        assert _close(ringed.pixelColor(btn.width() // 2, 1), tok["fg"])
+        btn.clearFocus()
+        assert_focus_cue(_img(btn), ringed, tok["fg"])
     finally:
         host.close()
 
@@ -536,41 +489,6 @@ def test_help_activation_key_shows_the_tip_again(qapp, key):
         host.close()
 
 
-def test_help_icon_keeps_ring_across_window_reactivation(qapp):
-    h = _help()
-    host, _ = _show(qapp, h)
-    try:
-        h.setFocus(Qt.TabFocusReason)
-        qapp.processEvents()
-        ringed = _img(h)
-        QApplication.sendEvent(h, QFocusEvent(QEvent.FocusOut, Qt.ActiveWindowFocusReason))
-        QApplication.sendEvent(h, QFocusEvent(QEvent.FocusIn, Qt.ActiveWindowFocusReason))
-        assert _img(h) == ringed
-    finally:
-        QToolTip.hideText()
-        host.close()
-
-
-@pytest.mark.parametrize("tok", THEMES)
-def test_help_icon_focus_ring(qapp, tok):
-    h = _help(LIGHT if tok is DARK else DARK)
-    h.apply_theme(tok)  # a theme switch after construction must recolour the ring
-    host, _ = _show(qapp, h)
-    try:
-        before = _img(h)
-        h.setFocus(Qt.TabFocusReason)
-        qapp.processEvents()
-        ringed = _img(h)
-        assert ringed != before
-        assert _close(ringed.pixelColor(8, 1), tok["fg"], tol=40)
-        h.clearFocus()
-        qapp.processEvents()
-        assert _img(h) == before
-    finally:
-        QToolTip.hideText()
-        host.close()
-
-
 def test_every_settings_help_icon_is_named_and_described(main_window):
     st = main_window.settings_tab
     icons = st.findChildren(HelpIcon)
@@ -618,26 +536,9 @@ def test_help_icon_precedes_its_control_in_tab_order(main_window, qapp):
 
 # ================================================================ LinkButton
 
-@pytest.mark.parametrize("tok", THEMES)
-def test_link_button_focus_underline_and_accessible_name(qapp, tok):
+# Focus underline: test_focus_ring_buttons.py::test_focus_cue_only_for_keyboard_focus.
+def test_link_button_accessible_name(qapp):
     b = LinkButton("Rescan")
-    b.apply_theme(tok)
-    host, _ = _show(qapp, b)
-    try:
-        iface = _iface(b)
-        assert iface.role() == QAccessible.Role.Button
-        assert iface.text(QAccessible.Text.Name) == "Rescan"
-        before = _img(b)
-        b.setFocus(Qt.TabFocusReason)
-        qapp.processEvents()
-        ringed = _img(b)
-        assert ringed != before
-        assert _close(ringed.pixelColor(b.width() // 2, b.height() - 1), tok["fg"], tol=40)
-        b.clearFocus()
-        qapp.processEvents()
-        assert _img(b) == before
-        b.setFocus(Qt.MouseFocusReason)
-        qapp.processEvents()
-        assert _img(b) == before
-    finally:
-        host.close()
+    iface = _iface(b)
+    assert iface.role() == QAccessible.Role.Button
+    assert iface.text(QAccessible.Text.Name) == "Rescan"

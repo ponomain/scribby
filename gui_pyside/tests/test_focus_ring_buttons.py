@@ -7,7 +7,8 @@ buttons with no sign of where they were. They are now FocusRingButton
 (widgets.py), which paints the shared keyboard-only ring. This file pins:
   * no plain QPushButton is left in the app windows, and none can be added
     to gui_pyside/*.py without tripping the source scan;
-  * the ring itself (pixels, theme tokens, RTL, mouse vs keyboard, contrast);
+  * the keyboard-only ring of every custom control (theme, RTL, mouse vs
+    keyboard, window reactivation) and its contrast;
   * that click/Space/Enter/default-button behaviour is exactly QPushButton's.
 """
 import glob
@@ -16,14 +17,15 @@ import re
 
 import pytest
 import theme
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QColor, QFocusEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QDialog, QLineEdit, QPushButton, QToolTip, QVBoxLayout, QWidget
 
 import settings_tab
 import task_tab
-from widgets import FocusRingButton, set_focus_ring_tokens
+from gui_test_helpers import assert_focus_cue, clickable_frame
+from widgets import FocusRingButton, HelpIcon, LinkButton, ThemeDayNightToggle, ToggleSwitch, set_focus_ring_tokens
 
 GUI_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -113,31 +115,67 @@ def _make_btn(tok):
     return b
 
 
-@pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
+def _switch(tok, checked):
+    sw = ToggleSwitch(tok)
+    sw.setChecked(checked)
+    return sw
+
+
+def _help_icon(tok, dark):
+    h = HelpIcon("Explains the thing.", theme.tokens(not dark))
+    h.apply_theme(tok)  # a theme switch after construction must recolour the ring
+    return h
+
+
+def _link(tok):
+    b = LinkButton("Rescan")
+    b.apply_theme(tok)
+    return b
+
+
+FOCUS_CUE_CONTROLS = {
+    "button": lambda tok, dark: _make_btn(tok),
+    "switch-off": lambda tok, dark: _switch(tok, False),
+    "switch-on": lambda tok, dark: _switch(tok, True),
+    "theme-toggle": lambda tok, dark: ThemeDayNightToggle(dark, tok),
+    "header-frame": lambda tok, dark: clickable_frame(tok),
+    "help-icon": _help_icon,
+    "link": lambda tok, dark: _link(tok),   # its focus cue is an underline
+}
+
+
 @pytest.mark.parametrize("direction", [Qt.LeftToRight, Qt.RightToLeft], ids=["ltr", "rtl"])
-def test_ring_only_for_keyboard_focus(qapp, dark, direction):
+@pytest.mark.parametrize("dark", [True, False], ids=["dark", "light"])
+@pytest.mark.parametrize("control", list(FOCUS_CUE_CONTROLS))
+def test_focus_cue_only_for_keyboard_focus(qapp, control, dark, direction):
     tok = theme.tokens(dark)
     set_focus_ring_tokens(tok)
-    b = _make_btn(tok)
-    host = _host(qapp, b, direction)
+    w = FOCUS_CUE_CONTROLS[control](tok, dark)
+    underline = control == "link"
+    host = _host(qapp, w, direction)
     try:
-        before = _img(b)
-        b.setFocus(Qt.TabFocusReason)
+        before = _img(w)
+        w.setFocus(Qt.TabFocusReason)
         qapp.processEvents()
-        ringed = _img(b)
-        assert ringed != before
-        w, h = b.width(), b.height()
-        for xy in ((w // 2, 1), (w // 2, h - 2), (1, h // 2), (w - 2, h // 2)):     # all four edges: symmetric, RTL-safe
-            assert _close(ringed.pixelColor(*xy), tok["fg"]), (xy, ringed.pixelColor(*xy).name())
-        b.clearFocus()
+        assert w.hasFocus()
+        ringed = _img(w)
+        assert_focus_cue(before, ringed, tok["fg"], underline)
+        # Alt-Tab away and back must not cost a keyboard user the ring.
+        QApplication.sendEvent(w, QFocusEvent(QEvent.FocusOut, Qt.ActiveWindowFocusReason))
+        QApplication.sendEvent(w, QFocusEvent(QEvent.FocusIn, Qt.ActiveWindowFocusReason))
+        assert _img(w) == ringed
+        w.clearFocus()
         qapp.processEvents()
-        assert _img(b) == before
-        b.setFocus(Qt.MouseFocusReason)
+        assert _img(w) == before, "ring left behind after focus loss"
+        w.setFocus(Qt.MouseFocusReason)
         qapp.processEvents()
-        assert _img(b) == before, "ring shown after mouse focus"
-        QTest.keyClick(b, Qt.Key_Space)    # first key press brings it back
-        assert _img(b) != before
+        assert _img(w) == before, "ring shown after mouse focus"
+        QTest.keyClick(w, Qt.Key_Space)    # first key press brings it back (and may toggle)
+        by_key = _img(w)
+        w.clearFocus()                     # no processEvents: a started animation stays put
+        assert_focus_cue(_img(w), by_key, tok["fg"], underline)
     finally:
+        QToolTip.hideText()
         host.close()
 
 
