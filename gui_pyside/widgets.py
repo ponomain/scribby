@@ -57,7 +57,7 @@ def _draw_focus_ring(p, width, height, radius, ring, gap=None):
     the outer path's corner radius. Symmetric, so nothing to mirror for RTL.
     Contrast: `ring` is the theme's `fg` token against a surface token, which
     clears 3:1 (WCAG 1.4.11) in both themes -- asserted in
-    tests/test_toggle_switch_a11y.py and tests/test_focus_ring_buttons.py."""
+    tests/test_focus_ring_buttons.py."""
     p.save()
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setBrush(Qt.BrushStyle.NoBrush)
@@ -798,7 +798,7 @@ class ToggleSwitch(_FocusRingMixin, QWidget):
     Focus ring: a 2 px `fg`-coloured outline (plus a 1 px `card`-coloured gap
     inside it, so it also separates from the accent-filled track) painted
     inside the widget's own 40x22 bounds -- the fixed size is kept so the
-    row layouts and the pixel-sampling tests do not move. It is shown for
+    row layouts do not move. It is shown for
     keyboard focus only (Tab/Backtab/shortcut/programmatic) and hidden after
     a mouse click (platform convention); the first key press while focused
     brings it back.
