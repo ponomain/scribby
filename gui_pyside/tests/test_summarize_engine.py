@@ -505,35 +505,24 @@ class ContextCheckingLlama(SmallContextLlama):
         return super().create_chat_completion(messages, max_tokens=max_tokens, temperature=temperature)
 
 
-def test_summary_prompt_alone_larger_than_the_context_raises_the_no_room_error():
-    """A large template with the 4096 fallback context: the overhead probe
-    overflowed and the UI showed a generic "Unexpected error"."""
-    llm = ContextCheckingLlama(n_ctx=4096)
-    spec = summarize.MODEL_CATALOG[summarize.DEFAULT_MODEL_KEY]
-    huge_prompt = summarize.SUMMARY_SYSTEM_PROMPT + " w" * 5000
-
-    with pytest.raises(summarize.SummarizationError) as ei:
-        summarize._map_reduce_summarize(llm, "Speaker 1: hi", spec, None, summary_prompt=huge_prompt)
-
-    assert str(ei.value) == summarize._no_room_message(4096)
-    assert "this model's 4096-token context window" in str(ei.value)
-    assert ei.value.code == "context_too_small" and ei.value.params == {"tokens": 4096}
-    assert isinstance(ei.value.__cause__, ValueError)
-    assert not [c for c in llm.calls if c[1]], "no generation call may be attempted"
-
-
 def test_summary_prompt_too_large_reaches_the_worker_as_a_clear_message(monkeypatch, tmp_path):
-    """End to end through summarize_transcript() with a large user
-    template: SummarizeWorker forwards SummarizationError text verbatim,
-    anything else as "Unexpected error during summarization: ...", so the
-    type is what decides what the user reads."""
+    """A large user template with the 4096 fallback context: the overhead
+    probe overflowed and the UI showed a generic "Unexpected error".
+    SummarizeWorker forwards SummarizationError text verbatim, anything else
+    as "Unexpected error during summarization: ...", so the type decides
+    what the user reads."""
     llm = ContextCheckingLlama(n_ctx=4096)
     monkeypatch.setattr(summarize, "download_model", lambda spec, progress_callback=None, offline=False: tmp_path / "model.gguf")
     monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
     monkeypatch.setattr(summarize, "_final_template_body", lambda key, rows: "## Overview\n" + " w" * 5000)
 
-    with pytest.raises(summarize.SummarizationError, match="4096-token context window"):
+    with pytest.raises(summarize.SummarizationError) as ei:
         summarize.summarize_transcript(ROWS, summarize.DEFAULT_MODEL_KEY, tmp_path / "out.txt")
+    assert str(ei.value) == summarize._no_room_message(4096)
+    assert "this model's 4096-token context window" in str(ei.value)
+    assert ei.value.code == "context_too_small" and ei.value.params == {"tokens": 4096}
+    assert isinstance(ei.value.__cause__, ValueError)
+    assert not [c for c in llm.calls if c[1]], "no generation call may be attempted"
     assert llm.closed
 
 

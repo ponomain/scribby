@@ -105,10 +105,10 @@ def test_batch_log_line_shows_a_clean_file_name(main_window, monkeypatch, tmp_pa
 
 # ------------------------------------------------------------- engine output
 
-@pytest.mark.parametrize("control", ALL_BIDI_CONTROLS)
-def test_engine_output_lines_are_stripped(main_window, control):
+def test_engine_output_lines_are_stripped(main_window):
+    # Each control alone: test_transcript_export.py::test_strip_bidi_controls.
     tt = main_window.task_tab
-    tt._handle_line(f"Saving C:\\out\\a{control}b.srt\n")
+    tt._handle_line(f"Saving C:\\out\\a{''.join(ALL_BIDI_CONTROLS)}b.srt\n")
     assert tt._log_lines[-1] == "Saving C:\\out\\ab.srt"
 
 

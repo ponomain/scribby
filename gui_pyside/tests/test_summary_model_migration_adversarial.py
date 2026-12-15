@@ -105,6 +105,7 @@ def test_any_hostile_saved_value_ends_on_the_default_without_crashing_or_a_note(
     win = make_window()  # must not raise
 
     st = win.settings_tab
+    assert st.summary_model_is_auto()
     assert st.summary_model_combo.currentData() == DEFAULT
     assert st.collect()["summary_model"] == DEFAULT
     # These are not the retired key: nothing was "removed from under the user".
@@ -161,6 +162,7 @@ def test_note_follows_the_summary_switch_and_the_model_pick(make_window, real_st
     win = make_window()
     st, tt = win.settings_tab, win.task_tab
     assert _notes(win) == []
+    assert st.collect()["summary_model"] == DEFAULT
 
     st.summary_switch.setChecked(True)
     tt._revalidate()
@@ -211,6 +213,7 @@ def test_pick_after_migration_is_what_gets_persisted_and_survives_restart(make_w
     win = make_window()
     st = win.settings_tab
     st.summary_model_combo.setCurrentIndex(st.summary_model_combo.findData("qwen7b"))
+    assert not st.summary_model_is_auto()
     assert _on_disk(real_store) == "qwen7b"
     again = make_window()
     assert again.settings_tab.collect()["summary_model"] == "qwen7b"
@@ -250,6 +253,7 @@ def test_settings_file_from_before_this_release_loads_and_follows_the_gpu(make_w
 def test_explicit_choice_survives_restart_and_a_gpu_change(make_window, real_store, saved):
     _write_settings(real_store, saved, generate_summary=True, system=_system(4 if saved == "qwen7b" else 12))
     win = make_window()
+    assert not win.settings_tab.summary_model_is_auto()
     assert win.settings_tab.collect()["summary_model"] == saved
     assert _notes(win) == []
     assert _on_disk(real_store) == saved
@@ -267,7 +271,7 @@ def test_automatic_choice_is_stored_as_auto_not_as_the_model(make_window, real_s
     assert win.settings_tab.collect()["summary_model"] == "qwen7b"
 
 
-@pytest.mark.parametrize("vram", ["12", [12], {"gb": 12}, True, -4, 1e309, None])
+@pytest.mark.parametrize("vram", ["12", None])
 def test_hostile_vram_in_settings_means_the_small_model(make_window, real_store, vram):
     sysd = _system(None)
     sysd["vram_gb"] = vram

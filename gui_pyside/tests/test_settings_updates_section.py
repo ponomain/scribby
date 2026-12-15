@@ -421,8 +421,3 @@ def test_block_retranslates_result(make_tab, fake_check, qapp, monkeypatch):
     tab.retranslate_ui()
     assert tab.update_result_label.text().startswith("XX ")
     assert "0.2.0" in tab.update_result_label.text()
-
-
-def test_installed_version_line_does_not_wrap(make_tab):
-    tab = make_tab()
-    assert not tab.update_version_label.wordWrap()

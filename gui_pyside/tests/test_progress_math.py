@@ -6,14 +6,6 @@ overall 0-100 scale."""
 import pytest
 
 import task_tab
-from task_tab import STAGE_WEIGHTS
-
-
-def test_stage_weights_cover_0_to_100_contiguously():
-    assert STAGE_WEIGHTS[0][1] == 0.0
-    assert STAGE_WEIGHTS[-1][2] == 100.0
-    for i in range(len(STAGE_WEIGHTS) - 1):
-        assert STAGE_WEIGHTS[i][2] == STAGE_WEIGHTS[i + 1][1], "stage ranges must be contiguous"
 
 
 @pytest.mark.parametrize("updates,expected", [

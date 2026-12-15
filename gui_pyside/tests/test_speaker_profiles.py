@@ -421,6 +421,7 @@ def test_profile_with_nan_and_infinity_embedding_loads_without_crashing_and_neve
     assert suggestions == {}  # never spuriously matched, never raised
 
 
+@pytest.mark.slow
 def test_suggest_matches_with_a_large_number_of_profiles_completes_quickly(isolated_profiles_dir):
     """Adversarial scale check (QA, 2026-09-14):
     suggest_matches() is O(profiles x speakers x dimension) with plain

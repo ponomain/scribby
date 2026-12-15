@@ -10,10 +10,8 @@ the next automatic check). main() -- not MainWindow() -- starts that check,
 so constructing a window in a test makes no request.
 
 No test reaches GitHub: conftest's autouse _update_check_never_networks."""
-import ast
 import json
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QTranslator, QUrl
@@ -22,8 +20,6 @@ from PySide6.QtWidgets import QApplication, QWidget
 import settings_tab as settings_tab_module
 import update_check
 from test_settings_updates_section import real_store  # noqa: F401 -- fixture
-
-MAIN_PY = Path(__file__).resolve().parent.parent / "main.py"
 
 
 @pytest.fixture
@@ -230,34 +226,3 @@ def test_bar_follows_the_theme(window):
     dark_style = win.update_bar.styleSheet()
     win._on_theme_toggled(not win.dark)
     assert win.update_bar.styleSheet() != dark_style
-
-
-def _function(tree, name, cls=None):
-    nodes = tree.body
-    if cls is not None:
-        nodes = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls).body
-    return next(n for n in nodes if isinstance(n, ast.FunctionDef) and n.name == name)
-
-
-def _is_auto_check_call(node):
-    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "start_update_check"
-            and any(k.arg == "auto" and isinstance(k.value, ast.Constant) and k.value.value is True
-                    for k in node.keywords))
-
-
-def test_main_starts_auto_check_after_window():
-    tree = ast.parse(MAIN_PY.read_text(encoding="utf-8"))
-    main_fn = _function(tree, "main")
-    auto_calls = [n for n in ast.walk(main_fn) if _is_auto_check_call(n)]
-    assert len(auto_calls) == 1
-    window_lines = [n.lineno for n in ast.walk(main_fn)
-                    if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "MainWindow"]
-    assert window_lines and auto_calls[0].lineno > max(window_lines)
-    place_lines = [n.lineno for n in ast.walk(main_fn)
-                   if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "place_on_screen"]
-    assert len(place_lines) == 2 and auto_calls[0].lineno > max(place_lines)
-
-    init_fn = _function(tree, "__init__", cls="MainWindow")
-    assert not [n for n in ast.walk(init_fn)
-                if isinstance(n, ast.Attribute) and n.attr == "start_update_check"]

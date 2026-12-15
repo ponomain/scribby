@@ -73,18 +73,6 @@ def test_ui_locale_shows_its_language_names(main_window, switch, locale, names, 
     assert QCoreApplication.instance().layoutDirection() == expected
 
 
-@pytest.mark.parametrize("locale", NON_EN)
-def test_every_locale_shows_a_non_empty_name_per_code(main_window, switch, locale):
-    switch(locale)
-    st = main_window.settings_tab
-    assert [c for c, _ in _items(st.lang_combo)].count("auto") == 1
-    assert all(text for _, text in _items(st.lang_combo))
-    # Latin-script locales may legitimately keep a name equal to the English
-    # one (Hindi, Khmer...); the others never do.
-    if locale in ("ru", "zh_CN", "hi", "ar"):
-        assert all(text != params.LANGUAGE_NAMES[code] for code, text in _items(st.lang_combo))
-
-
 # ---------------------------------------------------------------- ordering
 
 @pytest.mark.parametrize("locale", ["en", "ru", "de", "zh_CN", "hi", "ar"])

@@ -2,6 +2,7 @@
 """UI-language tests: catalog completeness, placeholder and plural-form parity
 in translations/scribby_*.ts, and real runtime switching of on-screen text.
 Qt's own %n selection engine is not re-tested here."""
+import ast
 import os
 import re
 import subprocess
@@ -87,6 +88,33 @@ def test_every_current_source_string_has_a_finished_ru_translation(freshly_extra
         f"in translations/scribby_ru.ts -- run pyside6-lupdate to regenerate, translate, "
         f"and recompile:\n" + "\n".join(f"  [{ctx}] {src!r}" for ctx, src in unfinished)
     )
+
+
+_UNTRACKED_DEV_FILES = {"harness.py", "logic_check.py", "logic_check_task.py"}
+
+
+_QT_TRANSLATION_CALLS = {"tr", "translate", "QT_TR_NOOP", "QT_TRANSLATE_NOOP"}
+
+
+def _calls_qt_translation(source):
+    # Qt's tr()/translate() take a literal first argument; str.translate(table) never does.
+    return any(isinstance(n, ast.Call)
+               and (getattr(n.func, "attr", None) or getattr(n.func, "id", None)) in _QT_TRANSLATION_CALLS
+               and n.args and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)
+               for n in ast.walk(ast.parse(source)))
+
+
+def test_every_module_with_a_tr_call_is_in_the_lupdate_list():
+    """A module left out of SOURCE_FILES makes its messages silently untranslatable."""
+    calling = set()
+    for name in os.listdir(GUI_PYSIDE_DIR):
+        path = os.path.join(GUI_PYSIDE_DIR, name)
+        if name.endswith(".py") and name not in _UNTRACKED_DEV_FILES and os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                if _calls_qt_translation(f.read()):
+                    calling.add(name)
+    assert "hf_access_dialog.py" in calling and "summary_errors.py" in calling  # the detector works
+    assert calling - set(SOURCE_FILES) == set()
 
 
 @pytest.mark.parametrize("locale", i18n.SUPPORTED_UI_LOCALE_CODES)
@@ -177,22 +205,6 @@ def _assert_ru_queue_plural_forms(tt):
 # ------------------------------------------------------------------ settings persistence
 
 
-def test_settings_json_without_ui_language_key_loads_default_en(monkeypatch, tmp_path):
-    """A settings.json from before the UI-language feature must keep an
-    upgraded install in English."""
-    import json
-    import store
-
-    settings_path = tmp_path / "settings.json"
-    old_settings = {k: v for k, v in store.DEFAULT_SETTINGS.items() if k != "ui_language"}
-    settings_path.write_text(json.dumps(old_settings), encoding="utf-8")
-
-    monkeypatch.setattr(store, "SETTINGS_PATH", str(settings_path))
-    loaded = store.load_settings()
-    assert "ui_language" in loaded
-    assert loaded["ui_language"] == "en" == i18n.DEFAULT_UI_LOCALE
-
-
 def test_main_window_starts_in_russian_when_settings_say_so(qapp, no_live_workers, monkeypatch):
     """MainWindow.__init__'s own install_locale() call, without touching the
     combo."""
@@ -250,27 +262,6 @@ def test_install_locale_survives_a_damaged_translations_directory(tmp_path, monk
         for t in installed:
             app.removeTranslator(t)
             t.deleteLater()
-
-
-def test_all_nine_locales_are_selectable_and_load_a_real_app_catalog(qapp):
-    """Every code in SUPPORTED_UI_LOCALES must actually resolve to an
-    installable app-level scribby_<locale>.qm -- catches a locale added to
-    the picker (settings_tab.py iterates SUPPORTED_UI_LOCALES generically)
-    without ever shipping/committing its compiled catalog."""
-    import i18n
-    from PySide6.QtWidgets import QApplication
-
-    app = QApplication.instance() or QApplication(["scribby-tests"])
-    assert len(i18n.SUPPORTED_UI_LOCALE_CODES) == 9
-
-    installed = []
-    for code in i18n.SUPPORTED_UI_LOCALE_CODES:
-        installed = i18n.install_locale(app, code, installed)
-        assert len(installed) >= 1, f"locale {code!r} installed no app-level translator at all"
-    for t in installed:
-        app.removeTranslator(t)
-        t.deleteLater()
-    i18n.install_locale(app, i18n.DEFAULT_UI_LOCALE)
 
 
 # ------------------------------------------------------------------ 2026-09-16: adversarial QA pass

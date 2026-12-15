@@ -69,27 +69,21 @@ def test_load_settings_nan_and_infinity_literals_do_not_crash(isolated_settings_
     assert merged["summary_template"] == store.DEFAULT_SETTINGS["summary_template"]
 
 
-def test_load_settings_huge_string_value_round_trips(isolated_settings_path):
-    """A multi-MB output_dir string (e.g. from a deeply corrupted or
-    maliciously large settings.json) -- store.py itself has no length limit
-    of its own (that's QLineEdit's job at the UI layer, see
-    test_task_tab-level coverage), so this must simply not crash or hang."""
-    huge = "C:\\" + ("x" * 3_000_000)
-    write_raw(isolated_settings_path, json.dumps({"output_dir": huge}))
-    assert store.load_settings()["output_dir"] == huge
-
-
 # ---------------------------------------------------------------- load_settings: partial / unknown keys
 
 def test_load_settings_partial_file_fills_missing_keys_from_defaults(isolated_settings_path):
+    import i18n
+
     write_raw(isolated_settings_path, json.dumps({"model": "large-v3", "theme": "light"}))
     merged = store.load_settings()
     assert merged["model"] == "large-v3"
     assert merged["theme"] == "light"
-    # everything else falls back to the default
-    assert merged["language"] == store.DEFAULT_SETTINGS["language"]
-    assert merged["beam_size"] == store.DEFAULT_SETTINGS["beam_size"]
     assert set(merged.keys()) == set(store.DEFAULT_SETTINGS.keys())
+    for key in set(store.DEFAULT_SETTINGS) - {"model", "theme"}:
+        assert merged[key] == store.DEFAULT_SETTINGS[key], key
+    # A settings.json from before these settings existed: English UI, Offline mode off.
+    assert merged["ui_language"] == "en" == i18n.DEFAULT_UI_LOCALE
+    assert merged["offline_mode"] is False
 
 
 def test_load_settings_drops_unknown_keys_not_in_default_schema(isolated_settings_path):

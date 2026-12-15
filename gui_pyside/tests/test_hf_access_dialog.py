@@ -564,8 +564,3 @@ def test_about_text_licences_match_notice_md(make):
                     hf_access_dialog.SUMMARY_LICENCE):
         assert f"{licence} licence" in about
     assert "Scribby doesn't include or redistribute it." in about
-
-
-def test_dialog_source_is_in_the_lupdate_list():
-    import test_i18n
-    assert "hf_access_dialog.py" in test_i18n.SOURCE_FILES

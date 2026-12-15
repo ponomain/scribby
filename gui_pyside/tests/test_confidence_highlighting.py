@@ -63,17 +63,6 @@ def test_empty_words_list_renders_an_empty_string():
     assert build_confidence_highlighted_html([], TOK) == ""
 
 
-def test_html_like_word_content_is_escaped_not_interpreted():
-    """The exact regression class test_transcript_row_label_is_forced_to_plain_text_format_for_html_like_text
-    guards for the plain path -- this is the same guarantee for the new
-    highlighted-span path: a low-confidence word is exactly the content this
-    feature draws attention to, so it must never render as live markup."""
-    words = [{"word": "<b>evil</b>", "probability": 0.1}]
-    result = build_confidence_highlighted_html(words, TOK)
-    assert "<b>evil</b>" not in result
-    assert "&lt;b&gt;evil&lt;/b&gt;" in result
-
-
 def test_word_missing_word_key_is_skipped_without_raising():
     words = [{"probability": 0.9}, {"word": " world", "probability": 0.9}]
     result = build_confidence_highlighted_html(words, TOK)
@@ -141,8 +130,8 @@ def test_mixed_rows_only_the_flagged_row_switches_format(main_window):
 
 
 def test_highlighted_row_html_like_word_content_still_renders_escaped(main_window):
-    """End-to-end version of the pure-function escaping test above, through
-    the real widget this time."""
+    """A low-confidence word is the content this feature draws attention
+    to, so it must never render as live markup."""
     win = TranscriptWindow(main_window.task_tab._mono_font, dark=True)
     rows = [{
         "time": "00:00:01", "speaker_idx": 0, "text": "<b>evil</b>",

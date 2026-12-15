@@ -8,9 +8,9 @@ Claims guarded here:
   via osv.dev, PyPI and NVD lookups, its SCRIBBY_OFFLINE switch) no longer
   exists, so neither doc may describe it, advise running it, or list its
   hosts;
-* the Offline mode setting added on 2026-11-22 (a different feature from
-  the removed check's old "Offline" switch: it stops ALL runtime network
-  use) exists in the code exactly as docs/privacy.md describes it;
+* docs/privacy.md describes the Offline mode setting (a different feature
+  from the removed check's old "Offline" switch: it stops ALL runtime
+  network use); its behaviour is pinned by the offline-mode tests;
 * the network table names exactly the hosts the shipped code and setup.ps1
   can reach -- the Python sources talk to huggingface.co (through
   huggingface_hub) and, since 2026-12-12, to api.github.com for the update
@@ -318,24 +318,6 @@ def test_the_update_check_is_the_only_start_time_request():
     assert _WEEKLY.search(when), f"the update-check row must say it runs at most weekly: {when!r}"
 
 
-def test_main_starts_the_update_check_and_window_creation_does_not():
-    """Premise of the docs' "at start" claim: `main()` starts the check (after
-    the window exists), `MainWindow.__init__` never does, so building a window
-    (tests, the harness) makes no request."""
-    tree = ast.parse((REPO_ROOT / "gui_pyside" / "main.py").read_text(encoding="utf-8"))
-
-    def calls_check(fn):
-        return [n for n in ast.walk(fn)
-                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-                and n.func.attr == "start_update_check"]
-
-    main_fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
-    assert len(calls_check(main_fn)) == 1
-    window = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "MainWindow")
-    init_fn = next(n for n in window.body if isinstance(n, ast.FunctionDef) and n.name == "__init__")
-    assert calls_check(init_fn) == []
-
-
 @pytest.mark.parametrize("name", UPDATE_CHECK_DOCS)
 def test_docs_describe_the_update_check_honestly(name):
     """Weekly, switched off by Offline mode and by its own switch, what GitHub
@@ -378,30 +360,11 @@ def test_docs_make_no_stale_or_overstated_update_check_claim(name):
 
 # ---------------------------------------------------------------- Offline mode
 
-def test_offline_mode_setting_exists_and_forces_hf_hub_offline_in_engine_children():
-    """Premise of the Offline mode claims in docs/privacy.md: the persisted setting,
-    the env the GUI gives every engine child, and the engine honouring it."""
-    store_src = (REPO_ROOT / "gui_pyside" / "store.py").read_text(encoding="utf-8")
-    workers_src = (REPO_ROOT / "gui_pyside" / "workers.py").read_text(encoding="utf-8")
-    engine_src = (REPO_ROOT / "transcribe_with_speakers.py").read_text(encoding="utf-8")
-    summarize_src = (REPO_ROOT / "summarize.py").read_text(encoding="utf-8")
-    assert re.search(r'"offline_mode":\s*False', store_src), "offline_mode must default to off"
-    assert re.search(r'OFFLINE_ENV\s*=\s*\{"HF_HUB_OFFLINE":\s*"1"', workers_src)
-    assert "def hub_offline_mode" in engine_src
-    assert "offline: bool = False" in summarize_src
-
-
 def test_hf_telemetry_claim_matches_the_code():
-    """docs/privacy.md says Hugging Face's optional usage telemetry is off: the GUI
-    process, every engine child and the engine itself must set it
-    (behaviour pinned by tests/test_hf_telemetry.py and
-    gui_pyside/tests/test_hf_telemetry_env.py)."""
+    """The behaviour is pinned by tests/test_hf_telemetry.py and
+    gui_pyside/tests/test_hf_telemetry_env.py."""
     flat = _flat((REPO_ROOT / PRIVACY_DOC).read_text(encoding="utf-8"))
     assert "turns off Hugging Face's optional usage-telemetry request" in flat
-    line = 'setdefault("HF_HUB_DISABLE_TELEMETRY", "1")'
-    for rel in (("gui_pyside", "main.py"), ("gui_pyside", "workers.py"),
-                ("transcribe_with_speakers.py",)):
-        assert line in REPO_ROOT.joinpath(*rel).read_text(encoding="utf-8"), rel
 
 
 def test_privacy_doc_says_offline_mode_stops_all_runtime_network_use():

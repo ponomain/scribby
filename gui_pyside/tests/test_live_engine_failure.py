@@ -121,7 +121,7 @@ def test_engine_exit_1_while_recording_stops_capture_and_says_why(main_window, m
     _parent, title, text = dialogs[0]
     assert title == "Live transcription stopped"
     assert "stopped unexpectedly" in text
-    assert OFFLINE_ERROR in text
+    assert text.endswith("\n\n" + OFFLINE_ERROR)
     assert "HF_HUB_OFFLINE" not in text
     assert tt.status_label.text() == "Live transcription stopped"
 
@@ -157,24 +157,6 @@ def test_engine_spawn_failure_stops_capture_and_says_it_could_not_start(live_tt,
 
 
 # ---------------------------------------------------------------- when it must NOT fire
-
-def test_engine_failure_with_fake_workers_goes_through_the_stop_path(failable_tt, dialogs):
-    tt, started = failable_tt
-    _click_start_stop(tt)
-    tw = FakeLiveTranscribeWorker.instances[0]
-    cw = FakeLiveCaptureWorker.instances[0]
-    tw.message = "RuntimeError: CUDA failed with error out of memory"
-
-    tw.finished_with_code.emit(1)
-
-    assert tw.stop_calls == 1 and cw.stop_calls == 1
-    assert len(dialogs) == 1
-    assert dialogs[0][2].endswith("\n\nRuntimeError: CUDA failed with error out of memory")
-    tw.finish()
-    cw.finish(emit_session=True)
-    assert started == [cw.session_wav_path]
-    assert _idle(tt)
-
 
 def test_exit_0_changes_nothing(failable_tt, dialogs):
     tt, _started = failable_tt

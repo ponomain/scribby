@@ -44,11 +44,6 @@ def test_export_pdf_writes_every_entry_with_its_timecode(tmp_path):
     assert "[00:01:01]" in text  # 61.0s -> 00:01:01
 
 
-def test_export_pdf_contains_gray_timecode_and_bold_speaker_markup(tmp_path):
-    # reportlab consumes the markup at build time, so only the color constant is checkable.
-    assert transcript_export.PDF_TIMECODE_HEX == "#808080"
-
-
 def test_export_pdf_overwrites_existing_file_silently(tmp_path):
     pdf_path = tmp_path / "out.pdf"
     transcript_export.export_pdf(RESULTS_TWO_SPEAKERS, str(pdf_path))

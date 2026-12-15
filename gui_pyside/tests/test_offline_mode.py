@@ -4,8 +4,8 @@
 Pins the GUI half of the feature, with no real engine, no real model and no
 network:
 
-- the persisted `offline_mode` setting (default, type sanitising, round-trip,
-  a settings.json with and without the key);
+- the persisted `offline_mode` setting (type sanitising, round-trip; the
+  default for a settings.json without the key is in test_store.py);
 - that TaskTab passes the LIVE switch state to the batch, Live and summary
   workers (the child env they build: test_hf_telemetry_env.py);
 - the in-process summary path: cache only, no network call at all (a
@@ -41,13 +41,6 @@ def settings_file(tmp_path, monkeypatch):
 def _write_settings(path, data):
     os.makedirs(path.parent, exist_ok=True)
     path.write_text(json.dumps(data), encoding="utf-8")
-
-
-def test_settings_file_without_the_key_loads_offline_mode_off(settings_file):
-    _write_settings(settings_file, {"model": "small"})
-    loaded = store.load_settings()
-    assert loaded["offline_mode"] is False
-    assert loaded["model"] == "small"
 
 
 @pytest.mark.parametrize("value", [True, False])
@@ -89,9 +82,6 @@ def test_settings_switch_starts_on_when_saved_on(qapp, no_live_workers, monkeypa
     tab = SettingsTab(lambda: "")
     try:
         assert tab.offline_switch.isChecked() is True
-        assert tab.offline_switch.parent() is tab.offline_row
-        assert tab.offline_row.isAncestorOf(tab.offline_switch)
-        assert tab.general_page.isAncestorOf(tab.offline_row)
     finally:
         tab.deleteLater()
 

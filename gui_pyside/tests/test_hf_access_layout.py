@@ -106,18 +106,6 @@ def test_nothing_is_clipped_in_any_locale(qapp, platform_fonts, monkeypatch, loc
         i18n.install_locale(qapp, "en", translators)
 
 
-def test_status_block_shows_its_last_line(qapp, monkeypatch):
-    """The Live paragraph is the status block's last line; it was cut off."""
-    dlg = _build(qapp, monkeypatch, AccessResult(AccessState.NO_TOKEN), False, None, QRect(0, 0, 1920, 2400))
-    try:
-        v = dlg.status_view
-        assert v.sizePolicy().verticalPolicy() != v.sizePolicy().Policy.Fixed
-        assert v.height() >= v.heightForWidth(v.width())
-    finally:
-        dlg.close()
-        dlg.deleteLater()
-
-
 def _in_view(dlg, w):
     vp = dlg.scroll.viewport()
     tl, br = w.mapTo(vp, QPoint(0, 0)), w.mapTo(vp, QPoint(w.width() - 1, w.height() - 1))

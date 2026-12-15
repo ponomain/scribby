@@ -2,8 +2,8 @@
 
 1. The shipped code must not hardcode the developer's checkout location
    (gui_pyside/main.py and workers.py derive BASE_DIR from their own file
-   location; test_shipped_files_carry_no_dev_machine_path pins that no
-   shipped file names the development checkout).
+   location; test_python_sources_carry_no_dev_machine_path pins that no
+   Python file names the development checkout).
 2. Published files and the Python source as a whole (comments and
    docstrings too) must not name internal documents that are not published.
 """
@@ -13,24 +13,6 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-
-# Shipped code, scripts and data -- tests, throwaway harnesses and the
-# unpublished internal documents themselves are excluded.
-_SHIPPED_PY = sorted(
-    [p for p in REPO_ROOT.glob("*.py")]
-    + [p for p in (REPO_ROOT / "gui_pyside").glob("*.py")
-       if p.name not in {"harness.py", "logic_check.py", "logic_check_task.py"}]
-)
-_DEV_PATH_RE = re.compile(r"Local Projects[\\/]+Scribby", re.IGNORECASE)
-
-
-def test_shipped_files_carry_no_dev_machine_path():
-    offenders = []
-    for path in _SHIPPED_PY + [REPO_ROOT / "run_transcribe.ps1"]:
-        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if _DEV_PATH_RE.search(line):
-                offenders.append(f"{path.name}:{i}")
-    assert offenders == []
 
 
 # --------------------------------------------------------------------------
@@ -71,7 +53,8 @@ _PRIVATE_DOC_RE = re.compile(
 _DEV_MACHINE_PATH_RE = re.compile(
     # "ma[y]" matches the same text as the plain name; the character class
     # keeps the developer's account name out of the public repo as a literal.
-    r"C:[\\/]+Local Projects|C:[\\/]+Local AI engineer|Users[\\/]+ma[y]\b|C:[\\/]+Whisper\b",
+    r"C:[\\/]+Local Projects|Local Projects[\\/]+Scribby|C:[\\/]+Local AI engineer|"
+    r"Users[\\/]+ma[y]\b|C:[\\/]+Whisper\b",
     re.IGNORECASE,
 )
 
@@ -194,6 +177,16 @@ def test_python_sources_do_not_name_private_documents():
     assert offenders == []
 
 
+def test_python_sources_carry_no_dev_machine_path():
+    offenders = [
+        f"{path.relative_to(REPO_ROOT)}:{i}: {_DEV_MACHINE_PATH_RE.findall(line)}"
+        for path in _python_sources()
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if _DEV_MACHINE_PATH_RE.search(line)
+    ]
+    assert offenders == []
+
+
 def _comment_text(line):
     """The text of a full-line `#` comment, without the marker, or None."""
     stripped = line.strip()
@@ -272,6 +265,7 @@ _DEV_USER = "ma" + "y"
     ("live-consent-legal-brief", True, False),
     ("read CLAUDE.md", True, False),
     (r"cd C:\Local Projects\Scribby", False, True),
+    ("/c/Local Projects/Scribby/venv312", False, True),
     (r"C:\Local AI engineer\WORKLOG.md", True, True),
     ("C:\\Users\\" + _DEV_USER + "\\AppData", False, True),
     ("C:/Whisper/venv", False, True),

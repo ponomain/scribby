@@ -43,11 +43,20 @@ def test_task_transcribe_default_is_forwarded_too(engine, monkeypatch, patch_eng
 # ---------------------------------------------------------------- "_en" filename suffix
 
 def test_translate_run_gets_en_suffix_on_all_four_files(engine, monkeypatch, patch_engine, tmp_path):
-    from conftest import run_main
+    """The "_en" suffix also keeps a translate run from overwriting an
+    earlier plain run of the same source."""
+    from conftest import run_main, FakeSegment
 
     wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
     out_dir = tmp_path / "out"
-    patch_engine(segments=_happy_segments(engine))
+
+    patch_engine(segments=[FakeSegment(0.0, 1.0, "original language text")])
+    code1 = run_main(engine, monkeypatch, [
+        "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
+    ])
+    assert code1 is None
+
+    patch_engine(segments=[FakeSegment(0.0, 1.0, "translated english text")])
     code = run_main(engine, monkeypatch, [
         "transcribe_with_speakers.py", str(wav), "--task", "translate", "--output-dir", str(out_dir),
     ])
@@ -62,29 +71,6 @@ def test_translate_run_gets_en_suffix_on_all_four_files(engine, monkeypatch, pat
         "clip_en_result.json", "clip_en_transcript_speakers.srt",
         "clip_en_transcript_speakers.txt", "clip_en_transcript_speakers.vtt",
     ]
-
-
-def test_transcribe_and_translate_runs_coexist_without_overwriting(engine, monkeypatch, patch_engine, tmp_path):
-    """A translate run for the same source file must not collide with a
-    plain transcribe run's already-written output -- the "_en" suffix is
-    exactly what keeps the two side by side instead of one clobbering the
-    other."""
-    from conftest import run_main, FakeSegment
-
-    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
-    out_dir = tmp_path / "out"
-
-    patch_engine(segments=[FakeSegment(0.0, 1.0, "original language text")])
-    code1 = run_main(engine, monkeypatch, [
-        "transcribe_with_speakers.py", str(wav), "--output-dir", str(out_dir),
-    ])
-    assert code1 is None
-
-    patch_engine(segments=[FakeSegment(0.0, 1.0, "translated english text")])
-    code2 = run_main(engine, monkeypatch, [
-        "transcribe_with_speakers.py", str(wav), "--task", "translate", "--output-dir", str(out_dir),
-    ])
-    assert code2 is None
 
     original_txt = out_dir / "clip" / "clip_transcript_speakers.txt"
     translated_txt = out_dir / "clip_en" / "clip_en_transcript_speakers.txt"

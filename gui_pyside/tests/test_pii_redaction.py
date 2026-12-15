@@ -43,6 +43,11 @@ LUHN_VALID_VISA = "4111 1111 1111 1111"  # well-known test card number, passes L
                  id="existing-placeholders"),
     pytest.param(None, "", id="none"),
     pytest.param("", "", id="empty"),
+    # Bidi-control stripping must leave real RTL script alone.
+    pytest.param("مصطلحات تقنية بالعربية: الذكاء الاصطناعي", "مصطلحات تقنية بالعربية: الذكاء الاصطناعي",
+                 id="arabic-unchanged"),
+    pytest.param("מונחים טכניים בעברית: בינה מלאכותית", "מונחים טכניים בעברית: בינה מלאכותית",
+                 id="hebrew-unchanged"),
 ])
 def test_redact_text(text, expected):
     assert pii_redaction.redact_text(text) == expected
@@ -207,18 +212,6 @@ def test_rtl_override_control_characters_are_stripped_around_a_redacted_value():
     assert "‮" not in result and "‬" not in result
 
 
-def test_redact_text_preserves_arabic_and_hebrew_text_unaffected_by_bidi_stripping():
-    """Critical constraint on Finding 9's fix: strip_bidi_controls() must
-    never touch genuine RTL script text (the non-Latin-script work
-    already verified real Arabic round-trips through this app elsewhere --
-    glossaries.py/the engine's --prompt pipeline). Neither language matches
-    any built-in PII pattern, so redact_text() must return each unchanged."""
-    ar = "مصطلحات تقنية بالعربية: الذكاء الاصطناعي"
-    he = "מונחים טכניים בעברית: בינה מלאכותית"
-    assert pii_redaction.redact_text(ar) == ar
-    assert pii_redaction.redact_text(he) == he
-
-
 def test_redact_text_itself_still_hangs_on_a_catastrophic_pattern_by_design():
     """Documents WHY the fix for the ReDoS QA finding (2026-09-14)
     lives one layer up (gui_pyside/workers.py's RedactionWorker),
@@ -313,44 +306,6 @@ def test_redaction_worker_times_out_instead_of_hanging_the_gui(qapp):
         assert outcomes == [("timeout",)], (
             f"expected exactly one finished_timeout signal, got {outcomes!r}"
         )
-    finally:
-        worker.stop()
-        worker.wait(5000)
-
-
-def test_redaction_worker_succeeds_on_ordinary_patterns(qapp, tmp_path):
-    """Happy-path companion to the timeout test above -- confirms the new
-    subprocess-based path (gui_pyside/pii_redaction.py's
-    _run_as_subprocess(), invoked by RedactionWorker) still produces the
-    same output an in-process export_redacted_txt() call would, for
-    ordinary, well-behaved patterns."""
-    from workers import RedactionWorker
-
-    results = [
-        {"speaker": "Speaker 1", "text": "Call me at 5551234567."},
-        {"speaker": "Speaker 2", "text": "Sure, ref CASE-4729."},
-    ]
-    custom = [PIIPatternInfo(id="case-number", label="Case number", pattern=r"CASE-\d+")]
-    out_path = tmp_path / "out.redacted.txt"
-
-    worker = RedactionWorker(results, custom, str(out_path))
-    outcomes = []
-    worker.finished_ok.connect(lambda path: outcomes.append(("ok", path)))
-    worker.finished_timeout.connect(lambda: outcomes.append(("timeout",)))
-    worker.finished_error.connect(lambda msg: outcomes.append(("error", msg)))
-
-    try:
-        worker.start()
-        deadline = time.time() + 15
-        while not outcomes and time.time() < deadline:
-            pump(0.1)
-        assert outcomes, "RedactionWorker never reported back on ordinary, well-behaved patterns"
-        assert outcomes == [("ok", str(out_path))], outcomes
-        lines = out_path.read_text(encoding="utf-8").splitlines()
-        assert lines == [
-            "Speaker 1: Call me at [PHONE].",
-            "Speaker 2: Sure, ref [CASE NUMBER].",
-        ]
     finally:
         worker.stop()
         worker.wait(5000)

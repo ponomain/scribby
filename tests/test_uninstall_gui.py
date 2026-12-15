@@ -636,12 +636,40 @@ REVIEWED_TEXTS = {
     ("ru", "UnSizeMB"): "%1" + NBSP + "МБ",
     ("ru", "UnSizeKB"): "%1" + NBSP + "КБ",
 }
+# Approved texts added after the plan table (T16 packages 3 and 6, the pin
+# notice) and Inno's own confirm question, which lives in [Messages].
+LATER_TEXTS = {
+    ("en", "UnKeptHead"): "Not deleted — Scribby couldn't confirm these are its own files, so it left them alone:",
+    ("ru", "UnKeptHead"): "Не удалено — Scribby не смог убедиться, что это его файлы, поэтому не тронул их:",
+    ("en", "UnKeptModelsNotTouched"): "Speech models were not touched: the Hugging Face folder setting is not "
+                                      "a full path.",
+    ("ru", "UnKeptModelsNotTouched"): "Модели распознавания не тронуты: путь к папке Hugging Face указан "
+                                      "не полностью.",
+    ("en", "UnKeptMore"): "…and %1 more. The full list is in the log.",
+    ("ru", "UnKeptMore"): "…и ещё %1. Полный список — в логе.",
+    ("en", "UnPreparing"): "Getting ready to uninstall Scribby...%nCounting the files to remove. "
+                           "This usually takes a few seconds.",
+    ("ru", "UnPreparing"): "Готовлюсь к удалению Scribby...%nСчитаю файлы, которые нужно удалить. "
+                           "Обычно это занимает несколько секунд.",
+    ("en", "UnStStart"): "Starting to uninstall...",
+    ("ru", "UnStStart"): "Начинаю удаление...",
+    ("en", "UnLeftPin"): "Scribby is still pinned to the taskbar: right-click its icon and choose Unpin from "
+                         "taskbar.",
+    ("ru", "UnLeftPin"): "Значок Scribby остался на панели задач: щёлкните его правой кнопкой и выберите "
+                         "«Открепить от панели задач».",
+    ("en", "ConfirmUninstall"): "Start removing %1 now?%n%nThis is the last question: once removal starts, it "
+                                "can't be cancelled.",
+    ("ru", "ConfirmUninstall"): "Начать удаление %1?%n%nЭто последний вопрос. Начатое удаление отменить нельзя.",
+}
+_INNO_MESSAGE_KEYS = {"ConfirmUninstall"}
 
 
-def test_iss_reviewed_uninstall_texts(iss):
-    messages = _messages(iss)
-    for key, text in REVIEWED_TEXTS.items():
-        assert messages.get(key) == text, key
+@pytest.mark.parametrize("lang, key", sorted(REVIEWED_TEXTS) + sorted(LATER_TEXTS),
+                         ids=lambda v: v)
+def test_iss_approved_uninstall_texts(iss, lang, key):
+    text = {**REVIEWED_TEXTS, **LATER_TEXTS}[(lang, key)]
+    messages = _iss_messages_section(iss) if key in _INNO_MESSAGE_KEYS else _messages(iss)
+    assert messages.get((lang, key)) == text
 
 
 def test_iss_uninstall_texts_match_the_plan_table(iss):
@@ -961,32 +989,6 @@ def test_iss_real_run_kept_items_reach_the_done_screen_and_keep_the_log(iss):
     assert "KeptItems.Free;" in _routine(code, "DeinitializeUninstall")
 
 
-T16_TEXTS = {
-    ("en", "UnKeptHead"): "Not deleted — Scribby couldn't confirm these are its own files, so it left them alone:",
-    ("ru", "UnKeptHead"): "Не удалено — Scribby не смог убедиться, что это его файлы, поэтому не тронул их:",
-    ("en", "UnKeptModelsNotTouched"): "Speech models were not touched: the Hugging Face folder setting is not "
-                                      "a full path.",
-    ("ru", "UnKeptModelsNotTouched"): "Модели распознавания не тронуты: путь к папке Hugging Face указан "
-                                      "не полностью.",
-    ("en", "UnKeptMore"): "…and %1 more. The full list is in the log.",
-    ("ru", "UnKeptMore"): "…и ещё %1. Полный список — в логе.",
-}
-
-
-def test_iss_kept_texts(iss):
-    messages = _messages(iss)
-    for key, text in T16_TEXTS.items():
-        assert messages.get(key) == text, key
-
-
-def test_iss_inno_confirm_question_is_ours_in_en_and_ru(iss):
-    messages = _iss_messages_section(iss)
-    assert messages[("en", "ConfirmUninstall")] == (
-        "Start removing %1 now?%n%nThis is the last question: once removal starts, it can't be cancelled.")
-    assert messages[("ru", "ConfirmUninstall")] == (
-        "Начать удаление %1?%n%nЭто последний вопрос. Начатое удаление отменить нельзя.")
-
-
 def test_iss_models_not_touched_marker_is_shown_translated_in_the_kept_list(iss):
     code = _section(iss, "Code")
     # The output handler keeps the line; ParseResult turns it into a kept item
@@ -1003,22 +1005,6 @@ def test_iss_models_not_touched_marker_is_shown_translated_in_the_kept_list(iss)
 
 
 # --- T16 package 6: the uninstall flow feels alive (findings 23, 34, 25) ----
-
-T16_PKG6_TEXTS = {
-    ("en", "UnPreparing"): "Getting ready to uninstall Scribby...%nCounting the files to remove. "
-                           "This usually takes a few seconds.",
-    ("ru", "UnPreparing"): "Готовлюсь к удалению Scribby...%nСчитаю файлы, которые нужно удалить. "
-                           "Обычно это занимает несколько секунд.",
-    ("en", "UnStStart"): "Starting to uninstall...",
-    ("ru", "UnStStart"): "Начинаю удаление...",
-}
-
-
-def test_iss_pkg6_texts(iss):
-    messages = _messages(iss)
-    for key, text in T16_PKG6_TEXTS.items():
-        assert messages.get(key) == text, key
-
 
 def test_iss_preparing_window_shows_before_the_dry_run(iss):
     # Finding 23: 35-90 s without any window before the confirm window.
@@ -1145,15 +1131,6 @@ def test_iss_pin_left_reaches_the_done_screen(iss):
     assert re.search(r"if PinLeft then\s+Body := Body \+ #13#10 \+ '• ' \+ CustomMessage\('UnLeftPin'\);", done), done
     # Inside the "Left on purpose" list, before the log line is added.
     assert done.index("CustomMessage('UnLeftHead')") < done.index("UnLeftPin") < done.index("WithLog(Body)")
-
-
-def test_iss_unpin_texts_in_en_and_ru(iss):
-    messages = _messages(iss)
-    assert messages[("en", "UnLeftPin")] == (
-        "Scribby is still pinned to the taskbar: right-click its icon and choose Unpin from taskbar.")
-    assert messages[("ru", "UnLeftPin")] == (
-        "Значок Scribby остался на панели задач: щёлкните его правой кнопкой и выберите "
-        "«Открепить от панели задач».")
 
 
 def test_nothing_edits_explorers_taskband_records():

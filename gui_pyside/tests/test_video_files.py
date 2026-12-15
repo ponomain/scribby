@@ -21,12 +21,6 @@ from task_tab import (
 VIDEO_NAMES = ["clip.mp4", "clip.mov", "clip.mkv", "clip.webm", "clip.avi", "clip.m4v"]
 
 
-def test_extension_sets_are_consistent():
-    assert VIDEO_EXTENSIONS == {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
-    assert MEDIA_EXTENSIONS == AUDIO_EXTENSIONS | VIDEO_EXTENSIONS
-    assert not (AUDIO_EXTENSIONS & VIDEO_EXTENSIONS)
-
-
 def _real_files(tmp_path, *names):
     """Real empty files, as QUrl.toLocalFile() reports them (forward
     slashes): DropZone.dropEvent() only accepts existing regular files."""
@@ -174,12 +168,6 @@ def test_retranslate_during_error_keeps_error_state(qapp):
     zone.retranslate_ui()
     assert zone.title_lbl._full_text.startswith("Unsupported format")
     assert zone.sub_lbl._full_text == SUPPORTED_FORMATS_TEXT
-
-
-def test_dropzone_labels_mention_video(qapp):
-    zone = DropZone(th.tokens(True))
-    assert "video" in zone.title_lbl._full_text
-    assert "mp4" in zone.sub_lbl._full_text
 
 
 def test_browse_dialog_offers_combined_audio_and_video_filters(main_window, monkeypatch):

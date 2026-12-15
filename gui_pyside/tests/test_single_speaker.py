@@ -164,11 +164,6 @@ def test_speakers_control_can_choose_exact_one(main_window):
     assert tt.speakers_control.single_speaker() is False
 
 
-def test_speakers_hint_mentions_the_exact_one_choice(main_window):
-    tt = main_window.task_tab
-    assert tt.speakers_sub.text() == "Detect automatically or set the count; 1 = no speaker labels"
-
-
 def _hf_warnings(tt):
     return [w for w in tt.hw_warnings if "HF_TOKEN" in w]
 

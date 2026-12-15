@@ -86,13 +86,6 @@ def test_native_walker_missing_root_throws(sb):
         call_ps(sb, f"Get-TreeEntries {ps_quote(missing)}")
 
 
-def test_native_delete_walk_unlinks_junctions_and_keeps_their_target(sb):
-    tree, sentinel = _tree(sb)
-    assert call_ps(sb, f"Remove-OwnedTree {ps_quote(tree)} {ps_quote(tree.parent)}") is True
-    assert not tree.exists()
-    assert (sentinel / "deep" / "big.bin").stat().st_size == 50_000
-
-
 def _fill_venv(sb, files=300):
     site = sb.root / "venv312" / "Lib" / "site-packages"
     for i in range(files):

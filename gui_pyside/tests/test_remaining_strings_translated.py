@@ -16,10 +16,8 @@ check proves both that the text is looked up and under which context,
 independent of what the .ts files contain. English stays the source text:
 with no translator installed the text is exactly the old literal."""
 import os
-import subprocess
 import sys
 import wave
-import xml.etree.ElementTree as ET
 
 import pytest
 from PySide6.QtCore import QTranslator
@@ -291,43 +289,3 @@ def test_redaction_worker_start_failure_is_translated(qapp, tagging, monkeypatch
     worker.run()
     assert results == ["<RedactionWorker> Failed to start redaction: no such file"]
 
-
-# ---------------------------------------------------------------- extraction
-
-NEW_MESSAGES = {
-    ("TaskTab", "no VAD"), ("TaskTab", "beam {size}"), ("TaskTab", "Translate → EN"),
-    ("DropZone", "mono"), ("DropZone", "stereo"), ("DropZone", "{count}ch"),
-    ("DropZone", "{khz} kHz · {channels} · {duration}"),
-    ("Glossaries", "Name and terms can't be empty."),
-    ("Glossaries", 'A preset named "{name}" already exists.'),
-    ("Glossaries", 'Preset "{preset_id}" no longer exists.'),
-    ("PIIPatterns", "Label and pattern can't be empty."),
-    ("PIIPatterns", "Not a valid regular expression: {error}"),
-    ("PIIPatterns", 'A pattern labeled "{label}" already exists.'),
-    ("PIIPatterns", 'Pattern "{pattern_id}" no longer exists.'),
-    ("SpeakerProfiles", "Name can't be empty."),
-    ("SpeakerProfiles", 'Profile "{profile_id}" no longer exists.'),
-    ("SpeakerProfiles", 'A profile named "{name}" already exists.'),
-    ("SettingsTab", "Failed to run: {error}"), ("SettingsTab", "empty output"),
-    ("SummarizeWorker", "Unexpected error during summarization: {error}"),
-    ("RedactionWorker", "Failed to start redaction: {error}"),
-    ("RedactionWorker", "exit code {code}"),
-}
-
-
-def test_lupdate_extracts_every_new_message(tmp_path):
-    """Guards the lupdate file list (test_i18n.SOURCE_FILES): a module left
-    out of it would make these messages silently untranslatable."""
-    from test_i18n import _LUPDATE, GUI_PYSIDE_DIR, SOURCE_FILES
-    if not os.path.isfile(_LUPDATE):
-        pytest.skip("lupdate binary not found")
-    ts = str(tmp_path / "probe.ts")
-    result = subprocess.run([_LUPDATE] + SOURCE_FILES + ["-ts", ts, "-source-language", "en"],
-                            cwd=GUI_PYSIDE_DIR, capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
-    found = {(c.find("name").text, m.find("source").text)
-             for c in ET.parse(ts).getroot().findall("context") for m in c.findall("message")}
-    assert NEW_MESSAGES <= found, sorted(NEW_MESSAGES - found)
-    sources = {src for _ctx, src in found}
-    assert any(s.startswith("Timed out waiting for another Scribby window") for s in sources)
-    assert any(s.startswith("This pattern contains a repeated group") for s in sources)

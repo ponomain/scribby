@@ -400,14 +400,12 @@ def test_export_template_dialog_shows_the_translated_reason(main_window, install
 
 
 def test_lupdate_extracts_every_message_with_its_translator_comment(tmp_path):
-    """summary_errors.py is in the lupdate file list (test_i18n.SOURCE_FILES)
-    and every message is a literal lupdate can see."""
+    """Every message is a literal lupdate can see."""
     import xml.etree.ElementTree as ET
 
     from test_i18n import _LUPDATE, GUI_PYSIDE_DIR, SOURCE_FILES
     if not os.path.isfile(_LUPDATE):
         pytest.skip("lupdate binary not found")
-    assert "summary_errors.py" in SOURCE_FILES
     ts = str(tmp_path / "probe.ts")
     result = subprocess.run([_LUPDATE] + SOURCE_FILES + ["-ts", ts, "-source-language", "en"],
                             cwd=GUI_PYSIDE_DIR, capture_output=True, text=True)

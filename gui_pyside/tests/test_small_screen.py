@@ -45,7 +45,10 @@ def _in_viewport(scroll, widget):
     return QRect(widget.mapTo(vp, QPoint(0, 0)), widget.size())
 
 
-@pytest.mark.parametrize("available", [LAPTOP_AVAILABLE, SMALL_LAPTOP], ids=["1366x768_100", "1366x768_125"])
+@pytest.mark.parametrize("available", [
+    LAPTOP_AVAILABLE, SMALL_LAPTOP,
+    QRect(0, 0, 910, 464),  # 1366x768 at 150 %: 768 / 1.5 = 512 logical px minus a 48 px taskbar
+], ids=["1366x768_100", "1366x768_125", "1366x768_150"])
 def test_window_fits_the_available_area_of_a_1366x768_screen(main_window, qapp, available):
     from main import place_on_screen
 
@@ -63,14 +66,6 @@ def test_window_fits_the_available_area_of_a_1366x768_screen(main_window, qapp, 
         _settle(qapp)
     assert win.minimumHeight() <= available.height() - WIN_FRAME.top() - WIN_FRAME.bottom()
     assert win.minimumWidth() <= available.width() - WIN_FRAME.left() - WIN_FRAME.right()
-
-
-def test_minimum_height_fits_1366x768_at_150_percent():
-    """The floor itself: 768/1.5 = 512 logical px, minus a 48 px taskbar
-    and the title bar/borders -> ~425 px of client height."""
-    from main import MainWindow
-
-    assert MainWindow.MIN_HEIGHT <= 512 - 48 - WIN_FRAME.top() - WIN_FRAME.bottom()
 
 
 def test_start_is_visible_without_scrolling_on_the_small_screen(main_window, qapp):

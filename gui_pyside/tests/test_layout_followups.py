@@ -105,7 +105,7 @@ def test_main_places_the_window_before_and_after_showing_it(monkeypatch):
     events = []
     _run_main_with_fakes(monkeypatch, main_module, events)
 
-    assert events == ["app", "place", "show", "place", "update_check"]
+    assert events == ["app", "window", "place", "show", "place", ("update_check", True)]
 
 
 # ------------------------------------------------------------------ 2. chips row
@@ -265,8 +265,8 @@ def test_speakers_segment_stays_put_and_unclipped_in_a_long_locale(qapp):
 # call never stops the app.
 
 def _run_main_with_fakes(monkeypatch, main_module, events):
-    """Runs main() with a fake app and window; records app construction,
-    placements, show() and the start of the update check."""
+    """Runs main() with a fake app and window; records app and window
+    construction, placements, show() and the start of the update check."""
     class FakeApp:
         def __init__(self, argv):
             events.append("app")
@@ -280,12 +280,15 @@ def _run_main_with_fakes(monkeypatch, main_module, events):
 
     class FakeSettingsTab:
         def start_update_check(self, auto=False):
-            events.append("update_check")
+            events.append(("update_check", auto))
             return False
 
     class FakeWindow:
         task_tab = FakeTaskTab()
         settings_tab = FakeSettingsTab()
+
+        def __init__(self):
+            events.append("window")
 
         def resize(self, *a):
             events.append("resize")
@@ -332,7 +335,7 @@ def test_a_failed_app_user_model_id_does_not_stop_startup(monkeypatch, failure):
     assert main_module.set_process_app_user_model_id() is False
     events = []
     _run_main_with_fakes(monkeypatch, main_module, events)
-    assert events == ["app", "place", "show", "place", "update_check"], events
+    assert events == ["app", "window", "place", "show", "place", ("update_check", True)], events
 
 
 def test_app_user_model_id_is_a_no_op_off_windows(monkeypatch):
