@@ -488,7 +488,7 @@ def test_without_second_language_the_single_language_path_is_untouched(
     assert code is None
     assert calls == [(np.ndarray, {
         "language": "ru", "beam_size": 5, "vad_filter": True, "initial_prompt": None,
-        "task": "transcribe", "word_timestamps": True,
+        "task": "transcribe", "condition_on_previous_text": False, "word_timestamps": True,
     })]
     entries = _outputs(out_dir)["json"]
     assert [list(e) for e in entries] == [["start", "end", "speaker", "text", "words"]] * 2

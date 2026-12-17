@@ -44,6 +44,23 @@ def test_word_timestamps_passed_unconditionally(engine, monkeypatch, patch_engin
     assert FakeWhisperModel._last_word_timestamps is True
 
 
+@pytest.mark.parametrize("language, expected", [
+    ("en", False), ("yue", False), ("zh", True), ("auto", True),
+])
+def test_condition_on_previous_text_off_except_zh_and_auto(
+        engine, monkeypatch, patch_engine, tmp_path, language, expected):
+    from conftest import run_main, FakeWhisperModel, FakeSegment
+
+    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
+    patch_engine(segments=[FakeSegment(0.0, 1.0, "hello")])
+    code = run_main(engine, monkeypatch, [
+        "transcribe_with_speakers.py", str(wav), "--language", language,
+        "--output-dir", str(tmp_path / "out"),
+    ])
+    assert code is None
+    assert FakeWhisperModel._last_condition_on_previous_text is expected
+
+
 # ---------------------------------------------------------------- build_result_segments (unit)
 
 @pytest.mark.parametrize("words", [[], None])

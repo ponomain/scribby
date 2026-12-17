@@ -1758,7 +1758,9 @@ def parse_args():
     )
     parser.add_argument(
         "--prompt", default=None,
-        help="Terms to hint the model, e.g. names and jargon in the recording"
+        help="Terms to hint the model, e.g. names and jargon in the recording. "
+             "Applies to the first 30 s of speech only, unless --language is zh "
+             "or auto and there is no --second-language"
     )
     parser.add_argument(
         "--no-vad", action="store_true",
@@ -2071,6 +2073,9 @@ def main():
                 vad_filter=not args.no_vad,
                 initial_prompt=initial_prompt,
                 task=args.task,
+                # False halves WER (fewer loops and dropped windows) but confines
+                # initial_prompt to the first 30 s window and strips most zh punctuation.
+                condition_on_previous_text=language in (None, "zh"),
                 # Word-level timestamps: unconditional, no
                 # CLI flag/GUI toggle. A direct A/B timing spot-check (3 runs
                 # each, tiny model/CPU, ~4.5s clip) showed no meaningfully

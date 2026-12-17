@@ -22,7 +22,9 @@ from your GPU's memory: `large-v3` with 7 GB or more, `medium` with 5 to 7 GB,
 picks `small` with 16 GB of RAM or more and `base` otherwise. You can change
 the model in Settings, Recognition. Terminology presets, lists of names and
 jargon that help the model spell them, are created under "Terminology presets"
-on the same tab; none exist until you add one.
+on the same tab; none exist until you add one. In a file, a preset affects only
+the first 30 seconds of speech, unless the spoken language is Chinese or
+"Auto-detect" and no second language is set.
 
 Check two settings before the first run:
 
@@ -97,13 +99,13 @@ venv312\Scripts\python.exe transcribe_with_speakers.py lecture.mp4 --speakers 1 
 
 The defaults are `--model large-v3` and `--language ru`, unlike the GUI's. Pass
 `--language en`, another code or `auto` for other speech. `--prompt` passes
-names and jargon to the model, for example `--prompt "Kubernetes, gRPC"`;
-terminology presets exist only in the GUI. The engine writes TXT, SRT,
-VTT and JSON as in [Result files](#result-files); DOCX, PDF and summaries come
-only from the GUI. `--version` prints the version (the main window title shows
-it too), and `--detect-hardware` prints the GPU, VRAM and RAM as JSON without
-transcribing. `--live-session` is for the GUI's Live window; do not call it
-yourself.
+names and jargon to the model, for example `--prompt "Kubernetes, gRPC"`, with
+the same 30-second limit as a terminology preset; presets exist only in the
+GUI. The engine writes TXT, SRT, VTT and JSON as in
+[Result files](#result-files); DOCX, PDF and summaries come only from the GUI.
+`--version` prints the version (the main window title shows it too), and
+`--detect-hardware` prints the GPU, VRAM and RAM as JSON without transcribing.
+`--live-session` is for the GUI's Live window; do not call it yourself.
 
 `run_transcribe.ps1` passes only a file and, optionally, the number of
 speakers; it asks for the number if you leave it out (Enter means automatic).

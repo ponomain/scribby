@@ -341,6 +341,7 @@ class FakeWhisperModel:
     _raise_on_construct = None
     _last_task = None
     _last_word_timestamps = None
+    _last_condition_on_previous_text = None
     _last_revision = None
     _last_use_auth_token = None
 
@@ -355,7 +356,8 @@ class FakeWhisperModel:
         self.compute_type = compute_type
 
     def transcribe(self, audio_path, language=None, beam_size=5, vad_filter=True,
-                    initial_prompt=None, task="transcribe", word_timestamps=False):
+                    initial_prompt=None, task="transcribe", word_timestamps=False,
+                    condition_on_previous_text=True):
         if FakeWhisperModel._raise_on_transcribe is not None:
             raise FakeWhisperModel._raise_on_transcribe
         # Recorded on the class (not just as a local) so a test can assert
@@ -364,6 +366,7 @@ class FakeWhisperModel:
         # sees the object.
         FakeWhisperModel._last_task = task
         FakeWhisperModel._last_word_timestamps = word_timestamps
+        FakeWhisperModel._last_condition_on_previous_text = condition_on_previous_text
         segments = FakeWhisperModel._next_segments or []
         duration = FakeWhisperModel._next_duration
         if duration is None:
@@ -446,6 +449,7 @@ def reset_fakes():
     FakeWhisperModel._raise_on_construct = None
     FakeWhisperModel._last_task = None
     FakeWhisperModel._last_word_timestamps = None
+    FakeWhisperModel._last_condition_on_previous_text = None
     FakeWhisperModel._last_revision = None
     FakeWhisperModel._last_use_auth_token = None
     FakePipeline._next_pairs = None
