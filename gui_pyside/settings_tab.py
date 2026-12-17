@@ -119,7 +119,9 @@ HELP_TEXT = {
     ),
     "terms": (
         "Hints the model about expected terminology, so English terms "
-        "don't turn into phonetic mush. none = no hint. Also used by "
+        "don't turn into phonetic mush. none = no hint. In a file, the hint "
+        "affects only the first 30 seconds of speech, unless 'Language' is "
+        "Chinese or Auto-detect and no 'Second language' is set. Also used by "
         "summarization (see 'Summary model' below) if enabled, so the "
         "summary doesn't mangle the same terms."
     ),
@@ -649,7 +651,9 @@ class SettingsTab(QWidget):
             ),
             "terms": self.tr(
                 "Hints the model about expected terminology, so English terms "
-                "don't turn into phonetic mush. none = no hint. Also used by "
+                "don't turn into phonetic mush. none = no hint. In a file, the hint "
+                "affects only the first 30 seconds of speech, unless 'Language' is "
+                "Chinese or Auto-detect and no 'Second language' is set. Also used by "
                 "summarization (see 'Summary model' below) if enabled, so the "
                 "summary doesn't mangle the same terms."
             ),
