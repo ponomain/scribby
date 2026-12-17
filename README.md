@@ -4,11 +4,11 @@ Scribby transcribes audio and video recordings and labels who is speaking
 (diarization). It runs on your own NVIDIA GPU, with a desktop GUI and a
 command-line engine. Your audio and transcripts are not sent anywhere.
 
-> [!WARNING]
-> **Scribby is not ready for use yet. Please do not download or install it.**
-> There is no release, the installer is still being finished and has not been
-> verified on a clean machine, and the command-line flags and the
-> `_result.json` format will change. Nothing here is supported yet.
+> [!NOTE]
+> **Scribby is a pre-release.** There is no release yet, and the installer is
+> still being finished and has not been verified on a clean machine. The
+> command-line flags and the `_result.json` format will change, and nothing is
+> supported yet.
 
 ![Scribby main window after a run, next to the transcript with speaker labels](docs/images/main-window.png)
 
