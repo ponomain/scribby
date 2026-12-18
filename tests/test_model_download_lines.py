@@ -109,14 +109,14 @@ def test_hash_check_still_runs_after_a_download(engine, monkeypatch, tmp_path, p
     assert "[DOWNLOAD]done|speaker" in checks[1][1]
 
 
-def test_unpinned_base_model_gets_its_size(engine, monkeypatch, tmp_path, patch_engine, online, capsys):
+def test_base_model_gets_its_size(engine, monkeypatch, tmp_path, patch_engine, online, capsys):
     patch_engine(segments=[])
     lookups = []
     monkeypatch.setattr(engine, "_file_in_cache", lambda *a: lookups.append(a) or False)
     run_main(engine, monkeypatch, _batch_argv(tmp_path, "--speakers", "1", "--model", "base"))
     out = capsys.readouterr().out
     assert "[DOWNLOAD]start|speech|154" in out  # 0.15 GB
-    assert lookups == [("Systran/faster-whisper-base", "model.bin", None)]
+    assert lookups == [("Systran/faster-whisper-base", "model.bin", engine.WHISPER_MODEL_REVISIONS["base"])]
 
 
 def test_no_download_lines_when_cached(engine, monkeypatch, tmp_path, patch_engine, online, capsys):

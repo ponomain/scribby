@@ -80,8 +80,7 @@ What Scribby checks, and where the checks stop:
 - Media decoding stops at 6 hours of audio unless you raise the limit with
   `SCRIBBY_MAX_INPUT_HOURS`. File extensions only filter the file picker.
 - Models are downloaded at pinned revisions and checked against the SHA256
-  that Hugging Face reports, except the Whisper `base` and `large-v2` sizes,
-  which are not pinned. In Offline mode a model never verified on this
+  that Hugging Face reports. In Offline mode a model never verified on this
   computer is used unchecked. Scribby never loads a model from a
   user-supplied repository or path.
 - Folder names, file names and glossary text are passed to the engine in a

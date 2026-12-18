@@ -21,8 +21,9 @@ Claims guarded here:
   docs must say it is weekly, that Offline mode and its own switch turn it
   off, what GitHub sees (the IP address and the fixed User-Agent), and that
   it only notifies -- never that the app downloads or installs updates;
-* "downloaded model files are pinned to specific revisions" comes with the
-  exception that some Whisper sizes have no entry in WHISPER_MODEL_REVISIONS;
+* "downloaded model files are pinned to specific revisions" holds for every
+  Whisper size (each --model choice has a commit sha in
+  WHISPER_MODEL_REVISIONS), so no doc may say a size is "not pinned";
 * SECURITY.md names every use of the Hugging Face token the code makes.
 
 The code is read as text / with `ast` only (no GUI or torch import), so this
@@ -93,7 +94,7 @@ def _whisper_sizes_and_pins():
         if (isinstance(node, ast.Assign) and len(node.targets) == 1
                 and isinstance(node.targets[0], ast.Name)
                 and node.targets[0].id == "WHISPER_MODEL_REVISIONS"):
-            pinned = set(ast.literal_eval(node.value).keys())
+            pinned = ast.literal_eval(node.value)
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                 and node.func.attr == "add_argument"
                 and any(isinstance(a, ast.Constant) and a.value == "--model" for a in node.args)):
@@ -377,15 +378,16 @@ def test_privacy_doc_says_offline_mode_stops_all_runtime_network_use():
 
 # ---------------------------------------------------------------- model pinning
 
-@pytest.mark.parametrize("name", PUBLIC_DOCS)
-def test_docs_name_every_unpinned_whisper_size(name):
-    choices, pinned = _whisper_sizes_and_pins()
-    unpinned = [c for c in choices if c not in pinned]
+def test_every_whisper_size_is_pinned_to_a_commit_sha():
+    choices, pins = _whisper_sizes_and_pins()
+    bad = [c for c in choices if not re.fullmatch(r"[0-9a-f]{40}", pins.get(c) or "")]
+    assert not bad, f"--model choices without a 40-hex revision pin: {bad}"
+
+
+@pytest.mark.parametrize("name", PUBLIC_DOCS + ["CHANGELOG.md"])
+def test_docs_claim_no_unpinned_whisper_size(name):
     flat = _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
-    for size in unpinned:
-        assert f"`{size}`" in flat, f"{name} claims pinned models but does not name unpinned `{size}`"
-    if unpinned:
-        assert "not pinned" in flat, name
+    assert "not pinned" not in flat, name
 
 
 # ---------------------------------------------------------------- token use

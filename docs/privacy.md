@@ -67,8 +67,7 @@ turns off Hugging Face's optional usage-telemetry request
 ## Model pinning
 
 Downloaded model files are pinned to specific revisions, and their SHA256 is
-verified against what Hugging Face reports. The Whisper `base` and `large-v2`
-sizes are not pinned: they follow the repository's latest revision.
+verified against what Hugging Face reports.
 
 ## Where your data is stored
 

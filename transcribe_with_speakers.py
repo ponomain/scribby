@@ -1169,13 +1169,15 @@ DIARIZATION_PIPELINE_REVISION = "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee"
 # repo) on 2026-11-03, i.e. exactly the revisions every past run here
 # already used -- not re-checked against the HF API (no network in that
 # session) [VERIFY against https://huggingface.co/api/models/Systran/faster-whisper-<size>
-# before bumping]. "base" and "large-v2" were not in that cache, so they
-# stay unpinned (None = "main") until someone records their sha the same
-# way -- a missing entry is deliberately not guessed.
+# before bumping]. "base" and "large-v2" were not in that cache: their shas
+# are the repos' head commits from the HF API (model_info) on 2026-12-18; the
+# file list there has config.json, model.bin, tokenizer.json, vocabulary.txt.
 WHISPER_MODEL_REVISIONS = {
     "tiny": "d90ca5fe260221311c53c58e660288d3deb8d356",
+    "base": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
     "small": "536b0662742c02347bc0e980a01041f333bce120",
     "medium": "08e178d48790749d25932bbc082711ddcfdfbc4f",
+    "large-v2": "f0fe81560cb8b68660e564f55dd99207059c092e",
     "large-v3": "edaa852ec7e145841d8ffdb056a99866b5f0a478",
 }
 

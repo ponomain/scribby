@@ -70,7 +70,7 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
 ### Security
 
 - Model revisions are pinned and downloads are verified by SHA256; a mismatch
-  stops the run. Whisper `base` and `large-v2` are not pinned.
+  stops the run.
 - Only real audio/video containers and local files are decoded, and decoding
   fails closed if that restriction cannot be applied.
 - Input that decodes to more than 6 hours of audio is refused before any model

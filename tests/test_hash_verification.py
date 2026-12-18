@@ -438,7 +438,7 @@ def test_no_stamp_is_recorded_when_expected_hashes_could_not_be_fetched(
 def test_unpinned_repo_is_verified_against_its_cached_commit_not_moving_main(
     engine, monkeypatch, fake_hf_api, tmp_path, stamps_path
 ):
-    """Whisper `base` has no pin. Comparing a long-cached snapshot
+    """A repo checked with revision=None. Comparing a long-cached snapshot
     with whatever "main" is upstream TODAY would raise a false tamper error
     as soon as upstream moves -- the commit the cache actually holds is used
     for both the Hub query and the cache lookup."""
@@ -452,7 +452,7 @@ def test_unpinned_repo_is_verified_against_its_cached_commit_not_moving_main(
     )
     monkeypatch.setattr(engine, "_cached_main_revision", lambda repo_id: "cachedcommit")
 
-    engine.verify_download_hash_or_explain("Systran/faster-whisper-base", "the model", None)
+    engine.verify_download_hash_or_explain("some/repo", "the model", None)
 
     assert fake_hf_api.calls[-1]["revision"] == "cachedcommit"
     assert seen == ["cachedcommit"]
