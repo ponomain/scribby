@@ -509,6 +509,53 @@ def test_compare_version_unknown_text_is_sanitized(env, root):
 
 
 # --------------------------------------------------------------------------
+# UiLanguage
+# --------------------------------------------------------------------------
+
+def _ui_language(env, culture, settings=None):
+    if settings is not None:
+        f = Path(env["APPDATA"]) / "Scribby" / "settings.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(settings)
+    code, lines, err = run_helper(env, "UiLanguage", "-UiCulture", culture)
+    assert code == 0 and len(lines) == 1, (lines, err)
+    return lines[0]
+
+
+def test_ui_language_prefers_settings(env):
+    assert _ui_language(env, "de-DE", b'{"ui_language": "fr"}') == "UILANG|fr|settings"
+
+
+@pytest.mark.parametrize("settings", [b'{"ui_language": "xx"}', b"{}", b"[1]"])
+def test_ui_language_unknown_or_missing_value_is_en(env, settings):
+    assert _ui_language(env, "ru-RU", settings) == "UILANG|en|settings"
+
+
+@pytest.mark.parametrize("settings", [b'{"ui_language": "fr"', b'\xef\xbb\xbf{"ui_language": "fr"}'])
+def test_ui_language_unreadable_settings_use_windows(env, settings):
+    assert _ui_language(env, "ru-RU", settings) == "UILANG|ru|windows"
+
+
+@pytest.mark.parametrize("culture, expected", [
+    ("zh-CN", "zh_CN|windows"), ("zh-SG", "zh_CN|windows"), ("zh-TW", "en|fallback"),
+    ("pt-PT", "pt_BR|windows"), ("pt-BR", "pt_BR|windows"), ("hi-IN", "hi|windows"),
+    ("ar-SA", "ar|windows"), ("de-AT", "de|windows"), ("ja-JP", "en|fallback"),
+])
+def test_ui_language_from_windows_culture(env, culture, expected):
+    assert _ui_language(env, culture) == "UILANG|" + expected
+
+
+def test_ui_language_never_writes(env):
+    f = Path(env["APPDATA"]) / "Scribby" / "settings.json"
+    f.parent.mkdir(parents=True)
+    f.write_bytes(b'{"ui_language": "es", "other": 1}')
+    os.utime(f, (1_000_000_000, 1_000_000_000))
+    assert _ui_language(env, "en-US") == "UILANG|es|settings"
+    assert f.read_bytes() == b'{"ui_language": "es", "other": 1}'
+    assert f.stat().st_mtime == 1_000_000_000
+
+
+# --------------------------------------------------------------------------
 # Review focus 1: Cyrillic and spaces
 # --------------------------------------------------------------------------
 

@@ -23,6 +23,8 @@ Actions:
   InstallPython  -Root -Archive -Version -Sha256  OK | FAIL|<reason>  (old python\ kept on FAIL)
   PruneStale     -Root -NewManifest               REMOVED|<rel> / SKIPPED|<rel>|<reason>
   CompareVersion -Root -New                       NONE | OLDER|<installed> | SAME | NEWER | UNKNOWN|<text>
+  UiLanguage     [-UiCulture <name>]              UILANG|<code>|settings|windows|fallback
+                 (%APPDATA%\Scribby\settings.json first; -UiCulture defaults to Get-UICulture)
 
 Read-only except InstallPython (writes <Root>\python) and PruneStale
 (deletes plain files listed in the old manifest, inside <Root> only). No
@@ -41,6 +43,7 @@ param(
     [string]$Archive,
     [string]$NewManifest,
     [string]$New,
+    [string]$UiCulture,
     # Test-only inputs: they replace the system query they are named after.
     [Parameter(DontShow)][string]$NvidiaSmiOutput,
     [Parameter(DontShow)][string]$FreeGbJson,
@@ -758,6 +761,58 @@ function Invoke-CompareVersion {
 }
 
 # ---------------------------------------------------------------------------
+# UiLanguage
+# ---------------------------------------------------------------------------
+
+# Same codes as gui_pyside\i18n.py SUPPORTED_UI_LOCALES.
+$script:UiLocales = @('en', 'ru', 'zh_CN', 'hi', 'es', 'fr', 'ar', 'pt_BR', 'de')
+
+# The parsed settings.json, or $null when there is no file or it is not JSON.
+# A BOM or invalid UTF-8 counts as unreadable, as in the app's json.loads.
+function Read-SettingsJson {
+    if ([string]::IsNullOrEmpty($env:APPDATA)) { return $null }
+    $file = Join-Path $env:APPDATA 'Scribby\settings.json'
+    try {
+        if (-not [IO.File]::Exists($file)) { return $null }
+        $bytes = [IO.File]::ReadAllBytes($file)
+        if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { return $null }
+        $text = (New-Object Text.UTF8Encoding($false, $true)).GetString($bytes)
+        if ([string]::IsNullOrWhiteSpace($text)) { return $null }
+        # -InputObject, not the pipeline: keeps a JSON array or null as one value.
+        return @{ Value = (ConvertFrom-Json -InputObject $text) }
+    } catch {
+        Diag ('settings.json unreadable: ' + $_.Exception.GetType().Name)
+        return $null
+    }
+}
+
+function Invoke-UiLanguage {
+    $parsed = Read-SettingsJson
+    if ($null -ne $parsed) {
+        $code = 'en'
+        $obj = $parsed.Value
+        if ($obj -is [Management.Automation.PSCustomObject]) {
+            # Case-sensitive key and value, as Python reads them.
+            $prop = @($obj.PSObject.Properties | Where-Object { $_.Name -ceq 'ui_language' })
+            if ($prop.Count -eq 1 -and $prop[0].Value -is [string] -and $script:UiLocales -ccontains $prop[0].Value) {
+                $code = $prop[0].Value
+            }
+        }
+        Emit ('UILANG|' + $code + '|settings'); return
+    }
+    $culture = $UiCulture
+    if ([string]::IsNullOrEmpty($culture)) { $culture = (Get-UICulture).Name }
+    $code = $null
+    if ($culture -eq 'zh-CN' -or $culture -eq 'zh-SG' -or $culture -like 'zh-Hans*') { $code = 'zh_CN' }
+    elseif ($culture -like 'pt-*') { $code = 'pt_BR' }
+    else {
+        $primary = $culture.Split('-')[0].ToLowerInvariant()
+        if (@('en', 'ru', 'hi', 'es', 'fr', 'ar', 'de') -ccontains $primary) { $code = $primary }
+    }
+    if ($code) { Emit ('UILANG|' + $code + '|windows') } else { Emit 'UILANG|en|fallback' }
+}
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -772,6 +827,7 @@ try {
         'InstallPython'  { Invoke-InstallPython }
         'PruneStale'     { Invoke-PruneStale }
         'CompareVersion' { Invoke-CompareVersion }
+        'UiLanguage'     { Invoke-UiLanguage }
         default          { Stop-BadArgument 'Action' }
     }
 } catch {
