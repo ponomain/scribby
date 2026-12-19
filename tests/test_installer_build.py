@@ -161,8 +161,11 @@ def test_build_dry_run_reads_single_sources(env):
     dev_only = [m for m in manifest if m.startswith(("tests/", "gui_pyside/tests/", ".github/"))
                 or m in ("pytest.ini", "gui_pyside/pytest.ini")]
     assert dev_only, "the repository has tests; the filter must have something to drop"
-    assert re.search(rf"Files={len(manifest) - len(dev_only)}\b", out), out
+    # installer/lang/ is listed but only ISCC reads it, so it is not staged under {app}.
+    build_only = [m for m in manifest if m.startswith("installer/lang/")]
+    assert re.search(rf"Files={len(manifest) - len(dev_only) - len(build_only)}\b", out), out
     assert re.search(rf"DevOnly={len(dev_only)}\b", out), out
+    assert re.search(rf"BuildOnly={len(build_only)}\b", out), out
     assert temp_leftovers(env) == []
 
 
