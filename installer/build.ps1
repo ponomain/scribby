@@ -12,19 +12,24 @@
        tree lacks is an error; files in the tree but not in the manifest are
        dropped. Development-only files ($DevOnlyPrefixes / $DevOnlyFiles:
        tests, CI, pytest config) are left out of the stage and of the staged
-       manifest.
+       manifest. Build-only files ($BuildOnlyPrefixes: installer\lang\*.isl,
+       read by ISCC only) are left out of both too and extracted to
+       <temp>\build\<path> instead.
     4. Reads the single sources of truth from that tree:
          - AppVersion     = __version__ of scribby_version.py
          - MinDriverMajor = $MinDriverMajor of setup.ps1
     5. Runs ISCC on that tree's installer\scribby.iss with /DAppVersion,
-       /DMinDriverMajor, /DStageDir=<stage> and /O<OutDir>, then writes
+       /DMinDriverMajor, /DStageDir=<stage>, /DLangDir=<temp>\build\installer\lang
+       (created even if empty; a comma in that path is an error, because
+       MessagesFile lists are comma-separated) and /O<OutDir>, then writes
        ScribbySetup-<version>.exe.sha256 ("<lowercase sha256>  <file name>").
 
     Writes only to the temp folder (removed at the end, also on failure) and
     to -OutDir. No network, no registry, no elevation.
 
     -DryRun prints Commit=, AppVersion=, MinDriverMajor=, Files= (staged),
-    DevOnly= (listed, not shipped) and Dropped=
+    DevOnly= (listed, not shipped), BuildOnly= (listed, given to ISCC only)
+    and Dropped=
     and does not call ISCC (no -Iscc or -OutDir needed).
 
     Exit codes: 0 ok; 1 usage / ref / manifest / tree problem; 2 ISCC missing
@@ -53,6 +58,8 @@ $ManifestName = 'uninstall-manifest.txt'
 # that still has them.
 $DevOnlyPrefixes = @('tests/', 'gui_pyside/tests/', '.github/')
 $DevOnlyFiles = @('pytest.ini', 'gui_pyside/pytest.ini')
+# Build-only files: in the repository and its manifest, read by ISCC (MessagesFile), not installed.
+$BuildOnlyPrefixes = @('installer/lang/')
 $VersionFile = 'scribby_version.py'
 $SetupFile = 'setup.ps1'
 $IssFile = 'installer/scribby.iss'
@@ -91,6 +98,11 @@ function Read-EntryText($Entry) {
 function Test-DevOnly([string]$Name) {
     foreach ($p in $DevOnlyPrefixes) { if ($Name.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
     foreach ($f in $DevOnlyFiles) { if ([string]::Equals($Name, $f, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
+    return $false
+}
+
+function Test-BuildOnly([string]$Name) {
+    foreach ($p in $BuildOnlyPrefixes) { if ($Name.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
     return $false
 }
 
@@ -195,6 +207,13 @@ if ((Test-Path -LiteralPath $infoAttrPath -PathType Leaf) -and
 $env:GIT_ATTR_NOSYSTEM = '1'
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('scribby-build-' + [Guid]::NewGuid().ToString('N'))
+$buildDir = Join-Path $work 'build'
+$langDir = Join-Path $buildDir 'installer\lang'
+# scribby.iss joins {#LangDir} into comma-separated MessagesFile lists.
+if ($langDir.Contains(',')) {
+    Write-Problem "The temp folder path contains a comma, which ISCC's MessagesFile list cannot take: $langDir. Set TEMP/TMP to a folder without one."
+    exit 1
+}
 $zip = $null
 $exePath = $null
 $hashPath = $null
@@ -259,8 +278,9 @@ try {
         exit 1
     }
     $dropped = $entries.Count - $manifest.Count
-    $shipped = @($manifest | Where-Object { -not (Test-DevOnly $_) })
-    $devOnly = $manifest.Count - $shipped.Count
+    $buildOnly = @($manifest | Where-Object { Test-BuildOnly $_ })
+    $shipped = @($manifest | Where-Object { -not (Test-DevOnly $_) -and -not (Test-BuildOnly $_) })
+    $devOnly = $manifest.Count - $shipped.Count - $buildOnly.Count
     foreach ($required in @($ManifestName, $IssFile, 'installer/installer-helper.ps1')) {
         if ($shipped -notcontains $required) {
             Write-Problem "${ManifestName} does not list $required."
@@ -290,6 +310,7 @@ try {
     Write-Info "MinDriverMajor=$MinDriverMajor"
     Write-Info "Files=$($shipped.Count)"
     Write-Info "DevOnly=$devOnly"
+    Write-Info "BuildOnly=$($buildOnly.Count)"
     Write-Info "Dropped=$dropped"
 
     if ($DryRun) {
@@ -303,11 +324,18 @@ try {
         $dest = [IO.Path]::Combine($stage, $name.Replace('/', '\'))
         [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
         if ($name -eq $ManifestName) {
-            # The manifest as committed, minus the development-only lines.
-            $kept = @(((Read-EntryText $entries[$name]) -split "`r?`n") | Where-Object { -not (Test-DevOnly $_.Trim()) })
+            # The manifest as committed, minus the development-only and build-only lines.
+            $kept = @(((Read-EntryText $entries[$name]) -split "`r?`n") |
+                      Where-Object { -not (Test-DevOnly $_.Trim()) -and -not (Test-BuildOnly $_.Trim()) })
             [IO.File]::WriteAllText($dest, ($kept -join "`n"), (New-Object Text.UTF8Encoding($false)))
             continue
         }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[$name], $dest, $false)
+    }
+    [void][IO.Directory]::CreateDirectory($langDir)
+    foreach ($name in $buildOnly) {
+        $dest = [IO.Path]::Combine($buildDir, $name.Replace('/', '\'))
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
         [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[$name], $dest, $false)
     }
     $zip.Dispose()
@@ -325,7 +353,7 @@ try {
 
     $issPath = Join-Path $stage ($IssFile.Replace('/', '\'))
     $isccArgs = @("/DAppVersion=$AppVersion", "/DMinDriverMajor=$MinDriverMajor", "/DStageDir=$stage",
-                  "/O$OutFull", $issPath)
+                  "/DLangDir=$langDir", "/O$OutFull", $issPath)
     $old = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {

@@ -50,8 +50,12 @@ if ($stage -and (Test-Path -LiteralPath $stage)) {
 if ($env:FAKE_ISCC_COPY_MANIFEST -and $stage) {
     Copy-Item -LiteralPath (Join-Path $stage 'uninstall-manifest.txt') -Destination $env:FAKE_ISCC_COPY_MANIFEST
 }
+$langFiles = $null
+if ($defines['LangDir'] -and (Test-Path -LiteralPath $defines['LangDir'] -PathType Container)) {
+    $langFiles = @(Get-ChildItem -LiteralPath $defines['LangDir'] -Force -File | ForEach-Object { $_.Name })
+}
 $record = [ordered]@{ args = @($args); defines = $defines; outDir = $outDir; script = $script; files = $files;
-                      temp = $env:TEMP }
+                      langFiles = $langFiles; temp = $env:TEMP }
 [IO.File]::WriteAllText($log, ($record | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
 $rc = [int]$env:FAKE_ISCC_EXIT
 if ($rc -ne 0) { Write-Output 'fake ISCC: compile error'; exit $rc }
@@ -184,6 +188,38 @@ def test_build_leaves_dev_only_files_out_of_stage_and_staged_manifest(tmp_path, 
     lines = text.split("\n")
     assert lines[0] == MANIFEST_HEADER and lines[-1] == ""
     assert sorted(l for l in lines[1:] if l) == staged
+    assert temp_leftovers(env) == []
+
+
+def test_build_puts_lang_files_beside_the_stage_not_in_it(tmp_path, env, fake_iscc):
+    """installer\\lang\\*.isl are read by ISCC only: outside the stage ({app}) and its manifest."""
+    lang = {"installer/lang/scribby-en.isl": "[Messages]\n", "installer/lang/ChineseSimplified.isl": "[Messages]\n"}
+    script = make_repo(tmp_path / "repo", manifest=TINY_MANIFEST + sorted(lang), files=dict(TINY_FILES, **lang))
+    rc, out = run_build(script, env, "-DryRun")
+    assert rc == 0, out
+    assert re.search(rf"Files={len(TINY_MANIFEST)}\b", out) and "BuildOnly=2" in out, out
+    env["FAKE_ISCC_COPY_MANIFEST"] = str(tmp_path / "staged-manifest.txt")
+    rc, out = run_build(script, env, "-Iscc", fake_iscc, "-OutDir", tmp_path / "out")
+    assert rc == 0, out
+    log = iscc_log(fake_iscc)
+    assert sorted(log["files"]) == sorted(TINY_MANIFEST)
+    assert "installer/lang/" not in (tmp_path / "staged-manifest.txt").read_text(encoding="utf-8")
+    lang_dir, stage = Path(log["defines"]["LangDir"]), Path(log["defines"]["StageDir"])
+    assert sorted(log["langFiles"]) == ["ChineseSimplified.isl", "scribby-en.isl"]   # existed during the call
+    assert str(lang_dir).startswith(env["TEMP"]) and stage not in lang_dir.parents
+    assert temp_leftovers(env) == []
+
+
+def test_build_refuses_comma_in_lang_dir(tmp_path, env, fake_iscc):
+    """ISCC's MessagesFile list is comma-separated, so LangDir must not contain one."""
+    temp = tmp_path / "temp, comma"
+    temp.mkdir()
+    env.update({"TEMP": str(temp), "TMP": str(temp)})
+    script = make_repo(tmp_path / "repo")
+    rc, out = run_build(script, env, "-Iscc", fake_iscc, "-OutDir", tmp_path / "out")
+    assert rc == 1, out
+    assert "comma" in out.lower()
+    assert not (fake_iscc.parent / "iscc-log.json").exists()
     assert temp_leftovers(env) == []
 
 

@@ -20,6 +20,9 @@
 #ifndef StageDir
   #error StageDir is not defined. Build with installer\build.ps1 (ISCC /DStageDir=<staged release files>).
 #endif
+#ifndef LangDir
+  #error LangDir is not defined. Build with installer\build.ps1 (ISCC /DLangDir=<folder with the installer\lang files>).
+#endif
 
 ; The private Python (installer plan, global constraints).
 #define PyVersion "3.12.16"
