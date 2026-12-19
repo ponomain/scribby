@@ -181,6 +181,7 @@ installer/lang/ChineseSimplified.isl
 installer/lang/Hindi.isl
 installer/lang/scribby-en.isl
 installer/lang/scribby-ru.isl
+installer/lang/scribby-zh_CN.isl
 installer/scribby.iss
 installer/set_ui_language.py
 make_uninstall_manifest.py
