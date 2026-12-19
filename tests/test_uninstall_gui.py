@@ -29,7 +29,12 @@ from uninstall_harness import (
     sandbox_env, snapshot,
 )
 
-from iss_helpers import ISS, iss, messages as _messages, routine as _routine, section as _section  # noqa: F401
+import installer_texts
+from iss_helpers import ISS, iss, routine as _routine, section as _section  # noqa: F401
+
+
+def _messages(text):
+    return {k: v for k, v in installer_texts.messages().items() if k[0] in ("en", "ru")}
 
 pytestmark = pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows PowerShell script")
 
@@ -955,12 +960,7 @@ def test_iss_progress_form_is_never_touched_after_inno_frees_it(iss):
 # --- T16 package 3: an honest summary (findings 22 and 33) ------------------
 
 def _iss_messages_section(text):
-    found = {}
-    for line in _section(text, "Messages").splitlines():
-        m = re.match(r"^(en|ru)\.(\w+)=(.*)$", line)
-        if m:
-            found[(m.group(1), m.group(2))] = m.group(3)
-    return found
+    return {k: v for k, v in installer_texts.messages("Messages").items() if k[0] in ("en", "ru")}
 
 
 def test_iss_done_screen_comes_before_innos_own_message(iss):

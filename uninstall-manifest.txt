@@ -177,6 +177,8 @@ hf_access.py
 hf_token.py
 installer/build.ps1
 installer/installer-helper.ps1
+installer/lang/scribby-en.isl
+installer/lang/scribby-ru.isl
 installer/scribby.iss
 make_uninstall_manifest.py
 output_naming.py
@@ -194,6 +196,7 @@ tests/fixtures/__init__.py
 tests/fixtures/audio.py
 tests/fixtures/kill_harness.py
 tests/fixtures/video.py
+tests/installer_texts.py
 tests/iss_helpers.py
 tests/test_adversarial_input_gaps.py
 tests/test_argv_injection.py
@@ -215,6 +218,7 @@ tests/test_input_validation.py
 tests/test_installer_build.py
 tests/test_installer_helper.py
 tests/test_installer_script.py
+tests/test_installer_texts.py
 tests/test_launcher_env_leak.py
 tests/test_live_session.py
 tests/test_model_download_lines.py

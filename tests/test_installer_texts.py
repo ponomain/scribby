@@ -1,0 +1,73 @@
+"""installer\\lang\\scribby-<code>.isl: one text file per installer language, same message set as English."""
+import re
+
+import pytest
+
+from installer_texts import LANG_DIR, compile_scratch, iscc_path, language_entries, messages
+from iss_helpers import iss, sections  # noqa: F401
+
+# Inno messages that only the downloaded hi/zh_CN base files lack, so only their own files add them (task 7).
+INNO_MESSAGES_ADDED_ONLY_FOR = set()
+# ISCC warnings of the current scribby.iss (task 1 baseline: none).
+BASELINE_WARNINGS = []
+DECIMAL_SEP = {"en": ".", "ru": ",", "zh_CN": ".", "hi": ".", "es": ",", "fr": ",", "ar": ".", "pt_BR": ",", "de": ","}
+
+
+def _by_code(found):
+    result = {}
+    for (code, name), value in found.items():
+        result.setdefault(code, {})[name] = value
+    return result
+
+
+def test_every_language_has_its_text_file(iss):
+    entries = language_entries(iss)
+    assert entries
+    for name, files in entries:
+        assert files.split(",")[1] == rf"{{#LangDir}}\scribby-{name}.isl", name
+        path = LANG_DIR / f"scribby-{name}.isl"
+        assert path.read_bytes().startswith(b"\xef\xbb\xbf"), path.name
+
+
+@pytest.mark.parametrize("section", ["CustomMessages", "Messages"])
+def test_all_languages_have_the_english_message_set(section):
+    by_code = _by_code(messages(section))
+    english = set(by_code["en"])
+    for code, found in by_code.items():
+        extra = INNO_MESSAGES_ADDED_ONLY_FOR if section == "Messages" and code in ("hi", "zh_CN") else set()
+        assert set(found) - extra == english, code
+
+
+@pytest.mark.parametrize("section", ["CustomMessages", "Messages"])
+def test_placeholders_and_hotkeys_match_english(section):
+    def shape(text):
+        # A hotkey & stands before a letter; en UnLeftMic has a plain "Privacy & security".
+        hotkeys = len(re.findall(r"&(?=\w)", text.replace("&&", "")))
+        return sorted(re.findall(r"%[1-9]", text)), text.count("%n"), hotkeys
+
+    by_code = _by_code(messages(section))
+    for code, found in by_code.items():
+        for name, value in found.items():
+            if name in by_code["en"]:
+                assert shape(value) == shape(by_code["en"][name]), f"{code}.{name}"
+
+
+def test_decimal_separator_per_language():
+    for (code, name), value in messages().items():
+        if name == "UnDecimalSep":
+            assert value == DECIMAL_SEP[code], code
+
+
+def test_no_texts_left_in_iss(iss):
+    assert not {"messages", "custommessages"} & set(sections(iss))
+    used = set(re.findall(r"CustomMessage\('(\w+)'\)", iss)) | set(re.findall(r"\{cm:(\w+)", iss))
+    english = {name for code, name in messages() if code == "en"}
+    assert used and not used - english, sorted(used - english)
+
+
+def test_iscc_compiles_without_warnings(tmp_path):
+    if iscc_path() is None:
+        pytest.skip("Inno Setup 6 is not installed")
+    rc, out = compile_scratch(tmp_path)
+    assert rc == 0, out[-3000:]
+    assert [ln for ln in out.splitlines() if "Warning" in ln] == BASELINE_WARNINGS

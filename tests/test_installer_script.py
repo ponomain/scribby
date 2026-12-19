@@ -11,9 +11,14 @@ from pathlib import Path
 
 import pytest
 
-from iss_helpers import ISS, UNINSTALL_KEY, iss, messages as _messages, routine as _routine, sections as _sections  # noqa: F401
+import installer_texts
+from iss_helpers import ISS, UNINSTALL_KEY, iss, routine as _routine, sections as _sections  # noqa: F401
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _messages(text):
+    return {k: v for k, v in installer_texts.messages().items() if k[0] in ("en", "ru")}
 UX_TABLE_HEADING = "## Тексты задачи 10"
 
 
@@ -295,8 +300,7 @@ def test_iss_app_dir_literal_matches_code(iss):
 
 
 def test_iss_languages_en_ru(iss):
-    langs = re.findall(r'^Name: "(\w+)"; MessagesFile:', _sections(iss)["languages"], re.M)
-    assert langs == ["en", "ru"]
+    assert [name for name, _files in installer_texts.language_entries(iss)] == ["en", "ru"]
 
 
 def test_iss_texts_match_ux_table(iss):
