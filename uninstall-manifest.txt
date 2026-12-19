@@ -177,6 +177,8 @@ hf_access.py
 hf_token.py
 installer/build.ps1
 installer/installer-helper.ps1
+installer/lang/ChineseSimplified.isl
+installer/lang/Hindi.isl
 installer/lang/scribby-en.isl
 installer/lang/scribby-ru.isl
 installer/scribby.iss
