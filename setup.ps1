@@ -122,7 +122,12 @@ param(
     # torch (~2.5 GB) again, which an ordinary retry must not do.
     [Parameter(DontShow)]
     [ValidateSet('venv312', 'venv_gui')]
-    [string[]]$RecreateVenv = @()
+    [string[]]$RecreateVenv = @(),
+    # Set by the Scribby installer: the interface language picked there, written
+    # into %APPDATA%\Scribby\settings.json after a successful setup (installer\set_ui_language.py).
+    [Parameter(DontShow)]
+    [ValidateSet('en','ru','zh_CN','hi','es','fr','ar','pt_BR','de')]
+    [string]$UiLanguage = ''
 )
 
 Set-StrictMode -Version 2.0
@@ -1352,6 +1357,21 @@ function Show-NextSteps {
     Say 'internet connection on. Audio and transcripts never leave the machine.'
 }
 
+# Writes -UiLanguage into settings.json. A failure is only a warning: the
+# install itself succeeded, so the exit code stays as it is.
+function Save-UiLanguage {
+    $vpy = Join-Path $Root ($GuiVenvName + '\Scripts\python.exe')
+    $helper = Join-Path $Root 'installer\set_ui_language.py'
+    try { $r = Invoke-Capture $vpy @('-I', $helper, '--locale', $UiLanguage) }
+    catch { $r = @{ ExitCode = -1; Text = $_.Exception.Message } }
+    if ($r.ExitCode -eq 0) {
+        Say-Ok ('Interface language set to ' + $UiLanguage)
+    } else {
+        $why = if ($r.Text) { $r.Text } else { 'exit code ' + $r.ExitCode }
+        Say-Warn ('Could not save the interface language (' + $UiLanguage + '): ' + $why)
+    }
+}
+
 # --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
@@ -1427,6 +1447,7 @@ try {
         if ($ShortcutsOnly) { New-ScribbyShortcuts } else { Install-Shortcuts }
     }
     if ($CreateShortcut -and $SkipGui) { Say-Warn '-CreateShortcut needs the GUI environment; no shortcut created because of -SkipGui.' }
+    if ($UiLanguage -and -not $DryRun -and -not $ShortcutsOnly -and -not $SkipGui) { Save-UiLanguage }
 
     Say-Step 'Summary'
     Say-Stage 'summary'

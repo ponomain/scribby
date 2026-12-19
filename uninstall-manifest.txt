@@ -180,6 +180,7 @@ installer/installer-helper.ps1
 installer/lang/scribby-en.isl
 installer/lang/scribby-ru.isl
 installer/scribby.iss
+installer/set_ui_language.py
 make_uninstall_manifest.py
 output_naming.py
 pytest.ini
@@ -228,6 +229,7 @@ tests/test_pyannote_telemetry.py
 tests/test_release_portability.py
 tests/test_resilience.py
 tests/test_resource_leaks.py
+tests/test_set_ui_language.py
 tests/test_setup_installer_mode.py
 tests/test_setup_shortcuts.py
 tests/test_single_speaker.py

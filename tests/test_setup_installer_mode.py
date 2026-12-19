@@ -7,6 +7,7 @@ never touches the network. -VenvOnly creates real venvs from the base
 interpreter of the running venv (python -m venv; ensurepip is offline).
 """
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -709,3 +710,36 @@ def test_pip_writes_no_log_file_but_its_output_reaches_the_setup_log(tmp_path):
     assert "pip-error-line" in text, text
     assert "--log" not in text
     assert [p.name for p in log.parent.iterdir()] == ["fake py", "setup log.log"]
+
+
+# --- installer i18n, task 4: -UiLanguage --------------------------------------
+
+def _ui_settings(sb):
+    (sb.root / "installer").mkdir(exist_ok=True)
+    shutil.copyfile(PROJECT_ROOT / "installer" / "set_ui_language.py", sb.root / "installer" / "set_ui_language.py")
+    return Path(sandbox_env(sb, test_mode=False)["APPDATA"]) / "Scribby" / "settings.json"
+
+
+def test_ui_language_written_after_success(sb):
+    settings = _ui_settings(sb)
+    r = _run_setup(sb, "-VenvOnly", "-SkipEngine", "-UiLanguage", "de")
+    assert r.returncode == 0, _out(r)
+    assert "Interface language set to de" in _out(r), _out(r)
+    assert json.loads(settings.read_text(encoding="utf-8"))["ui_language"] == "de"
+
+
+def test_ui_language_failure_only_warns(sb):
+    settings = _ui_settings(sb)
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_bytes(b"not json")
+    r = _run_setup(sb, "-VenvOnly", "-SkipEngine", "-UiLanguage", "de")
+    assert r.returncode == 0, _out(r)
+    assert "Could not save the interface language (de)" in _out(r), _out(r)
+    assert settings.read_bytes() == b"not json"
+
+
+def test_ui_language_not_written_on_dry_run(sb):
+    settings = _ui_settings(sb)
+    r = _run_setup(sb, "-DryRun", "-UiLanguage", "de")
+    assert r.returncode == 0, _out(r)
+    assert not settings.exists() and "Interface language" not in _out(r), _out(r)
