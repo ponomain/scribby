@@ -63,7 +63,7 @@ SetupLogging=no
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.22000
-ShowLanguageDialog=no
+ShowLanguageDialog=yes
 WizardStyle=modern
 WizardSizePercent=110
 CloseApplications=no
@@ -118,6 +118,10 @@ var
   LogPath: String;              { %TEMP%\scribby-installer-<stamp>.log }
   HelperPath: String;
   HelperLines: TStringList;     { result lines of the last helper run }
+  CurrentAppLanguage: String;   { the app's UI language code before this install }
+  AppLanguageSource: String;    { settings / windows / fallback, '' if the helper failed }
+  AppLanguage: String;          { passed to setup.ps1; '' keeps settings.json as it is }
+  LanguagePage: TInputOptionWizardPage;
   VersionState: String;         { NONE / SAME / NEWER / UNKNOWN }
   InstalledVersion: String;
 
@@ -349,6 +353,73 @@ begin
 end;
 
 { ---------------------------------------------------------------------------
+  App UI language (installer i18n task 6)
+  --------------------------------------------------------------------------- }
+
+const
+  { Same codes, names and order as SUPPORTED_UI_LOCALES in gui_pyside\i18n.py. }
+  UiLocaleList = 'en=English|ru=Русский|zh_CN=简体中文|hi=हिन्दी|es=Español|fr=Français|ar=العربية|pt_BR=Português (Brasil)|de=Deutsch';
+
+{ The name of Code in UiLocaleList, or '' when the app has no such language. }
+function LocaleName(const Code: String): String;
+var
+  Rest, Pair: String;
+  P: Integer;
+begin
+  Result := '';
+  if Code = '' then
+    Exit;
+  Rest := UiLocaleList + '|';
+  while Rest <> '' do
+  begin
+    P := Pos('|', Rest);
+    Pair := Copy(Rest, 1, P - 1);
+    Rest := Copy(Rest, P + 1, Length(Rest));
+    if Copy(Pair, 1, Length(Code) + 1) = Code + '=' then
+    begin
+      Result := Copy(Pair, Length(Code) + 2, Length(Pair));
+      Exit;
+    end;
+  end;
+end;
+
+function ParamValue(const Prefix: String): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 1 to ParamCount do
+    if CompareText(Copy(ParamStr(I), 1, Length(Prefix)), Prefix) = 0 then
+    begin
+      Result := Copy(ParamStr(I), Length(Prefix) + 1, Length(ParamStr(I)));
+      Exit;
+    end;
+end;
+
+{ Runs before the log exists: the helper's own lines reach only Inno's log. }
+function PreselectedLanguage: String;
+var
+  Rc: Integer;
+  Line: String;
+begin
+  Result := ActiveLanguage;
+  AppLanguageSource := '';
+  Line := '';
+  if RunHelper('-Action UiLanguage', Rc) and (Rc = 0) then
+    Line := FirstResult('UILANG');
+  if (Line <> '') and (LocaleName(FieldOf(Line, 1)) <> '') then
+  begin
+    Result := FieldOf(Line, 1);
+    AppLanguageSource := FieldOf(Line, 2);
+  end;
+end;
+
+function LanguagePageNeeded: Boolean;
+begin
+  Result := (not WizardSilent) and (AppLanguageSource = 'settings') and (CurrentAppLanguage <> ActiveLanguage);
+end;
+
+{ ---------------------------------------------------------------------------
   Error screen: Retry / Open log / Close, plus "Reinstall cleanly" when
   WithClean (setup.ps1 exit 5 that named the failed venv, T16 finding 26).
   Returns ErrChoiceClose, ErrChoiceRetry or ErrChoiceClean.
@@ -545,17 +616,19 @@ begin
     Exit;
   end;
   Result := True;
+  HelperLines := TStringList.Create;
+  ExtractTemporaryFile('installer-helper.ps1');
+  HelperPath := ExpandConstant('{tmp}\installer-helper.ps1');
+  CurrentAppLanguage := PreselectedLanguage;
+
   TempDir := GetEnv('TEMP');
   if TempDir = '' then
     TempDir := ExpandConstant('{localappdata}\Temp');
   LogPath := NewLogPath(LongPathOf(TempDir));
-  HelperLines := TStringList.Create;
   // Same folder as DefaultDirName; the app constant cannot be expanded this early.
   AppRoot := ExpandConstant('{userpf}\Scribby');
-  WriteLog('Scribby installer {#AppVersion}; folder: ' + AppRoot);
-
-  ExtractTemporaryFile('installer-helper.ps1');
-  HelperPath := ExpandConstant('{tmp}\installer-helper.ps1');
+  WriteLog('Scribby installer {#AppVersion}; folder: ' + AppRoot + '; language: ' + ActiveLanguage +
+    ', app: ' + CurrentAppLanguage + '|' + AppLanguageSource);
 
   VersionState := 'UNKNOWN';
   InstalledVersion := '';
@@ -1028,6 +1101,8 @@ var
 begin
   Params := '-NoProfile -ExecutionPolicy Bypass -File ' + Q(AppRoot + '\setup.ps1') +
     ' -FromInstaller -RepairBroken -CreateShortcut -PythonExe ' + Q(AppRoot + '\python\python.exe');
+  if LocaleName(AppLanguage) <> '' then
+    Params := Params + ' -UiLanguage ' + AppLanguage;
   if RecreateStale then
   begin
     Params := Params + ' -RecreateStale';
@@ -1065,6 +1140,23 @@ begin
   DetailsButton.Visible := True;
 end;
 
+{ '' keeps settings.json as it is. Silent runs change it only with an
+  explicit /LANG= (design decision В2). }
+function ChosenAppLanguage: String;
+begin
+  if WizardSilent then
+  begin
+    if ParamValue('/LANG=') <> '' then
+      Result := ActiveLanguage
+    else
+      Result := CurrentAppLanguage;
+  end
+  else if LanguagePageNeeded and (LanguagePage.SelectedValueIndex = 0) then
+    Result := ''
+  else
+    Result := ActiveLanguage;
+end;
+
 procedure DoPostInstallSteps;
 var
   Rc, Choice: Integer;
@@ -1074,6 +1166,11 @@ begin
   SetupOk := False;
   PythonReplaced := False;
   PrepareInstallingPage;
+  AppLanguage := ChosenAppLanguage;
+  if AppLanguage = '' then
+    WriteLog('language: unchanged')
+  else
+    WriteLog('language: ' + AppLanguage);
 
   if NeedPython then
     repeat
@@ -1292,6 +1389,14 @@ begin
   end;
   FitWelcomeText;
 
+  { "Scribby interface language": only on an update whose settings.json language differs
+    from the one picked in Inno's language dialog (ShouldSkipPage). }
+  LanguagePage := CreateInputOptionPage(wpWelcome, CustomMessage('MsgLangPageTitle'),
+    CustomMessage('MsgLangPageDesc'), CustomMessage('MsgLangPageQuestion'), True, False);
+  LanguagePage.Add(FmtMessage(CustomMessage('MsgLangKeep'), [LocaleName(CurrentAppLanguage)]));
+  LanguagePage.Add(FmtMessage(CustomMessage('MsgLangSwitch'), [LocaleName(ActiveLanguage)]));
+  LanguagePage.SelectedValueIndex := 0;
+
   { Ready page (UpdateReadyMemo): the long lines, the install path above all
     and the Russian text, wrap instead of running past the box's right edge
     (T16 finding 2a). A path without spaces wraps at the box edge. }
@@ -1375,6 +1480,13 @@ begin
   FinishLogButton.Height := ScaleY(23);
   FinishLogButton.OnClick := @OpenLogClick;
   FinishLogButton.Visible := False;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  if PageID = LanguagePage.ID then
+    Result := not LanguagePageNeeded;
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,

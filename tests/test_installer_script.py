@@ -683,3 +683,32 @@ def test_iss_ready_memo_wraps(iss):
     init = _routine(_sections(iss)["code"], "InitializeWizard")
     assert "WizardForm.ReadyMemo.WordWrap := True;" in init
     assert "WizardForm.ReadyMemo.ScrollBars := ssVertical;" in init
+
+
+# --- installer i18n task 6: app language page -----------------------------------
+
+
+def test_iss_language_list_matches_the_app(iss):
+    m = re.search(r"^\s*UiLocaleList = '([^']*)';", _sections(iss)["code"], re.M)
+    assert m, "no UiLocaleList constant"
+    assert [tuple(p.split("=", 1)) for p in m.group(1).split("|")] == installer_texts.app_ui_locales()
+
+
+def test_iss_app_language_is_read_before_the_log(iss):
+    body = _routine(_sections(iss)["code"], "InitializeSetup")
+    assert body.index("if IsAdmin then") < body.index("PreselectedLanguage") < body.index("NewLogPath(")
+
+
+def test_iss_language_page_condition(iss):
+    code = _sections(iss)["code"]
+    assert re.search(r"if PageID = LanguagePage\.ID then\s*Result := not LanguagePageNeeded",
+                     _routine(code, "ShouldSkipPage"))
+    needed = _routine(code, "LanguagePageNeeded")
+    assert "not WizardSilent" in needed and "AppLanguageSource = 'settings'" in needed
+    assert "CurrentAppLanguage <> ActiveLanguage" in needed
+
+
+def test_iss_setup_gets_ui_language(iss):
+    run = _routine(_sections(iss)["code"], "RunSetupOnce")
+    assert re.search(r"if LocaleName\(AppLanguage\) <> '' then\s*Params := Params \+ ' -UiLanguage ' \+ AppLanguage;",
+                     run)
