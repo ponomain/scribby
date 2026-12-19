@@ -7,7 +7,26 @@ from installer_texts import LANG_DIR, compile_scratch, iscc_path, language_entri
 from iss_helpers import iss, sections  # noqa: F401
 
 # Inno messages that only the downloaded hi/zh_CN base files lack, so only their own files add them (task 7).
-INNO_MESSAGES_ADDED_ONLY_FOR = set()
+INNO_MESSAGES_ADDED_ONLY_FOR = set("""
+    AbortRetryIgnoreCancel AbortRetryIgnoreIgnore AbortRetryIgnoreRetry AbortRetryIgnoreSelectAction
+    ArchiveIncorrectPassword ArchiveIsCorrupted ArchiveUnsupportedFormat ButtonStopDownload ButtonStopExtraction
+    ComponentsDiskSpaceGBLabel DiskSpaceGBLabel DownloadingLabel2 ErrorDownloadAborted ErrorDownloadFailed
+    ErrorDownloadSizeFailed ErrorDownloading ErrorExtracting ErrorExtractionAborted ErrorExtractionFailed
+    ErrorFileSize ErrorProgress ExistingFileNewer2 ExistingFileNewerKeepExisting ExistingFileNewerOverwriteExisting
+    ExistingFileNewerOverwriteOrKeepAll ExistingFileNewerSelectAction ExistingFileReadOnly2
+    ExistingFileReadOnlyKeepExisting ExistingFileReadOnlyRetry ExtractingLabel
+    FileAbortRetryIgnoreIgnoreNotRecommended FileAbortRetryIgnoreSkipNotRecommended FileExists2
+    FileExistsKeepExisting FileExistsOverwriteExisting FileExistsOverwriteOrKeepAll FileExistsSelectAction
+    PrepareToInstallNeedsRestart PrivilegesRequiredOverrideAllUsers PrivilegesRequiredOverrideAllUsersRecommended
+    PrivilegesRequiredOverrideCurrentUser PrivilegesRequiredOverrideCurrentUserRecommended
+    PrivilegesRequiredOverrideInstruction PrivilegesRequiredOverrideText1 PrivilegesRequiredOverrideText2
+    PrivilegesRequiredOverrideTitle RetryCancelCancel RetryCancelRetry RetryCancelSelectAction
+    SourceVerificationFailed StatusDownloadFiles StopDownload StopExtraction UninstallDisplayNameMark
+    UninstallDisplayNameMark32Bit UninstallDisplayNameMark64Bit UninstallDisplayNameMarkAllUsers
+    UninstallDisplayNameMarkCurrentUser UninstallDisplayNameMarks VerificationFileHashIncorrect
+    VerificationFileNameIncorrect VerificationFileSizeIncorrect VerificationFileTagIncorrect
+    VerificationKeyNotFound VerificationSignatureDoesntExist VerificationSignatureInvalid
+""".split())
 # ISCC warnings of the current scribby.iss (task 1 baseline: none).
 BASELINE_WARNINGS = []
 DECIMAL_SEP = {"en": ".", "ru": ",", "zh_CN": ".", "hi": ".", "es": ",", "fr": ",", "ar": ".", "pt_BR": ",", "de": ","}
