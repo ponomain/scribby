@@ -104,19 +104,27 @@ folder also holds libiconv and the MinGW runtime libraries (`libgcc_s_seh-1`,
 ships PyAV's own `LICENSE.txt` only, with no licence texts for FFmpeg or the
 libraries it bundles.
 
-**Licence flavour of the bundled FFmpeg: [VERIFY].** What was observed in the
-installed wheel: each FFmpeg library reports its own licence as "LGPL version 3
-or later" and its configuration includes `--enable-version3`; the configuration
-string does not contain `--enable-gpl`. At the same time the configuration
-contains `--enable-libx264` and `--enable-libx265`, and `av.libs` contains
-`libx264` and `libx265` DLLs. These are GPL-licensed encoders that FFmpeg
-normally only links with `--enable-gpl`. This could not be resolved from the
-installed files alone; the FFmpeg build PyAV uses is referenced from
-`scripts/ffmpeg-latest.json` in <https://github.com/PyAV-Org/PyAV>. Scribby
-only decodes audio and does not use those encoders. Either way (LGPL or GPL)
-the terms are compatible with Scribby's GPL-3.0-or-later licence. See also
-"Input formats and limits" in docs/using.md about the security status of this
-FFmpeg version.
+What the installed wheel reports (`av.library_versions` and
+`av._core.library_meta` in the engine environment):
+
+- All seven FFmpeg libraries (avutil, avcodec, avformat, avdevice, avfilter,
+  swscale, swresample) report their licence as "LGPL version 3 or later".
+- Their build configuration contains `--enable-version3`, `--enable-libx264`
+  and `--enable-libx265`, and does not contain `--enable-gpl` or
+  `--enable-nonfree`.
+- `av.codecs_available` lists the `libx264`, `libx264rgb` and `libx265`
+  encoders, and `av.libs` contains `libx264-165-*.dll` and `libx265-*.dll`.
+- The wheel's metadata declares `License-Expression: BSD-3-Clause` (PyAV
+  itself) and says nothing about FFmpeg.
+
+The README of <https://github.com/PyAV-Org/pyav-ffmpeg>, which builds the
+FFmpeg used for PyAV's wheels, lists x264 and x265 among the built packages and
+does not state a licence for the build. **[VERIFY]**: which licence applies to
+the combined FFmpeg build. The libraries report LGPL-3.0-or-later while
+containing x264 and x265, and no published statement from PyAV resolves this.
+Scribby only decodes audio and does not call those encoders. See also "Input
+formats and limits" in docs/using.md about the security status of this FFmpeg
+version.
 
 ## Installer components
 
@@ -148,13 +156,23 @@ A copy of the same build contains these licence files:
 - pip 26.3 in `Lib\site-packages` (MIT, from its package metadata), with the
   licence files of the packages it vendors in its `dist-info` folder.
 
-The build also contains these libraries, whose licence texts are not in the
-archive: OpenSSL 3.5.9 (`libcrypto-3-x64.dll`, `libssl-3-x64.dll`), SQLite
-3.54.1 (`sqlite3.dll`), libffi (`libffi-8.dll`), zlib (`zlib1.dll`), and the
-code of the `_lzma`, `pyexpat` and `_decimal` modules (liblzma, expat and
-libmpdec). **Their licences: [VERIFY]** on the release page
-<https://github.com/astral-sh/python-build-standalone/releases/tag/20261124>
-and on each library's own site.
+The build also contains the libraries below. The archive does not include
+their licence texts; the licence column gives the source it was read from.
+
+| Library | In the build | Licence | Source |
+|---|---|---|---|
+| OpenSSL 3.5.9 | `libcrypto-3-x64.dll`, `libssl-3-x64.dll` | Apache-2.0 (OpenSSL 3.0 and later) | <https://docs.python.org/3.12/license.html> |
+| expat 2.9.0 | `pyexpat` module | MIT-style permission notice | same page |
+| libffi | `libffi-8.dll` | MIT-style permission notice | same page |
+| libmpdec 2.5.1 | `_decimal` module | BSD-style (two-clause) | same page |
+| zlib | `zlib1.dll` | zlib licence | same page |
+| SQLite 3.54.1 | `sqlite3.dll` | Public domain: "SQLite is in the public domain and does not require a license." | <https://www.sqlite.org/copyright.html> |
+| liblzma (XZ Utils) | `_lzma` module | 0BSD from XZ Utils 5.5.2beta, public domain before | <https://tukaani.org/xz/> |
+
+The versions are those the interpreter reports (`ssl.OPENSSL_VERSION`,
+`pyexpat.EXPAT_VERSION`, `decimal.__libmpdec_version__`,
+`sqlite3.sqlite_version`). The XZ Utils version in this build was not
+determined.
 
 ### Inno Setup
 
@@ -169,6 +187,17 @@ Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
 Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
 <https://jrsoftware.org/>
 
+Inno Setup ships neither of the two unofficial language files below. Both are
+kept unchanged in `installer\lang` and compiled into the installer; Scribby's
+own texts for these languages are in `scribby-zh_CN.isl` and `scribby-hi.isl`.
+
+- `ChineseSimplified.isl`: maintained by Zhenghan Yang (Kira),
+  <https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation>. MIT
+  License, "Copyright (c) 2019 - 2020 kirakira" (the repository's `LICENSE`).
+- `Hindi.isl`: translated by Him Prasad Gautam for Inno Setup 5.5.3, from
+  <https://jrsoftware.org/files/istrans/>. No licence stated. Messages added in
+  later Inno Setup versions are supplied in `scribby-hi.isl`.
+
 ## Models (not part of this repository)
 
 Models are downloaded from Hugging Face on first use and are covered by their
@@ -179,7 +208,7 @@ own terms. Check each model page for the current licence.
 | Whisper, as `Systran/faster-whisper-*` (CTranslate2 conversions of OpenAI Whisper) | MIT | Public |
 | `pyannote/speaker-diarization-community-1` | CC-BY-4.0 | **Gated.** Each user must accept the terms on Hugging Face and use their own access token. Scribby does not mirror or redistribute it. Attribution: pyannote, <https://huggingface.co/pyannote/speaker-diarization-community-1> |
 | `Qwen/Qwen2.5-7B-Instruct-GGUF` (Qwen2.5-7B-Instruct, Q4_K_M) | Apache-2.0 | Optional, for summaries |
-| `Vikhrmodels/Vikhr-Qwen-2.5-1.5B-Instruct-GGUF` (Vikhr-Qwen-2.5-1.5B-Instruct, Q4_K_M) | Apache-2.0 | Optional, for summaries. The model file's metadata names the fine-tuning dataset `Vikhrmodels/GrandMaster-PRO-MAX`; its licence was not checked **[VERIFY]** at <https://huggingface.co/datasets/Vikhrmodels/GrandMaster-PRO-MAX> |
+| `Vikhrmodels/Vikhr-Qwen-2.5-1.5B-Instruct-GGUF` (Vikhr-Qwen-2.5-1.5B-Instruct, Q4_K_M) | Apache-2.0 | Optional, for summaries. The model file's metadata names the fine-tuning dataset `Vikhrmodels/GrandMaster-PRO-MAX`, whose dataset card declares `apache-2.0` (<https://huggingface.co/datasets/Vikhrmodels/GrandMaster-PRO-MAX>) |
 
 ## Project assets
 
