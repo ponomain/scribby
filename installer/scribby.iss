@@ -129,6 +129,10 @@ var
   LogPath: String;              { %TEMP%\scribby-installer-<stamp>.log }
   HelperPath: String;
   HelperLines: TStringList;     { result lines of the last helper run }
+  HelperRunNo: Integer;         { makes each run's output file names unique }
+  HelperRunning: Boolean;       { a helper runs; Cancel then stops it }
+  HelperCancelled: Boolean;     { the user cancelled during a helper run }
+  WizardCreated: Boolean;       { InitializeWizard ran: Back/Next exist }
   CurrentAppLanguage: String;   { the app's UI language code before this install }
   AppLanguageSource: String;    { settings / windows / fallback, '' if the helper failed }
   AppLanguage: String;          { passed to setup.ps1; '' keeps settings.json as it is }
@@ -226,6 +230,74 @@ function GetAncestor(hWnd: HWND; gaFlags: Cardinal): HWND;
   external 'GetAncestor@user32.dll stdcall';
 function FlashWindowEx(var pfwi: TFlashWInfo): Integer;
   external 'FlashWindowEx@user32.dll stdcall';
+
+{ Running installer-helper.ps1 with a time limit (VM run 2026-12-20: a hung
+  helper kept the wizard waiting forever; ExecAndLogOutput cannot time out).
+  Every field is 32 bits in this 32-bit process: STARTUPINFOW cb = 68. }
+type
+  TSecurityAttributes = record
+    nLength, lpSecurityDescriptor, bInheritHandle: Cardinal;
+  end;
+  TStartupInfo = record
+    cb, lpReserved, lpDesktop, lpTitle, dwX, dwY, dwXSize, dwYSize: Cardinal;
+    dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags: Cardinal;
+    ShowWindowAndReserved2: Cardinal;   { two WORDs; wShowWindow is the low one }
+    lpReserved2, hStdInput, hStdOutput, hStdError: Cardinal;
+  end;
+  TProcessInformation = record
+    hProcess, hThread, dwProcessId, dwThreadId: Cardinal;
+  end;
+  TWinMsg = record
+    hwnd, message, wParam, lParam, time, ptX, ptY: Cardinal;
+  end;
+
+const
+  GENERIC_WRITE = $40000000;
+  FILE_SHARE_READ = 1;
+  CREATE_ALWAYS = 2;
+  INVALID_HANDLE = $FFFFFFFF;
+  CREATE_SUSPENDED = 4;
+  CREATE_NO_WINDOW = $08000000;
+  STARTF_USESHOWWINDOW = 1;
+  STARTF_USESTDHANDLES = $100;
+  PM_REMOVE = 1;
+  WM_QUIT = $12;
+
+function CreateFile(lpFileName: String; dwDesiredAccess, dwShareMode: Cardinal;
+  var lpSecurityAttributes: TSecurityAttributes; dwCreationDisposition, dwFlagsAndAttributes,
+  hTemplateFile: Cardinal): Cardinal;
+  external 'CreateFileW@kernel32.dll stdcall';
+function CreateProcess(lpApplicationName, lpCommandLine: String; lpProcessAttributes,
+  lpThreadAttributes, bInheritHandles, dwCreationFlags, lpEnvironment: Cardinal;
+  lpCurrentDirectory: String; var lpStartupInfo: TStartupInfo;
+  var lpProcessInformation: TProcessInformation): Integer;
+  external 'CreateProcessW@kernel32.dll stdcall';
+function CreateJobObject(lpJobAttributes, lpName: Cardinal): Cardinal;
+  external 'CreateJobObjectW@kernel32.dll stdcall';
+function AssignProcessToJobObject(hJob, hProcess: Cardinal): Integer;
+  external 'AssignProcessToJobObject@kernel32.dll stdcall';
+function TerminateJobObject(hJob, uExitCode: Cardinal): Integer;
+  external 'TerminateJobObject@kernel32.dll stdcall';
+function TerminateProcess(hProcess, uExitCode: Cardinal): Integer;
+  external 'TerminateProcess@kernel32.dll stdcall';
+function ResumeThread(hThread: Cardinal): Cardinal;
+  external 'ResumeThread@kernel32.dll stdcall';
+function WaitForSingleObject(hHandle, dwMilliseconds: Cardinal): Cardinal;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function GetExitCodeProcess(hProcess: Cardinal; var lpExitCode: Cardinal): Integer;
+  external 'GetExitCodeProcess@kernel32.dll stdcall';
+function CloseHandle(hObject: Cardinal): Integer;
+  external 'CloseHandle@kernel32.dll stdcall';
+function GetTickCount: Cardinal;
+  external 'GetTickCount@kernel32.dll stdcall';
+function PeekMessage(var lpMsg: TWinMsg; hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg: Cardinal): Integer;
+  external 'PeekMessageW@user32.dll stdcall';
+function TranslateMessage(var lpMsg: TWinMsg): Integer;
+  external 'TranslateMessage@user32.dll stdcall';
+function DispatchMessage(var lpMsg: TWinMsg): Cardinal;
+  external 'DispatchMessageW@user32.dll stdcall';
+procedure PostQuitMessage(nExitCode: Integer);
+  external 'PostQuitMessage@user32.dll stdcall';
 
 { The long form of an existing path. %TEMP% is the 8.3 form when the account
   name has a space (C:\Users\SCRIBB~1\...), and the log path shown to the
@@ -336,19 +408,192 @@ begin
   end;
 end;
 
-function RunHelper(const Args: String; var Rc: Integer): Boolean;
+const
+  { Time limits per helper action, far above a normal run: a timeout fails the
+    step (callers fall back as on any helper failure). }
+  HelperQuickSec = 60;          { UiLanguage: a cold PowerShell start plus a file read }
+  HelperVersionSec = 180;       { CompareVersion: a false timeout must not skip the downgrade refusal }
+  HelperCheckPythonSec = 180;   { runs python.exe; the helper's own limit there is 120 s }
+  HelperPreflightSec = 300;     { 5 HTTPS checks of up to 15 s (+ DNS), nvidia-smi 30 s, process list 30 s }
+  HelperPruneSec = 300;
+  HelperInstallPythonSec = 900; { hash, tar (helper limit 600 s), python.exe (120 s) }
+
+{ Keeps the wizard painting and clickable while a helper runs. }
+procedure PumpMessages;
+var
+  Msg: TWinMsg;
+begin
+  while PeekMessage(Msg, 0, 0, 0, PM_REMOVE) <> 0 do
+  begin
+    if Msg.message = WM_QUIT then
+    begin
+      PostQuitMessage(Msg.wParam);
+      Exit;
+    end;
+    TranslateMessage(Msg);
+    DispatchMessage(Msg);
+  end;
+end;
+
+function TicksSince(Start: Cardinal): Int64;
+var
+  Now: Int64;
+begin
+  Now := GetTickCount;
+  if Now < Start then
+    Now := Now + 4294967296;    { GetTickCount wrapped after 49.7 days }
+  Result := Now - Start;
+end;
+
+procedure ReadHelperOutput(const Path: String; Error: Boolean);
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  if LoadStringsFromFile(Path, Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      OnHelperLine(Lines[I], Error, I = 0);
+  DeleteFile(Path);
+end;
+
+{ The PowerShell ExecAndLogOutput would start. Setup is 32-bit: in 64-bit
+  install mode Inno turns file system redirection off around Exec, but
+  CreateProcess here runs with it on, so the System32 path would give the
+  32-bit one (checked on Windows 11: a 32-bit parent gets a 32-bit child). }
+function HelperPowerShellExe: String;
+begin
+  if Is64BitInstallMode then
+    Result := ExpandConstant('{win}\Sysnative\WindowsPowerShell\v1.0\powershell.exe')
+  else
+    Result := PowerShellExe;
+end;
+
+{ False when the helper did not start, ran past TimeoutSec or was cancelled
+  (Cancel button; HelperCancelled is then set). Output goes to files, read
+  after the exit. The helper runs in a job object, so a stop ends it together
+  with any tar/python/nvidia-smi it started. Back and Next are off meanwhile:
+  a second click would start a nested run of the same page step. }
+function RunHelper(const Args: String; TimeoutSec: Integer; var Rc: Integer): Boolean;
+var
+  Exe, OutPath, ErrPath, Stopped: String;
+  SA: TSecurityAttributes;
+  SI: TStartupInfo;
+  PI: TProcessInformation;
+  HOut, HErr, Job, Code, Start: Cardinal;
+  BackWas, NextWas: Boolean;
 begin
   HelperLines.Clear;
   Rc := -1;
-  try
-    Result := ExecAndLogOutput(PowerShellExe,
-      '-NoProfile -ExecutionPolicy Bypass -File ' + Q(HelperPath) + ' ' + Args,
-      ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Rc, @OnHelperLine);
-  except
-    WriteLog('helper did not start: ' + GetExceptionMessage);
-    Result := False;
+  Result := False;
+  Stopped := '';
+  PI.hProcess := 0;
+  PI.hThread := 0;
+  HelperRunNo := HelperRunNo + 1;
+  OutPath := ExpandConstant('{tmp}\helper-' + IntToStr(HelperRunNo) + '-stdout.txt');
+  ErrPath := ExpandConstant('{tmp}\helper-' + IntToStr(HelperRunNo) + '-stderr.txt');
+  Exe := HelperPowerShellExe;
+  SA.nLength := 12;
+  SA.bInheritHandle := 1;
+  if WizardCreated then
+  begin
+    BackWas := WizardForm.BackButton.Enabled;
+    NextWas := WizardForm.NextButton.Enabled;
+    WizardForm.BackButton.Enabled := False;
+    WizardForm.NextButton.Enabled := False;
   end;
-  WriteLog('helper exit code: ' + IntToStr(Rc));
+  HelperRunning := True;
+  HErr := INVALID_HANDLE;
+  Job := 0;
+  HOut := CreateFile(OutPath, GENERIC_WRITE, FILE_SHARE_READ, SA, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  try
+    if HOut = INVALID_HANDLE then
+    begin
+      WriteLog('helper did not start: output file not created (error ' + IntToStr(DLLGetLastError) + ')');
+      Exit;
+    end;
+    HErr := CreateFile(ErrPath, GENERIC_WRITE, FILE_SHARE_READ, SA, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if HErr = INVALID_HANDLE then
+    begin
+      WriteLog('helper did not start: output file not created (error ' + IntToStr(DLLGetLastError) + ')');
+      Exit;
+    end;
+    Job := CreateJobObject(0, 0);
+    if Job = 0 then
+      WriteLog('helper: no job object (error ' + IntToStr(DLLGetLastError) + '); a stop ends PowerShell only');
+    SI.cb := 68;
+    SI.dwFlags := STARTF_USESHOWWINDOW or STARTF_USESTDHANDLES;
+    SI.ShowWindowAndReserved2 := SW_HIDE;
+    SI.hStdOutput := HOut;
+    SI.hStdError := HErr;
+    { Suspended until it is in the job, so no child can start outside it. }
+    if CreateProcess(Exe, Q(Exe) + ' -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' +
+         Q(HelperPath) + ' ' + Args, 0, 0, 1, CREATE_SUSPENDED or CREATE_NO_WINDOW, 0,
+         ExpandConstant('{tmp}'), SI, PI) = 0 then
+    begin
+      WriteLog('helper did not start: error ' + IntToStr(DLLGetLastError) + ' (' + Exe + ')');
+      Exit;
+    end;
+    WriteLog('helper PowerShell: ' + Exe);
+    if (Job <> 0) and (AssignProcessToJobObject(Job, PI.hProcess) = 0) then
+    begin
+      WriteLog('helper: not in the job (error ' + IntToStr(DLLGetLastError) + '); a stop ends PowerShell only');
+      CloseHandle(Job);
+      Job := 0;
+    end;
+    { Our copies closed: the files must be readable once the helper exits. }
+    CloseHandle(HOut);
+    CloseHandle(HErr);
+    HOut := INVALID_HANDLE;
+    HErr := INVALID_HANDLE;
+    ResumeThread(PI.hThread);
+    Start := GetTickCount;
+    while WaitForSingleObject(PI.hProcess, 50) <> 0 do
+    begin
+      PumpMessages;
+      if HelperCancelled then
+        Stopped := 'cancelled by the user'
+      else if TicksSince(Start) >= TimeoutSec * 1000 then
+        Stopped := 'timed out after ' + IntToStr(TimeoutSec) + ' s';
+      if Stopped <> '' then
+      begin
+        if (Job = 0) or (TerminateJobObject(Job, 1) = 0) then
+          TerminateProcess(PI.hProcess, 1);
+        WaitForSingleObject(PI.hProcess, 5000);
+        Break;
+      end;
+    end;
+    if Stopped <> '' then
+      WriteLog('helper ' + Stopped + ': stopped with its child processes')
+    else if GetExitCodeProcess(PI.hProcess, Code) <> 0 then
+    begin
+      Rc := Code;
+      Result := True;
+    end;
+  finally
+    HelperRunning := False;
+    if HOut <> INVALID_HANDLE then
+      CloseHandle(HOut);
+    if HErr <> INVALID_HANDLE then
+      CloseHandle(HErr);
+    if PI.hThread <> 0 then
+      CloseHandle(PI.hThread);
+    if PI.hProcess <> 0 then
+      CloseHandle(PI.hProcess);
+    if Job <> 0 then
+      CloseHandle(Job);
+    ReadHelperOutput(OutPath, False);
+    ReadHelperOutput(ErrPath, True);
+    { Partial output of a stopped helper is in the log only, never a result. }
+    if Stopped <> '' then
+      HelperLines.Clear;
+    WriteLog('helper exit code: ' + IntToStr(Rc));
+    { Enabled only: captions and widths stay as RestoreNavButtons/ShowInstallAnyway set them. }
+    if WizardCreated then
+    begin
+      WizardForm.BackButton.Enabled := BackWas;
+      WizardForm.NextButton.Enabled := NextWas;
+    end;
+  end;
 end;
 
 { The first result line whose code is one of Codes (comma list), or ''. }
@@ -419,7 +664,7 @@ begin
   Result := 'en';
   AppLanguageSource := '';
   Line := '';
-  if RunHelper('-Action UiLanguage', Rc) and (Rc = 0) then
+  if RunHelper('-Action UiLanguage', HelperQuickSec, Rc) and (Rc = 0) then
     Line := FirstResult('UILANG');
   if (Line <> '') and (LocaleName(FieldOf(Line, 1)) <> '') then
   begin
@@ -586,6 +831,19 @@ begin
     Setup?" question. During the install phase cancelling is refused. }
   if CurPageID = wpInstalling then
     Cancel := False
+  else if HelperRunning then
+  begin
+    { Asked here, so a "yes" can stop the helper at once instead of after
+      its time limit; RunHelper sees HelperCancelled and stops the job. }
+    if ExitSetupMsgBox then
+    begin
+      WriteLog('user: Cancel during a helper run');
+      HelperCancelled := True;
+      Confirm := False;
+    end
+    else
+      Cancel := False;
+  end
   else if ForceClose then
     Confirm := False;
 end;
@@ -619,7 +877,7 @@ end;
 function InitializeSetup: Boolean;
 var
   Rc: Integer;
-  Line, TempDir: String;
+  Line, TempDir, Body: String;
 begin
   { "Run as administrator" bypasses PrivilegesRequired=lowest: an elevated run
     could install into another account's profile. Refuse before anything else. }
@@ -646,11 +904,30 @@ begin
 
   VersionState := 'UNKNOWN';
   InstalledVersion := '';
-  Line := '';
-  if RunHelper('-Action CompareVersion -Root ' + Q(AppRoot) + ' -New {#AppVersion}', Rc) and (Rc = 0) then
-    Line := FirstResult('NONE,OLDER,SAME,NEWER,UNKNOWN');
+  repeat
+    Line := '';
+    if RunHelper('-Action CompareVersion -Root ' + Q(AppRoot) + ' -New {#AppVersion}', HelperVersionSec, Rc) and (Rc = 0) then
+      Line := FirstResult('NONE,OLDER,SAME,NEWER,UNKNOWN');
+    { Without an installed copy there is nothing to downgrade. With one, an
+      unchecked version could hide a newer install: never go on silently. }
+    if (Line <> '') or not FileExists(AppRoot + '\scribby_version.py') then
+      Break;
+    WriteLog('version check failed with Scribby installed');
+    if LogPath = '' then
+      Body := CustomMessage('MsgPreflightHelperFailedNoLog')
+    else
+      Body := FmtMessage(CustomMessage('MsgPreflightHelperFailed'), [LogPath]);
+    if SuppressibleTaskDialogMsgBox(CustomMessage('MsgErrTitleNotStarted'), Body, mbError,
+         MB_RETRYCANCEL, [CustomMessage('MsgBtnRetry'), CustomMessage('MsgBtnClose')], 0, IDCANCEL) <> IDRETRY then
+    begin
+      WriteLog('user: Close (version check); nothing changed');
+      Result := False;
+      Exit;
+    end;
+    WriteLog('user: Retry (version check)');
+  until False;
   if Line = '' then
-    WriteLog('version check failed; continuing as a repair')
+    WriteLog('version check failed; no installed copy, continuing')
   else
   begin
     VersionState := FieldOf(Line, 0);
@@ -740,7 +1017,9 @@ begin
 
   Ran := RunHelper('-Action Preflight -Root ' + Q(AppRoot) +
     ' -MinDriverMajor {#MinDriverMajor} -MinFreeGbApp {#MinFreeGbApp}' +
-    ' -MinFreeGbProfile {#MinFreeGbProfile} -NoNvidiaPolicy {#NoNvidiaPolicy}', Rc);
+    ' -MinFreeGbProfile {#MinFreeGbProfile} -NoNvidiaPolicy {#NoNvidiaPolicy}', HelperPreflightSec, Rc);
+  if HelperCancelled then
+    Exit;               { the wizard is closing }
 
   EndSeen := False;
   Unknown := False;
@@ -863,8 +1142,10 @@ begin
   Result := False;
   NeedPython := True;
   State := '';
-  if RunHelper('-Action CheckPython -Root ' + Q(AppRoot) + ' -Version {#PyVersion} -Sha256 {#PySha256}', Rc) and (Rc = 0) then
+  if RunHelper('-Action CheckPython -Root ' + Q(AppRoot) + ' -Version {#PyVersion} -Sha256 {#PySha256}', HelperCheckPythonSec, Rc) and (Rc = 0) then
     State := FirstResult('OK,MISSING,MISMATCH');
+  if HelperCancelled then
+    Exit;               { the wizard is closing: no download }
   WriteLog('private Python: ' + State);
   if State = 'OK' then
   begin
@@ -1217,7 +1498,7 @@ begin
       SetProgress(2);
       Ok := RunHelper('-Action InstallPython -Root ' + Q(AppRoot) +
         ' -Archive ' + Q(ExpandConstant('{tmp}\python.tar.gz')) +
-        ' -Version {#PyVersion} -Sha256 {#PySha256}', Rc);
+        ' -Version {#PyVersion} -Sha256 {#PySha256}', HelperInstallPythonSec, Rc);
       if Ok and (Rc = 0) and (FirstResult('OK,FAIL') = 'OK') then
       begin
         PythonReplaced := True;
@@ -1358,7 +1639,7 @@ begin
     begin
       ExtractTemporaryFile('scribby-new-manifest.txt');
       RunHelper('-Action PruneStale -Root ' + Q(AppRoot) +
-        ' -NewManifest ' + Q(ExpandConstant('{tmp}\scribby-new-manifest.txt')), Rc);
+        ' -NewManifest ' + Q(ExpandConstant('{tmp}\scribby-new-manifest.txt')), HelperPruneSec, Rc);
     end;
   end
   else if CurStep = ssPostInstall then
@@ -1411,6 +1692,7 @@ procedure InitializeWizard;
 var
   Delta, Y: Integer;
 begin
+  WizardCreated := True;
   { Welcome / update / repair }
   if VersionState = 'NEWER' then
   begin

@@ -4,7 +4,9 @@ installer-helper.ps1 -- the checkable logic of the Scribby .exe installer.
 Inno Setup extracts this file into {tmp} (Flags: dontcopy; it never lands in
 the program folder) and runs it with Windows PowerShell 5.1:
 
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer-helper.ps1 -Action <A> ...
+  powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File installer-helper.ps1 -Action <A> ...
+
+with a time limit per action; on timeout Inno stops it and its children.
 
 Output contract (the Pascal side parses it without JSON):
   * stdout carries ONLY result lines "CODE|field|field", UTF-8 without BOM;
@@ -87,8 +89,9 @@ $script:Inv = [Globalization.CultureInfo]::InvariantCulture
 $script:Out = New-Object IO.StreamWriter([Console]::OpenStandardOutput(), (New-Object Text.UTF8Encoding($false)))
 $script:Out.AutoFlush = $true
 $script:Out.NewLine = "`r`n"
-# Diagnostics the same way: Inno's ExecAndLogOutput reads both streams as
-# UTF-8, and Windows error texts are localized (installer task 15, ENC-1).
+# Diagnostics the same way: the installer reads both streams as UTF-8 (setup
+# and uninstall scripts through ExecAndLogOutput, this helper through files),
+# and Windows error texts are localized (installer task 15, ENC-1).
 $script:Err = $null
 try {
     $script:Err = New-Object IO.StreamWriter([Console]::OpenStandardError(), (New-Object Text.UTF8Encoding($false)))
@@ -415,7 +418,8 @@ function Get-ExecutablePaths {
         return $paths
     }
     # Read-only query; other users' processes come back without a path.
-    return @(Get-CimInstance -ClassName Win32_Process -Property ExecutablePath -ErrorAction Stop |
+    # A stuck WMI service fails this check (Diag) instead of the whole preflight.
+    return @(Get-CimInstance -ClassName Win32_Process -Property ExecutablePath -OperationTimeoutSec 30 -ErrorAction Stop |
              Where-Object { $_.ExecutablePath } | ForEach-Object { [string]$_.ExecutablePath })
 }
 

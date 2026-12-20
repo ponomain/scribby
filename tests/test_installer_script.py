@@ -260,7 +260,10 @@ def test_iss_files_section(iss):
 def test_iss_powershell_runs_with_bypass_only_on_its_command_line(iss):
     code = _sections(iss)["code"]
     assert "Set-ExecutionPolicy" not in iss
-    assert code.count("-NoProfile -ExecutionPolicy Bypass -File") >= 2  # helper + setup.ps1
+    launches = re.findall(r"'([^']*)-ExecutionPolicy Bypass -File", code)
+    assert len(launches) == 3  # helper + setup.ps1 + uninstall.ps1
+    for prefix in launches:
+        assert "-NoProfile" in prefix, prefix
     assert "{sys}\\WindowsPowerShell\\v1.0\\powershell.exe" in code
 
 
@@ -289,9 +292,35 @@ def test_iss_refuses_a_custom_install_folder(iss):
 def test_iss_children_run_in_the_temp_folder(iss):
     code = _sections(iss)["code"]
     calls = re.findall(r"ExecAndLogOutput\((.*?)\);", code, re.S)
-    assert len(calls) == 3  # helper + setup.ps1 + uninstall.ps1
+    assert len(calls) == 2  # setup.ps1 + uninstall.ps1
     for call in calls:
         assert "ExpandConstant('{tmp}'), SW_HIDE" in call, call
+    helper = re.findall(r"CreateProcess\((.*?)\) = 0 then", code, re.S)
+    assert len(helper) == 1 and "ExpandConstant('{tmp}'), SI, PI" in helper[0], helper
+
+
+def test_iss_helper_runs_have_a_time_limit(iss):
+    """VM run 2026-12-20: a hung helper kept the wizard waiting forever."""
+    code = _sections(iss)["code"]
+    body = _routine(code, "RunHelper")
+    assert "ExecAndLogOutput" not in body
+    # Started suspended, put in a job, and the whole job stopped past the
+    # deadline or on Cancel (CancelButtonClick sets HelperCancelled).
+    assert "CREATE_SUSPENDED" in body and "AssignProcessToJobObject(Job, PI.hProcess)" in body
+    assert re.search(r"if HelperCancelled then.*?TicksSince\(Start\) >= TimeoutSec \* 1000 then"
+                     r".*?TerminateJobObject\(Job, 1\)", body, re.S)
+    assert "HelperCancelled := True;" in _routine(code, "CancelButtonClick")
+    # A stopped helper is a failure with no result lines.
+    assert re.search(r"if Stopped <> '' then\s*HelperLines\.Clear", body)
+    assert "Result := True;" in body.split("else if GetExitCodeProcess")[1]
+    # Back/Next off during the run and restored in finally: no nested run.
+    assert body.index("WizardForm.NextButton.Enabled := False;") < body.index("try")
+    assert "WizardForm.NextButton.Enabled := NextWas;" in body.split("finally")[1]
+    calls = re.findall(r"RunHelper\('-Action (\w+).*?, (\w+), Rc\)", code, re.S)
+    assert sorted(a for a, _ in calls) == sorted(
+        ["UiLanguage", "CompareVersion", "Preflight", "CheckPython", "InstallPython", "PruneStale"])
+    for _action, limit in calls:
+        assert re.search(rf"^\s*{limit} = \d+;", code, re.M), limit
 
 
 def test_iss_app_dir_literal_matches_code(iss):
@@ -338,7 +367,12 @@ def test_iss_older_version_refuses_in_initialize_setup(iss):
     assert m, "no OLDER branch in InitializeSetup"
     assert "Result := False;" in m.group(1)
     assert "CustomMessage('MsgDowngradeTitle')" in m.group(1)
-
+    # A failed or timed-out check with Scribby installed asks Retry/Close
+    # instead of going on as a repair (it could hide a newer install).
+    m = re.search(r"if \(Line <> ''\) or not FileExists\(AppRoot \+ '\\scribby_version\.py'\) then\s*Break;"
+                  r"(.*?)until False;", body, re.S)
+    assert m, "no retry loop for a failed version check"
+    assert "MB_RETRYCANCEL" in m.group(1) and "Result := False;" in m.group(1)
 
 def test_iss_refuses_elevated_run_first(iss):
     body = _routine(_sections(iss)["code"], "InitializeSetup")
@@ -376,10 +410,13 @@ def test_iss_never_elevates_or_uses_a_bare_powershell(iss):
     assert "runascurrentuser" not in low and "runasoriginaluser" not in low
     assert "'runas'" not in low and '"runas"' not in low
     code = _sections(iss)["code"]
-    # Every powershell.exe in the code comes from the absolute {sys} path.
+    # Every powershell.exe in the code comes from an absolute system path
+    # (Sysnative: the helper's CreateProcess from 32-bit Setup in 64-bit mode).
     for m in re.finditer(r"powershell\.exe", code, re.I):
         start = code.rfind("'", 0, m.start())
-        assert code[start:m.end()] == "'{sys}\\WindowsPowerShell\\v1.0\\powershell.exe", code[start:m.end()]
+        assert code[start:m.end()] in (
+            "'{sys}\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "'{win}\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe"), code[start:m.end()]
     # Only ExecAndLogOutput (and ShellExec for notepad / the token page), except
     # the one detached cleanup of the uninstaller's temporary copy.
     assert len(re.findall(r"\bExec\(", code)) == 1
