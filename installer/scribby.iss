@@ -1988,14 +1988,15 @@ begin
   begin
     PrepForm.Free;
     PrepForm := nil;
+    WriteLog('preparing window closed');
   end;
 end;
 
 { The "Getting ready" window, shown at once while the dry run counts
   (T16 finding 23: 35-90 s without any window before). No buttons: the dry
-  run deletes nothing, and Inno disables our windows while it runs. Closed
-  by ShowConfirm once the confirm window is up (so the foreground passes from
-  one window of ours to the next), or before any other screen. }
+  run deletes nothing, and Inno disables our windows while it runs. Hidden
+  once the confirm window is up (so the foreground passes from one window of
+  ours to the next) and freed after it, or closed before any other screen. }
 procedure ShowPreparing;
 var
   Lbl: TNewStaticText;
@@ -2027,9 +2028,19 @@ begin
   end;
 end;
 
+{ Hide, never Free, while the confirm window is modal: a modal form may be
+  owned by the window active when it opened, and freeing the owner destroys
+  the confirm window's handle; it came back hidden and the modal loop waited
+  forever (VM E13, 2026-12-20). ShowConfirm frees PrepForm after the form. }
 procedure ConfirmActivate(Sender: TObject);
 begin
-  ClosePreparing;
+  if (PrepForm <> nil) and PrepForm.Visible then
+    try
+      PrepForm.Hide;
+      WriteLog('confirm window active; preparing window hidden');
+    except
+      WriteLog('could not hide the preparing window: ' + GetExceptionMessage);
+    end;
 end;
 
 procedure TokenPageClick(Sender: TObject);
@@ -2146,7 +2157,7 @@ var
   Check: TNewCheckBox;
   OkBtn, CancelBtn: TNewButton;
   Items, Kept, Live: String;
-  W, Y, Inner, BtnTop: Integer;
+  W, Y, Inner, BtnTop, Mr: Integer;
 begin
   Items := '';
   if PlanProgram <> '' then
@@ -2237,11 +2248,14 @@ begin
 
     Form.ActiveControl := OkBtn;
     PlaceUnForm(Form);
-    { The "Getting ready" window goes once this one is active, not before:
-      closed earlier, the foreground could pass to another program's window
-      and this one would open behind it (T16 finding 34). }
+    { The "Getting ready" window is hidden once this one is active, not
+      before: closed earlier, the foreground could pass to another program's
+      window and this one would open behind it (T16 finding 34). }
     Form.OnActivate := @ConfirmActivate;
-    Result := Form.ShowModal = mrOk;
+    WriteLog('confirm window shown');
+    Mr := Form.ShowModal;
+    WriteLog('confirm window closed: ' + IntToStr(Mr));
+    Result := Mr = mrOk;
     if Result and (Check <> nil) then
       DeleteModels := Check.Checked;
   finally

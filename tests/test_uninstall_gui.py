@@ -1024,10 +1024,23 @@ def test_iss_preparing_window_shows_before_the_dry_run(iss):
     confirm = _routine(code, "ShowConfirm")
     assert confirm.index("Form.OnActivate := @ConfirmActivate;") < confirm.index("Form.ShowModal")
     assert "ClosePreparing;" in confirm[confirm.index("finally"):]
-    assert "ClosePreparing;" in _routine(code, "ConfirmActivate")
     flow = _routine(code, "RunInitializeUninstall")
     assert flow.index("if not ShowConfirm then") < flow.index("ClosePreparing;") < flow.index("ParkUninstallLog;")
     assert "ClosePreparing;" in _routine(code, "DeinitializeUninstall")
+
+
+def test_iss_preparing_window_is_hidden_not_freed_while_confirm_is_modal(iss):
+    # VM E13: freeing the Getting ready window from the confirm window's
+    # OnActivate destroyed the modal form's handle; ShowModal never returned.
+    code = _section(iss, "Code")
+    activate = _routine(code, "ConfirmActivate")
+    assert "PrepForm.Hide;" in activate
+    assert "ClosePreparing" not in activate and ".Free" not in activate
+    confirm = _routine(code, "ShowConfirm")
+    tail = confirm[confirm.index("finally"):]
+    assert tail.index("Form.Free;") < tail.index("ClosePreparing;")
+    assert (confirm.index("WriteLog('confirm window shown');") < confirm.index("Form.ShowModal")
+            < confirm.index("WriteLog('confirm window closed: '"))
 
 
 def test_iss_windows_come_to_the_front_or_flash(iss):
