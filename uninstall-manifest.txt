@@ -181,6 +181,7 @@ installer/lang/ChineseSimplified.isl
 installer/lang/Hindi.isl
 installer/lang/scribby-en.isl
 installer/lang/scribby-es.isl
+installer/lang/scribby-fr.isl
 installer/lang/scribby-hi.isl
 installer/lang/scribby-ru.isl
 installer/lang/scribby-zh_CN.isl
