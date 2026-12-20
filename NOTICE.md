@@ -119,9 +119,9 @@ What the installed wheel reports (`av.library_versions` and
 
 The README of <https://github.com/PyAV-Org/pyav-ffmpeg>, which builds the
 FFmpeg used for PyAV's wheels, lists x264 and x265 among the built packages and
-does not state a licence for the build. **[VERIFY]**: which licence applies to
-the combined FFmpeg build. The libraries report LGPL-3.0-or-later while
-containing x264 and x265, and no published statement from PyAV resolves this.
+does not state a licence for the build. The libraries report
+LGPL-3.0-or-later while the wheel contains x264 and x265, and PyAV publishes no
+statement about the licence of the combined build.
 Scribby only decodes audio and does not call those encoders. See also "Input
 formats and limits" in docs/using.md about the security status of this FFmpeg
 version.
