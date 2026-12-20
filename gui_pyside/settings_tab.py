@@ -563,6 +563,9 @@ class SettingsTab(QWidget):
         self._vad_user = True
         self._vad_forced = False
         self._bilingual_ready = False
+        # Last second-language code picked before the switch went off; kept
+        # for this session only (on disk "off" is just "").
+        self._second_lang_memory = None
         # Name of a removed summary model the loaded settings still named
         # (see summary_model_migration()); None otherwise.
         self._retired_summary_model = None
@@ -861,13 +864,20 @@ class SettingsTab(QWidget):
         params_lay.addWidget(self.language_row)
         params_lay.addWidget(row_divider(tok))
 
-        # Optional second spoken language (bilingual recordings). Same list
-        # as the Language combo minus "auto" (the engine rejects auto +
-        # second language), plus a leading "None" (data "") = single-language.
-        self.second_lang_combo.currentIndexChanged.connect(self._on_param_change)
+        # Optional second spoken language (bilingual recordings): a switch,
+        # and under it a picker with the Language list minus "auto" (the
+        # engine rejects auto + second language). The picker always shows a
+        # real language; "off" is the switch alone.
+        self.second_lang_switch = ToggleSwitch(tok)
+        self.second_lang_switch.toggled.connect(self._on_second_lang_toggled)
         self.second_language_row = self._param_row(
-            self.tr("Second language"), self.second_lang_combo, help_text=self._help_texts["second_language"])
+            self.tr("Second language"), self.second_lang_switch,
+            sub=self.tr("The recording has speech in two languages"),
+            help_text=self._help_texts["second_language"])
         params_lay.addWidget(self.second_language_row)
+        self.second_lang_combo.currentIndexChanged.connect(self._on_param_change)
+        self.second_lang_picker_row = self._param_row(self.tr("Other language"), self.second_lang_combo)
+        params_lay.addWidget(self.second_lang_picker_row)
         params_lay.addWidget(row_divider(tok))
 
         # Placed directly under Language -- it's the same knob's "and also
@@ -1445,6 +1455,7 @@ class SettingsTab(QWidget):
         kept in sync by HelpIcon.setToolTip); the segmented controls get a
         group name where a visible label exists."""
         for row, switch, help_key in (
+            (self.second_language_row, self.second_lang_switch, "second_language"),
             (self.translate_row, self.translate_switch, "translate"),
             (self.vad_row, self.vad_switch, "vad"),
             (self.speaker_id_row, self.speaker_id_switch, "speaker_id"),
@@ -1508,7 +1519,7 @@ class SettingsTab(QWidget):
         codes = params.sorted_language_codes(i18n.current_locale(), include_auto=False)
         names = {c: params.language_display_name(c) for c in params.LANGUAGES}
         for combo, lead in ((self.lang_combo, [("auto", names["auto"])]),
-                            (self.second_lang_combo, [("", self.tr("None"))])):
+                            (self.second_lang_combo, [])):
             current = combo.currentData()
             combo.blockSignals(True)
             combo.clear()
@@ -1562,8 +1573,13 @@ class SettingsTab(QWidget):
         if lang_idx < 0:
             lang_idx = self.lang_combo.findData("auto")
         self.lang_combo.setCurrentIndex(lang_idx)
-        second_idx = self.second_lang_combo.findData(s.get("second_language", ""))
-        self.second_lang_combo.setCurrentIndex(second_idx if second_idx >= 0 else 0)
+        # "" or a code the list doesn't have (hand-edited file) loads as off;
+        # _sync_bilingual() then puts the default pick in the idle picker.
+        second = s.get("second_language", "")
+        second_idx = self.second_lang_combo.findData(second) if isinstance(second, str) and second else -1
+        self.second_lang_switch.setChecked(second_idx >= 0)
+        if second_idx >= 0:
+            self.second_lang_combo.setCurrentIndex(second_idx)
         self.translate_switch.setChecked(bool(s.get("translate", False)))
         ui_lang_idx = self.ui_lang_combo.findData(s.get("ui_language", i18n.DEFAULT_UI_LOCALE))
         self.ui_lang_combo.setCurrentIndex(ui_lang_idx if ui_lang_idx >= 0 else 0)
@@ -1632,13 +1648,34 @@ class SettingsTab(QWidget):
         return self.offline_switch.isChecked()
 
     def _effective_second_language(self):
-        """Second-language code, or "" when none / Language is Auto / same
-        as the primary language (the engine rejects all three)."""
+        """Second-language code, or "" when the switch is off / Language is
+        Auto / same as the primary language (the engine rejects all three)."""
         primary = self.lang_combo.currentData() or "auto"
         second = self.second_lang_combo.currentData() or ""
-        if primary == "auto" or second == primary:
+        if not self.second_lang_switch.isChecked() or primary == "auto" or second == primary:
             return ""
         return second
+
+    def _default_second_language(self, primary):
+        """What the picker shows when the switch goes on: the session's last
+        pick, else English (Russian when the primary is English)."""
+        remembered = self._second_lang_memory
+        if remembered and remembered != primary and self.second_lang_combo.findData(remembered) >= 0:
+            return remembered
+        return "ru" if primary == "en" else "en"
+
+    def _select_second_language(self, code):
+        self.second_lang_combo.blockSignals(True)
+        self.second_lang_combo.setCurrentIndex(self.second_lang_combo.findData(code))
+        self.second_lang_combo.blockSignals(False)
+
+    def _on_second_lang_toggled(self, checked):
+        if checked:
+            self._select_second_language(
+                self._default_second_language(self.lang_combo.currentData() or "auto"))
+        else:
+            self._second_lang_memory = self.second_lang_combo.currentData() or None
+        self._on_param_change()
 
     def _on_vad_toggled(self, checked):
         if not self._vad_forced:
@@ -1646,18 +1683,22 @@ class SettingsTab(QWidget):
         self._on_param_change()
 
     def _sync_bilingual(self):
-        """Keeps the Second language row and the VAD switch consistent with
-        Language: disabled on Auto, same-as-primary resets to None, and VAD
-        forced on (user's own choice remembered) while bilingual."""
+        """Keeps the Second language switch/picker and the VAD switch
+        consistent with Language: both disabled on Auto (the switch keeps its
+        state), same-as-primary turns the switch off and forgets that pick,
+        and VAD forced on (user's own choice remembered) while bilingual."""
         if not self._bilingual_ready:
             return
         primary = self.lang_combo.currentData() or "auto"
         auto = primary == "auto"
-        if (self.second_lang_combo.currentData() or "") == primary and not auto:
-            self.second_lang_combo.blockSignals(True)
-            self.second_lang_combo.setCurrentIndex(0)
-            self.second_lang_combo.blockSignals(False)
-        self.second_lang_combo.setEnabled(not auto)
+        if not auto and (self.second_lang_combo.currentData() or "") == primary:
+            self._second_lang_memory = None
+            self.second_lang_switch.setChecked(False)
+        if not self.second_lang_switch.isChecked():
+            # The idle picker previews what switching on will select.
+            self._select_second_language(self._default_second_language(primary))
+        self.second_lang_switch.setEnabled(not auto)
+        self.second_lang_combo.setEnabled(not auto and self.second_lang_switch.isChecked())
         bilingual = bool(self._effective_second_language())
         if bilingual != self._vad_forced:
             self._vad_forced = bilingual
@@ -1669,10 +1710,12 @@ class SettingsTab(QWidget):
 
     def _apply_bilingual_tooltips(self):
         auto = (self.lang_combo.currentData() or "auto") == "auto"
-        self.second_lang_combo.setToolTip(wrap_tooltip(
+        tip = wrap_tooltip(
             self.tr("Pick a specific Language first: two languages can't be combined with Auto-detect.")
             if auto else
-            self.tr("A second language spoken in the recording. VAD filter stays on.")))
+            self.tr("A second language spoken in the recording. VAD filter stays on."))
+        self.second_lang_switch.setToolTip(tip)
+        self.second_lang_combo.setToolTip(tip)
         self.vad_switch.setToolTip(
             wrap_tooltip(self.tr("Always on while a second language is set.")) if self._vad_forced else "")
 
@@ -2466,7 +2509,8 @@ class SettingsTab(QWidget):
                      self.network_card, self.updates_card):
             card.apply_theme(tok)
 
-        for row in (self.lang_combo.parent(), self.second_lang_combo.parent(), self.translate_switch.parent(), self.preset_combo.parent(),
+        for row in (self.lang_combo.parent(), self.second_language_row, self.second_lang_picker_row,
+                    self.translate_switch.parent(), self.preset_combo.parent(),
                     self.device_seg.parent(), self.vad_switch.parent(), self.theme_toggle.parent(),
                     self.ui_lang_combo.parent(),
                     self.summary_switch.parent(), self.summary_model_combo.parent(),
@@ -2485,6 +2529,7 @@ class SettingsTab(QWidget):
         self.device_seg.apply_theme(tok)
         self.vad_switch.apply_theme(tok)
         self.translate_switch.apply_theme(tok)
+        self.second_lang_switch.apply_theme(tok)
         self.theme_toggle.apply_theme(tok, dark)
         self.summary_switch.apply_theme(tok)
         self.speaker_id_switch.apply_theme(tok)
@@ -2558,7 +2603,9 @@ class SettingsTab(QWidget):
         self.language_row._label.setText(self.tr("Language"))
         self.language_row._help_icon.setToolTip(self._help_texts["language"])
         self.second_language_row._label.setText(self.tr("Second language"))
+        self.second_language_row._sub_label.setText(self.tr("The recording has speech in two languages"))
         self.second_language_row._help_icon.setToolTip(self._help_texts["second_language"])
+        self.second_lang_picker_row._label.setText(self.tr("Other language"))
         self._populate_language_combos()
         self._apply_bilingual_tooltips()
         self.translate_row._label.setText(self.tr("Translate to English"))

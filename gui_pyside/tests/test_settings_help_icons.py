@@ -12,7 +12,7 @@ def _row_help_icons(tab):
     keyed the same way HELP_TEXT is."""
     return {
         "language": tab.lang_combo.parent()._help_icon,
-        "second_language": tab.second_lang_combo.parent()._help_icon,
+        "second_language": tab.second_lang_switch.parent()._help_icon,
         "translate": tab.translate_switch.parent()._help_icon,
         "terms": tab.preset_combo.parent()._help_icon,
         "device": tab.device_seg.parent()._help_icon,

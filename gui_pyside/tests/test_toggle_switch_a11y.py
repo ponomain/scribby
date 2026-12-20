@@ -204,6 +204,7 @@ def _en(win):
 
 def _switch_rows(st):
     return [
+        (st.second_language_row, st.second_lang_switch, "second_language"),
         (st.translate_row, st.translate_switch, "translate"),
         (st.vad_row, st.vad_switch, "vad"),
         (st.speaker_id_row, st.speaker_id_switch, "speaker_id"),
@@ -289,7 +290,7 @@ def test_tab_order_in_settings_dialog_follows_visual_order(main_window):
             # allow that much jitter; rows themselves are 40+ px apart.
             assert all(b >= a - 12 for a, b in zip(ys, ys[1:])), (
                 f"{page}: focus chain jumps against the visual order: {[(r[0], r[1]) for r in rows]}")
-        assert total_switches == 7
+        assert total_switches == 8
     finally:
         dlg.hide()
 

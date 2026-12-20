@@ -1,6 +1,6 @@
 # coding: utf-8
 """Bilingual mode (a second spoken language): store default/back-compat,
-the Settings row (disabled on Auto, same-as-primary -> None, VAD forced on
+the Settings switch + picker (disabled on Auto, same-as-primary -> off, VAD forced on
 and restored), engine args (--second-language only when set, never with
 --no-vad), the profile chip, the batch-queue snapshot, and Live staying
 single-language. All offscreen, settings stubbed (no_live_workers)."""
@@ -19,7 +19,10 @@ def _set_lang(st, code):
 
 
 def _set_second(st, code):
-    st.second_lang_combo.setCurrentIndex(st.second_lang_combo.findData(code))
+    """What a user does: "" = switch off; a code = switch on, then pick it."""
+    st.second_lang_switch.setChecked(bool(code), emit=True)
+    if code:
+        st.second_lang_combo.setCurrentIndex(st.second_lang_combo.findData(code))
 
 
 def _chips(tt):
@@ -40,25 +43,52 @@ def test_old_settings_file_without_key_loads(monkeypatch, tmp_path):
 
 # ---------------------------------------------------------------- settings row
 
-def test_default_is_none_and_row_sits_between_language_and_translate(main_window):
+def test_default_is_off_and_rows_sit_between_language_and_translate(main_window):
     st = main_window.settings_tab
     assert st.collect()["second_language"] == ""
-    assert st.second_lang_combo.currentData() == ""
-    assert st.second_lang_combo.itemText(0) == "None"
+    assert not st.second_lang_switch.isChecked() and not st.second_lang_combo.isEnabled()
     lay = st.params_card.layout()
     order = [lay.itemAt(i).widget() for i in range(lay.count())]
     i_lang = order.index(st.language_row)
     assert order.index(st.second_language_row) == i_lang + 2  # divider in between
-    assert order.index(st.translate_row) == i_lang + 4
+    assert order.index(st.second_lang_picker_row) == i_lang + 3
+    assert order.index(st.translate_row) == i_lang + 5
 
 
-def test_second_combo_is_language_list_without_auto(main_window):
+def test_second_combo_is_language_list_without_auto_or_empty_item(main_window):
     st = main_window.settings_tab
     codes = [st.second_lang_combo.itemData(i) for i in range(st.second_lang_combo.count())]
-    assert codes[0] == ""
-    assert "auto" not in codes
-    assert set(codes[1:]) == set(st.lang_combo.itemData(i) for i in range(st.lang_combo.count())) - {"auto"}
+    assert "" not in codes and "auto" not in codes
+    assert set(codes) == set(st.lang_combo.itemData(i) for i in range(st.lang_combo.count())) - {"auto"}
     assert st.second_lang_combo.isEditable() and st.second_lang_combo.completer() is not None
+
+
+@pytest.mark.parametrize("primary, default", [("ru", "en"), ("en", "ru")])
+def test_switch_on_picks_remembered_or_default_and_off_saves_empty(main_window, no_live_workers, primary, default):
+    st = main_window.settings_tab
+    _set_lang(st, primary)
+    st.second_lang_switch.setChecked(True, emit=True)
+    assert st.second_lang_combo.isEnabled()
+    assert st.collect()["second_language"] == default == no_live_workers["second_language"]
+    st.second_lang_combo.setCurrentIndex(st.second_lang_combo.findData("de"))
+    st.second_lang_switch.setChecked(False, emit=True)
+    assert st.collect()["second_language"] == "" == no_live_workers["second_language"]
+    assert not st.second_lang_combo.isEnabled()
+    st.second_lang_switch.setChecked(True, emit=True)
+    assert st.collect()["second_language"] == "de"
+
+
+@pytest.mark.parametrize("saved, on", [("", False), ("de", True), ("xx", False), ("auto", False)])
+def test_saved_value_maps_to_switch_state(qapp, no_live_workers, monkeypatch, saved, on):
+    from conftest import make_fake_settings
+    from settings_tab import SettingsTab
+
+    monkeypatch.setattr(store, "load_settings", lambda: make_fake_settings(language="ru", second_language=saved))
+    st = SettingsTab(lambda: "")
+    assert st.second_lang_switch.isChecked() is on
+    assert st.collect()["second_language"] == (saved if on else "")
+    assert st.second_lang_combo.currentData() == (saved if on else "en")
+    st.deleteLater()
 
 
 def test_second_language_is_collected_and_persisted(main_window, no_live_workers):
@@ -71,11 +101,14 @@ def test_second_language_is_collected_and_persisted(main_window, no_live_workers
 
 def test_disabled_with_tooltip_on_auto_and_reenabled(main_window):
     st = main_window.settings_tab
-    _set_lang(st, "auto")
-    assert not st.second_lang_combo.isEnabled()
-    assert st.second_lang_combo.toolTip()
     _set_lang(st, "ru")
-    assert st.second_lang_combo.isEnabled()
+    _set_second(st, "en")
+    _set_lang(st, "auto")
+    for w in (st.second_lang_switch, st.second_lang_combo):
+        assert not w.isEnabled()
+        assert w.toolTip()
+    _set_lang(st, "ru")
+    assert st.second_lang_switch.isEnabled() and st.second_lang_combo.isEnabled()
 
 
 def test_auto_ignores_a_chosen_second_language_but_remembers_it(main_window):
@@ -94,7 +127,7 @@ def test_same_as_primary_is_treated_as_none(main_window):
     _set_lang(st, "ru")
     _set_second(st, "ru")
     assert st.collect()["second_language"] == ""
-    assert st.second_lang_combo.currentData() == ""
+    assert not st.second_lang_switch.isChecked()
     assert st.vad_switch.isEnabled()
 
 
@@ -104,7 +137,8 @@ def test_changing_primary_to_equal_the_second_resets_second(main_window):
     _set_second(st, "en")
     _set_lang(st, "en")
     assert st.collect()["second_language"] == ""
-    assert st.second_lang_combo.currentData() == ""
+    assert not st.second_lang_switch.isChecked()
+    assert st.second_lang_combo.currentData() == "ru"  # the cleared pick isn't offered again
 
 
 def test_vad_forced_on_and_disabled_when_bilingual_then_restored(main_window, no_live_workers):
@@ -245,11 +279,13 @@ def test_retranslate_reapplies_new_strings(main_window):
     st = main_window.settings_tab
     _set_lang(st, "auto")
     st.second_language_row._label.setText("zzz")
-    st.second_lang_combo.setItemText(0, "zzz")
+    st.second_language_row._sub_label.setText("zzz")
+    st.second_lang_picker_row._label.setText("zzz")
     st.second_lang_combo.setToolTip("")
     st.retranslate_ui()
     assert st.second_language_row._label.text() == "Second language"
-    assert st.second_lang_combo.itemText(0) == "None"
+    assert st.second_language_row._sub_label.text() == "The recording has speech in two languages"
+    assert st.second_lang_picker_row._label.text() == "Other language"
     assert "Auto-detect" in st.second_lang_combo.toolTip()
     _set_lang(st, "ru")
     _set_second(st, "en")

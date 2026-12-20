@@ -49,9 +49,9 @@ def _collation_ok(locale, names):
 # ---------------------------------------------------------------- translated names
 
 @pytest.mark.parametrize("locale, names, second_names, first_last", [
-    ("en", {"auto": "Auto-detect", "ru": "Russian", "en": "English"}, {"": "None"}, None),
+    ("en", {"auto": "Auto-detect", "ru": "Russian", "en": "English"}, {"de": "German"}, None),
     ("ru", {"auto": "Автоопределение", "ru": "Русский", "en": "Английский", "de": "Немецкий"},
-     {"": "Нет", "fr": "Французский"}, ("Азербайджанский", "Японский")),
+     {"fr": "Французский"}, ("Азербайджанский", "Японский")),
     ("zh_CN", {"ja": "日语"}, {}, None),
     ("ar", {"ru": "الروسية"}, {}, None),
 ])
@@ -82,8 +82,7 @@ def test_items_are_ordered_by_translated_name_for_the_ui_locale(main_window, swi
     lang = _items(st.lang_combo)
     second = _items(st.second_lang_combo)
     assert lang[0][0] == "auto"                 # Auto-detect always first
-    assert second[0][0] == ""                    # None always first
-    assert [c for c, _ in lang[1:]] == [c for c, _ in second[1:]]
+    assert [c for c, _ in lang[1:]] == [c for c, _ in second]  # same order, no lead item
     assert sorted(c for c, _ in lang[1:]) == sorted(c for c in params.LANGUAGES if c != "auto")
     assert len(lang) == len(params.LANGUAGE_NAMES) == 101 and params.LANGUAGES[0] == "auto"
     assert _collation_ok(locale, [t for _, t in lang[1:]])
@@ -102,6 +101,7 @@ def test_back_to_english_restores_the_english_names_and_order(main_window, switc
 def test_selection_is_kept_by_code_across_a_switch(main_window, switch):
     st = main_window.settings_tab
     st.lang_combo.setCurrentIndex(st.lang_combo.findData("fr"))
+    st.second_lang_switch.setChecked(True, emit=True)
     st.second_lang_combo.setCurrentIndex(st.second_lang_combo.findData("en"))
     before = st.collect()
     assert before["language"] == "fr" and before["second_language"] == "en"
@@ -122,14 +122,16 @@ def test_auto_and_none_selections_survive_a_switch(main_window, switch):
     st.lang_combo.setCurrentIndex(st.lang_combo.findData("auto"))
     switch("ru")
     assert st.lang_combo.currentData() == "auto" and st.lang_combo.currentText() == "Автоопределение"
-    assert st.second_lang_combo.currentData() == "" and st.second_lang_combo.currentText() == "Нет"
-    assert not st.second_lang_combo.isEnabled()       # Auto still disables the second language
+    assert not st.second_lang_switch.isChecked()
+    assert st.second_lang_combo.currentData() == "en" and st.second_lang_combo.currentText() == "Английский"
+    assert not st.second_lang_switch.isEnabled()      # Auto still disables the second language
+    assert not st.second_lang_combo.isEnabled()
 
 
 def test_switch_does_not_persist_or_emit_param_changes(main_window, switch, monkeypatch):
     st = main_window.settings_tab
     st.lang_combo.setCurrentIndex(st.lang_combo.findData("ru"))
-    st.second_lang_combo.setCurrentIndex(st.second_lang_combo.findData("en"))
+    st.second_lang_switch.setChecked(True, emit=True)
     saves, emitted = [], []
     monkeypatch.setattr(store, "save_settings", lambda s: saves.append(dict(s)))
     st.paramsChanged.connect(lambda: emitted.append(1))
@@ -145,7 +147,7 @@ def test_switch_keeps_bilingual_vad_state(main_window, switch):
     st = main_window.settings_tab
     st.vad_switch.setChecked(False)
     st.lang_combo.setCurrentIndex(st.lang_combo.findData("ru"))
-    st.second_lang_combo.setCurrentIndex(st.second_lang_combo.findData("en"))
+    st.second_lang_switch.setChecked(True, emit=True)  # default pick for primary ru: en
     assert st._vad_forced and st.vad_switch.isChecked() and not st.vad_switch.isEnabled()
     user_vad = st._vad_user
 
@@ -175,6 +177,7 @@ def test_completer_also_finds_the_english_name_and_selects_the_code(main_window,
     assert c.completionCount() == 1 and c.currentCompletion() == "German"
     c.activated[str].emit("German")
     assert st.lang_combo.currentData() == "de"
+    st.second_lang_switch.setChecked(True, emit=True)  # the picker is idle while off
     st.second_lang_combo.completer().activated[str].emit("japanese")
     assert st.second_lang_combo.currentData() == "ja"
 
