@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QStringListModel, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QFont, QFontMetrics
+from PySide6.QtGui import QDesktopServices, QFont, QFontMetrics, QGuiApplication
 from PySide6.QtWidgets import (
     QComboBox,
     QCompleter,
@@ -375,13 +375,39 @@ class GlossaryEditDialog(QDialog):
         self.name_edit = QLineEdit(existing_name or "")
         outer.addWidget(self.name_edit)
 
+        terms_row = QHBoxLayout()
+        terms_row.setSpacing(8)
         self.terms_lbl = QLabel(self.tr("Terms"))
-        outer.addWidget(self.terms_lbl)
+        terms_row.addWidget(self.terms_lbl)
+        terms_row.addStretch(1)
+        self.prompt_btn = FocusRingButton(self.tr("Get prompt"))
+        self.prompt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.prompt_btn.clicked.connect(self._on_get_prompt)
+        terms_row.addWidget(self.prompt_btn)
+        self.prompt_help = HelpIcon(self.tr(
+            "Scribby recognizes names, titles and specialized words better when it knows them in advance. "
+            "Click \"Get prompt\", paste it into any chatbot (ChatGPT, Claude, Gemini and so on), copy the "
+            "list of terms it returns and paste it into the Terms field. Scribby itself sends nothing "
+            "anywhere. Don't put personal data in the list."), th.tokens(dark))
+        self.prompt_help.setAccessibleName(self.tr("Help"))
+        terms_row.addWidget(self.prompt_help)
+        outer.addLayout(terms_row)
         self.text_edit = QTextEdit(existing_text or "")
         self.text_edit.setMinimumHeight(120)
         outer.addWidget(self.text_edit)
         self.name_edit.setAccessibleName(self.name_lbl.text())
         self.text_edit.setAccessibleName(self.terms_lbl.text())
+
+        self.length_lbl = QLabel("")
+        self.length_lbl.setWordWrap(True)
+        outer.addWidget(self.length_lbl)
+        self.copied_lbl = QLabel(self.tr("Prompt copied. Paste it into any chatbot."))
+        self.copied_lbl.setVisible(False)
+        outer.addWidget(self.copied_lbl)
+        self.name_edit.textChanged.connect(self._sync_prompt_btn)
+        self.text_edit.textChanged.connect(self._update_length_hint)
+        self._sync_prompt_btn()
+        self._update_length_hint()
 
         self.error_lbl = QLabel("")
         self.error_lbl.setWordWrap(True)
@@ -415,11 +441,51 @@ class GlossaryEditDialog(QDialog):
             return
         self.accept()
 
+    def prompt_text(self):
+        #: Copied to the clipboard by "Get prompt" for the user to paste into a
+        #: chatbot. {name} is the preset name; keep it as is.
+        return self.tr(
+            "I use a speech-to-text app. Give me a list of terms that are likely to be spoken in recordings "
+            "on this topic: {name}. Include names, product and company names, abbreviations and specialized "
+            "words that a speech recognizer could get wrong. Rules: one line, terms separated by commas, no "
+            "explanations, no numbering; at most 50 terms, most important first; write each term the way it "
+            "should appear in the transcript (keep English terms in English). If the topic is broader than "
+            "the title, I will add a few words below.").format(name=self.name_edit.text().strip())
+
+    def _on_get_prompt(self):
+        QGuiApplication.clipboard().setText(self.prompt_text())
+        self.copied_lbl.setVisible(True)
+
+    def _sync_prompt_btn(self):
+        has_name = bool(self.name_edit.text().strip())
+        self.prompt_btn.setEnabled(has_name)
+        # Tooltips still show on a disabled button, which is when this one is needed.
+        self.prompt_btn.setToolTip(
+            "" if has_name else self.tr("Enter a name first: the chatbot uses it to understand the topic."))
+        self.copied_lbl.setVisible(False)
+
+    def _update_length_hint(self):
+        text = self.text_edit.toPlainText()
+        n = glossaries.count_terms(text)
+        if not n:
+            self.length_lbl.setText("")
+        elif glossaries.estimate_whisper_tokens(text) <= glossaries.WHISPER_PROMPT_TOKEN_LIMIT:
+            #: Under the Terms box. {n} is the number of terms typed.
+            self.length_lbl.setText(self.tr("Terms: about {n}. Fits.").format(n=n))
+        else:
+            #: Under the Terms box; saving still works. {n} is the number of terms typed.
+            self.length_lbl.setText(self.tr(
+                "Terms: about {n}. Too long: Whisper only uses the last ~224 tokens, "
+                "the rest will be dropped.").format(n=n))
+
     def apply_theme(self, dark):
         tok = th.tokens(dark)
         self.setStyleSheet(f"QDialog {{ background-color: {tok['bg']}; color: {tok['fg']}; }}")
         for lbl in (self.name_lbl, self.terms_lbl):
             lbl.setStyleSheet(f"color: {tok['fg']}; font-size: 12.5px;")
+        for lbl in (self.length_lbl, self.copied_lbl):
+            lbl.setStyleSheet(f"color: {tok['fg2']}; font-size: 12px;")
+        self.prompt_help.apply_theme(tok)
         # th.STOP is the project's one fixed (theme-independent) red, already
         # used for the Stop button / titlebar close-hover (see theme.py's
         # module docstring) -- reused here rather than inventing a new color,
@@ -433,13 +499,14 @@ class GlossaryEditDialog(QDialog):
         """
         self.name_edit.setStyleSheet(f"QLineEdit {{ {field_style} }} QLineEdit:focus {{ border: 1px solid {tok['acc']}; }}")
         self.text_edit.setStyleSheet(f"QTextEdit {{ {field_style} }} QTextEdit:focus {{ border: 1px solid {tok['acc']}; }}")
-        for btn in (self.cancel_btn, self.save_btn):
+        for btn in (self.cancel_btn, self.save_btn, self.prompt_btn):
             btn.setStyleSheet(f"""
                 QPushButton {{
                     background: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']};
                     border-radius: 6px; padding: 6px 14px; font-size: 12.5px;
                 }}
                 QPushButton:hover {{ background: {tok['btnHi']}; }}
+                QPushButton:disabled {{ color: {tok['dis']}; }}
             """)
 
 
@@ -845,6 +912,10 @@ class SettingsTab(QWidget):
         for combo in (self.lang_combo, self.second_lang_combo):
             combo.setEditable(True)
             combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+            # Fixed width: otherwise it follows the longest language name of
+            # the UI locale (180 px ru, 131 px en) and goes stale on a switch.
+            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(15)
             model = QStringListModel(combo)
             self._lang_completer_models[combo] = model
             completer = QCompleter(model, combo)

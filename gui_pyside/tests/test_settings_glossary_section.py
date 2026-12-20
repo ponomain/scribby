@@ -157,3 +157,30 @@ def test_dialog_creates_preset_on_valid_input(qapp, no_live_workers):
     assert dialog.saved_info is not None
     assert dialog.saved_info.name == "Backend"
     assert glossaries.get_glossary_text(dialog.saved_info.id) == "Spring, Kafka."
+
+
+# ---------------------------------------------------------------- GlossaryEditDialog "Get prompt" + length hint
+
+def test_get_prompt_copies_prompt_with_the_preset_name(qapp, no_live_workers):
+    dialog = GlossaryEditDialog(None, "", "", dark=True)
+    assert not dialog.prompt_btn.isEnabled()
+    dialog.name_edit.setText("  Cardiology {x} ")
+    assert dialog.prompt_btn.isEnabled()
+
+    dialog.prompt_btn.click()
+
+    copied = qapp.clipboard().text()
+    assert "on this topic: Cardiology {x}. Include" in copied
+    assert dialog.copied_lbl.isVisibleTo(dialog)
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("", ""),
+    (", ".join(["Kubernetes"] * 50), "Fits"),        # ~185 real tokens for 50 Latin terms
+    (", ".join(["эхокардиография"] * 50), "Too long"),
+])
+def test_length_hint_warns_only_past_the_whisper_prompt_limit(qapp, no_live_workers, text, expected):
+    dialog = GlossaryEditDialog(None, "n", "", dark=True)
+    dialog.text_edit.setPlainText(text)
+    hint = dialog.length_lbl.text()
+    assert (expected in hint) if expected else hint == ""

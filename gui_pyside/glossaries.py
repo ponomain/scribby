@@ -181,6 +181,22 @@ def update_glossary(preset_id: str, name: str, text: str) -> GlossaryInfo:
     return GlossaryInfo(id=preset_id, name=name, text=text)
 
 
+# faster-whisper keeps only the last max_length // 2 - 1 = 223 prompt tokens.
+WHISPER_PROMPT_TOKEN_LIMIT = 223
+
+
+def count_terms(text: str) -> int:
+    return sum(1 for part in re.split(r"[,;\n]", text) if part.strip())
+
+
+def estimate_whisper_tokens(text: str) -> int:
+    """Character-based estimate: venv_gui has no Whisper tokenizer. Calibrated
+    on large-v3's tokenizer (2026-12-20): ~2.9 chars/token for Latin terms,
+    ~2.1 for Cyrillic; non-ASCII is weighted at 2.0 so the estimate errs high."""
+    ascii_chars = sum(1 for c in text if c < "\x80")
+    return round(ascii_chars / 2.8 + (len(text) - ascii_chars) / 2.0)
+
+
 def delete_glossary(preset_id: str) -> None:
     try:
         os.remove(_path(preset_id))
