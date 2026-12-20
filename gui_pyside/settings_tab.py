@@ -443,12 +443,13 @@ class GlossaryEditDialog(QDialog):
 
     def prompt_text(self):
         #: Copied to the clipboard by "Get prompt" for the user to paste into a
-        #: chatbot. {name} is the preset name; keep it as is.
+        #: chatbot. {name} is the preset name; keep it as is. Whisper keeps the END
+        #: of a long term list, so "most important last" must stay last.
         return self.tr(
             "I use a speech-to-text app. Give me a list of terms that are likely to be spoken in recordings "
             "on this topic: {name}. Include names, product and company names, abbreviations and specialized "
             "words that a speech recognizer could get wrong. Rules: one line, terms separated by commas, no "
-            "explanations, no numbering; at most 50 terms, most important first; write each term the way it "
+            "explanations, no numbering; at most 50 terms, most important last; write each term the way it "
             "should appear in the transcript (keep English terms in English). If the topic is broader than "
             "the title, I will add a few words below.").format(name=self.name_edit.text().strip())
 
