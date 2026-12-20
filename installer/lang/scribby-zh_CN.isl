@@ -47,6 +47,7 @@ MsgBlockNoNvidia=未找到 NVIDIA 显卡。此版本的 Scribby 需要 NVIDIA �
 MsgWarnDriverOld=你的 NVIDIA 驱动程序版本为 %1；Scribby 已在 %2 及更高版本上测试。Scribby 可能无法使用显卡。请从 nvidia.com 更新驱动程序（也可以在安装后再更新）。
 MsgBlockNoNetwork=无法连接到 %1。安装过程中，Scribby 要从那里下载文件。%n%n请检查网络是否正常。如果你使用代理、VPN 或公司网络，请确认 %1 没有被屏蔽。然后点击“重试”。
 MsgWarnNoTorchFiles=无法连接到 %1。安装过程中，语音识别引擎要从那里下载；如果防火墙、代理或公司网络屏蔽了 %1，这次下载可能会失败。你仍然可以安装；如果安装在这一步失败，请允许访问 %1，然后重新运行安装程序。
+MsgWarnUiLanguageNotSaved=无法保存界面语言。Scribby 将以之前的语言启动。
 MsgPyDownloadCaption=正在下载 Python（22 MB）
 MsgPyDownloadDesc=Scribby 使用自带的 Python，放在它自己的文件夹中。电脑上的其他内容都不会改变。
 MsgPyUnpacking=正在解压 Python…

@@ -64,6 +64,9 @@ ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.22000
 ShowLanguageDialog=yes
+; Windows display language; no match picks the first [Languages] entry, which
+; must stay "en" (user requirement: English when the language is unknown).
+LanguageDetectionMethod=uilanguage
 WizardStyle=modern
 WizardSizePercent=110
 CloseApplications=no
@@ -158,6 +161,8 @@ var
   SetupOk: Boolean;
   FailText: String;
   FinishLogButton: TNewButton;
+  FinishMemo: TNewMemo;         { the finish text when it is too tall for the label }
+  LangSaveFailed: Boolean;      { setup.ps1 could not write the chosen language to settings.json }
   ForceClose: Boolean;
 
   { Uninstaller (unins000.exe) only. }
@@ -404,13 +409,14 @@ begin
     end;
 end;
 
-{ Runs before the log exists: the helper's own lines reach only Inno's log. }
+{ Runs before the log exists: the helper's own lines reach only Inno's log.
+  No usable helper answer: English (user requirement), source ''. }
 function PreselectedLanguage: String;
 var
   Rc: Integer;
   Line: String;
 begin
-  Result := ActiveLanguage;
+  Result := 'en';
   AppLanguageSource := '';
   Line := '';
   if RunHelper('-Action UiLanguage', Rc) and (Rc = 0) then
@@ -678,9 +684,19 @@ begin
   D := W - WizardForm.NextButton.Width;
   if D = 0 then
     Exit;
-  WizardForm.NextButton.Left := WizardForm.NextButton.Left - D;
-  WizardForm.NextButton.Width := W;
-  WizardForm.BackButton.Left := WizardForm.BackButton.Left - D;
+  { Mirrored wizard (Arabic): Back sits right of Next and the buttons hang
+    from the left edge, so Next grows rightward and Back moves right. }
+  if WizardForm.BackButton.Left > WizardForm.NextButton.Left then
+  begin
+    WizardForm.NextButton.Width := W;
+    WizardForm.BackButton.Left := WizardForm.BackButton.Left + D;
+  end
+  else
+  begin
+    WizardForm.NextButton.Left := WizardForm.NextButton.Left - D;
+    WizardForm.NextButton.Width := W;
+    WizardForm.BackButton.Left := WizardForm.BackButton.Left - D;
+  end;
 end;
 
 procedure RestoreNavButtons;
@@ -1023,6 +1039,12 @@ begin
     else
       WriteLog('unknown environment ignored: ' + T);
   end
+  else if Pos('[warn] Could not save the interface language', T) = 1 then
+  begin
+    { Save-UiLanguage in setup.ps1: the install still succeeds (exit 0). }
+    InCheckStage := False;
+    LangSaveFailed := True;
+  end
   else if InCheckStage then
   begin
     if Copy(T, 1, 1) = '[' then
@@ -1156,10 +1178,19 @@ begin
   begin
     if ParamValue('/LANG=') <> '' then
       Result := ActiveLanguage
+    else if (AppLanguageSource = '') or (AppLanguageSource = 'settings') then
+      { settings.json exists (the app keeps its language; an unreadable file
+        means English) or the helper failed (no saved language = English):
+        nothing to write. }
+      Result := ''
     else
       Result := CurrentAppLanguage;
   end
   else if LanguagePageNeeded and (LanguagePage.SelectedValueIndex = 0) then
+    Result := ''
+  else if (AppLanguageSource = 'settings') and (CurrentAppLanguage = ActiveLanguage) then
+    { Already the app's language: writing it again could only fail on an
+      unreadable file and show a needless warning. }
     Result := ''
   else
     Result := ActiveLanguage;
@@ -1216,6 +1247,7 @@ begin
   repeat
     LastFail := '';
     BrokenEnv := '';
+    LangSaveFailed := False;
     InCheckStage := False;
     CheckLines := '';
     CheckLineCount := 0;
@@ -1488,6 +1520,13 @@ begin
   FinishLogButton.Height := ScaleY(23);
   FinishLogButton.OnClick := @OpenLogClick;
   FinishLogButton.Visible := False;
+
+  FinishMemo := TNewMemo.Create(WizardForm);
+  FinishMemo.Parent := WizardForm.FinishedPage;
+  FinishMemo.ReadOnly := True;
+  FinishMemo.WordWrap := True;
+  FinishMemo.ScrollBars := ssVertical;
+  FinishMemo.Visible := False;
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -1503,11 +1542,44 @@ begin
   Result := FmtMessage(CustomMessage('MsgReadyBody'), [AppRoot]);
 end;
 
+{ The preflight warnings plus setup.ps1's own: one line each. }
+function FinishWarnTexts: String;
+begin
+  Result := WarnTexts;
+  if SetupOk and LangSaveFailed then
+  begin
+    if Result <> '' then
+      Result := Result + #13#10;
+    Result := Result + CustomMessage('MsgWarnUiLanguageNotSaved');
+  end;
+end;
+
+{ Height of the Launch check box row, from the caption in the page font. }
+function RunRowHeight: Integer;
+var
+  Probe: TNewStaticText;
+begin
+  Probe := TNewStaticText.Create(WizardForm);
+  try
+    Probe.Visible := False;
+    Probe.Parent := WizardForm.FinishedPage;
+    Probe.AutoSize := True;
+    Probe.Caption := CustomMessage('MsgFinishLaunch');
+    Result := Probe.Height;
+  finally
+    Probe.Free;
+  end;
+  if Result < ScaleY(13) then
+    Result := ScaleY(13);
+  Result := Result + ScaleY(8);
+end;
+
 procedure ShowFinish;
 var
-  Heading, Body: String;
-  Delta: Integer;
+  Heading, Body, Warnings: String;
+  Delta, Bottom, Below, TextBottom: Integer;
 begin
+  Warnings := FinishWarnTexts;
   if SetupOk then
   begin
     if VersionState = 'NEWER' then
@@ -1520,8 +1592,8 @@ begin
       Heading := CustomMessage('MsgFinishTitle');
       Body := CustomMessage('MsgFinishModels');
     end;
-    if WarnTexts <> '' then
-      Body := Body + #13#10#13#10 + FmtMessage(CustomMessage('MsgFinishWarnings'), [WarnTexts]);
+    if Warnings <> '' then
+      Body := Body + #13#10#13#10 + FmtMessage(CustomMessage('MsgFinishWarnings'), [Warnings]);
   end
   else
   begin
@@ -1538,16 +1610,35 @@ begin
   Delta := WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
   WizardForm.RunList.Top := WizardForm.RunList.Top + Delta;
 
+  FinishLogButton.Visible := (LogPath <> '') and ((not SetupOk) or (Warnings <> ''));
+  if not FinishLogButton.Visible then
+    Exit;
+  { Top to bottom from measured heights: text, "Open log", the Launch check
+    box. A fixed button at the page bottom covered the text's last line
+    (T16 finding 28) or, under a long warning, the check box (VM E10/E12).
+    Text too tall for the rest: the same text in a scrolling box. }
+  Bottom := WizardForm.FinishedPage.Height - ScaleY(8);
+  Below := ScaleY(8) + FinishLogButton.Height;
+  if WizardForm.RunList.Items.Count > 0 then
+    Below := Below + ScaleY(8) + RunRowHeight;
+  TextBottom := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height;
+  if TextBottom + Below > Bottom then
+  begin
+    FinishMemo.Left := WizardForm.FinishedLabel.Left;
+    FinishMemo.Top := WizardForm.FinishedLabel.Top;
+    FinishMemo.Width := WizardForm.FinishedLabel.Width;
+    FinishMemo.Height := Bottom - Below - FinishMemo.Top;
+    if FinishMemo.Height < ScaleY(48) then
+      FinishMemo.Height := ScaleY(48);
+    FinishMemo.Text := Body;
+    FinishMemo.Visible := True;
+    WizardForm.FinishedLabel.Visible := False;
+    TextBottom := FinishMemo.Top + FinishMemo.Height;
+    WriteLog('finish text shown in a scrolling box');
+  end;
   FinishLogButton.Left := WizardForm.FinishedLabel.Left;
-  FinishLogButton.Top := WizardForm.FinishedPage.Height - FinishLogButton.Height - ScaleY(8);
-  { After a failure there is no Launch check box: put the button right under
-    the text. At the page bottom it covered the text's last line, the log
-    path (T16 finding 28: "The installation log is here:" with no path). }
-  if (not SetupOk) and
-     (WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(8) + FinishLogButton.Height
-       <= WizardForm.FinishedPage.Height - ScaleY(8)) then
-    FinishLogButton.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(8);
-  FinishLogButton.Visible := (LogPath <> '') and ((not SetupOk) or (WarnTexts <> ''));
+  FinishLogButton.Top := TextBottom + ScaleY(8);
+  WizardForm.RunList.Top := FinishLogButton.Top + FinishLogButton.Height + ScaleY(8);
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

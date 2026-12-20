@@ -585,8 +585,6 @@ def test_iss_never_shows_an_empty_log_path(iss):
     assert "LogBtn.Enabled := LogPath <> '';" in _routine(code, "ErrorScreenChoice")
     finish = _routine(code, "ShowFinish")
     assert "FinishLogButton.Visible := (LogPath <> '') and" in finish
-    # After a failure the button sits under the text instead of over its last line.
-    assert "FinishLogButton.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(8);" in finish
     assert "if LogPath = '' then\n    Exit;" in _routine(code, "OpenLogClick").replace("\r\n", "\n")
 
 
@@ -659,10 +657,16 @@ def test_iss_install_anyway_is_wide_focused_and_has_an_access_key(iss):
     assert "if W > NextWidth0 then\n    SetNextButtonWidth(W);" in show
     assert "WizardForm.ActiveControl := WizardForm.NextButton;" in show
     assert show.index("RestoreNavButtons;") < show.index("CalculateButtonWidth")
-    width = _routine(code, "SetNextButtonWidth")
-    # Grows to the left: right edge and Cancel stay, Back moves by the same amount.
-    assert "WizardForm.NextButton.Left := WizardForm.NextButton.Left - D;" in width
-    assert "WizardForm.BackButton.Left := WizardForm.BackButton.Left - D;" in width
+    width = _routine(code, "SetNextButtonWidth").replace("\r\n", "\n")
+    # Left-to-right: grows to the left, right edge and Cancel stay, Back moves by the same amount.
+    # Mirrored (Arabic, VM E5): Back is right of Next; Next keeps its left edge and Back moves
+    # right, else Back landed on top of the widened Next.
+    rtl, ltr = width.split("  else\n", 1)
+    assert "if WizardForm.BackButton.Left > WizardForm.NextButton.Left then" in rtl
+    assert "WizardForm.BackButton.Left := WizardForm.BackButton.Left + D;" in rtl
+    assert "NextButton.Left :=" not in rtl
+    assert "WizardForm.NextButton.Left := WizardForm.NextButton.Left - D;" in ltr
+    assert "WizardForm.BackButton.Left := WizardForm.BackButton.Left - D;" in ltr
     assert "CancelButton" not in width
     assert "if NextWidth0 > 0 then" in _routine(code, "RestoreNavButtons")
     pre = _routine(code, "RunPreflight")
@@ -724,3 +728,56 @@ def test_iss_setup_gets_ui_language(iss):
     run = _routine(_sections(iss)["code"], "RunSetupOnce")
     assert re.search(r"if LocaleName\(AppLanguage\) <> '' then\s*Params := Params \+ ' -UiLanguage ' \+ AppLanguage;",
                      run)
+
+
+# --- VM run 2026-12-20 fixes --------------------------------------------------
+
+
+def test_iss_finish_page_stacks_text_log_button_and_launch_box(iss):
+    """VM E10/E12: a long warning pushed the Launch check box under "Open log",
+    which sat at a fixed place at the page bottom."""
+    finish = _routine(_sections(iss)["code"], "ShowFinish")
+    assert "FinishedPage.Height - FinishLogButton.Height" not in finish
+    # The button follows the real text bottom; the check box follows the button.
+    order = ["TextBottom := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height;",
+             "if TextBottom + Below > Bottom then",
+             "FinishLogButton.Top := TextBottom + ScaleY(8);",
+             "WizardForm.RunList.Top := FinishLogButton.Top + FinishLogButton.Height + ScaleY(8);"]
+    assert [finish.index(s) for s in order] == sorted(finish.index(s) for s in order)
+    # Too tall: the same text in a scrolling box that ends above the button.
+    assert "FinishMemo.Height := Bottom - Below - FinishMemo.Top;" in finish
+    assert "FinishMemo.Text := Body;" in finish and "WizardForm.FinishedLabel.Visible := False;" in finish
+    assert "Below := Below + ScaleY(8) + RunRowHeight;" in finish
+
+
+def test_iss_finish_page_shows_the_language_save_warning(iss):
+    """VM E12: setup.ps1 could not write settings.json; the finish page said nothing."""
+    code = _sections(iss)["code"]
+    setup = (Path(ISS).parent.parent / "setup.ps1").read_text(encoding="utf-8")
+    marker = "Could not save the interface language"
+    assert f"Say-Warn ('{marker} (" in setup
+    assert f"Pos('[warn] {marker}', T) = 1" in _routine(code, "OnSetupLine")
+    assert "LangSaveFailed := False;" in _routine(code, "DoPostInstallSteps")
+    warn = _routine(code, "FinishWarnTexts")
+    assert "if SetupOk and LangSaveFailed then" in warn
+    assert "CustomMessage('MsgWarnUiLanguageNotSaved')" in warn
+    finish = _routine(code, "ShowFinish")
+    assert "Warnings := FinishWarnTexts;" in finish
+    assert "[Warnings]" in finish and "WarnTexts" not in finish.replace("FinishWarnTexts", "")
+
+
+def test_iss_unknown_language_means_english(iss):
+    """User requirement 2026-12-20: English whenever the language is unknown."""
+    code = _sections(iss)["code"]
+    assert _setup_directives(iss)["LanguageDetectionMethod"] == "uilanguage"
+    first = re.search(r"^Name:\s*\"(\w+)\"", _sections(iss)["languages"], re.M)
+    assert first and first.group(1) == "en"
+    pre = _routine(code, "PreselectedLanguage")
+    assert "Result := 'en';" in pre and "ActiveLanguage" not in pre
+    # Silent, no /LANG: an existing settings.json (even unreadable) or a failed helper is left
+    # alone; interactive: the app's own language is not written again (it could only fail).
+    chosen = _routine(code, "ChosenAppLanguage")
+    assert re.search(r"else if \(AppLanguageSource = ''\) or \(AppLanguageSource = 'settings'\) then"
+                     r"\s*(\{[^}]*\}\s*)?Result := ''", chosen)
+    assert re.search(r"else if \(AppLanguageSource = 'settings'\) and \(CurrentAppLanguage = ActiveLanguage\) then"
+                     r"\s*(\{[^}]*\}\s*)?Result := ''", chosen)

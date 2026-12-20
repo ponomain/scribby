@@ -47,6 +47,7 @@ MsgBlockNoNvidia=Nenhuma placa de vídeo NVIDIA foi encontrada. Esta versão do 
 MsgWarnDriverOld=Seu driver da NVIDIA é a versão %1; o Scribby é testado com a versão %2 ou mais recente. O Scribby talvez não consiga usar a placa de vídeo. Atualize o driver pelo site nvidia.com (você pode fazer isso depois da instalação).
 MsgBlockNoNetwork=Não é possível conectar a %1. O Scribby baixa seus arquivos de lá durante a instalação.%n%nVerifique se a internet está funcionando. Se você usa um proxy, uma VPN ou uma rede corporativa, confira se %1 não está bloqueado. Depois, clique em "Tentar novamente".
 MsgWarnNoTorchFiles=Não é possível conectar a %1. O mecanismo de reconhecimento de voz é baixado de lá durante a instalação, então esse download pode falhar se um firewall, um proxy ou uma rede corporativa bloquear %1. Você ainda pode instalar; se falhar nessa etapa, libere o acesso a %1 e execute o instalador novamente.
+MsgWarnUiLanguageNotSaved=Não foi possível salvar o idioma da interface. O Scribby vai abrir no idioma que usava antes.
 MsgPyDownloadCaption=Baixando o Python (22 MB)
 MsgPyDownloadDesc=O Scribby usa a própria cópia do Python, guardada dentro da pasta dele. Nada mais no seu computador é alterado.
 MsgPyUnpacking=Descompactando o Python...

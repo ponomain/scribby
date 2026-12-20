@@ -767,22 +767,24 @@ function Invoke-CompareVersion {
 # Same codes as gui_pyside\i18n.py SUPPORTED_UI_LOCALES.
 $script:UiLocales = @('en', 'ru', 'zh_CN', 'hi', 'es', 'fr', 'ar', 'pt_BR', 'de')
 
-# The parsed settings.json, or $null when there is no file or it is not JSON.
-# A BOM or invalid UTF-8 counts as unreadable, as in the app's json.loads.
+# $null when there is no settings.json; else @{ Value = <parsed JSON> }, with
+# Value $null when the file cannot be read or parsed: the app then starts with
+# its defaults (English), so that is what the caller reports. A BOM, invalid
+# UTF-8 or an empty file count as unreadable, as in the app's json.load.
 function Read-SettingsJson {
     if ([string]::IsNullOrEmpty($env:APPDATA)) { return $null }
     $file = Join-Path $env:APPDATA 'Scribby\settings.json'
     try {
         if (-not [IO.File]::Exists($file)) { return $null }
         $bytes = [IO.File]::ReadAllBytes($file)
-        if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { return $null }
+        if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { return @{ Value = $null } }
         $text = (New-Object Text.UTF8Encoding($false, $true)).GetString($bytes)
-        if ([string]::IsNullOrWhiteSpace($text)) { return $null }
+        if ([string]::IsNullOrWhiteSpace($text)) { return @{ Value = $null } }
         # -InputObject, not the pipeline: keeps a JSON array or null as one value.
         return @{ Value = (ConvertFrom-Json -InputObject $text) }
     } catch {
         Diag ('settings.json unreadable: ' + $_.Exception.GetType().Name)
-        return $null
+        return @{ Value = $null }
     }
 }
 

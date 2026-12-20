@@ -531,9 +531,11 @@ def test_ui_language_unknown_or_missing_value_is_en(env, settings):
     assert _ui_language(env, "ru-RU", settings) == "UILANG|en|settings"
 
 
-@pytest.mark.parametrize("settings", [b'{"ui_language": "fr"', b'\xef\xbb\xbf{"ui_language": "fr"}'])
-def test_ui_language_unreadable_settings_use_windows(env, settings):
-    assert _ui_language(env, "ru-RU", settings) == "UILANG|ru|windows"
+# The app starts in English with such a file (user decision 2026-12-20), not in the Windows language.
+@pytest.mark.parametrize("settings", [b'{"ui_language": "fr"', b'\xef\xbb\xbf{"ui_language": "fr"}', b"  ",
+                                      b'{"ui_language": "\xff"}'])
+def test_ui_language_unreadable_settings_are_en(env, settings):
+    assert _ui_language(env, "ru-RU", settings) == "UILANG|en|settings"
 
 
 @pytest.mark.parametrize("culture, expected", [

@@ -47,6 +47,7 @@ MsgBlockNoNvidia=Es wurde keine NVIDIA-Grafikkarte gefunden. Diese Scribby-Versi
 MsgWarnDriverOld=Ihr NVIDIA-Treiber hat die Version %1; Scribby ist mit Version %2 oder neuer getestet. Möglicherweise kann Scribby die Grafikkarte nicht nutzen. Aktualisieren Sie den Treiber über nvidia.com (das ist auch nach der Installation möglich).
 MsgBlockNoNetwork=Keine Verbindung zu %1. Scribby lädt während der Installation seine Dateien von dort herunter.%n%nPrüfen Sie, ob das Internet funktioniert. Wenn Sie einen Proxy, ein VPN oder ein Firmennetzwerk verwenden, stellen Sie sicher, dass %1 nicht blockiert ist. Klicken Sie dann auf „Wiederholen“.
 MsgWarnNoTorchFiles=Keine Verbindung zu %1. Die Engine für die Spracherkennung wird während der Installation von dort heruntergeladen; dieser Download kann daher fehlschlagen, wenn eine Firewall, ein Proxy oder ein Firmennetzwerk %1 blockiert. Sie können trotzdem installieren; schlägt dieser Schritt fehl, geben Sie %1 frei und führen Sie das Setup erneut aus.
+MsgWarnUiLanguageNotSaved=Die Sprache der Oberfläche konnte nicht gespeichert werden. Scribby startet in der bisherigen Sprache.
 MsgPyDownloadCaption=Python wird heruntergeladen (22 MB)
 MsgPyDownloadDesc=Scribby verwendet eine eigene Kopie von Python, die in seinem Ordner liegt. Sonst wird auf Ihrem Computer nichts verändert.
 MsgPyUnpacking=Python wird entpackt…

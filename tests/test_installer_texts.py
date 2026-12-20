@@ -79,6 +79,12 @@ def test_placeholders_and_hotkeys_match_english(section):
                 assert shape(value) == shape(by_code["en"][name]), f"{code}.{name}"
 
 
+def test_no_bidi_isolates():
+    # Segoe UI (Inno's dialog font) has no glyphs for LRI/RLI/FSI/PDI: they show as boxes. Use LRM/RLM.
+    for (code, name), value in messages().items():
+        assert not re.search("[\u2066-\u2069]", value), f"{code}.{name}"
+
+
 def test_decimal_separator_per_language():
     for (code, name), value in messages().items():
         if name == "UnDecimalSep":
