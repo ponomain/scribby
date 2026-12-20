@@ -28,7 +28,8 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
 - Optional local summaries with built-in and user Markdown templates
   ([models](NOTICE.md#models-not-part-of-this-repository)).
 - Glossary presets: editable terminology hints passed to the recogniser and to
-  summaries.
+  summaries. "Get prompt" in the preset editor copies a prompt for a chatbot
+  that returns a ready list of terms; no presets are built in.
 - Second-language mode (`--second-language`) and translation to English
   (`--task translate`).
 - Off by default: speaker identity profiles, which store voice-embedding data

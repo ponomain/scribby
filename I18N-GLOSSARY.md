@@ -69,6 +69,7 @@ whatever case or form the grammar needs.
 | audio file / video file | аудиофайл / видеофайл | Audiodatei / Videodatei | archivo de audio / video | fichier audio / vidéo | arquivo de áudio / vídeo | 音频文件 / 视频文件 | ऑडियो फ़ाइल / वीडियो फ़ाइल | ملف صوتي / ملف فيديو |
 | Beam size | Ширина луча (beam size) | Beam-Größe | Tamaño del haz (beam size) | Taille du faisceau (beam size) | Tamanho do feixe (beam size) | 束宽（beam size） | बीम साइज़ | حجم الحزمة (beam size) |
 | terminology preset | пресет терминологии | Terminologie-Preset | preset de terminología | préréglage de terminologie | predefinição de terminologia | 术语预设 | शब्दावली प्रीसेट | قالب المصطلحات |
+| Get prompt (button) / prompt (text for a chatbot) | Получить промпт | Prompt holen | Obtener prompt | Obtenir le prompt | Obter prompt | 获取提示词 | प्रॉम्प्ट पाएं | جلب الموجّه [VERIFY: جلب] |
 | exit code | код завершения | Exitcode | código de salida | code de sortie | código de saída | 退出代码 | एग्ज़िट कोड | رمز الخروج |
 
 "Speaker identification" is the diarization feature that the first-run dialog
@@ -367,6 +368,12 @@ first-summary note) starts lowercase and has no final period.
   two values start in the same column.
 - `zh_CN` keeps "token" in Latin for an LLM token (`%n 个 token`) and uses 令牌
   for an access token.
+- The glossary length hint keeps "~224" in `ru`, `de`, `es`, `fr` and `pt_BR`
+  and writes "about 224" (`zh_CN` 约 224, `hi` लगभग 224, `ar` 224 تقريبًا) in
+  the other three.
+- `{name}` in the clipboard prompt ("Get prompt") is not wrapped in isolates in
+  `ar`, unlike other user-chosen names: hidden characters must not go into a
+  chatbot prompt.
 
 ## Open questions
 
@@ -379,7 +386,8 @@ first-summary note) starts lowercase and has no final period.
   say "all speakers".
 - `ar` plural agreement in every `%n` message, and `ar`/`hi` rendering of
   isolates and marks in the running app.
-- Word choices to confirm: `hi` अखंडता and `ar` سلامة (integrity), `ru` движок,
+- Word choices to confirm: `ar` جلب (Get prompt), `hi` अखंडता and `ar` سلامة
+  (integrity), `ru` движок,
   `de` Engine and Dunkles Design, `ar` السمة الداكنة vs المظهر الداكن, `zh_CN`
   预计剩余 (Remaining, approx.).
 - Windows labels in `de`, `hi` and `ar` against a real Windows install in that

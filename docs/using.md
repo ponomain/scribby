@@ -20,11 +20,24 @@ On the first start Scribby scans the computer for about 10 seconds ("Scanning
 from your GPU's memory: `large-v3` with 7 GB or more, `medium` with 5 to 7 GB,
 `small` with 3.5 to 5 GB, `base` below that. Without a working CUDA GPU it
 picks `small` with 16 GB of RAM or more and `base` otherwise. You can change
-the model in Settings, Recognition. Terminology presets, lists of names and
-jargon that help the model spell them, are created under "Terminology presets"
-on the same tab; none exist until you add one. In a file, a preset affects only
-the first 30 seconds of speech, unless the spoken language is Chinese or
-"Auto-detect" and no second language is set.
+the model in Settings, Recognition.
+
+Terminology presets, lists of names and jargon that help the model spell them,
+are created under "Terminology presets" on the same tab; none exist until you
+add one. In a file, a preset affects only the first 30 seconds of speech,
+unless the spoken language is Chinese or "Auto-detect" and no second language
+is set.
+
+To fill in a new preset, enter its name and click "Get prompt" above the Terms
+field. Scribby copies a ready-made prompt that contains the name; paste it into
+any chatbot, copy the comma-separated list it returns and paste it into
+"Terms". Scribby sends nothing to the chatbot itself, so keep personal data out
+of the list.
+
+The prompt asks for at most 50 terms. Whisper uses only the last 224 or so
+tokens of a list, about 50 English terms or 35 Russian ones, and drops the
+beginning of a longer list. The hint under "Terms" shows the approximate term
+count and warns when the list is too long; you can still save it.
 
 Check two settings before the first run:
 
