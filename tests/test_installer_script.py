@@ -299,8 +299,20 @@ def test_iss_app_dir_literal_matches_code(iss):
     assert "ExpandConstant('{userpf}\\Scribby')" in _sections(iss)["code"]
 
 
-def test_iss_languages_en_ru(iss):
-    assert [name for name, _files in installer_texts.language_entries(iss)] == ["en", "ru"]
+BASE_ISL = {
+    "en": "compiler:Default.isl", "ru": r"compiler:Languages\Russian.isl",
+    "zh_CN": r"{#LangDir}\ChineseSimplified.isl", "hi": r"{#LangDir}\Hindi.isl",
+    "es": r"compiler:Languages\Spanish.isl", "fr": r"compiler:Languages\French.isl",
+    "ar": r"compiler:Languages\Arabic.isl", "pt_BR": r"compiler:Languages\BrazilianPortuguese.isl",
+    "de": r"compiler:Languages\German.isl",
+}
+
+
+def test_iss_languages_match_the_app(iss):
+    entries = installer_texts.language_entries(iss)
+    assert [name for name, _files in entries] == [code for code, _name in installer_texts.app_ui_locales()]
+    for name, files in entries:
+        assert files == rf"{BASE_ISL[name]},{{#LangDir}}\scribby-{name}.isl", name
 
 
 def test_iss_texts_match_ux_table(iss):

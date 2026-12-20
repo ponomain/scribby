@@ -74,6 +74,13 @@ SolidCompression=yes
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl,{#LangDir}\scribby-en.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl,{#LangDir}\scribby-ru.isl"
+Name: "zh_CN"; MessagesFile: "{#LangDir}\ChineseSimplified.isl,{#LangDir}\scribby-zh_CN.isl"
+Name: "hi"; MessagesFile: "{#LangDir}\Hindi.isl,{#LangDir}\scribby-hi.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl,{#LangDir}\scribby-es.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl,{#LangDir}\scribby-fr.isl"
+Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl,{#LangDir}\scribby-ar.isl"
+Name: "pt_BR"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl,{#LangDir}\scribby-pt_BR.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl,{#LangDir}\scribby-de.isl"
 
 [Files]
 ; To {tmp} only (ExtractTemporaryFile); listed first so they are found first.
@@ -110,7 +117,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby
 Filename: "{app}\venv_gui\Scripts\pythonw.exe"; Parameters: """{app}\gui_pyside\main.py"""; WorkingDir: "{app}"; Description: "{cm:MsgFinishLaunch}"; Flags: postinstall nowait skipifsilent; Check: SetupSucceeded
 
 ; Texts ([Messages] and [CustomMessages]) live in installer\lang\scribby-<code>.isl,
-; one file per [Languages] entry.
+; one file per [Languages] entry. ChineseSimplified.isl and Hindi.isl there are
+; Inno's unofficial base files (Inno ships neither), kept unchanged.
 
 [Code]
 var

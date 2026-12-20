@@ -27,8 +27,15 @@ INNO_MESSAGES_ADDED_ONLY_FOR = set("""
     VerificationFileNameIncorrect VerificationFileSizeIncorrect VerificationFileTagIncorrect
     VerificationKeyNotFound VerificationSignatureDoesntExist VerificationSignatureInvalid
 """.split())
-# ISCC warnings of the current scribby.iss (task 1 baseline: none).
-BASELINE_WARNINGS = []
+# The only allowed ISCC warnings: the downloaded Hindi.isl is kept unchanged and still carries
+# entries that Inno 5.5.3+ dropped. A warning gone after an Inno update is fine; a new one is not.
+_HINDI_DROPPED = "MissingWOW64APIs|EntryAbortRetryIgnore|FileAbortRetryIgnore2?|ExistingFileReadOnly|FileExists|ExistingFileNewer"
+ALLOWED_WARNINGS = [
+    re.compile(r'Warning: The \[LangOptions\] section directive "(TitleFontSize|CopyrightFontSize)" '
+               r"is obsolete and ignored in this version of Inno Setup\."),
+    re.compile(rf'Warning: Message name "({_HINDI_DROPPED})" in "[^"]*\\Hindi\.isl" '
+               r"is not recognized by this version of Inno Setup\. Ignoring\."),
+]
 DECIMAL_SEP = {"en": ".", "ru": ",", "zh_CN": ".", "hi": ".", "es": ",", "fr": ",", "ar": ".", "pt_BR": ",", "de": ","}
 
 
@@ -41,7 +48,8 @@ def _by_code(found):
 
 def test_every_language_has_its_text_file(iss):
     entries = language_entries(iss)
-    assert entries
+    # A text file not wired into [Languages] would pass every other test unused.
+    assert {f"scribby-{name}.isl" for name, _files in entries} == {p.name for p in LANG_DIR.glob("scribby-*.isl")}
     for name, files in entries:
         assert files.split(",")[1] == rf"{{#LangDir}}\scribby-{name}.isl", name
         path = LANG_DIR / f"scribby-{name}.isl"
@@ -89,4 +97,5 @@ def test_iscc_compiles_without_warnings(tmp_path):
         pytest.skip("Inno Setup 6 is not installed")
     rc, out = compile_scratch(tmp_path)
     assert rc == 0, out[-3000:]
-    assert [ln for ln in out.splitlines() if "Warning" in ln] == BASELINE_WARNINGS
+    warnings = [ln.strip() for ln in out.splitlines() if "Warning" in ln]
+    assert [w for w in warnings if not any(p.fullmatch(w) for p in ALLOWED_WARNINGS)] == []
