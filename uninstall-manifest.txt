@@ -180,6 +180,7 @@ installer/installer-helper.ps1
 installer/lang/ChineseSimplified.isl
 installer/lang/Hindi.isl
 installer/lang/scribby-ar.isl
+installer/lang/scribby-de.isl
 installer/lang/scribby-en.isl
 installer/lang/scribby-es.isl
 installer/lang/scribby-fr.isl
