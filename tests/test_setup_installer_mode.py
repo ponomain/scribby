@@ -594,6 +594,24 @@ def test_temp_dir_is_shown_in_its_long_form(tmp_path):
     assert "Join-Path $env:TEMP" not in SETUP_SRC
 
 
+def test_old_setup_logs_are_pruned_before_a_new_one(tmp_path):
+    """System-boundary F1: one log per run piled up in %TEMP% until uninstall."""
+    logs = [f"scribby-setup-2026120{d}-120000.log" for d in range(1, 8)]
+    others = ["scribby-setup-notes.log", "scribby-installer-20261201-120000.log"]
+    for name in logs + others:
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    funcs = ""
+    for name in ("function Get-TempDir", "function Remove-OldSetupLogs"):
+        body = SETUP_SRC[SETUP_SRC.index(name):]
+        funcs += body[:body.index("\n}\n") + 3]
+    assert "        Remove-OldSetupLogs\n        $script:LogFile = Join-Path (Get-TempDir)" in SETUP_SRC
+    r = subprocess.run(POWERSHELL + ["-Command", funcs + "\nRemove-OldSetupLogs"], capture_output=True,
+                       text=True, env=dict(os.environ, TEMP=str(tmp_path)),
+                       stdin=subprocess.DEVNULL, timeout=120)
+    assert r.returncode == 0, r.stderr
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(logs[-4:] + others)
+
+
 # --- T16 package 4: damaged install (finding 26, user decision 1 = b) ----------
 # A run killed midway (power loss) left venv312 with this Python's record and
 # no completion marker; some package files were truncated while their

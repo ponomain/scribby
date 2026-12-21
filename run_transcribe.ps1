@@ -60,6 +60,8 @@ Write-Host "Done! Opening the result..."
 $dir = Split-Path -Parent $AudioPath
 $baseName = [System.IO.Path]::GetFileNameWithoutExtension($AudioPath)
 $transcriptPath = Join-Path $dir "$baseName`_transcript_speakers.txt"
-Start-Process -FilePath "notepad.exe" -ArgumentList $transcriptPath
+# Full path, as the installer does: a bare "notepad.exe" is looked up on PATH.
+$notepad = Join-Path ([Environment]::GetFolderPath('Windows')) "notepad.exe"
+Start-Process -FilePath $notepad -ArgumentList $transcriptPath
 
 Read-Host "Press Enter to exit"

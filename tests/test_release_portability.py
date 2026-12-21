@@ -49,12 +49,13 @@ _PRIVATE_DOC_RE = re.compile(
     r"release-readiness-plan|qa-adversarial-findings|WORKLOG|"
     r"whisper-cuda-troubleshooting|\.claude[\\/]"
 )
+# The account folder of whoever runs the tests (the developer, on the release
+# machine), taken at run time so no account name is written in the repo.
+_DEV_USER = Path.home().name
 # Paths that exist only on the development machine.
 _DEV_MACHINE_PATH_RE = re.compile(
-    # "ma[y]" matches the same text as the plain name; the character class
-    # keeps the developer's account name out of the public repo as a literal.
     r"C:[\\/]+Local Projects|Local Projects[\\/]+Scribby|C:[\\/]+Local AI engineer|"
-    r"Users[\\/]+ma[y]\b|C:[\\/]+Whisper\b",
+    r"Users[\\/]+" + re.escape(_DEV_USER) + r"(?![\w.-])|C:[\\/]+Whisper\b",
     re.IGNORECASE,
 )
 
@@ -251,11 +252,6 @@ def test_split_comment_guard(text, hit):
 ])
 def test_source_private_name_pattern(text, hit):
     assert bool(_SOURCE_PRIVATE_NAME_RE.search(text)) is hit
-
-
-# Built by concatenation so the developer's account name never appears as a
-# literal in the public repo; the resulting strings are unchanged.
-_DEV_USER = "ma" + "y"
 
 
 @pytest.mark.parametrize("text, private, dev_path", [

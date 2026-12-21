@@ -212,6 +212,21 @@ function Get-TempDir {
     return $env:TEMP
 }
 
+# Setup logs would otherwise pile up in %TEMP%, one per run, until uninstall.
+# Called before a new log is started: only the newest $Keep older logs stay.
+function Remove-OldSetupLogs {
+    param([int]$Keep = 4)
+    try {
+        $old = @(Get-ChildItem -LiteralPath (Get-TempDir) -Filter 'scribby-setup-*.log' -File -Force -ErrorAction Stop |
+            Where-Object { $_.Name -match '^scribby-setup-[0-9]{8}-[0-9]{6}\.log$' -and
+                           -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
+            Sort-Object Name -Descending)
+        foreach ($f in @($old | Select-Object -Skip $Keep)) {
+            try { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop } catch { }
+        }
+    } catch { }
+}
+
 # Stops the whole run with a message, a numbered exit code and optional hints.
 function Stop-Setup {
     param([int]$Code, [string]$Message, [string[]]$Hints = @())
@@ -1396,6 +1411,7 @@ try {
     Test-ShortcutHook
 
     if (-not $DryRun -and -not $ShortcutsOnly) {
+        Remove-OldSetupLogs
         $script:LogFile = Join-Path (Get-TempDir) ('scribby-setup-' + (Get-Date).ToString('yyyyMMdd-HHmmss') + '.log')
         try { Set-Content -LiteralPath $script:LogFile -Value ('Scribby setup log, started ' + (Get-Date).ToString('s')) -Encoding UTF8 }
         catch { $script:LogFile = $null }
