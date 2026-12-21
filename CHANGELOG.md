@@ -36,8 +36,8 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
   that returns a ready list of terms; no presets are built in. In a file, unless
   the spoken language is Chinese or Auto-detect, the terms reach the recogniser
   only for the first 30 seconds of speech; the hint in Settings says so.
-- Second-language mode (`--second-language`) and translation to English
-  (`--task translate`).
+- Second-language mode (`--second-language`; in Settings, a switch with a
+  language picker) and translation to English (`--task translate`).
 - Off by default: speaker identity profiles, which store voice-embedding data
   locally, and regex-based PII redaction into a separate `.redacted.txt` file
   (phone, e-mail, card-, SSN- and passport-shaped patterns plus your own; not a
@@ -91,6 +91,8 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
 - Deletion of Live recordings and temporary files is limited to exact,
   app-generated names; symbolic links and junctions are never followed or
   removed.
+- `setup.ps1` keeps at most five of its logs in `%TEMP%`, and
+  `run_transcribe.ps1` opens the result in Notepad by its full path.
 - Pinned to fix published advisories: `urllib3` 2.8.0, `Mako` 1.4.2,
   `multidict` 6.9.1, `setuptools` 84.1.0 (engine), `pypdf` 6.21.4 (GUI),
   `pillow` 13.0.0 (both), `aiohttp` 3.14.4 with `yarl` 1.25.1 (engine).
