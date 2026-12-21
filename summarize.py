@@ -252,13 +252,11 @@ class SummaryModelSpec:
     # in a task with no single "correct" creative answer).
     temperature: float
     # Rough total VRAM this model needs once fully offloaded to GPU at
-    # N_CTX, weights + KV cache + compute buffers -- calibrated from a real
-    # measurement of the smallest entry (Vikhr 1.5B: ~1.7GB total at
-    # n_ctx=8192) and scaled by relative parameter count for
-    # the 7B entry (same Qwen2.5 architecture family, so the scaling is a
-    # reasonable approximation, not a measurement for that one specifically).
-    # Used only for the pre-flight fits_in_vram_gb check below -- a rough
-    # "does this obviously not fit" gate, not a precision budget.
+    # N_CTX, weights + KV cache + compute buffers. Both are set from
+    # measured peaks: Vikhr 1.5B ~1.7GB at n_ctx=8192, Qwen2.5-7B ~6.6GB on
+    # the RTX 5070 Ti Laptop. Used only for the pre-flight fits_in_vram_gb
+    # check below -- a rough "does this obviously not fit" gate, not a
+    # precision budget.
     approx_vram_gb: float
 
 
@@ -282,7 +280,7 @@ MODEL_CATALOG = {
             "recordings. ~4.7 GB download, needs ~8 GB of graphics memory."
         ),
         temperature=0.4,
-        approx_vram_gb=6.5,
+        approx_vram_gb=6.6,
     ),
     "vikhr1_5b": SummaryModelSpec(
         key="vikhr1_5b",
@@ -988,8 +986,8 @@ def fits_in_vram_gb(spec: SummaryModelSpec, vram_gb: Optional[float]) -> bool:
 def recommended_model_key(vram_gb) -> str:
     """The summary model to use when the user hasn't picked one: the
     preferred (best-quality) model if fits_in_vram_gb() says it fits in
-    `vram_gb` -- with today's catalog numbers that is total VRAM >= ~7.65 GB
-    (approx_vram_gb 6.5 / the 0.85 margin) -- else DEFAULT_MODEL_KEY.
+    `vram_gb` -- with today's catalog numbers that is total VRAM >= ~7.76 GB
+    (approx_vram_gb 6.6 / the 0.85 margin) -- else DEFAULT_MODEL_KEY.
 
     `vram_gb` is system_scan.py's "vram_gb" (total VRAM of GPU 0, read via
     torch). Anything that isn't a positive finite number -- None (no CUDA

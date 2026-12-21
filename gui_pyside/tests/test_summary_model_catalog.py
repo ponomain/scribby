@@ -67,8 +67,10 @@ def test_vikhr_tooltip_carries_the_honest_accuracy_note():
 @pytest.mark.parametrize("vram,expected", [
     (4, "vikhr1_5b"),
     (6, "vikhr1_5b"),
-    (6.5, "vikhr1_5b"),        # == approx_vram_gb, but not with the 15 % margin
-    (7.6, "vikhr1_5b"),
+    (6.6, "vikhr1_5b"),        # == approx_vram_gb, but not with the 15 % margin
+    (7.7, "vikhr1_5b"),        # threshold is 6.6 / 0.85 = 7.7647
+    (7.8, "qwen7b"),
+    (7.9, "qwen7b"),           # an 8 GB card as torch reports it
     (8, "qwen7b"),
     (8.0, "qwen7b"),
     (11.9, "qwen7b"),          # this RTX 5070 Ti Laptop as system_scan reports it
@@ -84,7 +86,7 @@ def test_recommended_threshold_is_exactly_the_fit_check():
     assert summarize.recommended_model_key(just_below) == "vikhr1_5b"
     assert summarize.recommended_model_key(QWEN7B_THRESHOLD + 1e-9) == "qwen7b"
     spec = summarize.MODEL_CATALOG["qwen7b"]
-    for v in (4, 6, 6.5, 7.6, 7.7, 8, 12):
+    for v in (4, 6, 6.6, 7.7, 7.8, 8, 12):
         assert (summarize.recommended_model_key(v) == "qwen7b") == summarize.fits_in_vram_gb(spec, v)
 
 
