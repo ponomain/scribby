@@ -23,13 +23,19 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
   [Live mode page](docs/live-mode.md).
 - [Installer and `setup.ps1`](docs/install.md) and
   [`uninstall.ps1`](docs/uninstall.md).
+- The installer runs in the nine interface languages. The language you pick
+  becomes Scribby's interface language; on an update with a different saved
+  language, a page asks whether to keep it or switch. See
+  [Installer language](docs/install.md#installer-language).
 - [Audio and video input](docs/using.md#input-formats-and-limits).
 - Exports: TXT, SRT, VTT (engine), DOCX, PDF (GUI) and a JSON result file.
 - Optional local summaries with built-in and user Markdown templates
   ([models](NOTICE.md#models-not-part-of-this-repository)).
 - Glossary presets: editable terminology hints passed to the recogniser and to
   summaries. "Get prompt" in the preset editor copies a prompt for a chatbot
-  that returns a ready list of terms; no presets are built in.
+  that returns a ready list of terms; no presets are built in. In a file, unless
+  the spoken language is Chinese or Auto-detect, the terms reach the recogniser
+  only for the first 30 seconds of speech; the hint in Settings says so.
 - Second-language mode (`--second-language`) and translation to English
   (`--task translate`).
 - Off by default: speaker identity profiles, which store voice-embedding data

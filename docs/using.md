@@ -42,9 +42,11 @@ count and warns when the list is too long; you can still save it.
 Check two settings before the first run:
 
 - Spoken language. It starts as automatic: it follows the interface language
-  (Settings, General), and an interface language with no matching Whisper
-  language means English. It keeps following the interface language until you
-  pick a spoken language in Settings, Recognition.
+  (Settings, General; the installer sets it, see
+  [Installer language](install.md#installer-language)), and an interface
+  language with no matching Whisper language means English. It keeps
+  following the interface language until you pick a spoken language in
+  Settings, Recognition.
 - Speakers. "Auto" finds who speaks when and needs the token. For a recording
   with one speaker, choose "Exact" and 1: no token is needed and the transcript
   has no speaker labels.

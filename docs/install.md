@@ -134,12 +134,33 @@ What the installer writes and changes:
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Scribby`. Nothing
   else in the registry, `PATH` or the PowerShell execution policy changes.
   Removing Scribby there runs the [uninstaller](uninstall.md).
+- It saves the interface language as `ui_language` in
+  `%APPDATA%\Scribby\settings.json` and keeps the other settings in that file
+  (see [Installer language](#installer-language)).
 - It writes a log to `%TEMP%\scribby-installer-<date>-<time>-<random>.log`.
   **Before you post a log in an issue, remove your Windows user name and
   folder paths from it.**
 
 A newer installer run over an existing installation updates it; an older one
 is refused.
+
+### Installer language
+
+The installer runs in one of nine languages: English, Russian, Chinese
+(Simplified), Hindi, Spanish, French, Arabic, Brazilian Portuguese and German.
+It preselects your Windows display language, or English if that is not one of
+the nine. The language you pick also becomes Scribby's interface language. To
+choose it on the command line, pass `/LANG=<code>`, with `en`, `ru`, `zh_CN`,
+`hi`, `es`, `fr`, `ar`, `pt_BR` or `de`.
+
+When an update finds a different language already saved in `settings.json`, the
+page "Scribby interface language" asks "Keep" the saved language or "Switch" to
+the installer's. "Keep" is preselected and leaves `settings.json` untouched. You
+can change the language later in Scribby's settings.
+
+A silent install shows no page. It leaves an existing `settings.json` alone
+unless you pass `/LANG=`. If the file cannot be written, the installation still
+finishes, with a warning, and Scribby starts in its previous language.
 
 ## From source
 
@@ -165,8 +186,9 @@ is refused.
 ### What setup.ps1 changes
 
 - It creates files only inside the Scribby folder, plus a log,
-  `%TEMP%\scribby-setup-<date>-<time>.log`, and the shortcuts if you pass
-  `-CreateShortcut`. It needs no administrator rights and, run by hand, writes
+  `%TEMP%\scribby-setup-<date>-<time>.log` (each run deletes all but the newest
+  four older ones), and the shortcuts if you pass `-CreateShortcut`. It needs
+  no administrator rights and, run by hand, writes
   no registry key and does not change `PATH` or the execution policy.
 - It always creates an **Uninstall Scribby** shortcut in the Scribby folder,
   before the install steps, so it is there even if a step fails.
