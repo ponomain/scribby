@@ -103,8 +103,8 @@ Start it with `venv_gui\Scripts\python.exe gui_pyside\main.py` instead of
 - Windows 11 only, and in practice an NVIDIA GPU only. Tested on one GPU
   model, an RTX 5070 Ti Laptop GPU.
 - Speaker labels, single-speaker runs, Live mode and summaries have run only
-  on the development machine. On a clean Windows 11 virtual machine without an
-  NVIDIA GPU, only setup and the GUI start were checked.
+  on the development machine. Without an NVIDIA GPU, only setup and the GUI
+  start have been checked.
 - The interface translations are machine-written and not reviewed by native
   speakers.
 - You create the Hugging Face account, accept the model's terms and create the

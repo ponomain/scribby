@@ -1,12 +1,12 @@
 # Installing Scribby
 
-Scribby has no release yet, and the [README](../README.md) asks you not to
-install it. This page describes how installation works once there is one.
-
 Most people want the [installer](#installer). You can also install
-[from source](#from-source) with `setup.ps1`. Neither downloads a model: each
-model is downloaded the first time you use it. Speaker labels also need a
-Hugging Face token, see [speaker-labels.md](speaker-labels.md).
+[from source](#from-source) with `setup.ps1`. The installer is not code-signed,
+so Windows warns before it runs ([what to do](#windows-smartscreen-warning)).
+
+Neither way downloads a model: each model is downloaded the first time you use
+it. Speaker labels also need a Hugging Face token, see
+[speaker-labels.md](speaker-labels.md).
 
 ## Requirements
 
@@ -29,10 +29,9 @@ belong to the administrator account.
 
 Without an NVIDIA GPU the installer warns and lets you continue, and Scribby
 runs on the processor (the GUI picks CPU settings). This is not a supported
-scenario: it is much slower and only partly tested. On a clean Windows 11
-virtual machine without an NVIDIA GPU, setup finished and the GUI started with
-CPU settings; transcription and summaries on the CPU were not tested. The
-engine has `--device cpu`.
+scenario: it is much slower and only partly tested. Setup finishes and the GUI
+starts with CPU settings, but transcription and summaries on the CPU have not
+been tested. The engine has `--device cpu`.
 
 ### Python
 
@@ -99,13 +98,8 @@ environments are built on.
    The two hashes must be identical (letter case does not matter). This
    catches a damaged or swapped download only if the `.sha256` came from the
    same trusted Releases page, and it does not prove who built the file.
-3. Double-click the `.exe` as a normal user. The installer is not code-signed,
-   so Windows SmartScreen will probably say "Windows protected your PC", with
-   an unknown publisher. That means Windows has no signature to check; it does
-   not mean the file is bad, and it does not prove the file is good. If the
-   hashes matched, choose "More info", then "Run anyway". If you would rather
-   not run an unsigned program, install [from source](#from-source) and read
-   the scripts first.
+3. Double-click the `.exe` as a normal user. If SmartScreen warns, see
+   [Windows SmartScreen warning](#windows-smartscreen-warning).
 4. The installer checks the computer first. A missing Visual C++
    Redistributable or too little free space stops it and says what to do: for
    the Redistributable, run `vc_redist.x64.exe`, then press Retry. No NVIDIA
@@ -143,6 +137,25 @@ What the installer writes and changes:
 
 A newer installer run over an existing installation updates it; an older one
 is refused.
+
+### Windows SmartScreen warning
+
+The installer is not code-signed, so SmartScreen will probably show "Windows
+protected your PC" with an unknown publisher. That means Windows has no
+signature to check; it does not mean the file is bad, and it does not prove the
+file is good.
+
+1. Compare the file's SHA256 with the one published on the Releases page, as in
+   step 2 of the installer steps:
+
+   ```powershell
+   Get-FileHash .\ScribbySetup-<version>.exe -Algorithm SHA256
+   ```
+
+2. If the hashes match, choose "More info", then "Run anyway".
+
+If you would rather not run an unsigned program, install
+[from source](#from-source) and read the scripts first.
 
 ### Installer language
 

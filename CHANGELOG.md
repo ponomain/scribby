@@ -47,9 +47,10 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
   option.
 - [Offline mode and an update check](docs/privacy.md) that only
   notifies.
-- [Nine interface languages](README.md#what-it-does) with machine-written
-  translations. Log lines, the engine's own messages, model, precision and
-  device names, and quoted error text from Windows or libraries stay in English.
+- [Nine interface languages](README.md#what-it-does): English and eight
+  machine-written translations. Log lines, the engine's own messages, model,
+  precision and device names, and quoted error text from Windows or libraries
+  stay in English.
 - First-run model and language defaults in the
   [GUI](docs/using.md#first-launch), which differ from the
   [command line](docs/using.md#command-line) defaults.
@@ -106,6 +107,11 @@ Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
 
 See also [Known limitations](docs/troubleshooting.md#known-limitations).
 
+- The installer is not code-signed. Windows SmartScreen shows "Windows
+  protected your PC" with an unknown publisher: choose "More info", then "Run
+  anyway". First compare the file's SHA256 with the one in the release notes
+  (`Get-FileHash .\ScribbySetup-0.1.0.exe -Algorithm SHA256`). See
+  [Windows SmartScreen warning](docs/install.md#windows-smartscreen-warning).
 - Windows 11 and NVIDIA GPUs only, tested on one GPU (RTX 5070 Ti Laptop,
   12 GB). CPU-only use is not supported and only partly tested.
 - Do not open media from untrusted sources: the bundled FFmpeg (8.1.3, in PyAV

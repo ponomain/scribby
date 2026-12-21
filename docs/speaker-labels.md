@@ -35,9 +35,10 @@ counts as no token. Use one of these ways:
   the standard token file and to Hugging Face's `stored_tokens` file in the
   same folder. On Windows it then limits both files to your user account (and
   SYSTEM).
-- From PowerShell, in the Scribby folder, run the command below and paste the
-  token at its prompt. It is saved to the standard token file and used from
-  the next run on; no restart is needed.
+- From PowerShell, in the Scribby folder, run the command below. When it asks
+  how you want to log in, choose "Paste an access token" and paste the token
+  you created above. It is saved to the standard token file and used from the
+  next run on; no restart is needed.
 
   ```powershell
   venv312\Scripts\hf.exe auth login

@@ -5,10 +5,11 @@ Scribby transcribes audio and video recordings and labels who is speaking
 command-line engine. Your audio and transcripts are not sent anywhere.
 
 > [!NOTE]
-> **Scribby is a pre-release.** There is no release yet, and the installer is
-> still being finished and has not been verified on a clean machine. The
-> command-line flags and the `_result.json` format will change, and nothing is
-> supported yet.
+> **This is the first public release, v0.1.0.** The installer is not
+> code-signed, so Windows SmartScreen will warn
+> ([what to do](docs/install.md#windows-smartscreen-warning)). Scribby was
+> tested on one GPU model only ([Requirements](docs/install.md#requirements)).
+> The command-line flags and the `_result.json` format may change before 1.0.
 
 ![Scribby main window after a run, next to the transcript with speaker labels](docs/images/main-window.png)
 
@@ -25,8 +26,8 @@ The screenshots use made-up demo data.
 - Off by default: local summaries through llama.cpp (GUI only), recognising a
   speaker across recordings (stores biometric voice data) and regex redaction
   into a separate `.redacted.txt` file (a first pass, not a guarantee).
-- A second-language mode for recordings that mix two spoken languages, and 9
-  machine-translated interface languages.
+- A second-language mode for recordings that mix two spoken languages, and nine
+  interface languages: English and eight machine-translated ones.
 
 Scribby goes online only for installation, model downloads and Hugging Face
 checks, and a weekly update check; there is no telemetry. Offline mode
@@ -65,8 +66,9 @@ From source, read `setup.ps1`, then run it in the project folder:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-What both write and change, and why SmartScreen warns about the unsigned
-installer, is in [docs/install.md](docs/install.md).
+What both write and change is in [docs/install.md](docs/install.md). The
+installer is unsigned: for the SmartScreen warning, see
+[Windows SmartScreen warning](docs/install.md#windows-smartscreen-warning).
 
 ## Speaker labels
 
@@ -78,7 +80,7 @@ Face token. A recording with exactly one speaker needs none.
 3. Create a token with the Read role at <https://huggingface.co/settings/tokens>.
 4. Press Start with speaker labels on and paste the token into the "Set up
    speaker identification" dialog. Or run `venv312\Scripts\hf.exe auth login`
-   in the project folder and paste the token at its prompt.
+   in the project folder, choose "Paste an access token" and paste the token.
 
 Never type the token into a command or post it anywhere. Other ways and how to
 revoke it: [docs/speaker-labels.md](docs/speaker-labels.md).

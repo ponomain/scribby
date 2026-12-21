@@ -90,8 +90,9 @@ cd gui_pyside
 
 - `QT_QPA_PLATFORM=offscreen` lets the GUI tests run without opening real
   windows.
-- The GUI suite takes about 6 minutes on the development machine, so run it in
-  the background or in a second terminal.
+- On the development machine the engine suite takes about 15 minutes and the
+  GUI suite about 5 minutes, so run them in the background or in a second
+  terminal.
 - By default the engine suite skips tests marked `hardware` and the GUI suite
   skips tests marked `slow`. Some tests are also skipped when your machine
   cannot run them (for example, symbolic link tests if your account lacks that
