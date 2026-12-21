@@ -457,6 +457,37 @@ def parse_download_line(line):
     return None
 
 
+# Lowercased substrings of torch/ctranslate2/CUDA error text. Out of memory is
+# checked first: ctranslate2 reports it as "CUDA failed with error out of
+# memory", which also contains the generic driver-error signature below.
+_GPU_OOM_SIGNATURES = (
+    "cuda out of memory", "cuda failed with error out of memory",
+    "outofmemoryerror", "cublas_status_alloc_failed", "cudaerrormemoryallocation",
+)
+_GPU_UNUSABLE_SIGNATURES = (
+    "no cuda-capable device", "cuda driver version is insufficient",
+    "found no nvidia driver", "torch not compiled with cuda",
+    "not compiled with cuda support", "no kernel image is available",
+    "cuda failed with error", "cuda error:", "cudnn_status_",
+)
+_GPU_LIBRARY_MISSING = re.compile(
+    r"(cublas|cudnn)\w*\.dll.*(not found|cannot be loaded|could not)"
+    r"|(could not (load|locate)|cannot load).*(cublas|cudnn)\w*\.dll")
+
+
+def classify_gpu_failure(line):
+    """One line of engine output as "oom" (GPU memory ran out), "unusable"
+    (no working CUDA, a driver or CUDA library error) or None."""
+    if not isinstance(line, str):
+        return None
+    text = line.lower()
+    if any(s in text for s in _GPU_OOM_SIGNATURES):
+        return "oom"
+    if any(s in text for s in _GPU_UNUSABLE_SIGNATURES) or _GPU_LIBRARY_MISSING.search(text):
+        return "unusable"
+    return None
+
+
 def build_live_session_args(language, device, compute_type):
     """Engine launch command for --live-session mode -- no positional
     audio path (unlike TaskTab._build_args()),

@@ -78,6 +78,7 @@ from workers import (
     HfAccessCheckWorker,
     TranscribeWorker,
     build_live_session_args,
+    classify_gpu_failure,
     parse_download_line,
 )
 
@@ -2556,6 +2557,9 @@ class TaskTab(QWidget):
         self._download_size_mb = None
         self._download_failure = None
         self._live_download_failure = None  # same, for the live engine
+        # workers.classify_gpu_failure() of this run's engine output, for
+        # _on_finished's status line; "oom" wins over "unusable".
+        self._gpu_failure = None
         self._status_before_download = None  # see _restore_status_after_download
         self._single_speaker_once = False
         self._run_diarized = False
@@ -4225,7 +4229,7 @@ class TaskTab(QWidget):
             if not system.get("cuda_available"):
                 warnings.append(self.tr(
                     "⛔ GPU is selected, but no working CUDA was detected — the run will "
-                    "almost certainly fail. Switch to CPU."
+                    "almost certainly fail. Switch Device to CPU in Settings → Recognition."
                 ))
             else:
                 vram = system.get("vram_gb") or 0
@@ -4974,6 +4978,24 @@ class TaskTab(QWidget):
         # after a finished download): no network wording.
         return self.tr("The model download didn't finish. See the details below.")
 
+    def _gpu_failure_text(self, failure):
+        """Status line for workers.classify_gpu_failure()'s "oom"/"unusable"."""
+        if failure == "oom":
+            #: Status line after a transcription failed because the graphics card
+            #: (GPU) ran out of memory. "Settings → Recognition", "Model" and
+            #: "Precision" are the names of that settings page and its controls.
+            return self.tr(
+                "Stopped: the GPU ran out of memory. Choose a smaller Model or a lighter "
+                "Precision in Settings → Recognition, or close other GPU-heavy programs. "
+                "Details are in the log below.")
+        #: Status line after a transcription failed because CUDA (the NVIDIA GPU
+        #: runtime, keep the name) doesn't work: no GPU, a driver or library
+        #: error. "Settings → Recognition" and "Device" are the names of that
+        #: settings page and its control.
+        return self.tr(
+            "Stopped: the GPU (CUDA) isn't working on this computer. Switch Device to CPU "
+            "in Settings → Recognition, or update the NVIDIA driver. Details are in the log below.")
+
     def _download_texts(self, kind, size_mb, failure):
         """(line text, bar accessible name) for the Live window's download row."""
         if failure is not None:
@@ -5218,6 +5240,7 @@ class TaskTab(QWidget):
         self.timing_label.setText(self._timing_text(0))
         self._reset_log()
         self._download_failure = None
+        self._gpu_failure = None
         self.status_label.setText(self.tr("Starting (loading the model may take a while)…"))
 
         # _reset_log() clears the log per run, so nothing from a previous
@@ -5341,6 +5364,8 @@ class TaskTab(QWidget):
             except Exception:
                 pass
             return
+        if self._gpu_failure != "oom":
+            self._gpu_failure = classify_gpu_failure(line) or self._gpu_failure
         # Engine output quotes user-chosen paths/names: strip bidi controls at
         # display time (engine lines are English, so no translator isolates).
         self._append_log_line(transcript_export.strip_bidi_controls(line.rstrip("\n")))
@@ -5552,6 +5577,7 @@ class TaskTab(QWidget):
         self._set_download_busy(None)
         self._status_before_download = None
         download_failure, self._download_failure = self._download_failure, None
+        gpu_failure, self._gpu_failure = self._gpu_failure, None
         if code == 0:
             self._set_progress(100)
             self._set_percent(100)
@@ -5638,9 +5664,11 @@ class TaskTab(QWidget):
                     "after %n hour(s)) — press Start to retry, or ✕ to discard it.",
                     "", live_capture.LIVE_FAILED_RETENTION_HOURS).format(
                         code=code, folder=os.path.dirname(run_audio_path)))
-                if download_failure is not None:
-                    # The retention status wins the status line; why the run
-                    # failed still goes to the log.
+                # The retention status wins the status line; why the run
+                # failed still goes to the log.
+                if gpu_failure is not None:
+                    self._append_log_line(self._gpu_failure_text(gpu_failure))
+                elif download_failure is not None:
                     self._append_log_line(self._download_failure_text(download_failure))
             elif stopped_by_user:
                 # Same wording as the "Stopped." line in _maybe_advance_queue.
@@ -5648,6 +5676,10 @@ class TaskTab(QWidget):
                 self.status_label.setText(self.tr("Stopped."))
                 #: Log line after the user pressed Stop during a transcription.
                 self._append_log_line(self.tr("Stopped by you."))
+            elif gpu_failure is not None:
+                # Before download_failure: the engine also prints a plain
+                # [DOWNLOAD]failed when CUDA fails right after a download.
+                self.status_label.setText(self._gpu_failure_text(gpu_failure))
             elif download_failure is not None:
                 # One message: the download's own (already shown by
                 # _on_download_event), not the generic one on top of it.

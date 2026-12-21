@@ -123,6 +123,23 @@ def test_new_install_keeps_automatic_on_disk(make_window, real_store):
     assert data["prompt_preset"] == "none"
 
 
+def test_first_launch_closed_before_the_scan_result_never_saves_cuda(make_window, real_store, monkeypatch):
+    """A CPU-only VM (2026-12-20): the window was closed (or the session
+    ended) before the first system scan reported, and close's
+    TaskTab._persist() wrote the defaults. The scan never finishes here."""
+    import settings_tab
+
+    monkeypatch.setattr(settings_tab.SettingsTab, "start_system_scan", lambda self, first_run=False: None)
+    assert not real_store.exists()
+    win = make_window()
+    assert win.settings_tab.device_seg.currentKey() == "cpu"
+    win.task_tab._persist()
+    data = _on_disk(real_store)
+    assert data["device"] == "cpu"
+    assert data["compute_type"] not in ("float16", "int8_float16")
+    assert data["first_run_done"] is False  # the next launch scans again
+
+
 def test_automatic_language_follows_ui_language_switches(make_window, real_store):
     _new_install(real_store)
     win = make_window()

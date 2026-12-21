@@ -137,6 +137,33 @@ def test_failure_message_survives_the_engine_exit(tt, line, message):
     assert "code 1" in tt.status_label.text()
 
 
+OOM_STATUS = "Stopped: the GPU ran out of memory."
+UNUSABLE_STATUS = "Stopped: the GPU (CUDA) isn't working on this computer."
+
+
+@pytest.mark.parametrize("lines, status", [
+    (["torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 20.00 MiB"], OOM_STATUS),
+    (["RuntimeError: CUDA failed with error out of memory"], OOM_STATUS),
+    # Out of memory wins over a later generic CUDA error of the same run.
+    (["RuntimeError: CUDA failed with error out of memory",
+      "RuntimeError: CUDA failed with error unspecified launch failure"], OOM_STATUS),
+    (["RuntimeError: CUDA failed with error no CUDA-capable device is detected"], UNUSABLE_STATUS),
+    (["RuntimeError: Library cublas64_12.dll is not found or cannot be loaded"], UNUSABLE_STATUS),
+    (["Could not locate cudnn_ops64_9.dll. Please make sure it is in your library path!"], UNUSABLE_STATUS),
+    # The engine also prints a plain `failed` when CUDA breaks right after a download.
+    (["[DOWNLOAD]start|speech|3174", "[DOWNLOAD]failed|speech",
+      "RuntimeError: CUDA failed with error no CUDA-capable device is detected"], UNUSABLE_STATUS),
+    (["ValueError: could not decode the audio file"], "Stopped with an error (code 1)"),
+])
+def test_gpu_failure_gets_an_actionable_status_and_keeps_the_log(tt, lines, status):
+    for line in lines:
+        tt._handle_line(line + "\n")
+    tt._on_finished(1)
+    assert tt.status_label.text().startswith(status)
+    log = tt.log_text.toPlainText()
+    assert all(line in log for line in lines if not line.startswith("[DOWNLOAD]"))
+
+
 def test_kept_live_recording_failure_keeps_retention_status_and_logs_why(tt, tmp_path, monkeypatch):
     """A kept Live recording's batch run failing in a download: the
     retention status still wins the status line, the reason goes to the log."""

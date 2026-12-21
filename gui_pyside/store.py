@@ -25,11 +25,15 @@ DEFAULT_SETTINGS = {
     # Ignored by collect()/_build_args() when language is "auto" or equal to
     # "language"; forces VAD on (see settings_tab._sync_bilingual).
     "second_language": "",
-    "compute_type": "int8_float16",
+    # CPU until the first system scan says otherwise: any save before its
+    # result (TaskTab._persist at close, a folder pick) writes these, and a
+    # GPU-less machine must never get "cuda"/float16 on disk. A GPU machine
+    # gets params.recommend_settings() once the scan finishes.
+    "compute_type": "int8",
     "beam_size": 5,
     # Id of a user-created terminology preset (glossaries.py), or "none".
     "prompt_preset": "none",
-    "device": "cuda",
+    "device": "cpu",
     "vad": True,
     # faster-whisper's task=translate,
     # surfaced as a "Translate to English" toggle next to Language in
