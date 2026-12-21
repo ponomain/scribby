@@ -89,7 +89,7 @@ Summaries are off by default. Switch on "Generate summary" in Settings,
 Summarization; the summary is made after the transcription finishes and shown
 in the result panel. The summary model is downloaded the first time you make
 one, and the window shows its size. Scribby picks Qwen2.5-7B (about 4.7 GB)
-when the GPU has about 7.65 GB of VRAM or more, otherwise Vikhr 1.5B (about
+when the GPU has about 7.8 GB of VRAM or more, otherwise Vikhr 1.5B (about
 1 GB), which is also used when VRAM is unknown. "Summary model" in the same
 tab picks one yourself. Summaries are made only in the GUI. Their limits are in
 [troubleshooting.md](troubleshooting.md#summaries).
