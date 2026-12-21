@@ -311,11 +311,15 @@ class FakeSegment:
     namedtuples when word_timestamps=True) -- defaults to `[]`, matching
     what a real segment with no recognized words looks like, not `None`."""
 
-    def __init__(self, start, end, text, words=None):
+    def __init__(self, start, end, text, words=None, no_speech_prob=0.0, avg_logprob=-0.2,
+                 compression_ratio=1.2):
         self.start = start
         self._end = end
         self._text = text
         self.words = words if words is not None else []
+        self.no_speech_prob = no_speech_prob
+        self.avg_logprob = avg_logprob
+        self.compression_ratio = compression_ratio
 
     @property
     def end(self):

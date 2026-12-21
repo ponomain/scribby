@@ -24,13 +24,13 @@ def test_window_slicer_emits_the_first_window_of_the_most_recent_audio_once_full
     assert np.array_equal(samples, ramp)
 
 
-def test_window_slicer_steady_state_stride_is_2_5_seconds_apart():
+def test_window_slicer_steady_state_gap_equals_the_stride():
     """Window 0 -> 1 is shorter than the stride (accepted startup transient,
     see WindowSlicer); from window 1 on the gap is exactly the stride."""
     slicer = WindowSlicer()
     block = np.zeros(int(0.1 * LIVE_SAMPLE_RATE), dtype=np.int16)  # 0.1s blocks, like a real capture callback
     all_windows, emitted_at = [], []
-    for n in range(1, 151):  # 15s of audio in 0.1s blocks
+    for n in range(1, 251):  # 25s of audio in 0.1s blocks
         for window in slicer.push(block):
             all_windows.append(window)
             emitted_at.append(n * len(block))

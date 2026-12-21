@@ -183,8 +183,8 @@ class _FakeMicrophone:
 def test_capture_worker_emits_windows_then_the_session_and_deletes_its_chunk_dir(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
     session_wav = tmp_path / "session.wav"
-    # 4 blocks of 1 s: enough to cross one window boundary (LIVE_WINDOW_SECONDS=3.0s).
-    blocks = [np.zeros((16000, 1), dtype=np.float32) for _ in range(4)]
+    # 6 blocks of 1 s: enough to cross one window boundary (LIVE_WINDOW_SECONDS=5.0s).
+    blocks = [np.zeros((16000, 1), dtype=np.float32) for _ in range(6)]
     worker = LiveCaptureWorker(str(session_wav), microphone_factory=lambda: _FakeMicrophone(blocks))
     window_events, finished_events = [], []
     worker.window_ready.connect(lambda idx, path: window_events.append((idx, path)))

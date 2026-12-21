@@ -5,13 +5,12 @@
 принцип "importable/testable independent of any GUI or model", что уже
 использует gui_pyside/pii_redaction.py.
 
-КРИТИЧНО, подтверждено измерениями, а не выбором дизайна: два механизма
-здесь (перенос хвоста в initial_prompt следующего окна + word-level
-overlap-trim) должны использоваться ВМЕСТЕ. Один только initial_prompt,
-без trim, измеренно ХУЖЕ отсутствия склейки вообще (модель начинает
-пересказывать содержимое промпта как будто это новая транскрипция).
-Никогда не подключать перенос prompt в
-движок без вызова merge_window() на каждом ответе.
+Live-режим переносом хвоста в initial_prompt больше не пользуется
+(офлайн-реплей 2026-12-21: модель повторяет промпт и усиливает свои
+ошибки), поэтому здесь работает только word-level overlap-trim
+(merge_window). next_prompt() оставлена, но в live-пути не вызывается.
+Если перенос промпта вернуть, он измеренно хуже отсутствия склейки без
+merge_window() на каждом ответе.
 """
 
 # Минимум подряд идущих точных совпадений слов на границе, при котором
@@ -37,9 +36,7 @@ MIN_OVERLAP_WORDS = 2
 # fuzzy-совпадение (открытый вопрос).
 MAX_OVERLAP_WORDS = 8
 
-# Сколько символов хвоста уже подтверждённого (подрезанного) текста
-# переносится как initial_prompt в следующее окно -- "~200 символов" по
-# дизайну live-режима.
+# Длина хвоста для next_prompt(); live-путь её сейчас не использует.
 PROMPT_TAIL_CHARS = 200
 
 
@@ -84,11 +81,8 @@ def merge_window(accepted_text: str, new_window_text: str) -> tuple[str, str]:
 
 
 def next_prompt(accepted_text: str) -> str | None:
-    """Rolling initial_prompt для СЛЕДУЮЩЕГО вызова transcribe() -- хвост
-    УЖЕ ПОДРЕЗАННОГО accepted_text (никогда не сырой, недедуплицированный
-    текст окна -- см. docstring модуля, почему грязный промпт активно
-    вредит). Символьный (не пословный) хвост -- "~200 символов" по
-    дизайну live-режима."""
+    """Хвост УЖЕ ПОДРЕЗАННОГО accepted_text (символьный, PROMPT_TAIL_CHARS)
+    как возможный initial_prompt. Live его не передаёт, см. docstring модуля."""
     if not accepted_text:
         return None
     tail = accepted_text[-PROMPT_TAIL_CHARS:]

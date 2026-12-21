@@ -47,10 +47,10 @@ LIVE_LEFTOVER_MIN_AGE_SECONDS = 15 * 60
 # quote this value, so change it only together with them.
 LIVE_FAILED_RETENTION_HOURS = 24
 LIVE_FAILED_RETENTION_SECONDS = LIVE_FAILED_RETENTION_HOURS * 3600
-# Window/stride values validated in a live mini-spike
-# -- live-validated values, do not invent different ones without cause.
-LIVE_WINDOW_SECONDS = 3.0
-LIVE_WINDOW_STRIDE_SECONDS = 2.5
+# From the 2026-12-21 offline WER replay (small model): 5 s / 4.5 s beat
+# 3 s / 2.5 s, whose windows cut words. The 0.5 s overlap is what live_dedup expects.
+LIVE_WINDOW_SECONDS = 5.0
+LIVE_WINDOW_STRIDE_SECONDS = 4.5
 
 
 class WindowSlicer:

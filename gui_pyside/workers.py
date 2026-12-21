@@ -35,7 +35,7 @@ from live_capture import (
     remove_live_recording,
     write_wav_chunk,
 )
-from live_dedup import merge_window, next_prompt
+from live_dedup import merge_window
 from transcript_export import strip_bidi_controls
 
 logger = logging.getLogger(__name__)
@@ -59,8 +59,8 @@ LIVE_MODEL = "small"
 # falls further behind, the OLDEST pending window is dropped (logged). Live
 # text is a disposable preview -- the authoritative transcript is the batch
 # pass over the full recording after Stop -- so a fresher preview beats a
-# complete-but-ever-later one. With a 2.5 s window stride this bounds the
-# preview's lag to roughly 4 windows (~10 s of audio).
+# complete-but-ever-later one. With a 4.5 s window stride this bounds the
+# preview's lag to roughly 4 windows (~18 s of audio).
 LIVE_MAX_IN_FLIGHT_WINDOWS = 2
 LIVE_MAX_PENDING_WINDOWS = 2
 
@@ -752,8 +752,9 @@ class LiveTranscribeWorker(QThread):
                     return
                 index, wav_path = self._pending_windows.popleft()
                 self._windows_in_flight += 1
-            # Prompt computed at write time, from the freshest accepted text.
-            prompt = next_prompt(self._accepted_text) or ""
+            # No rolling prompt: in the offline replay Whisper echoed the
+            # accepted-text tail or amplified its errors. Key kept for the protocol.
+            prompt = ""
             try:
                 self.process.stdin.write(json.dumps({
                     "cmd": "window", "index": index, "audio_path": wav_path, "prompt": prompt,

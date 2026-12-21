@@ -7,6 +7,8 @@ which kwargs this function must pass."""
 import types
 import json
 
+import pytest
+
 from conftest import FakeSegment
 
 
@@ -53,6 +55,25 @@ def test_run_live_session_ignores_commands_that_are_not_window_commands(engine, 
     out = capsys.readouterr().out
     live_lines = [line for line in out.splitlines() if line.startswith("[LIVE]")]
     assert len(live_lines) == 1  # only the real window command produced a result
+
+
+@pytest.mark.parametrize("scores, kept", [
+    ({}, True),
+    ({"no_speech_prob": 0.7}, False),
+    ({"avg_logprob": -1.2}, False),
+    ({"compression_ratio": 2.6}, False),
+])
+def test_run_live_session_drops_junk_segments_with_their_words(engine, patch_engine, capsys, scores, kept):
+    word = types.SimpleNamespace(start=0.0, end=0.5, word="Thank", probability=0.9)
+    patch_engine(segments=[FakeSegment(0.0, 1.0, "Thank you for watching.", words=[word], **scores)])
+    whisper_model = engine.WhisperModel("small", device="cpu", compute_type="int8")
+
+    engine.run_live_session(whisper_model, language="en", beam_size=5,
+                            commands=[{"cmd": "window", "index": 0, "audio_path": "x.wav", "prompt": ""}])
+
+    live_lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith("[LIVE]")]
+    payload = json.loads(live_lines[0][len("[LIVE]"):])
+    assert (payload["text"], len(payload["words"])) == (("Thank you for watching.", 1) if kept else ("", 0))
 
 
 def test_live_session_skips_malformed_stdin_lines(engine, monkeypatch, patch_engine, capsys):

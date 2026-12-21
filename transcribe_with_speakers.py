@@ -533,6 +533,19 @@ def emit_live_error(index, message):
     print(f"[LIVE-ERROR]{json.dumps({'index': index, 'message': message})}", flush=True)
 
 
+# A live window can hold only a speech edge, and Whisper turns that into a
+# stock line ("Thank you for watching."); these per-segment limits drop it.
+live_segment_no_speech_threshold = 0.6
+live_segment_min_avg_logprob = -1.0
+live_segment_max_compression_ratio = 2.4
+
+
+def _live_segment_is_junk(seg):
+    return (seg.no_speech_prob > live_segment_no_speech_threshold
+            or seg.avg_logprob < live_segment_min_avg_logprob
+            or seg.compression_ratio > live_segment_max_compression_ratio)
+
+
 def run_live_session(whisper_model, language, beam_size, commands):
     """Processes a stream of window commands with the same already-loaded
     whisper_model -- the main loop of --live-session mode. `commands`: an
@@ -573,6 +586,8 @@ def run_live_session(whisper_model, language, beam_size, commands):
                 words = []
                 text_parts = []
                 for seg in segments:
+                    if _live_segment_is_junk(seg):
+                        continue
                     text_parts.append(seg.text)
                     for w in seg.words:
                         words.append({"start": w.start, "end": w.end, "word": w.word, "probability": w.probability})
