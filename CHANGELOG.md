@@ -5,11 +5,11 @@ All notable changes to Scribby are documented here. The format follows
 uses [Semantic Versioning](https://semver.org/). Before 1.0, minor versions
 may include breaking changes (command-line flags, the `_result.json` format).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-21
 
-First public release. The date is filled in when the version is tagged.
-Installs with a Windows installer (`ScribbySetup-0.1.0.exe`, built from
-`installer\scribby.iss`) or from source with `setup.ps1`.
+First public release. Installs with a Windows installer
+(`ScribbySetup-0.1.0.exe`, built from `installer\scribby.iss`) or from source
+with `setup.ps1`.
 
 ### Added
 
