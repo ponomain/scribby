@@ -323,6 +323,23 @@ def test_iss_helper_runs_have_a_time_limit(iss):
         assert re.search(rf"^\s*{limit} = \d+;", code, re.M), limit
 
 
+def test_iss_helper_records_fully_set_before_create_process(iss):
+    """Zeroing of Pascal Script local records is unverified, so RunHelper sets
+    every declared field; stdin is a real NUL handle, not an unset 0."""
+    code = _sections(iss)["code"]
+    body = _routine(code, "RunHelper")
+    before = body[:body.index("if CreateProcess(")]
+    for rec, var in (("TSecurityAttributes", "SA"), ("TStartupInfo", "SI")):
+        decl = re.search(rf"{rec} = record(.*?)end;", code, re.S).group(1)
+        fields = re.findall(r"(\w+)\s*[,:]", re.sub(r"\{.*?\}", "", decl))
+        assert len(fields) == (3 if var == "SA" else 17), fields
+        for field in fields:
+            assert re.search(rf"^\s*{var}\.{field} := ", before, re.M), f"{var}.{field}"
+    assert re.search(r"HIn := CreateFile\('NUL', GENERIC_READ,.*?, SA, OPEN_EXISTING", before)
+    assert "SI.hStdInput := HIn;" in before
+    assert "CloseHandle(HIn);" in body.split("finally")[1]
+
+
 def test_iss_app_dir_literal_matches_code(iss):
     # InitializeSetup needs the folder before {app} exists; same literal.
     assert "ExpandConstant('{userpf}\\Scribby')" in _sections(iss)["code"]

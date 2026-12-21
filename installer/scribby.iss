@@ -252,9 +252,12 @@ type
   end;
 
 const
+  GENERIC_READ = $80000000;
   GENERIC_WRITE = $40000000;
   FILE_SHARE_READ = 1;
+  FILE_SHARE_WRITE = 2;
   CREATE_ALWAYS = 2;
+  OPEN_EXISTING = 3;
   INVALID_HANDLE = $FFFFFFFF;
   CREATE_SUSPENDED = 4;
   CREATE_NO_WINDOW = $08000000;
@@ -479,7 +482,7 @@ var
   SA: TSecurityAttributes;
   SI: TStartupInfo;
   PI: TProcessInformation;
-  HOut, HErr, Job, Code, Start: Cardinal;
+  HIn, HOut, HErr, Job, Code, Start: Cardinal;
   BackWas, NextWas: Boolean;
 begin
   HelperLines.Clear;
@@ -492,7 +495,9 @@ begin
   OutPath := ExpandConstant('{tmp}\helper-' + IntToStr(HelperRunNo) + '-stdout.txt');
   ErrPath := ExpandConstant('{tmp}\helper-' + IntToStr(HelperRunNo) + '-stderr.txt');
   Exe := HelperPowerShellExe;
+  { Every field set: Pascal Script zeroing of local records is not relied on. }
   SA.nLength := 12;
+  SA.lpSecurityDescriptor := 0;
   SA.bInheritHandle := 1;
   if WizardCreated then
   begin
@@ -502,6 +507,7 @@ begin
     WizardForm.NextButton.Enabled := False;
   end;
   HelperRunning := True;
+  HIn := INVALID_HANDLE;
   HErr := INVALID_HANDLE;
   Job := 0;
   HOut := CreateFile(OutPath, GENERIC_WRITE, FILE_SHARE_READ, SA, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
@@ -517,12 +523,31 @@ begin
       WriteLog('helper did not start: output file not created (error ' + IntToStr(DLLGetLastError) + ')');
       Exit;
     end;
+    { With STARTF_USESTDHANDLES a zero hStdInput is an invalid stdin for the child. }
+    HIn := CreateFile('NUL', GENERIC_READ, FILE_SHARE_READ or FILE_SHARE_WRITE, SA, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if HIn = INVALID_HANDLE then
+    begin
+      WriteLog('helper did not start: NUL not opened (error ' + IntToStr(DLLGetLastError) + ')');
+      Exit;
+    end;
     Job := CreateJobObject(0, 0);
     if Job = 0 then
       WriteLog('helper: no job object (error ' + IntToStr(DLLGetLastError) + '); a stop ends PowerShell only');
     SI.cb := 68;
+    SI.lpReserved := 0;
+    SI.lpDesktop := 0;
+    SI.lpTitle := 0;
+    SI.dwX := 0;
+    SI.dwY := 0;
+    SI.dwXSize := 0;
+    SI.dwYSize := 0;
+    SI.dwXCountChars := 0;
+    SI.dwYCountChars := 0;
+    SI.dwFillAttribute := 0;
     SI.dwFlags := STARTF_USESHOWWINDOW or STARTF_USESTDHANDLES;
-    SI.ShowWindowAndReserved2 := SW_HIDE;
+    SI.ShowWindowAndReserved2 := SW_HIDE;   { high word cbReserved2 = 0 }
+    SI.lpReserved2 := 0;
+    SI.hStdInput := HIn;
     SI.hStdOutput := HOut;
     SI.hStdError := HErr;
     { Suspended until it is in the job, so no child can start outside it. }
@@ -541,8 +566,10 @@ begin
       Job := 0;
     end;
     { Our copies closed: the files must be readable once the helper exits. }
+    CloseHandle(HIn);
     CloseHandle(HOut);
     CloseHandle(HErr);
+    HIn := INVALID_HANDLE;
     HOut := INVALID_HANDLE;
     HErr := INVALID_HANDLE;
     ResumeThread(PI.hThread);
@@ -571,6 +598,8 @@ begin
     end;
   finally
     HelperRunning := False;
+    if HIn <> INVALID_HANDLE then
+      CloseHandle(HIn);
     if HOut <> INVALID_HANDLE then
       CloseHandle(HOut);
     if HErr <> INVALID_HANDLE then
@@ -587,8 +616,9 @@ begin
     if Stopped <> '' then
       HelperLines.Clear;
     WriteLog('helper exit code: ' + IntToStr(Rc));
-    { Enabled only: captions and widths stay as RestoreNavButtons/ShowInstallAnyway set them. }
-    if WizardCreated then
+    { Enabled only: captions and widths stay as RestoreNavButtons/ShowInstallAnyway set them.
+      Not after a confirmed Cancel: Setup is closing and the form may be going away. }
+    if WizardCreated and not HelperCancelled then
     begin
       WizardForm.BackButton.Enabled := BackWas;
       WizardForm.NextButton.Enabled := NextWas;
