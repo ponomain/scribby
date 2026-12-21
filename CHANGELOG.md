@@ -5,6 +5,13 @@ All notable changes to Scribby are documented here. The format follows
 uses [Semantic Versioning](https://semver.org/). Before 1.0, minor versions
 may include breaking changes (command-line flags, the `_result.json` format).
 
+## [Unreleased]
+
+### Security
+
+- `filelock` is pinned to 4.3.0 in both environments to fix published
+  advisories.
+
 ## [0.1.0] - 2026-12-21
 
 First public release. Installs with a Windows installer
