@@ -1164,14 +1164,12 @@ DIARIZATION_PIPELINE_REVISION = "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee"
 
 # Same pin, same reasoning, for the faster-whisper models (both the batch
 # run and --live-session): WhisperModel(...) used to resolve "main" on every
-# run. Commit shas taken from this machine's own Hugging Face cache
-# (refs/main == the single snapshots/<sha> of each Systran/faster-whisper-*
-# repo) on 2026-11-03, i.e. exactly the revisions every past run here
-# already used -- not re-checked against the HF API (no network in that
-# session) [VERIFY against https://huggingface.co/api/models/Systran/faster-whisper-<size>
-# before bumping]. "base" and "large-v2" were not in that cache: their shas
-# are the repos' head commits from the HF API (model_info) on 2026-12-18; the
-# file list there has config.json, model.bin, tokenizer.json, vocabulary.txt.
+# run. tiny/small/medium/large-v3 shas come from this machine's Hugging Face
+# cache (2026-11-03), "base"/"large-v2" from the API (2026-12-18). On
+# 2026-12-21 all six were compared with
+# https://huggingface.co/api/models/Systran/faster-whisper-<size>: each is the
+# repo's head commit and its model.bin sha256 matches. Re-check before bumping.
+# The file list has config.json, model.bin, tokenizer.json, vocabulary.txt.
 WHISPER_MODEL_REVISIONS = {
     "tiny": "d90ca5fe260221311c53c58e660288d3deb8d356",
     "base": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
