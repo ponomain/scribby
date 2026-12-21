@@ -115,7 +115,21 @@ Start it with `venv_gui\Scripts\python.exe gui_pyside\main.py` instead of
 
 Report security problems privately, as described in [SECURITY.md](../SECURITY.md).
 Other bugs go to <https://github.com/ponomain/scribby/issues>, using the bug
-report template: say what you did and quote the error text from the log.
+report template: say what you did and quote the error text.
+
+Scribby sends no automatic error or crash reports and keeps no log file, so
+a report is only as useful as what you paste. To collect it, run these in
+PowerShell in the Scribby folder:
+
+```powershell
+venv312\Scripts\python.exe transcribe_with_speakers.py --version
+venv312\Scripts\python.exe transcribe_with_speakers.py --detect-hardware
+```
+
+The second command prints the GPU, VRAM and RAM as JSON. If the window does
+not open or closes by itself, start it with `venv_gui\Scripts\python.exe
+gui_pyside\main.py` instead of `pythonw.exe` and copy the error text from the
+console.
 
 Never attach recordings, transcripts or your Hugging Face token. Before you
 paste a log, remove your Windows user name and folder paths from it, for

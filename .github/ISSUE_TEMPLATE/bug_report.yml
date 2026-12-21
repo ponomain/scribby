@@ -37,12 +37,12 @@ body:
     id: env
     attributes:
       label: Your setup
-      description: Windows version, GPU model and VRAM, NVIDIA driver version, Python version. Only the tested setup (RTX 5070 Ti Laptop, Windows 11, Python 3.12) is known to work.
+      description: "Windows version, GPU model and VRAM, NVIDIA driver version, Python version. Only the tested setup (RTX 5070 Ti Laptop, Windows 11, Python 3.12) is known to work. In the Scribby folder, `venv312\\Scripts\\python.exe transcribe_with_speakers.py --version` prints the version and `venv312\\Scripts\\python.exe transcribe_with_speakers.py --detect-hardware` prints the GPU, VRAM and RAM."
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
       label: Log output (optional)
-      description: Paste only text you have checked for tokens and personal data.
+      description: "Scribby keeps no log file. If the window does not open, start it with `venv_gui\\Scripts\\python.exe gui_pyside\\main.py` instead of pythonw.exe and paste the console text. Paste only text you have checked for tokens and personal data."
       render: text
