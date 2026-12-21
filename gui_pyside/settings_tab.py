@@ -205,15 +205,35 @@ HELP_TEXT = {
 
 
 class LabeledSlider(QWidget):
-    """"Model" / "Precision" / "Beam size" row -- design spec: label 82px,
-    slider, value 68px right-aligned bold. The label column is widened to
-    96px (from the design spec's original 82px) to make room for the help "?"
-    icon added alongside the label; the slider/value columns keep their
-    original sizing so the row still aligns with the other two."""
+    """"Model" / "Precision" / "Beam size" row: label + "?" icon, slider,
+    value 68px right-aligned bold. The label column is at least 96px and is
+    widened by align_label_columns() to the widest translated label, so the
+    three rows' sliders stay aligned."""
 
     LABEL_COL_WIDTH = 96
+    # Cap in multiples of the label's line height so it scales with the font;
+    # a label wider than this wraps instead of squeezing the slider.
+    LABEL_COL_MAX_LINES = 14
 
     indexChanged = Signal(int)
+
+    @staticmethod
+    def align_label_columns(sliders):
+        """Give every row the same label-column width: the widest label plus
+        its icon, between LABEL_COL_WIDTH and the cap. Call again after the
+        labels' text changes (retranslate), since QLabel.setText() alone
+        does not resize a fixed-width column."""
+        def needed(s):
+            s.label.setWordWrap(False)
+            s.label.ensurePolished()
+            return s._label_col.layout().sizeHint().width()
+
+        floor = LabeledSlider.LABEL_COL_WIDTH
+        cap = max(floor, LabeledSlider.LABEL_COL_MAX_LINES * sliders[0].label.fontMetrics().height())
+        width = min(max([floor] + [needed(s) for s in sliders]), cap)
+        for s in sliders:
+            s._label_col.setFixedWidth(width)
+            s.label.setWordWrap(needed(s) > width)
 
     def __init__(self, label_text, display_values, tok, help_text, parent=None):
         super().__init__(parent)
@@ -222,7 +242,7 @@ class LabeledSlider(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(16)
 
-        label_col = QWidget()
+        label_col = self._label_col = QWidget()
         label_col.setFixedWidth(self.LABEL_COL_WIDTH)
         label_lay = QHBoxLayout(label_col)
         label_lay.setContentsMargins(0, 0, 0, 0)
@@ -882,6 +902,7 @@ class SettingsTab(QWidget):
                 rec_lay.addWidget(d)
             rec_lay.addWidget(s)
             s.indexChanged.connect(self._on_param_change)
+        LabeledSlider.align_label_columns((self.model_slider, self.compute_slider, self.beam_slider))
         rec_col.addWidget(self.recognition_card)
         rec_page_lay.addLayout(rec_col)
 
@@ -2671,6 +2692,7 @@ class SettingsTab(QWidget):
         self.compute_slider.help_icon.setToolTip(self._help_texts["precision"])
         self.beam_slider.label.setText(self.tr("Beam size"))
         self.beam_slider.help_icon.setToolTip(self._help_texts["beam_size"])
+        LabeledSlider.align_label_columns((self.model_slider, self.compute_slider, self.beam_slider))
 
         self.language_row._label.setText(self.tr("Language"))
         self.language_row._help_icon.setToolTip(self._help_texts["language"])

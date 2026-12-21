@@ -120,6 +120,7 @@ gui_pyside/tests/test_settings_speaker_id_section.py
 gui_pyside/tests/test_settings_summary_template_section.py
 gui_pyside/tests/test_settings_updates_section.py
 gui_pyside/tests/test_single_speaker.py
+gui_pyside/tests/test_slider_label_width.py
 gui_pyside/tests/test_small_screen.py
 gui_pyside/tests/test_speaker_profiles.py
 gui_pyside/tests/test_speakers_hint_wrap.py
