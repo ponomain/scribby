@@ -22,6 +22,7 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMessageBox
 
 import summarize
+from transcript_export import summary_plain_text
 from workers import SummarizeWorker
 from gui_test_helpers import pump
 
@@ -190,6 +191,17 @@ def test_summary_file_is_plain_text_while_the_window_gets_markdown(qapp, monkeyp
         "|---|---|\n"
         "# comment\n"
         "x = **y**\n")
+
+
+@pytest.mark.parametrize("markdown, plain", [
+    (r"**C:\_build\#1** \\srv\_x snake\_case", r"C:\_build\#1 \\srv\_x snake_case"),
+    (r"C:\Users\me\__pycache__\x", r"C:\Users\me\__pycache__\x"),
+    (r"C:\Program Files (x86)\_x and **bold** D:\y", r"C:\Program Files (x86)\_x and bold D:\y"),
+    ("+ 5 degrees\n* item", "+ 5 degrees\n- item"),
+    ("(1+2)*3*(4+5) \u0430*\u0431*\u0432", "(1+2)*3*(4+5) \u0430*\u0431*\u0432"),
+])
+def test_summary_plain_text_keeps_paths_signs_and_products(markdown, plain):
+    assert summary_plain_text(markdown) == plain
 
 
 # ---------------------------------------------------------------- stop() / cancellation wiring

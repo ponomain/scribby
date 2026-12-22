@@ -134,23 +134,33 @@ def strip_bidi_controls(text):
 _MD_FENCE_RE = re.compile(r"\s*(`{3,}|~{3,})([^`]*)$")
 _MD_HEADING_RE = re.compile(r" {0,3}#{1,6}(?:\s+(.*?))?(?:\s+#+)?\s*$")
 _MD_RULE_RE = re.compile(r"\s{0,3}([-*_=])(?:\s*\1){2,}\s*$")
-_MD_BULLET_RE = re.compile(r"(\s*)[*+]\s+")
-# Emphasis markers touching an ASCII letter or digit on the outside are code
-# (2**3, *args); other letters may touch them, Chinese has no spaces. A code
-# span inside emphasis is matched whole, so its own * and _ close nothing.
+# "+" stays: "+ 5 degrees" is a number, not a list item.
+_MD_BULLET_RE = re.compile(r"(\s*)\*\s+")
+# Letters and digits (character-class content) that make an adjacent * code or
+# arithmetic (2**3, *args). Latin, Greek and Cyrillic only: Chinese, Japanese
+# and Korean text puts emphasis inside a word.
+MD_WORD_CHARS = "0-9A-Za-z\u00c0-\u052f"
+# C:\dir or \\server, on through a space before a capital or "(" if a
+# backslash follows within three words ("Program Files (x86)\x"); a lowercase
+# word may be prose with an escape ("C:\dir snake\_case"). Works with and without re.VERBOSE.
+WINDOWS_PATH_PATTERN = r"""(?<![0-9A-Za-z\\])(?:[A-Za-z]:\\|\\{2,}(?=[0-9A-Za-z?.]))(?:[^\s`|<>"]|(?<![,;.:!?])[ ](?=[A-Z\u0410-\u042f(])(?=(?:[^\s\\`|<>":*]+[ ]){0,2}[^\s\\`|<>":*]+\\))*"""
+# A code span inside emphasis is matched whole, so its own * and _ close nothing.
 _MD_INLINE_RE = re.compile(r"""
     (?<!`)(?P<ticks>`+)(?!`)(?P<code>.+?)(?<!`)(?P=ticks)(?!`)
+  | (?P<path>WINDOWS_PATH)
   | \\(?P<escaped>[`*_\#~])
-  | (?<![A-Za-z0-9_*])(?P<strong>\*{2,3}|~~)(?![\s*])(?P<strong_body>(?:`[^`]+`|(?!(?<=\s)(?P=strong))[^`])+?)(?<![\s\\])(?P=strong)(?![A-Za-z0-9_*])
-  | (?<![A-Za-z0-9_*])\*(?![\s*.])(?P<em_body>(?:`[^`]+`|[^*`]|\*\*[^*]+\*\*)+?)(?<![\s\\])\*(?![A-Za-z0-9_*])
+  | (?<![WORD_*])(?P<strong>\*{2,3}|~~)(?![\s*])(?P<strong_body>(?:`[^`]+`|(?!(?<=\s)(?P=strong))[^`])+?)(?<![\s\\])(?P=strong)(?![WORD_*])
+  | (?<![WORD_*)\]])\*(?![\s*.])(?P<em_body>(?:`[^`]+`|[^*`]|\*\*[^*]+\*\*)+?)(?<![\s\\])\*(?![WORD_*])
   | (?<!\w)(?P<under>_{1,3})(?![\s_])(?P<under_body>(?:`[^`]+`|[^_`]|(?<!\s)_)+?)(?<![\s\\])(?P=under)(?!\w)
-""", re.VERBOSE)
+""".replace("WINDOWS_PATH", WINDOWS_PATH_PATTERN).replace("WORD", MD_WORD_CHARS), re.VERBOSE)
 
 
 def _plain_inline(text):
     def replace(m):
         if m["code"] is not None:
             return m["code"]
+        if m["path"]:
+            return m["path"]
         if m["escaped"]:
             return m["escaped"]
         # __init__ is a name, not bold "init".

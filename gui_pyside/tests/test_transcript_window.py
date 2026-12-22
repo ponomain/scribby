@@ -355,6 +355,12 @@ def test_summary_markdown_is_formatted_but_inert(main_window, live):
      "3. Decision made\nOwner: Alex\\\nDue: Friday\n4. Next step"),
     ("- [ ] Task\n  due Friday\n- [x] Done", "☐ Task\ndue Friday\n☑ Done"),
     ("a\ufffcb **c&#xFFFC;d**", "ab cd"),
+    ("$5*3*2, 2**3**4, (1+2)*3*(4+5), **a*b*c**, `2*3*4`", "$5*3*2, 2**3**4, (1+2)*3*(4+5), a*b*c, 2*3*4"),
+    ("\u0430*\u0431*\u0432 \u4e2d*\u5f3a\u8c03*\u6587", "\u0430*\u0431*\u0432 \u4e2d\u5f3a\u8c03\u6587"),
+    (r"**C:\_build\#1** `C:\_a` \\srv\_x snake\_case", r"C:\_build\#1 C:\_a \\srv\_x snake_case"),
+    (r"C:\Users\me\__pycache__\x C:\\_a_\\b", r"C:\Users\me\__pycache__\x C:\_a_\b"),
+    # The stand-ins for * and \ in the model's own text.
+    ("a\ufdeeb\ufdedc\ufdefd", "abcd"),
 ])
 def test_summary_markdown_loses_no_text_and_adds_no_markers(main_window, markdown, shown):
     win = TranscriptWindow(main_window.task_tab._mono_font, dark=True)

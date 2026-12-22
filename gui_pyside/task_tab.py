@@ -1163,6 +1163,7 @@ def _summary_html(markdown, metrics):
     MarkdownText format can't be used: it renders inline HTML and opens image
     paths, including UNC ones."""
     source = re.sub(r"(?<=\S)[ \t]+\n", "\n", re.sub(r"\r\n?", "\n", markdown))
+    source = _guard_literals(source)
     # "[Name]: word" is a link definition, which Qt hides, and a backslash at a
     # line end is a hard break: a guard character, removed at the end, breaks up both.
     source = source.replace("]:", f"]{_MD_GUARD}:").replace("\\\n", f"\\{_MD_GUARD}\n")
@@ -1221,11 +1222,36 @@ def _summary_html(markdown, metrics):
     # The body style carries this document's font, which would override the
     # label's. Bidi controls are stripped last: "&#x202E;" decodes to one.
     result = re.sub(r"<body[^>]*>", "<body>", doc.toHtml(), count=1)
-    return transcript_export.strip_bidi_controls(result.replace(_MD_GUARD, ""))
+    result = result.replace(_MD_GUARD, "").replace(_MD_STAR, "*").replace(_MD_BACKSLASH, "\\")
+    return transcript_export.strip_bidi_controls(result)
 
 
 # Not U+FDD0/U+FDD1: QTextDocument uses those as frame boundaries.
 _MD_GUARD = "\ufdef"
+# Stand-ins for a literal * and \ that Markdown would take for markup.
+_MD_STAR = "\ufdee"
+_MD_BACKSLASH = "\ufded"
+_MD_LITERAL_STARS_RE = re.compile(
+    r"(?<=[{0}])\*+(?=[{0}])|(?<=[)\]])\*(?=[{0}])".format(
+        transcript_export.MD_WORD_CHARS + _MD_GUARD + _MD_BACKSLASH))
+_WINDOWS_PATH_RE = re.compile(transcript_export.WINDOWS_PATH_PATTERN)
+
+
+def _guard_literals(source):
+    """Keeps Markdown from eating the * in 2*3*4 and the \\ in C:\\_build.
+    Code spans need no exception: the stand-ins are turned back everywhere."""
+    def guard_path(m):
+        path = m[0]
+        if re.match(r"\\\\[^\\]", path):
+            path = _MD_BACKSLASH * 2 + path[2:]
+        # "\\" is an escaped backslash; the guard keeps a _ after it literal.
+        return re.sub(r"(\\\\)|\\", lambda b: b[1] + _MD_GUARD if b[1] else _MD_BACKSLASH, path)
+
+    # Stand-ins already in the model's text would turn into * and \.
+    source = source.replace(_MD_STAR, "").replace(_MD_BACKSLASH, "")
+    source = _WINDOWS_PATH_RE.sub(guard_path, source)
+    return _MD_LITERAL_STARS_RE.sub(lambda m: _MD_STAR * len(m[0]), source)
+
 
 # md4c's MD_FLAG_HARD_SOFT_BREAKS; Qt passes it through but has no name for it.
 _MD_HARD_BREAKS = QTextDocument.MarkdownFeature(0x8000)
