@@ -142,6 +142,56 @@ def test_progress_signal_relays_stage_and_percent(qapp, monkeypatch):
     assert events == [("download", 0.0), ("load", 50.0), ("summarize", 100.0)]
 
 
+def test_summary_file_is_plain_text_while_the_window_gets_markdown(qapp, monkeypatch, tmp_path):
+    code = "snake_case __init__ List<String> ViewModel<T> a * b 2**3 *args, **kwargs"
+    summary = (
+        "```markdown\n"
+        "## **Overview** ##\n"
+        f"Uses {code}, `**raw**` and snake\\_case.\n"
+        "\n---\n"
+        "### Key topics\n"
+        "* **.NET:** _an important_ *note*\u202e\n"
+        "  1. __Bold text__ ***both***\n"
+        "- **\u91cd\u8981**\u7684 <b>html</b>\n"
+        "\n"
+        "| **Name** | Type |\n"
+        "|---|---|\n"
+        "```python\n"
+        "# comment\n"
+        "x = **y**\n"
+        "```\n"
+        "```")
+
+    class FakeLlama:
+        close = staticmethod(lambda: None)
+
+    monkeypatch.setattr(summarize, "ensure_llama_runtime", lambda: None)
+    monkeypatch.setattr(summarize, "download_model", lambda *a, **k: tmp_path / "model.gguf")
+    monkeypatch.setattr(summarize, "load_model", lambda *a, **k: FakeLlama())
+    monkeypatch.setattr(summarize, "_map_reduce_summarize", lambda *a, **k: summary)
+    path = tmp_path / "clip.summary.txt"
+    worker = SummarizeWorker(list(ROWS), "vikhr1_5b", str(path), system=None)
+    shown = []
+    worker.finished_ok.connect(shown.append)
+
+    worker.run()
+
+    assert "### Key topics" in shown[0] and "**.NET:**" in shown[0]
+    assert path.read_text(encoding="utf-8") == (
+        "Overview\n"
+        f"Uses {code}, **raw** and snake_case.\n"
+        "\n"
+        "Key topics\n"
+        "- .NET: an important note\n"
+        "  1. Bold text both\n"
+        "- \u91cd\u8981\u7684 <b>html</b>\n"
+        "\n"
+        "| Name | Type |\n"
+        "|---|---|\n"
+        "# comment\n"
+        "x = **y**\n")
+
+
 # ---------------------------------------------------------------- stop() / cancellation wiring
 
 @pytest.mark.parametrize("stop_calls", [0, 2])

@@ -17,6 +17,7 @@ import time
 import pytest
 from PySide6.QtCore import QCoreApplication, Qt, QTranslator
 
+from gui_test_helpers import rendered_summary
 from task_tab import TranscriptWindow
 
 ROWS = [
@@ -153,7 +154,7 @@ def test_summary_state_is_rerendered_in_the_new_language(main_window, switch_lan
 
     switch_language(tt)
 
-    assert win.summary_label.text() == expected
+    assert rendered_summary(win.summary_label).toPlainText() == expected
     assert win._summary_state == state
 
 

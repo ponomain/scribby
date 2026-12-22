@@ -131,6 +131,77 @@ def strip_bidi_controls(text):
     return _BIDI_CONTROL_RE.sub("", text)
 
 
+_MD_FENCE_RE = re.compile(r"\s*(`{3,}|~{3,})([^`]*)$")
+_MD_HEADING_RE = re.compile(r" {0,3}#{1,6}(?:\s+(.*?))?(?:\s+#+)?\s*$")
+_MD_RULE_RE = re.compile(r"\s{0,3}([-*_=])(?:\s*\1){2,}\s*$")
+_MD_BULLET_RE = re.compile(r"(\s*)[*+]\s+")
+# Emphasis markers touching an ASCII letter or digit on the outside are code
+# (2**3, *args); other letters may touch them, Chinese has no spaces. A code
+# span inside emphasis is matched whole, so its own * and _ close nothing.
+_MD_INLINE_RE = re.compile(r"""
+    (?<!`)(?P<ticks>`+)(?!`)(?P<code>.+?)(?<!`)(?P=ticks)(?!`)
+  | \\(?P<escaped>[`*_\#~])
+  | (?<![A-Za-z0-9_*])(?P<strong>\*{2,3}|~~)(?![\s*])(?P<strong_body>(?:`[^`]+`|(?!(?<=\s)(?P=strong))[^`])+?)(?<![\s\\])(?P=strong)(?![A-Za-z0-9_*])
+  | (?<![A-Za-z0-9_*])\*(?![\s*.])(?P<em_body>(?:`[^`]+`|[^*`]|\*\*[^*]+\*\*)+?)(?<![\s\\])\*(?![A-Za-z0-9_*])
+  | (?<!\w)(?P<under>_{1,3})(?![\s_])(?P<under_body>(?:`[^`]+`|[^_`]|(?<!\s)_)+?)(?<![\s\\])(?P=under)(?!\w)
+""", re.VERBOSE)
+
+
+def _plain_inline(text):
+    def replace(m):
+        if m["code"] is not None:
+            return m["code"]
+        if m["escaped"]:
+            return m["escaped"]
+        # __init__ is a name, not bold "init".
+        if m["under"] and re.fullmatch(r"[A-Za-z0-9_]+", m["under_body"]):
+            return m[0]
+        return _plain_inline(m["strong_body"] or m["em_body"] or m["under_body"])
+    return _MD_INLINE_RE.sub(replace, text)
+
+
+def summary_plain_text(markdown):
+    """The summary's Markdown as plain text for its .txt file. Lists and
+    tables keep their layout; links and HTML stay literal. Not a full Markdown
+    parser on purpose: one would turn __init__ into "init"."""
+    lines = strip_bidi_controls(markdown).replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    out = []
+    in_wrapper = False
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        fence = _MD_FENCE_RE.match(line)
+        if fence:
+            marker, language = fence[1], fence[2].strip().lower()
+            if in_wrapper and not language:
+                in_wrapper = False
+                continue
+            # Models sometimes fence the whole summary: that is not code.
+            if language in ("markdown", "md") or not (language or any(out)):
+                in_wrapper = True
+                continue
+            closing = re.compile(r"\s*%s{%d,}\s*$" % (marker[0], len(marker)))
+            end = next((j for j in range(i, len(lines)) if closing.match(lines[j])), None)
+            if end is not None:
+                out += lines[i:end]
+                i = end + 1
+            continue
+        heading = _MD_HEADING_RE.match(line)
+        if heading:
+            if out and out[-1]:
+                out.append("")
+            line = heading[1] or ""
+        elif _MD_RULE_RE.match(line):
+            line = ""
+        else:
+            line = _MD_BULLET_RE.sub(r"\1- ", line, count=1) if _MD_BULLET_RE.match(line) else line
+        line = _plain_inline(line).rstrip()
+        if line or (out and out[-1]):
+            out.append(line)
+    return "\n".join(out).rstrip()
+
+
 def format_timestamp(seconds):
     h = int(seconds // 3600)
     m = int((seconds % 3600) // 60)

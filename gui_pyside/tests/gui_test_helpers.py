@@ -7,7 +7,7 @@ import time
 
 import pytest
 from PySide6.QtCore import QEventLoop, QMimeData, QPointF, Qt, QTimer, QTranslator, QUrl
-from PySide6.QtGui import QDropEvent
+from PySide6.QtGui import QDropEvent, QTextDocument
 
 
 def pump(seconds):
@@ -41,6 +41,23 @@ def audio(tmp_path, name="clip.wav"):
     p = tmp_path / name
     p.write_bytes(b"")
     return str(p)
+
+
+def rendered_summary(label):
+    """The document a summary QLabel shows."""
+    doc = QTextDocument()
+    if label.textFormat() == Qt.TextFormat.RichText:
+        doc.setHtml(label.text())
+    else:
+        doc.setPlainText(label.text())
+    return doc
+
+
+def iter_blocks(doc):
+    block = doc.begin()
+    while block.isValid():
+        yield block
+        block = block.next()
 
 
 def drop_event(paths):

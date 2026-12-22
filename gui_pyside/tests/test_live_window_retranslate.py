@@ -12,6 +12,8 @@ being re-rendered on retranslate."""
 import pytest
 from PySide6.QtCore import QTranslator
 
+from gui_test_helpers import rendered_summary
+
 
 class _PrefixingTranslator(QTranslator):
     def translate(self, context, source, disambiguation=None, n=-1):
@@ -96,7 +98,7 @@ def test_summary_state_is_rerendered_in_the_new_language(main_window, switch_lan
 
     switch_language(tt)
 
-    assert win.summary_label.text() == expected
+    assert rendered_summary(win.summary_label).toPlainText() == expected
     assert win._summary_state == state
     assert win.view_seg.currentKey() == view_before, "retranslate must not switch the visible page"
 

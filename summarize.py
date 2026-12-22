@@ -1719,6 +1719,7 @@ def summarize_transcript(
     progress_callback: ProgressCallback = None,
     cancel_check: Optional[Callable[[], bool]] = None,
     offline: bool = False,
+    format_file: Optional[Callable[[str], str]] = None,
 ) -> str:
     """Main entry point. `rows` is the same list[dict] shape
     gui_pyside/task_tab.py's parse_srt_transcript() already produces
@@ -1745,7 +1746,8 @@ def summarize_transcript(
     download_model).
 
     Writes the summary to `output_path` (mirrors transcribe_with_speakers.py
-    writing its own .txt/.srt outputs) and returns the summary text.
+    writing its own .txt/.srt outputs) and returns the summary text, which is
+    Markdown. `format_file` converts it for the file only.
     Raises SummarizationError with a user-facing message on any expected
     failure (download, load, generation, or write)."""
     spec = MODEL_CATALOG.get(model_key)
@@ -1802,7 +1804,8 @@ def summarize_transcript(
     try:
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(summary + "\n", encoding="utf-8")
+        file_text = format_file(summary) if format_file else summary
+        output_path.write_text(file_text + "\n", encoding="utf-8")
     except OSError as e:
         raise _error(SummarizationError, "save_failed", path=str(output_path), error=e) from e
 

@@ -26,7 +26,8 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import QCoreApplication, QEvent, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QFontDatabase, QTextCharFormat, QTextCursor, QTextDocument, QTextLayout, QTextOption,
+    QColor, QFont, QFontDatabase, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextFormat,
+    QTextLayout, QTextOption,
 )
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -1155,6 +1156,132 @@ class DropZone(QFrame):
         )
 
 
+def _summary_html(markdown, metrics):
+    """HTML of a summary's Markdown for a rich-text QLabel, safe for untrusted
+    model output: raw HTML stays literal text, links and images become
+    "text (address)", so nothing is loaded or clickable. QLabel's own
+    MarkdownText format can't be used: it renders inline HTML and opens image
+    paths, including UNC ones."""
+    source = re.sub(r"(?<=\S)[ \t]+\n", "\n", re.sub(r"\r\n?", "\n", markdown))
+    # "[Name]: word" is a link definition, which Qt hides, and a backslash at a
+    # line end is a hard break: a guard character, removed at the end, breaks up both.
+    source = source.replace("]:", f"]{_MD_GUARD}:").replace("\\\n", f"\\{_MD_GUARD}\n")
+    # The leading newline stops Qt from dropping a "---" block at the start as
+    # YAML front matter.
+    source = "\n" + source
+    features = (QTextDocument.MarkdownFeature.MarkdownDialectGitHub
+                | QTextDocument.MarkdownFeature.MarkdownNoHTML)
+    doc = QTextDocument()
+    doc.setMarkdown(source, features)
+    _restore_line_breaks(doc, source, features)
+
+    active, items = [], []
+    block = doc.begin()
+    while block.isValid():
+        text_list = block.textList()
+        if text_list is not None:
+            marker = _TASK_MARKERS.get(block.blockFormat().marker()) or text_list.itemText(block)
+            # itemText() gives "." for every bullet style.
+            items.append((block, text_list, "•" if marker == "." else marker, text_list.format().indent()))
+        it = block.begin()
+        while not it.atEnd():
+            fragment = it.fragment()
+            fmt = fragment.charFormat()
+            if fmt.isAnchor() or fmt.isImageFormat():
+                active.append((fragment.position(), fragment.length(), fragment.text(), fmt))
+            it += 1
+        block = block.next()
+
+    # List markers become text: Qt leaves them out of copied text otherwise.
+    for block, text_list, marker, level in items:
+        text_list.remove(block)
+        cursor = QTextCursor(block)
+        block_format = cursor.blockFormat()
+        block_format.clearProperty(QTextFormat.Property.BlockMarker)
+        block_format.setIndent(level)
+        block_format.setTextIndent(-metrics.horizontalAdvance(marker + " "))
+        cursor.setBlockFormat(block_format)
+    edits = [(position, length, _inert_text(text, fmt)) for position, length, text, fmt in active]
+    edits += [(block.position(), 0, marker + " ") for block, _list, marker, _level in items]
+    # Back to front, so earlier positions stay valid; at one position the
+    # marker (length 0) goes in last and ends up first.
+    for position, length, text in sorted(edits, reverse=True):
+        cursor = QTextCursor(doc)
+        cursor.setPosition(position)
+        cursor.setPosition(position + length, QTextCursor.MoveMode.KeepAnchor)
+        cursor.insertText(text, QTextCharFormat())
+
+    # Images are text by now. toHtml() takes any U+FFFC left for an object and
+    # drops the text around it.
+    cursor = doc.find("\ufffc")
+    while not cursor.isNull():
+        cursor.removeSelectedText()
+        cursor = doc.find("\ufffc", cursor)
+
+    # The body style carries this document's font, which would override the
+    # label's. Bidi controls are stripped last: "&#x202E;" decodes to one.
+    result = re.sub(r"<body[^>]*>", "<body>", doc.toHtml(), count=1)
+    return transcript_export.strip_bidi_controls(result.replace(_MD_GUARD, ""))
+
+
+# Not U+FDD0/U+FDD1: QTextDocument uses those as frame boundaries.
+_MD_GUARD = "\ufdef"
+
+# md4c's MD_FLAG_HARD_SOFT_BREAKS; Qt passes it through but has no name for it.
+_MD_HARD_BREAKS = QTextDocument.MarkdownFeature(0x8000)
+
+
+def _restore_line_breaks(doc, source, features):
+    """Turns the spaces Qt put in place of the source's line breaks into
+    U+2028. Hard breaks in `doc` itself would split a list item into several.
+    Both parses give the same positions: a break is one character in either."""
+    broken = QTextDocument()
+    broken.setMarkdown(source, features | _MD_HARD_BREAKS)
+    block = broken.begin().next()
+    while block.isValid():
+        position = block.position() - 1
+        if doc.characterAt(position) == " ":
+            cursor = QTextCursor(doc)
+            cursor.setPosition(position)
+            cursor.setPosition(position + 1, QTextCursor.MoveMode.KeepAnchor)
+            cursor.insertText("\u2028", cursor.charFormat())
+        block = block.next()
+
+
+_TASK_MARKERS = {
+    QTextBlockFormat.MarkerType.Unchecked: "☐",
+    QTextBlockFormat.MarkerType.Checked: "☑",
+}
+
+
+def _inert_text(text, fmt):
+    """Plain-text stand-in for a link or image fragment that keeps its address visible."""
+    if fmt.isImageFormat():
+        address = fmt.toImageFormat().name()
+        text = fmt.property(QTextFormat.Property.ImageAltText) or ""
+    else:
+        address = fmt.anchorHref()
+    if not text:
+        return address
+    # Bare addresses are autolinked with a scheme Qt adds itself.
+    return text if address in (text, "http://" + text, "mailto:" + text) else f"{text} ({address})"
+
+
+def _show_summary_markdown(label, markdown):
+    label.ensurePolished()
+    # setTextFormat() re-renders the current text in the new format: clear it
+    # first, or an error text quoting a file name would be parsed as HTML.
+    label.clear()
+    label.setTextFormat(Qt.TextFormat.RichText)
+    label.setText(_summary_html(markdown, label.fontMetrics()))
+
+
+def _show_summary_notice(label, text):
+    label.clear()
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setText(text)
+
+
 class TranscriptWindow(QWidget):
     """Non-modal window showing the full speaker-labelled transcript with
     free-text search and a speaker filter -- opened via the Result card's
@@ -1289,21 +1416,9 @@ class TranscriptWindow(QWidget):
         self.summary_label.setWordWrap(True)
         self.summary_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.summary_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        # Security fix (2026-09-05 audit): this label's text is LLM-generated
-        # summary content, ultimately derived from transcribed speech --
-        # QLabel's default Qt.AutoText format auto-detects and renders
-        # embedded HTML/rich-text markup (confirmed empirically: a
-        # "<a href=...>" substring renders as an actual clickable-styled
-        # hyperlink, "<b>...</b>" renders bold) with no sanitization of the
-        # LLM's output. The summarization prompt explicitly asks the model to
-        # preserve code identifiers/generics verbatim (e.g. "List<String>",
-        # "ViewModel<T>"), which is exactly the shape of text that can
-        # misfire this auto-detection and either garble the displayed
-        # summary or render unintended markup. Forcing PlainText makes this
-        # label always show the model's output literally, regardless of
-        # content -- same fail-safe spirit as errors="replace" on the SRT
-        # read-back in parse_srt_transcript(): model output is untrusted text
-        # and must never be interpreted as rich text/HTML.
+        # Model output over an untrusted recording: never AutoText, which
+        # would render any HTML in it. _show_summary_markdown() is the only
+        # place that switches this label to rich text.
         self.summary_label.setTextFormat(Qt.TextFormat.PlainText)
         summary_body = QWidget()
         summary_body_lay = QVBoxLayout(summary_body)
@@ -1446,8 +1561,11 @@ class TranscriptWindow(QWidget):
                 "Generating summary… {percent}%\n\nThis can take a while the first "
                 "time (downloading and loading the model)."
             ).format(percent=i18n.format_decimal(int(round(self._summary_percent))))
+        elif self._summary_state == "ready" and self._summary_text:
+            _show_summary_markdown(self.summary_label, self._summary_text)
+            return
         elif self._summary_state == "ready":
-            text = self._summary_text or self.tr("(empty summary)")
+            text = self.tr("(empty summary)")
         elif self._summary_state == "error":
             #: {error} is the reason, already translated (an error text from
             #: the system or a library inside it stays English); keep it as is.
@@ -1457,7 +1575,7 @@ class TranscriptWindow(QWidget):
             text = self.tr("Summary generation was cancelled.")
         else:  # "idle" -- enabled for this run but not started yet
             text = self.tr("The summary will be generated after transcription finishes.")
-        self.summary_label.setText(text)
+        _show_summary_notice(self.summary_label, text)
 
     def _distinct_speaker_keys(self):
         seen = []
@@ -1755,14 +1873,7 @@ class LiveTranscriptionWindow(QWidget):
         self.summary_label.setWordWrap(True)
         self.summary_label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.summary_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        # Security fix, same rationale as TranscriptWindow.summary_label
-        # (2026-09-05 audit, see that class's own comment for the full
-        # explanation): this label shows LLM-generated summary text,
-        # ultimately derived from live-transcribed speech -- QLabel's
-        # default Qt.AutoText format auto-detects and renders embedded
-        # HTML/rich-text markup with no sanitization of the LLM's output.
-        # Forcing PlainText makes this label always show the model's output
-        # literally, regardless of content.
+        # Plain by default for the same reason as TranscriptWindow.summary_label.
         self.summary_label.setTextFormat(Qt.TextFormat.PlainText)
         summary_body = QWidget()
         summary_body_lay = QVBoxLayout(summary_body)
@@ -1889,15 +2000,19 @@ class LiveTranscriptionWindow(QWidget):
         """summary_label's text for the current summary state -- shared by
         set_summary() and retranslate_ui()."""
         state = self._summary_state
+        if state == "ready" and self._summary_text:
+            _show_summary_markdown(self.summary_label, self._summary_text)
+            return
         if state == "running":
-            self.summary_label.setText(self.tr("Generating summary…"))
+            text = self.tr("Generating summary…")
         elif state == "ready":
-            self.summary_label.setText(self._summary_text or self.tr("(empty summary)"))
+            text = self.tr("(empty summary)")
         elif state == "error":
-            self.summary_label.setText(self.tr("Summary failed: {error}").format(
-                error=summary_errors.summary_error_text(self._summary_error)))
+            text = self.tr("Summary failed: {error}").format(
+                error=summary_errors.summary_error_text(self._summary_error))
         else:  # "idle"
-            self.summary_label.setText("")
+            text = ""
+        _show_summary_notice(self.summary_label, text)
 
     def _on_view_changed(self, key):
         page = {"live": self.live_page, "summary": self.summary_page}[key]

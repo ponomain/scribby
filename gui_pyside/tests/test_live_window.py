@@ -12,6 +12,7 @@ package (gui_pyside/tests/conftest.py)."""
 import pytest
 
 import task_tab
+from gui_test_helpers import rendered_summary
 from task_tab import LiveTranscriptionWindow
 
 
@@ -135,7 +136,7 @@ def test_set_summary_ready_switches_to_summary_view(qapp):
     win = _make_window(qapp)
     win.set_summary("ready", text="Here is what was said.")
     assert win.view_seg.currentKey() == "summary"
-    assert win.summary_label.text() == "Here is what was said."
+    assert rendered_summary(win.summary_label).toPlainText() == "Here is what was said."
     win.deleteLater()
 
 
@@ -246,7 +247,7 @@ def test_live_summary_finished_ok_updates_the_window_through_the_signal_chain(ma
     worker.end_thread()
 
     assert tt._live_summarize_worker is None
-    assert tt._live_window.summary_label.text() == "Final summary text."
+    assert rendered_summary(tt._live_window.summary_label).toPlainText() == "Final summary text."
     assert tt._live_window.view_seg.currentKey() == "summary"
 
 

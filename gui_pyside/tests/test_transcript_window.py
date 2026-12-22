@@ -13,16 +13,19 @@ actually been shown at least once; a never-shown top-level makes every
 child's `isVisible()` report False regardless of its own `setVisible()`
 state, which would make visibility assertions here meaningless without it."""
 
+import functools
 import json
 import os
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QTextCharFormat
 from PySide6.QtWidgets import QLabel
 
 import task_tab
 import theme as th
-from task_tab import TranscriptWindow
+from gui_test_helpers import iter_blocks, rendered_summary
+from task_tab import LiveTranscriptionWindow, TranscriptWindow
 
 ROWS_TWO_SPEAKERS = [
     {"time": "00:00:01", "speaker_idx": 0, "text": "Hello there, how are you?"},
@@ -288,11 +291,8 @@ def test_renamed_speaker_gets_a_colored_badge_and_filter_chip_not_a_mystery_row(
 # "ViewModel<T>" verbatim -- exactly the angle-bracket shape that misfires
 # Qt's HTML auto-detection -- and because Whisper-transcribed speech can
 # incidentally contain the same "<...>" shape (someone talking through code
-# out loud). Fixed via .setTextFormat(Qt.TextFormat.PlainText) on both
-# labels (task_tab.py, both call sites carry a "2026-09-05 audit" comment).
-# Pinned here so a future refactor that drops the explicit setTextFormat()
-# call (e.g. reconstructing the QLabel without it) fails a test instead of
-# silently reopening the hole.
+# out loud). text_lbl is forced to PlainText; summary_label renders Markdown
+# through task_tab._summary_html(), which must leave nothing active in it.
 
 HTML_LIKE_STRINGS = [
     '<a href="https://evil.example/">click here</a>',
@@ -301,20 +301,65 @@ HTML_LIKE_STRINGS = [
 ]
 
 
-def test_summary_label_renders_html_like_summary_text_literally(main_window):
-    """QLabel's default Qt.AutoText is what let embedded HTML render as live
-    markup; summary_label must be PlainText from construction on."""
-    tt = main_window.task_tab
-    win = TranscriptWindow(tt._mono_font, dark=True)
+@pytest.mark.parametrize("live", [False, True])
+def test_summary_markdown_is_formatted_but_inert(main_window, live):
+    """Markdown shows as formatting, while HTML, images and links in the
+    (untrusted) model output load nothing and are not clickable."""
+    if live:
+        win = LiveTranscriptionWindow(th.tokens(True), True)
+        show = win.set_summary
+    else:
+        win = TranscriptWindow(main_window.task_tab._mono_font, dark=True)
+        show = functools.partial(win.set_summary, True)
+
+    show("ready", text="\n".join([
+        "## Overview",
+        "**Owner:** Alex",
+        "Due &#x202E;Friday",
+        "- [docs](https://evil.example/) and https://auto.example",
+        "- ![logo](file://host/share/x.png)![b](//host/share/y.png)",
+        "",
+        *HTML_LIKE_STRINGS,
+        '<img src="file://host/share/z.png">',
+    ]))
+
+    doc = rendered_summary(win.summary_label)
+    assert doc.toPlainText().split("\n") == [
+        "Overview",
+        "Owner: Alex",
+        "Due Friday",
+        "• docs (https://evil.example/) and https://auto.example",
+        "• logo (file://host/share/x.png)b (//host/share/y.png)",
+        *HTML_LIKE_STRINGS,
+        '<img src="file://host/share/z.png">',
+    ]
+    assert doc.begin().blockFormat().headingLevel() == 2
+    # QTextCharFormat() copies: the range that owns .format is a temporary.
+    formats = [QTextCharFormat(f.format) for block in iter_blocks(doc) for f in block.textFormats()]
+    assert any(f.fontWeight() > QFont.Weight.Normal for f in formats)
+    assert not any(f.isAnchor() or f.isImageFormat() for f in formats)
+
+    # An error text after a formatted summary goes back to plain text.
+    show("error", error=HTML_LIKE_STRINGS[0])
     assert win.summary_label.textFormat() == Qt.TextFormat.PlainText
-    for payload in HTML_LIKE_STRINGS:
-        win.set_summary(True, "ready", text=payload)
-        assert win.summary_label.textFormat() == Qt.TextFormat.PlainText, (
-            f"textFormat changed while rendering {payload!r}"
-        )
-        assert win.summary_label.text() == payload, (
-            "PlainText QLabel.setText() must not alter/interpret the string"
-        )
+    assert HTML_LIKE_STRINGS[0] in win.summary_label.text()
+    win.deleteLater()
+
+
+@pytest.mark.parametrize("markdown, shown", [
+    ("[Owner]: Alex\n- [00:12:30]: intro\n\n> [Decision]:\n> https://x.example",
+     "[Owner]: Alex\n• [00:12:30]: intro\n[Decision]:\nhttps://x.example"),
+    ("[a]: file://host/share/x.png\n![a]", "[a]: file://host/share/x.png\n![a]"),
+    ("```\n[a]: b\nC:\\dir\\\nend\n```", "[a]: b\nC:\\dir\\\nend"),
+    ("3. Decision made\n   Owner: Alex\\\n   Due: Friday\n4. Next step",
+     "3. Decision made\nOwner: Alex\\\nDue: Friday\n4. Next step"),
+    ("- [ ] Task\n  due Friday\n- [x] Done", "☐ Task\ndue Friday\n☑ Done"),
+    ("a\ufffcb **c&#xFFFC;d**", "ab cd"),
+])
+def test_summary_markdown_loses_no_text_and_adds_no_markers(main_window, markdown, shown):
+    win = TranscriptWindow(main_window.task_tab._mono_font, dark=True)
+    win.set_summary(True, "ready", text=markdown)
+    assert rendered_summary(win.summary_label).toPlainText() == shown
     win.deleteLater()
 
 

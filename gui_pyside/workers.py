@@ -36,7 +36,7 @@ from live_capture import (
     write_wav_chunk,
 )
 from live_dedup import merge_window
-from transcript_export import strip_bidi_controls
+from transcript_export import strip_bidi_controls, summary_plain_text
 
 logger = logging.getLogger(__name__)
 
@@ -953,7 +953,7 @@ class SummarizeWorker(QThread):
                 self.rows, self.model_key, self.output_path,
                 system=self.system, template_key=self.template_key, glossary_text=self.glossary_text,
                 progress_callback=self._on_progress, cancel_check=self._cancel_event.is_set,
-                offline=self.offline,
+                offline=self.offline, format_file=summary_plain_text,
             )
         except summarize.SummarizationCancelled:
             self.cancelled.emit()

@@ -7,6 +7,15 @@ may include breaking changes (command-line flags, the `_result.json` format).
 
 ## [Unreleased]
 
+### Changed
+
+- The Summary view in the Transcript and Live windows shows headings, lists and
+  bold text as formatting instead of raw `##` and `**`. Links and images appear
+  as text with their address, and nothing in a summary is loaded or clickable.
+- Summary files (`.summary.txt`, `_summary.txt`) are plain text without Markdown
+  markers. Hidden text-direction characters are removed from the files and the
+  Summary view.
+
 ### Security
 
 - `filelock` is pinned to 4.3.0 in both environments to fix published
