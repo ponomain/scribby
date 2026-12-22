@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scribby: local transcription with speaker labels for Windows</title>
+<meta name="description" content="Free, open-source Windows 11 app that transcribes audio and video and labels who is speaking on your own NVIDIA GPU. Recordings are not uploaded.">
+<link rel="canonical" href="https://ponomain.github.io/scribby/">
+<link rel="alternate" hreflang="en" href="https://ponomain.github.io/scribby/">
+<link rel="alternate" hreflang="ru" href="https://ponomain.github.io/scribby/ru/">
+<link rel="alternate" hreflang="x-default" href="https://ponomain.github.io/scribby/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Scribby">
+<meta property="og:title" content="Scribby: local transcription with speaker labels for Windows">
+<meta property="og:description" content="Transcribes audio and video and labels who is speaking on your own NVIDIA GPU. Recordings are not uploaded.">
+<meta property="og:url" content="https://ponomain.github.io/scribby/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:image" content="https://ponomain.github.io/scribby/images/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Scribby transcript window with timestamps and speaker labels">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Scribby: local transcription with speaker labels for Windows">
+<meta name="twitter:description" content="Transcribes audio and video and labels who is speaking on your own NVIDIA GPU. Recordings are not uploaded.">
+<meta name="twitter:image" content="https://ponomain.github.io/scribby/images/og-image.png">
+<link rel="icon" type="image/png" href="images/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <span class="brand"><img src="images/icon.png" width="32" height="32" alt="">Scribby</span>
+  <a href="https://github.com/ponomain/scribby">GitHub</a>
+  <a href="ru/index.html" lang="ru" hreflang="ru">Русский</a>
+</header>
+
+<main>
+<h1>Transcribe recordings on your own computer, with speaker labels</h1>
+<p class="lead">Scribby is a free, open-source Windows 11 app. It turns audio and video into text and labels who is speaking. The work runs on your NVIDIA GPU, and your audio and transcripts are not sent anywhere.</p>
+
+<div class="actions">
+  <a class="button" href="https://github.com/ponomain/scribby/releases/latest">Download for Windows 11</a>
+  <a href="https://github.com/ponomain/scribby">Source code on GitHub</a>
+</div>
+<p class="note">Early release. The installer is not code-signed, so Windows SmartScreen will probably warn about it. <a href="#limits">Read the limitations</a> before you install.</p>
+
+<figure>
+  <a href="images/main-window.png"><img src="images/main-window.png" width="3264" height="1700" alt="Scribby main window after a run, next to the transcript, where each line has a time and a speaker label"></a>
+  <figcaption>The screenshots on this page use made-up demo data, so the run time shown is not a speed figure. Offline mode was on when this one was taken.</figcaption>
+</figure>
+
+<!-- VIDEO: fill in and uncomment when the video is published.
+     1. Save a preview picture as images/video-preview.png (1280x720).
+     2. Replace VIDEO_URL with the address of the video.
+     3. Remove this comment, keeping only the figure below.
+
+<figure>
+  <a href="VIDEO_URL"><img src="images/video-preview.png" width="1280" height="720" alt="Preview picture of the Scribby demo video"></a>
+  <figcaption><a href="VIDEO_URL">Watch the demo video on YouTube</a></figcaption>
+</figure>
+-->
+
+<h2>What it does</h2>
+<ul>
+  <li>Transcribes with Whisper (faster-whisper, models from <code>tiny</code> to <code>large-v3</code>). You can add a list of names and jargon to help with spelling.</li>
+  <li>Labels speakers with pyannote.audio. You can rename the speakers afterwards.</li>
+  <li>Processes several files one after another and exports TXT, SRT, VTT, DOCX and PDF.</li>
+  <li>Transcribes your default microphone while you speak, in Live mode.</li>
+  <li>Handles recordings that mix two spoken languages, in a second-language mode.</li>
+  <li>Writes a summary with a local model, if you switch summaries on.</li>
+</ul>
+
+<h2>Requirements</h2>
+<dl>
+  <dt>System</dt><dd>Windows 11, 64-bit</dd>
+  <dt>GPU</dt><dd>NVIDIA with driver 580 or newer. Tested only on an RTX 5070 Ti Laptop GPU with 12 GB</dd>
+  <dt>Disk</dt><dd>About 13 GB free, plus the models. The largest Whisper model is about 2.9 GB</dd>
+  <dt>Memory</dt><dd>About 3.5 GB of RAM per hour of audio</dd>
+  <dt>Before setup</dt><dd><a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Microsoft Visual C++ Redistributable (x64)</a></dd>
+</dl>
+<p>You do not need administrator rights or your own Python. The installer estimates 15 to 30 minutes, because it downloads several GB of packages. The steps are in the <a href="https://github.com/ponomain/scribby/blob/main/docs/install.md">installation guide</a>.</p>
+
+<section class="limits" id="limits">
+<h2>Before you install</h2>
+<ul>
+  <li>This is an early release, tested on one GPU model only. Without an NVIDIA GPU, Scribby falls back to the processor, which is much slower and not supported.</li>
+  <li>The installer is unsigned. Compare its SHA256 with the one on the Releases page before you run it (<a href="https://github.com/ponomain/scribby/blob/main/docs/install.md#windows-smartscreen-warning">how to</a>).</li>
+  <li>Speaker labels need your own free Hugging Face token, and you have to accept the model's terms on the Hugging Face website (<a href="https://github.com/ponomain/scribby/blob/main/docs/speaker-labels.md">how to</a>). Transcription without speaker labels needs no account.</li>
+  <li>Live mode records everyone your microphone can hear. Getting their consent is your responsibility, and Scribby does not check it (<a href="https://github.com/ponomain/scribby/blob/main/docs/live-mode.md">details</a>).</li>
+  <li>The interface has nine languages. All except English are machine-translated and not reviewed by native speakers.</li>
+  <li>Summaries can be wrong. The smaller summary model can attribute a name or a decision to the wrong person.</li>
+  <li>Do not open recordings from sources you do not trust: the bundled media decoder has known open vulnerabilities (<a href="https://github.com/ponomain/scribby/blob/main/docs/using.md#input-formats-and-limits">details</a>).</li>
+</ul>
+</section>
+
+<h2>What goes over the network</h2>
+<p>Scribby has no cloud transcription and no telemetry. It does go online for these things:</p>
+<ul>
+  <li>installation;</li>
+  <li>downloading each model the first time you use it;</li>
+  <li>Hugging Face checks of your token, model access and model files;</li>
+  <li>a check for a new version, at most once a week, which you can switch off.</li>
+</ul>
+<p>Offline mode in Settings, General stops all network use while Scribby runs. It is off by default and works only with models you have already downloaded. The <a href="https://github.com/ponomain/scribby/blob/main/docs/privacy.md">privacy page</a> lists every address Scribby contacts.</p>
+
+<div class="pair">
+<figure>
+  <a href="images/offline-mode.png"><img src="images/offline-mode.png" width="2008" height="1908" loading="lazy" alt="Scribby general settings with Offline mode turned on"></a>
+  <figcaption>General settings with Offline mode on.</figcaption>
+</figure>
+<figure>
+  <a href="images/summary.png"><img src="images/summary.png" width="1520" height="1128" loading="lazy" alt="Summary tab with an overview, key topics, decisions and participants of a meeting"></a>
+  <figcaption>A meeting summary. Summaries are off by default.</figcaption>
+</figure>
+</div>
+
+<h2>Questions</h2>
+
+<h3>Can I transcribe audio offline with speaker labels?</h3>
+<p>Yes, once everything is downloaded. Install Scribby, set up the Hugging Face token and process one recording with speaker labels on while you are online, so that the Whisper and speaker models are saved on your computer. Then turn on Offline mode. From that point both transcription and speaker labels run without a connection, and the token is not needed.</p>
+
+<h3>How do I transcribe a meeting without uploading it?</h3>
+<p>Drag the recording onto the Scribby window and press Start. The file is processed on your computer, and the transcript is saved there too, by default in a new folder next to the recording. If you have no recording yet, Live mode can record the meeting from your default microphone; ask everyone for consent first.</p>
+
+<h3>How do I run Whisper on Windows with speaker diarization?</h3>
+<p>The Scribby installer sets up its own Python, faster-whisper and pyannote.audio, so you do not have to assemble them yourself. On first start Scribby picks a Whisper model that suits your GPU's memory, and you can change it in the settings. There is also a <a href="https://github.com/ponomain/scribby/blob/main/docs/using.md#command-line">command-line engine</a>.</p>
+
+<h3>Does it work without an NVIDIA GPU?</h3>
+<p>It installs and starts, with a warning. Transcription then runs on the processor, which is much slower, has not been tested and is not supported.</p>
+
+<h3>Why do speaker labels need a Hugging Face token?</h3>
+<p>The speaker model is gated: its authors ask each user to accept the terms on Hugging Face. Scribby sends your token only to Hugging Face. For a recording with one speaker, set Speakers to "Exact" and 1, and no token is needed.</p>
+
+<h3>Can I make SRT subtitles from a video?</h3>
+<p>Yes. Scribby reads MP4, MOV, MKV, WebM, AVI and M4V video as well as common audio formats, and saves SRT and VTT files next to the text transcript. Recordings longer than 6 hours are refused by default.</p>
+
+<h3>Why does Windows say "Windows protected your PC"?</h3>
+<p>The installer has no code signature, so Windows cannot tell who published it. The message does not mean the file is bad, and it does not prove the file is good. Check the SHA256 first; if it matches, choose "More info", then "Run anyway". You can also read the scripts and <a href="https://github.com/ponomain/scribby/blob/main/docs/install.md#from-source">install from source</a>.</p>
+</main>
+
+<footer>
+  <p><a href="https://github.com/ponomain/scribby/releases/latest">Download</a> · <a href="https://github.com/ponomain/scribby#readme">Documentation</a> · <a href="https://github.com/ponomain/scribby/blob/main/docs/troubleshooting.md">Troubleshooting</a> · <a href="https://github.com/ponomain/scribby/issues">Report a bug</a></p>
+  <p class="note">Scribby is licensed under GPL-3.0-or-later. This page uses no cookies, analytics or third-party resources.</p>
+</footer>
+</body>
+</html>

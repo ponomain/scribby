@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scribby: расшифровка аудио в текст по спикерам на своём ПК</title>
+<meta name="description" content="Бесплатная программа для Windows 11: переводит аудио и видео в текст и подписывает, кто говорит. Работает на вашей видеокарте NVIDIA, записи никуда не отправляются.">
+<link rel="canonical" href="https://ponomain.github.io/scribby/ru/">
+<link rel="alternate" hreflang="en" href="https://ponomain.github.io/scribby/">
+<link rel="alternate" hreflang="ru" href="https://ponomain.github.io/scribby/ru/">
+<link rel="alternate" hreflang="x-default" href="https://ponomain.github.io/scribby/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Scribby">
+<meta property="og:title" content="Scribby: расшифровка аудио в текст по спикерам на своём ПК">
+<meta property="og:description" content="Переводит аудио и видео в текст и подписывает, кто говорит. Работает на вашей видеокарте NVIDIA, записи никуда не отправляются.">
+<meta property="og:url" content="https://ponomain.github.io/scribby/ru/">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:image" content="https://ponomain.github.io/scribby/images/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Окно расшифровки в Scribby: время и метка говорящего у каждой реплики">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Scribby: расшифровка аудио в текст по спикерам на своём ПК">
+<meta name="twitter:description" content="Переводит аудио и видео в текст и подписывает, кто говорит. Работает на вашей видеокарте NVIDIA, записи никуда не отправляются.">
+<meta name="twitter:image" content="https://ponomain.github.io/scribby/images/og-image.png">
+<link rel="icon" type="image/png" href="../images/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <span class="brand"><img src="../images/icon.png" width="32" height="32" alt="">Scribby</span>
+  <a href="https://github.com/ponomain/scribby">GitHub</a>
+  <a href="../index.html" lang="en" hreflang="en">English</a>
+</header>
+
+<main>
+<h1>Расшифровка аудио и видео в текст на своём компьютере, с метками говорящих</h1>
+<p class="lead">Scribby — бесплатная программа с открытым кодом для Windows 11. Она переводит аудио и видео в текст и подписывает, кто говорит. Всё считается на вашей видеокарте NVIDIA, а записи и расшифровки никуда не отправляются.</p>
+
+<div class="actions">
+  <a class="button" href="https://github.com/ponomain/scribby/releases/latest">Скачать для Windows 11</a>
+  <a href="https://github.com/ponomain/scribby">Исходный код на GitHub</a>
+</div>
+<p class="note">Это ранняя версия. У установщика нет цифровой подписи, поэтому Windows SmartScreen, скорее всего, покажет предупреждение. Перед установкой <a href="#limits">прочитайте об ограничениях</a>.</p>
+
+<figure>
+  <a href="../images/main-window.png"><img src="../images/main-window.png" width="3264" height="1700" alt="Главное окно Scribby после обработки записи и рядом расшифровка, где у каждой реплики есть время и метка говорящего"></a>
+  <figcaption>На скриншотах этой страницы вымышленные демонстрационные данные, поэтому время обработки на них не показывает реальную скорость. Интерфейс снят на английском, есть и русский. На этом снимке включён офлайн-режим.</figcaption>
+</figure>
+
+<!-- ВИДЕО: заполнить и раскомментировать, когда ролик будет опубликован.
+     1. Сохранить картинку-превью как images/video-preview.png (1280x720).
+     2. Заменить VIDEO_URL на адрес ролика.
+     3. Убрать этот комментарий, оставив только figure ниже.
+
+<figure>
+  <a href="VIDEO_URL"><img src="../images/video-preview.png" width="1280" height="720" alt="Превью демонстрационного ролика о Scribby"></a>
+  <figcaption><a href="VIDEO_URL">Посмотреть демонстрацию на YouTube</a></figcaption>
+</figure>
+-->
+
+<h2>Что умеет</h2>
+<ul>
+  <li>Распознаёт речь моделями Whisper (faster-whisper, от <code>tiny</code> до <code>large-v3</code>). Можно добавить список имён и терминов, чтобы они писались правильнее.</li>
+  <li>Размечает говорящих с помощью pyannote.audio. Потом их можно переименовать.</li>
+  <li>Обрабатывает несколько файлов по очереди и сохраняет результат в TXT, SRT, VTT, DOCX и PDF.</li>
+  <li>Расшифровывает речь с микрофона по ходу разговора в режиме «В реальном времени».</li>
+  <li>Справляется с записями, где говорят на двух языках: для них есть режим второго языка.</li>
+  <li>Составляет краткое содержание локальной моделью, если включить эту функцию.</li>
+</ul>
+
+<h2>Что нужно для работы</h2>
+<dl>
+  <dt>Система</dt><dd>Windows 11, 64-разрядная</dd>
+  <dt>Видеокарта</dt><dd>NVIDIA с драйвером 580 или новее. Проверено только на RTX 5070 Ti Laptop с 12 ГБ памяти</dd>
+  <dt>Диск</dt><dd>Около 13 ГБ свободного места и ещё место под модели. Самая большая модель Whisper занимает около 2,9 ГБ</dd>
+  <dt>Память</dt><dd>Около 3,5 ГБ оперативной памяти на час записи</dd>
+  <dt>До установки</dt><dd><a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Microsoft Visual C++ Redistributable (x64)</a></dd>
+</dl>
+<p>Права администратора и свой Python не нужны. По оценке установщика, установка займёт от 15 до 30 минут: он скачивает несколько гигабайт пакетов. Шаги описаны в <a href="https://github.com/ponomain/scribby/blob/main/docs/install.md" hreflang="en">инструкции по установке</a>. Вся документация на GitHub, на которую ведут ссылки с этой страницы, на английском языке.</p>
+
+<section class="limits" id="limits">
+<h2>Что знать до установки</h2>
+<ul>
+  <li>Это ранняя версия, проверенная только на одной модели видеокарты. Без видеокарты NVIDIA Scribby переходит на процессор: это намного медленнее и официально не поддерживается.</li>
+  <li>Установщик не подписан. Перед запуском сравните его SHA256 со значением на странице релизов (<a href="https://github.com/ponomain/scribby/blob/main/docs/install.md#windows-smartscreen-warning" hreflang="en">как это сделать</a>).</li>
+  <li>Для меток говорящих нужен ваш собственный бесплатный токен Hugging Face, а условия модели надо принять на сайте Hugging Face (<a href="https://github.com/ponomain/scribby/blob/main/docs/speaker-labels.md" hreflang="en">инструкция</a>). Для расшифровки без меток аккаунт не нужен.</li>
+  <li>Режим «В реальном времени» записывает всех, кого слышит микрофон. Получить их согласие — ваша ответственность, Scribby этого не проверяет (<a href="https://github.com/ponomain/scribby/blob/main/docs/live-mode.md" hreflang="en">подробнее</a>).</li>
+  <li>Интерфейс доступен на девяти языках. Все переводы с английского, включая русский, машинные, носители языка их не проверяли.</li>
+  <li>В кратком содержании бывают ошибки. Меньшая из двух моделей может приписать имя или решение не тому человеку.</li>
+  <li>Не открывайте записи из источников, которым не доверяете: во встроенном декодере есть известные неисправленные уязвимости (<a href="https://github.com/ponomain/scribby/blob/main/docs/using.md#input-formats-and-limits" hreflang="en">подробнее</a>).</li>
+</ul>
+</section>
+
+<h2>Когда нужен интернет</h2>
+<p>В Scribby нет облачного распознавания и телеметрии. В сеть программа выходит вот для чего:</p>
+<ul>
+  <li>установка;</li>
+  <li>загрузка каждой модели при первом использовании;</li>
+  <li>проверка токена, доступа к модели и файлов моделей на Hugging Face;</li>
+  <li>проверка новой версии, не чаще раза в неделю; её можно отключить.</li>
+</ul>
+<p>Офлайн-режим (Настройки, «Общие») полностью отключает обращения к сети, пока Scribby работает. По умолчанию он выключен и работает только с уже скачанными моделями. Все адреса, к которым обращается программа, перечислены на <a href="https://github.com/ponomain/scribby/blob/main/docs/privacy.md" hreflang="en">странице о приватности</a>.</p>
+
+<div class="pair">
+<figure>
+  <a href="../images/offline-mode.png"><img src="../images/offline-mode.png" width="2008" height="1908" loading="lazy" alt="Общие настройки Scribby с включённым офлайн-режимом"></a>
+  <figcaption>Общие настройки, офлайн-режим включён.</figcaption>
+</figure>
+<figure>
+  <a href="../images/summary.png"><img src="../images/summary.png" width="1520" height="1128" loading="lazy" alt="Вкладка с кратким содержанием встречи: обзор, темы, решения и участники"></a>
+  <figcaption>Краткое содержание встречи. По умолчанию эта функция выключена.</figcaption>
+</figure>
+</div>
+
+<h2>Вопросы и ответы</h2>
+
+<h3>Как расшифровать аудио в текст офлайн с разделением по спикерам?</h3>
+<p>Сначала один раз понадобится интернет. Установите Scribby, настройте токен Hugging Face и обработайте одну запись с включёнными метками говорящих, чтобы модель Whisper и модель для меток говорящих сохранились на компьютере. Затем включите офлайн-режим. После этого и распознавание, и разделение по спикерам работают без сети, а токен больше не нужен.</p>
+
+<h3>Как сделать расшифровку совещания, не загружая запись в облако?</h3>
+<p>Перетащите файл с записью в окно Scribby и нажмите кнопку запуска. Запись обрабатывается на вашем компьютере, расшифровка сохраняется там же, по умолчанию в новую папку рядом с исходным файлом. Если записи ещё нет, режим «В реальном времени» запишет встречу с микрофона, который выбран в системе по умолчанию. Сначала получите согласие всех участников.</p>
+
+<h3>Есть ли Whisper для Windows с графическим интерфейсом?</h3>
+<p>Да, Scribby — это обычное окно для работы с Whisper. Установщик сам ставит Python, faster-whisper и pyannote.audio. При первом запуске программа подбирает модель под объём видеопамяти, в настройках её можно сменить. Есть и <a href="https://github.com/ponomain/scribby/blob/main/docs/using.md#command-line" hreflang="en">командная строка</a>.</p>
+
+<h3>Можно ли расшифровывать записи на русском языке?</h3>
+<p>Да. Язык речи выбирается в настройках на вкладке «Распознавание». Пока вы его не выбрали, он совпадает с языком интерфейса.</p>
+
+<h3>Будет ли работать без видеокарты NVIDIA?</h3>
+<p>Программа установится с предупреждением и запустится. Распознавание пойдёт на процессоре: это намного медленнее, не проверялось и не поддерживается.</p>
+
+<h3>Зачем нужен токен Hugging Face и где его взять?</h3>
+<p>Модель, которая различает говорящих, открывают только тем, кто принял её условия на Hugging Face. Токен бесплатный, его создают в настройках аккаунта на этом сайте. Scribby отправляет токен только на Hugging Face. Если на записи говорит один человек, выберите для говорящих «Точно» и 1, тогда токен не понадобится.</p>
+
+<h3>Как сделать субтитры SRT из видео?</h3>
+<p>Откройте видео в Scribby. Подходят MP4, MOV, MKV, WebM, AVI и M4V, а также распространённые аудиоформаты. Файлы SRT и VTT сохраняются рядом с текстовой расшифровкой. Записи длиннее 6 часов программа по умолчанию не принимает.</p>
+
+<h3>Что делать, если появилось окно «Система Windows защитила ваш компьютер»?</h3>
+<p>У установщика нет цифровой подписи, и Windows не может определить издателя. Это не значит, что файл вредоносный, но и не доказывает, что он безопасен. Сначала сверьте SHA256. Если значения совпали, нажмите «Подробнее», затем «Выполнить в любом случае». Можно также прочитать скрипты и <a href="https://github.com/ponomain/scribby/blob/main/docs/install.md#from-source" hreflang="en">установить программу из исходного кода</a>.</p>
+</main>
+
+<footer>
+  <p><a href="https://github.com/ponomain/scribby/releases/latest">Скачать</a> · <a href="https://github.com/ponomain/scribby#readme" hreflang="en">Документация (на английском)</a> · <a href="https://github.com/ponomain/scribby/blob/main/docs/troubleshooting.md" hreflang="en">Решение проблем (на английском)</a> · <a href="https://github.com/ponomain/scribby/issues">Сообщить об ошибке</a></p>
+  <p class="note">Scribby распространяется по лицензии GPL-3.0-or-later. На этой странице нет cookie, аналитики и сторонних ресурсов.</p>
+</footer>
+</body>
+</html>
