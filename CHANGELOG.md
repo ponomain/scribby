@@ -5,7 +5,7 @@ All notable changes to Scribby are documented here. The format follows
 uses [Semantic Versioning](https://semver.org/). Before 1.0, minor versions
 may include breaking changes (command-line flags, the `_result.json` format).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-22
 
 ### Changed
 
