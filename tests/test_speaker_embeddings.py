@@ -11,7 +11,10 @@ consent UI) is covered separately in gui_pyside/tests/.
 Same hermetic-by-default shape as the rest of the suite -- no real
 Whisper/pyannote model, see conftest.py's patch_engine/FakeDiarizationResult.
 """
+import builtins
+import errno
 import json
+import os
 
 import pytest
 
@@ -140,3 +143,72 @@ def test_speaker_embeddings_flag_on_with_no_embeddings_writes_empty_object(engin
     speakers_path = out_dir / "clip" / "clip_speakers.json"
     assert speakers_path.is_file()
     assert json.loads(speakers_path.read_text(encoding="utf-8")) == {}
+
+
+# ---------------------------------------------------------------- voice data left by an earlier run
+
+@pytest.fixture
+def rerun(engine, monkeypatch, patch_engine, tmp_path):
+    """Runs clip.wav with voice data, then returns (its sidecar, a function
+    that runs it again with the given flags)."""
+    from conftest import run_main, FakeSegment
+
+    wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
+
+    def run(*flags):
+        patch_engine(
+            segments=[FakeSegment(0.0, 1.0, "hello"), FakeSegment(1.0, 2.0, "hi")],
+            diarization_pairs=[(0.0, 1.0, "SPEAKER_00"), (1.0, 2.0, "SPEAKER_01")],
+            speaker_embeddings=[[0.1, 0.2], [0.3, 0.4]],
+        )
+        assert run_main(engine, monkeypatch, [
+            "transcribe_with_speakers.py", str(wav), "--output-dir", str(tmp_path / "out"), *flags]) is None
+
+    run("--speaker-embeddings")
+    return tmp_path / "out" / "clip" / "clip_speakers.json", run
+
+
+@pytest.mark.parametrize("flags", [[], ["--speaker-embeddings", "--speakers", "1"]], ids=["off", "single-speaker"])
+def test_a_rerun_without_voice_data_deletes_only_its_own_old_sidecar(rerun, flags):
+    sidecar, run = rerun
+    other = sidecar.with_name("other_speakers.json")
+    other.write_text("{}")
+
+    run(*flags)
+
+    assert not sidecar.exists()
+    assert other.exists()
+
+
+def test_a_rerun_that_fails_before_replacing_the_transcript_keeps_the_sidecar(rerun, monkeypatch):
+    sidecar, run = rerun
+    result = sidecar.with_name("clip_result.json")
+    before = result.read_bytes()
+    real_open = builtins.open
+
+    def disk_full(file, mode="r", *args, **kwargs):
+        if mode == "w" and str(file).endswith("_transcript_speakers.txt"):
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return real_open(file, mode, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", disk_full)
+    with pytest.raises(OSError):
+        run()
+
+    assert sidecar.exists() and result.read_bytes() == before
+
+
+def test_a_sidecar_that_cannot_be_deleted_does_not_fail_the_run(rerun, monkeypatch, capsys):
+    sidecar, run = rerun
+    real_remove = os.remove
+
+    def locked(path, *args, **kwargs):
+        if str(path) == str(sidecar):
+            raise PermissionError(13, "Access is denied")
+        return real_remove(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "remove", locked)
+    run()
+
+    out = capsys.readouterr().out
+    assert "couldn't delete the voice data" in out and str(sidecar) in out
