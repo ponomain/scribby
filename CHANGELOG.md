@@ -11,13 +11,19 @@ may include breaking changes (command-line flags, the `_result.json` format).
 
 - The Summary view in the Transcript and Live windows shows headings, lists and
   bold text as formatting instead of raw `##` and `**`. Links and images appear
-  as text with their address, and nothing in a summary is loaded or clickable.
+  as text, usually with their address, and nothing in a summary is loaded or
+  clickable.
 - Summary files (`.summary.txt`, `_summary.txt`) are plain text without Markdown
   markers. Hidden text-direction characters are removed from the files and the
   Summary view.
 
 ### Fixed
 
+- The Live preview transcribes 5-second pieces instead of 3-second ones, so it
+  cuts fewer words and updates less often. Each piece is transcribed without the
+  earlier text, and segments the model rates as unreliable are left out, to cut
+  down on repeated errors and stock lines such as "Thank you for watching." The
+  transcript made after you stop is not affected.
 - Saving a voice profile under a name that already exists now asks before
   replacing the stored voiceprint.
 
