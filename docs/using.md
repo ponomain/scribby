@@ -78,7 +78,7 @@ without one, they go next to the recording. For `meeting.mp3`:
 | `meeting_transcript_speakers.redacted.txt` | "Export redacted", shown when "Mask PII in redacted export" is on (Settings, Privacy) |
 | `meeting.summary.txt` | The summary, when summaries are on |
 | `meeting_speakers.json` | Voice data, only with "Recognize speakers across recordings" on (Settings, Privacy) |
-| `meeting_source.json` | The recording's size and a hash of parts of it, no name or path |
+| `meeting_source.json` | The recording's size, modification time and a hash of parts of it, no name or path |
 
 A new run on the same recording with the same "Save to" folder overwrites these
 files, even if you moved the recording. When another recording's results already
@@ -88,7 +88,8 @@ both the subfolder and the files; the log says so.
 Scribby tells recordings apart by `meeting_source.json`. Results without it,
 such as those made by Scribby 0.1.1 or earlier, are never overwritten: the next
 run of that recording is saved as `meeting (2)`. A recording edited since its
-last run, including its tags, counts as another one.
+last run, including its tags, or given a new modification time counts as another
+one.
 
 With "Translate to English" on, the names get `_en` after the recording's name.
 If the transcript has fewer than two speakers, its lines have no speaker label.

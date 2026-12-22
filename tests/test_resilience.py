@@ -183,7 +183,7 @@ def test_a_source_removed_during_the_run_keeps_its_name_when_run_again_from_anot
     assert os.listdir(out_dir) == ["meeting"]
     assert "second run" in (out_dir / "meeting" / "meeting_transcript_speakers.txt").read_text(encoding="utf-8")
     mark = json.loads((out_dir / "meeting" / "meeting_source.json").read_text(encoding="utf-8"))
-    assert set(mark) == {"size", "sha256"}, "the mark must not say what the source is called or where it is"
+    assert set(mark) == {"size", "mtime", "sha256"}, "the mark must not say what the source is called or where it is"
 
 
 def _resolve(source, out_dir):
@@ -212,12 +212,15 @@ def test_results_without_a_readable_source_mark_are_never_reused(tmp_path, lefto
 def test_a_source_goes_back_to_its_own_number_and_changed_content_gets_a_new_one(tmp_path):
     source = tmp_path / "meeting.mp3"
     source.write_bytes(b"a" * 5_000_000)
+    os.utime(source, (1_000_000, 1_000_000))
     own = tmp_path / "out" / "meeting (3)"  # "meeting" and "meeting (2)" were deleted since
     own.mkdir(parents=True)
     output_naming.write_source_mark(str(own), own.name, output_naming.source_fingerprint(str(source)))
     assert _resolve(source, tmp_path / "out") == "meeting (3)"
 
-    source.write_bytes(b"a" * 2_500_000 + b"b" + b"a" * 2_499_999)
+    # Same size, and the byte is between the hashed chunks: only the time tells.
+    source.write_bytes(b"a" * 1_500_000 + b"b" + b"a" * 3_499_999)
+    os.utime(source, (2_000_000, 2_000_000))
     assert _resolve(source, tmp_path / "out") == "meeting"
 
 

@@ -70,11 +70,14 @@ def output_folder(source_path: str, output_dir: str | None, name: str) -> str:
 
 
 def source_fingerprint(source_path: str) -> dict | None:
-    """Size plus a hash of the first, middle and last chunk, so a long video
-    is not read whole. None if the file can't be read."""
+    """Size, modification time and a hash of the first, middle and last chunk,
+    so a long video is not read whole. The time catches a same-size edit
+    between the chunks. None if the file can't be read."""
     digest = hashlib.sha256()
     try:
         with open(source_path, "rb") as source:
+            # Whole seconds: copies to other file systems round the fraction.
+            mtime = int(os.fstat(source.fileno()).st_mtime)
             size = source.seek(0, os.SEEK_END)
             last = max(0, size - _FINGERPRINT_CHUNK_BYTES)
             for offset in (0, last // 2, last):
@@ -82,7 +85,7 @@ def source_fingerprint(source_path: str) -> dict | None:
                 digest.update(source.read(_FINGERPRINT_CHUNK_BYTES))
     except OSError:
         return None
-    return {"size": size, "sha256": digest.hexdigest()}
+    return {"size": size, "mtime": mtime, "sha256": digest.hexdigest()}
 
 
 def _read_source_mark(folder, name):
