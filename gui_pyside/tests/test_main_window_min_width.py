@@ -152,7 +152,7 @@ def test_header_subtitle_elides_with_the_full_text_as_tooltip(main_window, qapp,
     win = _shown(main_window, qapp)
     long_language(win)
     sub = win.task_tab.page_subtitle
-    full = PREFIX + "Fully offline, with speaker diarization"
+    full = PREFIX + "Local transcription with speaker labels"
 
     assert sub.text() == full
     assert sub.toolTip() == full

@@ -7,6 +7,10 @@ may include breaking changes (command-line flags, the `_result.json` format).
 
 ## [Unreleased]
 
+### Changed
+
+- The main window subtitle reads "Local transcription with speaker labels".
+
 ### Fixed
 
 - Recordings with the same name, such as `meeting.mp3` and `meeting.m4a`, no

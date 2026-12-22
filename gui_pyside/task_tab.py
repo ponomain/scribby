@@ -2796,7 +2796,7 @@ class TaskTab(QWidget):
         # subtitle is the header's longest text in several locales and must
         # never be what pins the window's minimum width (see ElidingLabel).
         self.page_subtitle = ElidingLabel(elide_mode=Qt.TextElideMode.ElideRight)
-        self.page_subtitle.setText(self.tr("Fully offline, with speaker diarization"))
+        self.page_subtitle.setText(self.tr("Local transcription with speaker labels"))
         title_col.addWidget(self.page_title)
         title_col.addWidget(self.page_subtitle)
         head.addLayout(title_col, 1)
@@ -6242,7 +6242,7 @@ class TaskTab(QWidget):
         time that label updates on its own (the next progress tick, the
         next terminal state), not necessarily instantly."""
         self.page_title.setText(self.tr("Transcription"))
-        self.page_subtitle.setText(self.tr("Fully offline, with speaker diarization"))
+        self.page_subtitle.setText(self.tr("Local transcription with speaker labels"))
         self.settings_text.setText(self.tr("Settings"))
         self.live_btn_label.setText(self.tr("Live"))
         self._update_chips()  # "Offline", "no VAD", "beam N", "Translate → EN" are translated
