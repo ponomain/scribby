@@ -24,6 +24,7 @@ assets/icon/scribby.ico
 assets/icon/scribby.svg
 docs/images/main-window.png
 docs/images/offline-mode.png
+docs/images/social-preview.png
 docs/images/summary.png
 docs/install.md
 docs/live-mode.md

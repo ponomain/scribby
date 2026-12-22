@@ -1,4 +1,22 @@
-# Scribby
+<div align="center">
+  <img src="assets/icon/scribby-256.png" width="112" alt="Scribby icon">
+  <h1>Scribby</h1>
+  <p><b>Local transcription with speaker labels</b></p>
+  <p>
+    <a href="https://github.com/ponomain/scribby/releases/latest"><img src="https://img.shields.io/github/v/release/ponomain/scribby" alt="Latest release"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
+    <img src="https://img.shields.io/badge/platform-Windows%2011-0078D4" alt="Platform: Windows 11">
+  </p>
+  <p>
+    <a href="https://github.com/ponomain/scribby/releases/latest">Download</a> ·
+    <a href="docs/install.md">Installation</a> ·
+    <a href="docs/using.md">Using Scribby</a>
+  </p>
+</div>
+
+![Scribby main window after a run, next to the transcript with speaker labels](docs/images/main-window.png)
+
+The screenshots use made-up demo data.
 
 Scribby transcribes audio and video recordings and labels who is speaking
 (diarization). It runs on your own NVIDIA GPU, with a desktop GUI and a
@@ -10,10 +28,6 @@ command-line engine. Your audio and transcripts are not sent anywhere.
 > ([what to do](docs/install.md#windows-smartscreen-warning)). Scribby was
 > tested on one GPU model only ([Requirements](docs/install.md#requirements)).
 > The command-line flags and the `_result.json` format may change before 1.0.
-
-![Scribby main window after a run, next to the transcript with speaker labels](docs/images/main-window.png)
-
-The screenshots use made-up demo data.
 
 ## What it does
 
