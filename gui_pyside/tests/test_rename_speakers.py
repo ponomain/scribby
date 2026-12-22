@@ -349,6 +349,109 @@ def test_dialog_save_shows_warning_instead_of_crashing_on_profile_write_race(qap
     dialog.deleteLater()
 
 
+def _answer_replace_questions(monkeypatch, answers):
+    """Answers each Replace question from `answers`, then Cancel; returns the texts shown."""
+    from PySide6.QtWidgets import QMessageBox
+
+    asked = []
+
+    def _answer(box):
+        replace = len(asked) < len(answers) and answers[len(asked)]
+        asked.append(box.text())
+        assert box.defaultButton() == box.escapeButton()
+        button = next(b for b in box.buttons() if b.text() == "Replace") if replace else box.escapeButton()
+        button.click()
+        return 0
+
+    monkeypatch.setattr(QMessageBox, "exec", _answer)
+    return asked
+
+
+def _dialog_with_two_rows_saved_as_nikolai(tmp_path):
+    speakers_json_path = _write_speakers_json(
+        tmp_path, {"Speaker 1": [1.0, 0.0, 0.0], "Speaker 2": [0.0, 1.0, 0.0]})
+    dialog = _dialog(tmp_path, _write_json(tmp_path, RESULTS_TWO_SPEAKERS),
+                     speakers_json_path=speakers_json_path, speaker_id_enabled=True)
+    for speaker, name in (("Speaker 1", "Nikolai"), ("Speaker 2", "nikolai")):
+        dialog._fields[speaker].setText(name)
+        dialog._save_profile_checks[speaker].setChecked(True)
+    return dialog
+
+
+@pytest.mark.parametrize("unreadable", [False, True])
+def test_save_stopped_by_the_profile_check_writes_nothing(qapp, tmp_path, monkeypatch, unreadable):
+    """Stopped by Cancel on the question about the second row, or by an unreadable profiles folder."""
+    from PySide6.QtWidgets import QMessageBox
+
+    dialog = _dialog_with_two_rows_saved_as_nikolai(tmp_path)
+    asked = _answer_replace_questions(monkeypatch, [False])
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warnings.append(a))
+    if unreadable:
+        def _denied():
+            raise PermissionError(13, "Access is denied")
+        monkeypatch.setattr(speaker_profiles, "list_profiles", _denied)
+
+    dialog._on_save()
+
+    assert (len(asked), len(warnings)) == ((0, 1) if unreadable else (1, 0))
+    assert not os.path.exists(speaker_profiles.SPEAKER_PROFILES_DIR)
+    assert transcript_export.load_result_json(dialog._json_path) == RESULTS_TWO_SPEAKERS
+    assert dialog.result() != dialog.DialogCode.Accepted
+    dialog.deleteLater()
+
+
+@pytest.mark.parametrize("first_row_error,asked_about", [
+    (None, ["Speaker 2", "Speaker 1", "Speaker 2"]),
+    (PermissionError(13, "Access is denied"), ["Speaker 2", "Speaker 2"]),
+    (speaker_profiles.SpeakerProfileError("Timed out"), ["Speaker 2", "Speaker 2"]),
+])
+def test_a_profile_created_after_the_check_is_not_replaced_without_asking(
+        qapp, tmp_path, monkeypatch, first_row_error, asked_about):
+    from PySide6.QtWidgets import QMessageBox
+
+    dialog = _dialog_with_two_rows_saved_as_nikolai(tmp_path)
+    asked = _answer_replace_questions(monkeypatch, [True])
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
+    real_save = speaker_profiles.create_or_update_profile
+    calls = []
+
+    def _save_after_another_window(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            real_save("Nikolai", [0.0, 0.0, 1.0])
+            if first_row_error is not None:
+                raise first_row_error
+        return real_save(*args, **kwargs)
+
+    monkeypatch.setattr(speaker_profiles, "create_or_update_profile", _save_after_another_window)
+    dialog._on_save()
+
+    (profile,) = speaker_profiles.list_profiles()
+    assert profile.embedding == [0.0, 0.0, 1.0]
+    assert [text[-len("Speaker 1?"):-1] for text in asked] == asked_about
+    dialog.deleteLater()
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_saving_under_an_existing_profile_name_asks_before_replacing(qapp, tmp_path, monkeypatch, replace):
+    speaker_profiles.create_or_update_profile("Nikolai", [1.0, 0.0, 0.0])
+    json_path = _write_json(tmp_path, RESULTS_TWO_SPEAKERS)
+    speakers_json_path = _write_speakers_json(tmp_path, {"Speaker 1": [0.0, 1.0, 0.0]})
+    dialog = _dialog(tmp_path, json_path, speakers_json_path=speakers_json_path, speaker_id_enabled=True)
+    dialog._fields["Speaker 1"].setText(" nikolai ")
+    dialog._save_profile_checks["Speaker 1"].setChecked(True)
+    asked = _answer_replace_questions(monkeypatch, [replace])
+    dialog._on_save()
+
+    assert len(asked) == 1 and "nikolai" in asked[0] and "Speaker 1" in asked[0]
+    (profile,) = speaker_profiles.list_profiles()
+    assert profile.embedding == ([0.0, 1.0, 0.0] if replace else [1.0, 0.0, 0.0])
+    assert (transcript_export.load_result_json(json_path) == RESULTS_TWO_SPEAKERS) is not replace
+    assert (dialog.result() == dialog.DialogCode.Accepted) is replace
+    dialog.deleteLater()
+
+
 def test_saving_a_voice_profile_records_its_sidecar_so_delete_can_forget_it(qapp, tmp_path):
     """2026-11-05 (voiceprint-retention fix): the dialog must hand the
     sidecar path + speaker key to create_or_update_profile(), otherwise

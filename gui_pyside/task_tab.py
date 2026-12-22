@@ -2252,6 +2252,25 @@ class RenameSpeakersDialog(QDialog):
 
             self.form_lay.addWidget(entry_widget)
 
+    def _confirm_replace_profile(self, name, speaker):
+        strip = transcript_export.strip_bidi_controls
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(self.tr("Replace voice profile?"))
+        # Names come from the user or the result file and must not render as HTML.
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        #: Asked when a profile with this name exists, or when two speakers in
+        #: the dialog are being saved under one name.
+        box.setText(self.tr(
+            'The voice profile "{name}" holds only one voiceprint. '
+            "Replace it with the voice of {speaker}?").format(name=strip(name), speaker=strip(speaker)))
+        replace_btn = box.addButton(self.tr("Replace"), QMessageBox.ButtonRole.AcceptRole)
+        cancel_btn = box.addButton(self.tr("Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel_btn)
+        box.setEscapeButton(cancel_btn)
+        box.exec()
+        return box.clickedButton() == replace_btn
+
     def _on_save(self):
         """Builds the old-name -> new-name mapping from whichever fields
         were actually changed to a non-empty value (an untouched or
@@ -2260,6 +2279,24 @@ class RenameSpeakersDialog(QDialog):
         regenerates TXT/SRT/VTT -- all before closing the dialog, so a
         write failure (e.g. destination no longer writable) surfaces to the
         user immediately rather than after the dialog is already gone."""
+        profile_names = {
+            old_name: self._fields[old_name].text().strip() or old_name
+            for old_name, check in self._save_profile_checks.items() if check.isChecked()}
+        # Asked before anything is written, so Cancel leaves every file as it was.
+        confirmed = set()
+        seen = set()
+        for old_name, name in profile_names.items():
+            try:
+                taken = name.lower() in seen or speaker_profiles.find_profile(name) is not None
+            except OSError as e:
+                QMessageBox.warning(self, self.tr("Couldn't save voice profile"), str(e))
+                return
+            if taken:
+                if not self._confirm_replace_profile(name, old_name):
+                    return
+                confirmed.add(old_name)
+            seen.add(name.lower())
+
         renames = {}
         for old_name, field in self._fields.items():
             new_name = field.text().strip()
@@ -2288,17 +2325,27 @@ class RenameSpeakersDialog(QDialog):
         # not the name field was actually edited. Only reachable for rows
         # that had a checkbox at all (self._embeddings had that speaker --
         # see _load()), so self._embeddings[old_name] below is always safe.
-        for old_name, check in self._save_profile_checks.items():
-            if not check.isChecked():
-                continue
-            final_name = self._fields[old_name].text().strip() or old_name
+        pending = list(profile_names.items())
+        while pending:
+            old_name, final_name = pending.pop(0)
+            # Later rows were confirmed as replacing this row's voice; that lapses if it is not saved.
+            same_name_later = {n for n, name in pending if name.lower() == final_name.lower()}
             try:
                 # Source sidecar + key recorded so deleting the profile can
                 # also strip this voiceprint from that sidecar (2026-11-05).
                 speaker_profiles.create_or_update_profile(
                     final_name, self._embeddings[old_name],
-                    source_path=self._speakers_json_path, source_speaker=old_name)
+                    source_path=self._speakers_json_path, source_speaker=old_name,
+                    overwrite=old_name in confirmed)
+            except speaker_profiles.ProfileExistsError:
+                # Another Scribby window created this profile after the check above.
+                if self._confirm_replace_profile(final_name, old_name):
+                    confirmed.add(old_name)
+                    pending.insert(0, (old_name, final_name))
+                else:
+                    confirmed -= same_name_later
             except speaker_profiles.SpeakerProfileError as e:
+                confirmed -= same_name_later
                 QMessageBox.warning(self, self.tr("Couldn't save voice profile"), str(e))
             except OSError as e:
                 # QA finding (2026-09-14):
@@ -2310,6 +2357,7 @@ class RenameSpeakersDialog(QDialog):
                 # crashing out of the whole Save action instead of the
                 # existing "surface a clear warning" contract every other
                 # write failure in this dialog/tab already gets.
+                confirmed -= same_name_later
                 QMessageBox.warning(
                     self, self.tr("Couldn't save voice profile"),
                     self.tr(

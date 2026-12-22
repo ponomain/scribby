@@ -85,6 +85,11 @@ class SpeakerProfileError(Exception):
     (the message is already translated, context "SpeakerProfiles")."""
 
 
+class ProfileExistsError(SpeakerProfileError):
+    """The name is taken and the caller passed overwrite=False. Raised after
+    _ProfilesLock is released, so the caller may open a dialog on it."""
+
+
 @dataclass(frozen=True)
 class ProfileSource:
     """Where one embedding saved into a profile came from (2026-11-05,
@@ -300,13 +305,21 @@ def list_profiles() -> List[ProfileInfo]:
     return result
 
 
+def find_profile(name: str) -> Optional[ProfileInfo]:
+    """The profile that saving under `name` would replace, or None."""
+    key = name.strip().lower()
+    return next((info for info in list_profiles() if info.name.lower() == key), None)
+
+
 def create_or_update_profile(
     name: str, embedding: List[float],
     source_path: Optional[str] = None, source_speaker: Optional[str] = None,
+    overwrite: bool = True,
 ) -> ProfileInfo:
     """Creates a new profile, or -- if a profile with this name (case-
     insensitive) already exists -- overwrites its embedding with this one
-    and bumps `updated`. Deliberate simplification: a profile stores the single most
+    and bumps `updated` (with overwrite=False: raises ProfileExistsError and
+    writes nothing). Deliberate simplification: a profile stores the single most
     recently confirmed embedding, not a running average across multiple
     confirmed samples -- a possible future accuracy improvement, not
     implemented here.
@@ -338,7 +351,10 @@ def create_or_update_profile(
             path=os.path.abspath(source_path), speaker=str(source_speaker or ""),
             sha256=_embedding_sha256(embedding))
     with _ProfilesLock():
-        existing = next((info for info in list_profiles() if info.name.lower() == name.lower()), None)
+        existing = find_profile(name)
+        if existing is not None and not overwrite:
+            raise ProfileExistsError(QCoreApplication.translate(
+                "SpeakerProfiles", 'A profile named "{name}" already exists.').format(name=name))
         now = _now_iso()
         sources = tuple(existing.sources) if existing is not None else ()
         if new_source is not None and not any(

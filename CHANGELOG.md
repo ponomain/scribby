@@ -16,6 +16,11 @@ may include breaking changes (command-line flags, the `_result.json` format).
   markers. Hidden text-direction characters are removed from the files and the
   Summary view.
 
+### Fixed
+
+- Saving a voice profile under a name that already exists now asks before
+  replacing the stored voiceprint.
+
 ### Security
 
 - `filelock` is pinned to 4.3.0 in both environments to fix published
