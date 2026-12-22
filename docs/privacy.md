@@ -74,4 +74,6 @@ verified against what Hugging Face reports.
 - Settings, glossaries and similar data: `%APPDATA%\Scribby`.
 - Models: the standard Hugging Face cache (`~\.cache\huggingface` unless you
   changed `HF_HOME`).
-- Transcripts: next to the input file, unless you pick a "Save to" folder.
+- Transcripts: next to the input file, unless you pick a "Save to" folder. A
+  small `_source.json` file beside them holds the recording's size and a hash of
+  parts of it, not its name or path.

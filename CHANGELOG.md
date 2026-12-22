@@ -5,6 +5,17 @@ All notable changes to Scribby are documented here. The format follows
 uses [Semantic Versioning](https://semver.org/). Before 1.0, minor versions
 may include breaking changes (command-line flags, the `_result.json` format).
 
+## [Unreleased]
+
+### Fixed
+
+- Recordings with the same name, such as `meeting.mp3` and `meeting.m4a`, no
+  longer overwrite each other's results: the later ones are saved as
+  `meeting (2)`, `meeting (3)` and so on. A small `meeting_source.json` beside
+  the results tells which recording they belong to. Results from earlier
+  versions have no such file and are never overwritten, so the next run of
+  their recording is saved as `meeting (2)`.
+
 ## [0.1.1] - 2026-12-22
 
 ### Changed

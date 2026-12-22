@@ -59,7 +59,10 @@ Write-Host ""
 Write-Host "Done! Opening the result..."
 $dir = Split-Path -Parent $AudioPath
 $baseName = [System.IO.Path]::GetFileNameWithoutExtension($AudioPath)
-$transcriptPath = Join-Path $dir "$baseName`_transcript_speakers.txt"
+# The engine saves as "<name> (2)" etc. when the name is taken; the newest match is this run's.
+$pattern = '^' + [regex]::Escape($baseName) + '( \(\d+\))?_transcript_speakers\.txt$'
+$transcriptPath = Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Name -match $pattern } |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
 # Full path, as the installer does: a bare "notepad.exe" is looked up on PATH.
 $notepad = Join-Path ([Environment]::GetFolderPath('Windows')) "notepad.exe"
 Start-Process -FilePath $notepad -ArgumentList $transcriptPath

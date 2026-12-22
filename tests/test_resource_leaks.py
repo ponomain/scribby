@@ -25,14 +25,12 @@ def _happy_segments(engine, n=3):
     return [FakeSegment(float(i), float(i + 1), f"segment {i}") for i in range(n)]
 
 
-def test_repeated_runs_leave_exactly_the_four_expected_files(engine, monkeypatch, patch_engine, tmp_path):
+def test_repeated_runs_leave_exactly_the_expected_files(engine, monkeypatch, patch_engine, tmp_path):
     """Runs the engine 5 times against the same output target and checks the
     output folder never accumulates stray files (no "*.tmp", no
     "clip (1).txt"-style collision copies, no leftover lock files) --
     each run should leave exactly transcript.txt + transcript.srt +
-    transcript.vtt + result.json behind (JSON added by the Step-0 refactor,
-    VTT added later -- generated unconditionally
-    on every run, same as JSON)."""
+    transcript.vtt + result.json + the source mark behind."""
     from conftest import run_main
 
     wav = write_tone_wav(tmp_path / "clip.wav", duration_s=0.3)
@@ -46,7 +44,7 @@ def test_repeated_runs_leave_exactly_the_four_expected_files(engine, monkeypatch
         assert code is None
         produced = sorted(os.listdir(out_dir / "clip"))
         assert produced == [
-            "clip_result.json", "clip_transcript_speakers.srt",
+            "clip_result.json", "clip_source.json", "clip_transcript_speakers.srt",
             "clip_transcript_speakers.txt", "clip_transcript_speakers.vtt",
         ], (
             f"run {i}: unexpected files accumulated: {produced}"

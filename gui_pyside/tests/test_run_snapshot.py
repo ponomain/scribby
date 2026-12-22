@@ -17,10 +17,12 @@ queued file instead of stalling the queue.
 TranscribeWorker is faked at task_tab's module level (gui_test_helpers)."""
 import json
 import os
+from dataclasses import replace
 
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
+import output_naming
 import task_tab
 from gui_test_helpers import FakeTranscribeWorker
 from gui_test_helpers import audio as _audio
@@ -39,9 +41,12 @@ RESULTS = [
 ]
 
 
-def _write_result(tt, snapshot=None, results=RESULTS):
+def _write_result(tt, snapshot=None, results=RESULTS, marked=True):
     folder, txt_path, srt_path = tt._expected_output_paths(snapshot)
     os.makedirs(folder, exist_ok=True)
+    if marked:
+        name = os.path.basename(txt_path).removesuffix("_transcript_speakers.txt")
+        output_naming.write_source_mark(folder, name, output_naming.source_fingerprint(tt.audio_path))
     with open(tt._expected_json_path(snapshot), "w", encoding="utf-8") as f:
         json.dump(results, f)
     with open(srt_path, "w", encoding="utf-8") as f:
@@ -89,6 +94,35 @@ def test_translate_suffix_comes_from_the_queued_snapshot_the_run_used(main_windo
     assert os.path.basename(txt_path) == "queued_en_transcript_speakers.txt"
 
 
+def test_result_paths_use_the_name_the_engine_reported(main_window, tmp_path):
+    tt = main_window.task_tab
+    tt._on_file_chosen(_audio(tmp_path, "встреча.wav"))
+    tt.output_dir_edit.setText(str(tmp_path / "out"))
+    _write_result(tt, results=[dict(RESULTS[0], text="another recording")])
+    tt._start_transcription_worker()
+
+    tt._handle_line(f"[OUTPUT]{json.dumps('встреча (2)')}\n")
+    folder = _write_result(tt)
+    tt._worker = None
+    tt._on_finished(0)
+
+    assert folder == str(tmp_path / "out" / "встреча (2)")
+    assert "another recording" not in str(tt._transcript_rows)
+    for path in (tt._expected_docx_path(), tt._expected_summary_path(), tt._expected_speakers_json_path()):
+        assert path.startswith(os.path.join(folder, "встреча (2)"))
+
+
+@pytest.mark.parametrize("payload", ["", "{", "null", json.dumps("..\\elsewhere")])
+def test_a_malformed_output_line_is_ignored(main_window, tmp_path, payload):
+    tt = main_window.task_tab
+    tt._on_file_chosen(_audio(tmp_path))
+    tt._start_transcription_worker()
+
+    tt._handle_line(f"[OUTPUT]{payload}\n")
+
+    assert os.path.basename(tt._expected_json_path()) == "clip_result.json"
+
+
 # ---------------------------------------------------------------- re-run over renamed speakers
 
 def _questions(monkeypatch, answer):
@@ -126,6 +160,27 @@ def test_rerun_over_renamed_speakers_asks_and_no_keeps_the_result(main_window, m
     assert FakeTranscribeWorker.instances == [], "No must not start a run that overwrites the edits"
     with open(tt._expected_json_path(), encoding="utf-8") as f:
         assert json.load(f) == renamed
+
+
+@pytest.mark.parametrize("own_result_at_2, asks", [(True, 1), (False, 0)])
+def test_the_question_is_about_the_folder_the_run_will_write(
+    main_window, monkeypatch, tmp_path, own_result_at_2, asks
+):
+    """Renamed speakers in someone else's (unmarked) result are not at risk."""
+    tt = main_window.task_tab
+    tt._on_file_chosen(_audio(tmp_path))
+    tt.output_dir_edit.setText(str(tmp_path / "out"))
+    renamed = [dict(RESULTS[0], speaker="Alice")]
+    _write_result(tt, results=renamed, marked=False)
+    if own_result_at_2:
+        _write_result(tt, replace(tt._current_inputs_snapshot(), output_name="clip (2)"), results=renamed)
+    asked = _questions(monkeypatch, QMessageBox.StandardButton.No)
+
+    tt._on_run_clicked()
+
+    assert len(asked) == asks
+    assert all(str(tmp_path / "out" / "clip (2)") in a[2] for a in asked)
+    assert len(FakeTranscribeWorker.instances) == 1 - asks
 
 
 def test_rerun_over_renamed_speakers_yes_runs(main_window, monkeypatch, tmp_path):

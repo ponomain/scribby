@@ -42,7 +42,7 @@ def test_task_transcribe_default_is_forwarded_too(engine, monkeypatch, patch_eng
 
 # ---------------------------------------------------------------- "_en" filename suffix
 
-def test_translate_run_gets_en_suffix_on_all_four_files(engine, monkeypatch, patch_engine, tmp_path):
+def test_translate_run_gets_en_suffix_on_every_file(engine, monkeypatch, patch_engine, tmp_path):
     """The "_en" suffix also keeps a translate run from overwriting an
     earlier plain run of the same source."""
     from conftest import run_main, FakeSegment
@@ -68,7 +68,7 @@ def test_translate_run_gets_en_suffix_on_all_four_files(engine, monkeypatch, pat
     assert produced_dir.is_dir()
     produced = sorted(os.listdir(produced_dir))
     assert produced == [
-        "clip_en_result.json", "clip_en_transcript_speakers.srt",
+        "clip_en_result.json", "clip_en_source.json", "clip_en_transcript_speakers.srt",
         "clip_en_transcript_speakers.txt", "clip_en_transcript_speakers.vtt",
     ]
 

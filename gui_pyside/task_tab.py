@@ -15,6 +15,7 @@ only owns what's specific to it: the picked audio file, output
 directory, and speakers mode.
 """
 import html
+import json
 import logging
 import math
 import os
@@ -22,7 +23,7 @@ import re
 import tempfile
 import time
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QCoreApplication, QEvent, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
@@ -2459,6 +2460,9 @@ class RunSnapshot:
     audio_path: str
     output_dir: str
     translate: bool
+    # From the engine's [OUTPUT] line; differs from the default name when
+    # another recording already took that one. None until it arrives.
+    output_name: str | None = None
 
 
 # Speaker labels the engine itself writes (build_result_segments in
@@ -4221,28 +4225,17 @@ class TaskTab(QWidget):
         )
 
     def _expected_output_paths(self, snapshot=None):
-        """(folder, txt_path, srt_path) matching transcribe_with_speakers.py's
-        own path logic exactly: a "<base>/" subfolder under --output-dir
-        when one is given, otherwise next to the source file with no
-        subfolder (see its target_dir / base_path_no_ext branch). When
-        "Translate to English" is on, mirrors the engine's own "_en" suffix
-        decision (applied to base_name once, before any path is built --
-        see main()'s Step 3 comment) so this stays correct for a translated
-        run instead of pointing at the plain-transcribe filename.
+        """(folder, txt_path, srt_path) for the name the engine reported for
+        that run, or for the default name while none is known (a new run
+        may get another one, see output_naming.resolve_output_name).
 
         Inputs: `snapshot` if given, else the last started run's
         RunSnapshot, else (no run yet) the current field/Settings values."""
         snap = snapshot or self._run_snapshot or self._current_inputs_snapshot()
         if not snap.audio_path:
             return None, None, None
-        base = os.path.splitext(os.path.basename(snap.audio_path))[0]
-        if snap.translate:
-            base += "_en"
-        out = snap.output_dir
-        # Same subfolder-name helper as the engine (trailing dots/spaces
-        # stripped); file names keep the exact base.
-        folder = (os.path.join(out, output_naming.output_folder_name(base))
-                  if out else os.path.dirname(snap.audio_path))
+        base = snap.output_name or output_naming.base_output_name(snap.audio_path, snap.translate)
+        folder = output_naming.output_folder(snap.audio_path, snap.output_dir, base)
         txt_path = os.path.join(folder, base + "_transcript_speakers.txt")
         srt_path = os.path.join(folder, base + "_transcript_speakers.srt")
         return folder, txt_path, srt_path
@@ -5396,6 +5389,9 @@ class TaskTab(QWidget):
         Not re-applied automatically: the new run's diarization numbers
         speakers afresh, "Speaker 1" need not be the same voice as before."""
         snapshot = self._current_inputs_snapshot()
+        snapshot = replace(snapshot, output_name=output_naming.resolve_output_name(
+            snapshot.audio_path, snapshot.output_dir, snapshot.translate,
+            lambda: output_naming.source_fingerprint(snapshot.audio_path)))
         json_path = self._expected_json_path(snapshot)
         if not self._has_renamed_speakers(json_path):
             return True
@@ -5531,6 +5527,9 @@ class TaskTab(QWidget):
             if parsed is not None:
                 self._on_download_event(*parsed)
             return
+        if line.startswith("[OUTPUT]"):
+            self._on_output_name(line[len("[OUTPUT]"):])
+            return
         if line.startswith("[PROGRESS]"):
             try:
                 payload = line[len("[PROGRESS]"):].strip()
@@ -5558,6 +5557,15 @@ class TaskTab(QWidget):
         # Engine output quotes user-chosen paths/names: strip bidi controls at
         # display time (engine lines are English, so no translator isolates).
         self._append_log_line(transcript_export.strip_bidi_controls(line.rstrip("\n")))
+
+    def _on_output_name(self, payload):
+        try:
+            name = json.loads(payload)
+        except ValueError:
+            return
+        # A bare file name only: exports are written to paths built from it.
+        if self._run_snapshot is not None and isinstance(name, str) and os.path.basename(name) == name:
+            self._run_snapshot = replace(self._run_snapshot, output_name=name)
 
     def _stage_title(self, base_stage):
         """Translated display title for a STAGE_WEIGHTS/STAGE_TITLES key.

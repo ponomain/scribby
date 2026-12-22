@@ -10,6 +10,7 @@ reach for automated tests on this machine and are called out as manual/
 """
 import builtins
 import errno
+import json
 import os
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import time
 
 import pytest
 
+import output_naming
 from fixtures.audio import write_tone_wav
 
 
@@ -123,6 +125,100 @@ def test_second_run_overwrites_first_runs_transcript_with_a_warning(engine, monk
     final_content = txt_path.read_text(encoding="utf-8")
     assert "run two's content" in final_content
     assert "run one's content" not in final_content
+
+
+def _transcribe(engine, monkeypatch, patch_engine, source, text, *extra):
+    from conftest import run_main, FakeSegment
+
+    patch_engine(segments=[FakeSegment(0.0, 1.0, text)])
+    assert run_main(engine, monkeypatch, ["transcribe_with_speakers.py", *extra, str(source)]) is None
+
+
+@pytest.mark.parametrize("first, second, flags, name, with_output_dir", [
+    ("a/встреча.wav", "b/встреча.wav", [], "встреча", True),
+    pytest.param("a/meeting.wav", "a/Meeting.mp3", [], "Meeting", True,
+                 marks=pytest.mark.skipif(sys.platform != "win32", reason="case-insensitive file names")),
+    ("a/meeting.wav", "a/meeting_en.wav", ["--task", "translate"], "meeting_en", True),
+    ("a/meeting.wav", "a/meeting.mp3", [], "meeting", False),
+], ids=["other-folder", "other-case-and-extension", "translate-suffix", "next-to-the-source"])
+def test_a_different_source_with_a_taken_name_leaves_the_first_results_intact(
+    engine, monkeypatch, patch_engine, tmp_path, capsys, first, second, flags, name, with_output_dir
+):
+    sources = [tmp_path / first, tmp_path / second]
+    for i, source in enumerate(sources):
+        source.parent.mkdir(exist_ok=True)
+        write_tone_wav(source, duration_s=0.3 + i / 10)
+    out_dir = tmp_path / "out"
+    extra = ["--output-dir", str(out_dir)] if with_output_dir else []
+
+    _transcribe(engine, monkeypatch, patch_engine, sources[0], "first recording", *flags, *extra)
+    _transcribe(engine, monkeypatch, patch_engine, sources[1], "second recording", *extra)
+
+    root = out_dir / name if with_output_dir else tmp_path / "a"
+    second_root = out_dir / f"{name} (2)" if with_output_dir else root
+    assert "first recording" in (root / f"{name}_transcript_speakers.txt").read_text(encoding="utf-8")
+    assert "second recording" in (second_root / f"{name} (2)_transcript_speakers.txt").read_text(encoding="utf-8")
+    out = capsys.readouterr().out
+    assert f"[OUTPUT]{json.dumps(name + ' (2)')}" in out
+    assert f"Saved as '{name} (2)'" in out
+
+
+def test_a_source_removed_during_the_run_keeps_its_name_when_run_again_from_another_folder(
+    engine, monkeypatch, patch_engine, tmp_path
+):
+    out_dir = tmp_path / "out"
+    source = write_tone_wav(tmp_path / "meeting.wav", duration_s=0.3)
+    moved = tmp_path / "elsewhere" / "meeting.wav"
+    moved.parent.mkdir()
+
+    def move_the_source_away(model_choice, device, compute_type, revision):
+        if source.exists():
+            source.rename(moved)
+        return engine.WhisperModel(model_choice)
+
+    monkeypatch.setattr(engine, "load_whisper_model_or_explain", move_the_source_away)
+    _transcribe(engine, monkeypatch, patch_engine, source, "first run", "--output-dir", str(out_dir))
+    _transcribe(engine, monkeypatch, patch_engine, moved, "second run", "--output-dir", str(out_dir))
+
+    assert os.listdir(out_dir) == ["meeting"]
+    assert "second run" in (out_dir / "meeting" / "meeting_transcript_speakers.txt").read_text(encoding="utf-8")
+    mark = json.loads((out_dir / "meeting" / "meeting_source.json").read_text(encoding="utf-8"))
+    assert set(mark) == {"size", "sha256"}, "the mark must not say what the source is called or where it is"
+
+
+def _resolve(source, out_dir):
+    return output_naming.resolve_output_name(
+        str(source), str(out_dir), False, lambda: output_naming.source_fingerprint(str(source)))
+
+
+@pytest.mark.parametrize("leftover, content, expected", [
+    ("meeting_result.json", "[]", "meeting (2)"),
+    ("meeting_transcript_speakers.docx", "", "meeting (2)"),
+    ("meeting_transcript_speakers.redacted.txt", "", "meeting (2)"),
+    ("meeting.summary.txt", "", "meeting (2)"),
+    ("meeting_source.json", "{", "meeting (2)"),
+    ("notes.txt", "", "meeting"),
+])
+def test_results_without_a_readable_source_mark_are_never_reused(tmp_path, leftover, content, expected):
+    source = tmp_path / "meeting.mp3"
+    source.write_bytes(b"audio")
+    folder = tmp_path / "out" / "meeting"
+    folder.mkdir(parents=True)
+    (folder / leftover).write_text(content)
+
+    assert _resolve(source, tmp_path / "out") == expected
+
+
+def test_a_source_goes_back_to_its_own_number_and_changed_content_gets_a_new_one(tmp_path):
+    source = tmp_path / "meeting.mp3"
+    source.write_bytes(b"a" * 5_000_000)
+    own = tmp_path / "out" / "meeting (3)"  # "meeting" and "meeting (2)" were deleted since
+    own.mkdir(parents=True)
+    output_naming.write_source_mark(str(own), own.name, output_naming.source_fingerprint(str(source)))
+    assert _resolve(source, tmp_path / "out") == "meeting (3)"
+
+    source.write_bytes(b"a" * 2_500_000 + b"b" + b"a" * 2_499_999)
+    assert _resolve(source, tmp_path / "out") == "meeting"
 
 
 # ---------------------------------------------------------------------------

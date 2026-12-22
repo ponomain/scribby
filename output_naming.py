@@ -1,17 +1,39 @@
-"""Shared output-folder naming for the engine and the GUI.
+"""Shared result naming for the engine and the GUI.
 
-transcribe_with_speakers.py creates a per-recording subfolder under
---output-dir named after the input's base name, and the GUI
-(gui_pyside/task_tab.py, `_expected_output_paths`) predicts that same path
-to open/show the result. Both MUST go through `output_folder_name()` so they
-never disagree about which folder the transcript is in.
+transcribe_with_speakers.py picks the name a run's results get, and the GUI
+(gui_pyside/task_tab.py) needs the same answer before a run starts. Both MUST
+go through `resolve_output_name()` and `output_folder()` so they never
+disagree about which files belong to a recording.
 
 Kept as a dependency-free module (stdlib only) because the GUI runs in its
 own venv and cannot import the engine module (torch, pyannote, ...).
 """
 
+import hashlib
+import itertools
+import json
+import os
+import re
+
 # Used when stripping leaves nothing (e.g. an input named ". .wav").
 EMPTY_FOLDER_NAME = "unnamed"
+
+SOURCE_MARK_SUFFIX = "_source.json"
+# Every file that makes a name taken: the engine's outputs, the GUI's exports
+# and summary, and the mark itself (an unreadable one still counts).
+RESULT_SUFFIXES = (
+    "_transcript_speakers.txt",
+    "_transcript_speakers.srt",
+    "_transcript_speakers.vtt",
+    "_transcript_speakers.docx",
+    "_transcript_speakers.pdf",
+    "_transcript_speakers.redacted.txt",
+    "_result.json",
+    "_speakers.json",
+    ".summary.txt",
+    SOURCE_MARK_SUFFIX,
+)
+_FINGERPRINT_CHUNK_BYTES = 1024 * 1024
 
 
 def output_folder_name(base_name: str) -> str:
@@ -31,3 +53,88 @@ def output_folder_name(base_name: str) -> str:
     """
     name = base_name.rstrip(". ")
     return name or EMPTY_FOLDER_NAME
+
+
+def base_output_name(source_path: str, translate: bool) -> str:
+    """The name results get when nothing else has taken it."""
+    stem = os.path.splitext(os.path.basename(source_path))[0]
+    return stem + "_en" if translate else stem
+
+
+def output_folder(source_path: str, output_dir: str | None, name: str) -> str:
+    """The folder results called `name` go to: a subfolder of `output_dir`,
+    or the source's own folder when there is no `output_dir`."""
+    if output_dir:
+        return os.path.join(output_dir, output_folder_name(name))
+    return os.path.dirname(source_path)
+
+
+def source_fingerprint(source_path: str) -> dict | None:
+    """Size plus a hash of the first, middle and last chunk, so a long video
+    is not read whole. None if the file can't be read."""
+    digest = hashlib.sha256()
+    try:
+        with open(source_path, "rb") as source:
+            size = source.seek(0, os.SEEK_END)
+            last = max(0, size - _FINGERPRINT_CHUNK_BYTES)
+            for offset in (0, last // 2, last):
+                source.seek(offset)
+                digest.update(source.read(_FINGERPRINT_CHUNK_BYTES))
+    except OSError:
+        return None
+    return {"size": size, "sha256": digest.hexdigest()}
+
+
+def _read_source_mark(folder, name):
+    try:
+        with open(os.path.join(folder, name + SOURCE_MARK_SUFFIX), encoding="utf-8") as mark:
+            return json.load(mark)
+    except (OSError, ValueError, RecursionError):
+        return None
+
+
+def write_source_mark(folder: str, name: str, fingerprint: dict | None) -> None:
+    """Marks `name` (as returned by resolve_output_name) as this source's. An
+    existing mark is already the right one, and rewriting it could leave it
+    truncated."""
+    path = os.path.join(folder, name + SOURCE_MARK_SUFFIX)
+    if not os.path.lexists(path):
+        with open(path, "w", encoding="utf-8") as mark:
+            json.dump(fingerprint, mark)
+
+
+def resolve_output_name(source_path: str, output_dir: str | None, translate: bool, get_fingerprint) -> str:
+    """The name this source's results go under: the one that already carries
+    its mark, else the first free of `name`, `name (2)`, `name (3)`, ...
+
+    `get_fingerprint` is called at most once, and only if a mark has to be
+    compared, so the GUI doesn't read the source without need."""
+    base = base_output_name(source_path, translate)
+
+    def numbered(number):
+        name = base if number == 1 else f"{base} ({number})"
+        return output_folder(source_path, output_dir, name), name
+
+    # Listed rather than counted up from 1: the user may have deleted a lower
+    # number since this source got its own.
+    try:
+        entries = os.listdir(output_dir or os.path.dirname(source_path) or os.curdir)
+    except OSError:
+        entries = []
+    pattern = re.compile(re.escape(base) + r" \(([0-9]+)\)", re.IGNORECASE)
+    numbers = {1} | {int(match[1]) for match in map(pattern.match, entries) if match}
+    fingerprint = None
+    for number in sorted(numbers):
+        mark = _read_source_mark(*numbered(number))
+        if mark is None:
+            continue
+        fingerprint = fingerprint or get_fingerprint()
+        if fingerprint is None:
+            break
+        if mark == fingerprint:
+            return numbered(number)[1]
+
+    for number in itertools.count(1):
+        folder, name = numbered(number)
+        if not any(os.path.lexists(os.path.join(folder, name + suffix)) for suffix in RESULT_SUFFIXES):
+            return name

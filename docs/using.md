@@ -78,10 +78,20 @@ without one, they go next to the recording. For `meeting.mp3`:
 | `meeting_transcript_speakers.redacted.txt` | "Export redacted", shown when "Mask PII in redacted export" is on (Settings, Privacy) |
 | `meeting.summary.txt` | The summary, when summaries are on |
 | `meeting_speakers.json` | Voice data, only with "Recognize speakers across recordings" on (Settings, Privacy) |
+| `meeting_source.json` | The recording's size and a hash of parts of it, no name or path |
 
-A new run on the same recording overwrites these files. With "Translate to
-English" on, the names get `_en` after the recording's name. If the transcript
-has fewer than two speakers, its lines have no speaker label.
+A new run on the same recording with the same "Save to" folder overwrites these
+files, even if you moved the recording. When another recording's results already
+use the name, the new ones are called `meeting (2)`, `meeting (3)` and so on,
+both the subfolder and the files; the log says so.
+
+Scribby tells recordings apart by `meeting_source.json`. Results without it,
+such as those made by Scribby 0.1.1 or earlier, are never overwritten: the next
+run of that recording is saved as `meeting (2)`. A recording edited since its
+last run, including its tags, counts as another one.
+
+With "Translate to English" on, the names get `_en` after the recording's name.
+If the transcript has fewer than two speakers, its lines have no speaker label.
 
 ## Summaries
 
@@ -116,7 +126,7 @@ The defaults are `--model large-v3` and `--language ru`, unlike the GUI's. Pass
 `--language en`, another code or `auto` for other speech. `--prompt` passes
 names and jargon to the model, for example `--prompt "Kubernetes, gRPC"`, with
 the same 30-second limit as a terminology preset; presets exist only in the
-GUI. The engine writes TXT, SRT, VTT and JSON as in
+GUI. The engine names and writes TXT, SRT, VTT and JSON as in
 [Result files](#result-files); DOCX, PDF and summaries come only from the GUI.
 `--version` prints the version (the main window title shows it too), and
 `--detect-hardware` prints the GPU, VRAM and RAM as JSON without transcribing.

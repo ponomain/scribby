@@ -40,6 +40,7 @@ nul
 *_transcript_speakers.*
 *_result.json
 *_speakers.json
+*_source.json
 live_recording_*.wav
 verified_model_hashes.json
 *.wav

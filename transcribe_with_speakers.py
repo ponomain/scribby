@@ -42,9 +42,8 @@ import dataclasses
 
 # The single version source (project root, no imports of its own).
 from scribby_version import version_text
-# Per-recording output subfolder name, shared with the GUI's
-# _expected_output_paths (project root, stdlib only).
-from output_naming import output_folder_name
+# Result names, shared with the GUI (project root, stdlib only).
+import output_naming
 
 # `transcribe_with_speakers.py --version` on its own answers here, before the
 # torch/faster-whisper/pyannote imports below (several seconds, and a CUDA
@@ -517,6 +516,13 @@ def emit_download(event, kind, extra=None):
     online and only for a model that is not in the local cache."""
     fields = [event, kind] if extra is None else [event, kind, str(extra)]
     print(f"[DOWNLOAD]{'|'.join(fields)}", flush=True)
+
+
+def emit_output_name(name):
+    """`[OUTPUT]<JSON string>`: the name this run's results are saved under,
+    for the GUI. json.dumps escapes non-ASCII, so the name survives any pipe
+    encoding."""
+    print(f"[OUTPUT]{json.dumps(name)}", flush=True)
 
 
 def emit_live_result(index, text, words):
@@ -2042,6 +2048,9 @@ def main():
     # file is now caught before the (potentially large, GPU-bound) Whisper
     # model is even loaded -- fail fast instead of wasting that work.
     sample_rate = 16000
+    # Now, not when the results are written: the source may be changed or
+    # removed while a long run is going on.
+    fingerprint = output_naming.source_fingerprint(audio_path)
     waveform_np = decode_audio_or_explain(audio_path, sample_rate)
     warn_if_wav_duration_mismatch(audio_path, len(waveform_np) / sample_rate)
     waveform_tensor = torch.from_numpy(waveform_np).unsqueeze(0)  # (samples,) -> (1, samples)
@@ -2215,41 +2224,23 @@ def main():
             diarization_segments = list(diarization_result.itertracks(yield_label=True))
 
     # --- Step 3: merge the text with the speakers ---
-    base_name = os.path.splitext(os.path.basename(audio_path))[0]
-    if args.task == "translate":
-        # Applied once, here, before any path below is built from base_name
-        # -- so every output file (TXT/SRT/VTT/JSON) AND, when --output-dir
-        # is given, the per-recording subfolder itself, all pick up the same
-        # suffix consistently. This means a --task translate run for a given
-        # source file never collides with (or silently overwrites) a plain
-        # transcribe run's output for that same file -- the two live side by
-        # side, clearly labeled, instead of one clobbering the other.
-        base_name = base_name + "_en"
+    translate = args.task == "translate"
+    wanted_name = output_naming.base_output_name(audio_path, translate)
+    base_name = output_naming.resolve_output_name(audio_path, output_dir, translate, lambda: fingerprint)
+    target_dir = output_naming.output_folder(audio_path, output_dir, base_name)
     if output_dir:
-        # Don't dump files mixed together into the given folder — create a
-        # separate subfolder named after each recording. The folder name goes
-        # through output_folder_name() (trailing dots/spaces stripped, as
-        # Windows would) -- the GUI's _expected_output_paths uses the same
-        # helper. File names below keep the exact base_name.
-        target_dir = os.path.join(output_dir, output_folder_name(base_name))
         try:
             os.makedirs(target_dir, exist_ok=True)
         except OSError as e:
             print(f"\nERROR: couldn't create output folder '{target_dir}': {e}")
             print("Check whether a file (not a folder) already exists at that exact path.")
             raise
-        txt_path = os.path.join(target_dir, base_name + "_transcript_speakers.txt")
-        srt_path = os.path.join(target_dir, base_name + "_transcript_speakers.srt")
-        vtt_path = os.path.join(target_dir, base_name + "_transcript_speakers.vtt")
-        json_path = os.path.join(target_dir, base_name + "_result.json")
-        speakers_path = os.path.join(target_dir, base_name + "_speakers.json")
-    else:
-        base_path_no_ext = os.path.join(os.path.dirname(audio_path), base_name)
-        txt_path = base_path_no_ext + "_transcript_speakers.txt"
-        srt_path = base_path_no_ext + "_transcript_speakers.srt"
-        vtt_path = base_path_no_ext + "_transcript_speakers.vtt"
-        json_path = base_path_no_ext + "_result.json"
-        speakers_path = base_path_no_ext + "_speakers.json"
+    txt_path = os.path.join(target_dir, base_name + "_transcript_speakers.txt")
+    srt_path = os.path.join(target_dir, base_name + "_transcript_speakers.srt")
+    vtt_path = os.path.join(target_dir, base_name + "_transcript_speakers.vtt")
+    json_path = os.path.join(target_dir, base_name + "_result.json")
+    speakers_path = os.path.join(target_dir, base_name + "_speakers.json")
+    emit_output_name(base_name)
 
     # The voice-embedding sidecar only exists when diarization ran (see the
     # write below), so a single-speaker run neither writes nor overwrites it.
@@ -2278,6 +2269,9 @@ def main():
     # interleave with.
     results = []
     try:
+        # Before the results: a run killed while writing them must recognise
+        # its own half-written files on a retry.
+        output_naming.write_source_mark(target_dir, base_name, fingerprint)
         with open(txt_path, "w", encoding="utf-8") as txt_file, \
              open(srt_path, "w", encoding="utf-8") as srt_file:
 
@@ -2346,6 +2340,13 @@ def main():
 
     labelled = bool(speaker_names)
     print(f"\nDone!")
+    if base_name != wanted_name:
+        # Only now: a redirected stdout that can't encode the name raises
+        # here, and the results must already be on disk.
+        print(
+            f"The name '{wanted_name}' is taken by results of another recording, or by results "
+            f"that don't say which recording they came from. Saved as '{base_name}' to keep them."
+        )
     print(f"Transcript{' with speakers' if labelled else ''} saved: {txt_path}")
     print(f"Subtitles{' with speakers' if labelled else ''}: {srt_path}")
     print(f"WebVTT subtitles: {vtt_path}")

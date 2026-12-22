@@ -316,7 +316,7 @@ EXPECTED_IGNORED_SOURCE_LIKE = [
     "hf_token.txt", "token*.txt",
     # run output / verification stamps
     "verified_model_hashes.json", "*_result.json", "*_speakers.json",
-    "*_transcript_speakers.*",
+    "*_transcript_speakers.*", "*_source.json",
 ]
 
 
