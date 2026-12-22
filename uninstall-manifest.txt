@@ -22,6 +22,17 @@ assets/icon/scribby-48.png
 assets/icon/scribby-64.png
 assets/icon/scribby.ico
 assets/icon/scribby.svg
+docs/features.md
+docs/getting-started.md
+docs/images/features-languages.png
+docs/images/features-live.png
+docs/images/features-queue.png
+docs/images/features-redacted.png
+docs/images/features-terms.png
+docs/images/features-voice.png
+docs/images/guide-file-chosen.png
+docs/images/guide-rename-speakers.png
+docs/images/guide-token.png
 docs/images/main-window.png
 docs/images/offline-mode.png
 docs/images/social-preview.png

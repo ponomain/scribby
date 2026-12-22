@@ -41,7 +41,7 @@ count and warns when the list is too long; you can still save it.
 
 Check two settings before the first run:
 
-- Spoken language. It starts as automatic: it follows the interface language
+- "Language", the spoken one. It starts as automatic: it follows the interface language
   (Settings, General; the installer sets it, see
   [Installer language](install.md#installer-language)), and an interface
   language with no matching Whisper language means English. It keeps
@@ -87,7 +87,7 @@ has fewer than two speakers, its lines have no speaker label.
 
 Summaries are off by default. Switch on "Generate summary" in Settings,
 Summarization; the summary is made after the transcription finishes and shown
-in the result panel. The summary model is downloaded the first time you make
+on the "Summary" tab of the transcript window. The summary model is downloaded the first time you make
 one, and the window shows its size. Scribby picks Qwen2.5-7B (about 4.7 GB)
 when the GPU has about 7.8 GB of VRAM or more, otherwise Vikhr 1.5B (about
 1 GB), which is also used when VRAM is unknown. "Summary model" in the same

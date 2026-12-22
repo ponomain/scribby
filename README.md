@@ -9,6 +9,8 @@
   </p>
   <p>
     <a href="https://github.com/ponomain/scribby/releases/latest">Download</a> ·
+    <a href="docs/getting-started.md">Getting started</a> ·
+    <a href="docs/features.md">Features</a> ·
     <a href="docs/install.md">Installation</a> ·
     <a href="docs/using.md">Using Scribby</a>
   </p>
