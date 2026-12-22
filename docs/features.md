@@ -89,10 +89,11 @@ Settings first: every file after the first keeps the recognition and summary
 settings it had when you added it. "✕" removes a waiting file, and "Stop"
 cancels the whole queue.
 
-All results go under one "Save to" folder, by default the first file's, so two
-files with the same name, such as `meeting.mp3` and `meeting.m4a`, overwrite
-each other's results. "Rename speakers…" and the DOCX, PDF and redacted exports
-work only on the file the window shows; to use them on an earlier one, run it
-again on its own.
+All results go under one "Save to" folder, by default the first file's. Files
+with the same name, such as `meeting.mp3` and `meeting.m4a`, get separate
+results: the later one is saved as `meeting (2)`
+([Result files](using.md#result-files)). "Rename speakers…" and the DOCX, PDF
+and redacted exports work only on the file the window shows; to use them on an
+earlier one, run it again on its own.
 
 <img src="images/features-queue.png" width="700" alt="Main window with one file chosen and two more queued">
