@@ -106,8 +106,12 @@ cd gui_pyside
   name or developer-machine path leaks into shipped code. If one fails, fix the
   file or the claim; do not loosen the test. If you add a network call, update
   the network table in `docs/privacy.md` in the same change.
-- The tests are not set up to run on a generic CI runner: they need the two
-  environments and, for a few, a GPU.
+- [GitHub Actions](.github/workflows/ci.yml) runs both suites on every pull
+  request to `main` and every push to it, on a Windows runner without a GPU and
+  with Python 3.12.10. Tests marked `hardware` and `slow` GUI tests do not run
+  there. The runner is an administrator, so the tests that run `uninstall.ps1`
+  with `-FromUninstaller` are skipped: run them locally without elevation when
+  you change the uninstaller.
 
 ## Code changes
 
