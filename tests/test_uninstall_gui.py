@@ -133,7 +133,7 @@ def test_from_uninstaller_output_is_utf8_for_a_cyrillic_path(tmp_path):
     base = tmp_path / "Пользователь Ж"
     base.mkdir()
     sb = make_sandbox(base, root_name="Скрибби")
-    fake_install(sb)
+    fake_install(sb, shortcuts=False)  # a .lnk cannot hold Cyrillic on every Windows
     r = run_uninstall(sb, "-DryRun", "-FromUninstaller", encoding="utf-8", errors="strict")
     assert r.returncode == 0, _out(r)
     plan = _plan(r.stdout)

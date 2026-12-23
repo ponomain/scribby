@@ -403,6 +403,15 @@ def _summary_cuda_runtime_already_checked(monkeypatch):
 
 
 @pytest.fixture
+def whisper_model_cached(monkeypatch):
+    """Without a downloaded model the warning banner grows by a line and the
+    page no longer fits the default window. Request before main_window."""
+    import params
+
+    monkeypatch.setattr(params, "model_cached", lambda model: True)
+
+
+@pytest.fixture
 def isolated_settings_path(tmp_path, monkeypatch):
     """The real store.load_settings()/save_settings(), pointed at a tmp_path settings.json."""
     import store

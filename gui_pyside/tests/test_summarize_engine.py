@@ -5,10 +5,9 @@ module docstring) so it's exercised directly, the same "test the engine, not
 the shell" split this codebase already uses for transcribe_with_speakers.py
 (see the top-level tests/ suite).
 
-huggingface_hub and llama_cpp are both *installed* in this venv (venv_gui --
-see requirements-gui.txt), so `import summarize` itself is safe; every test below still
-mocks the actual network/GPU calls (huggingface_hub.hf_hub_download/
-scan_cache_dir, llama_cpp.Llama) rather than hitting them for real -- a
+Every test below mocks the network/GPU calls (huggingface_hub.hf_hub_download/
+scan_cache_dir) and replaces the llama_cpp module, whose CUDA build cannot be
+imported on a machine without the CUDA libraries -- a
 `@pytest.mark.slow`-real-model test is deliberately NOT added here: this
 project's `slow` marker (see gui_pyside/pytest.ini) is reserved for the
 existing system_scan.py subprocess round trip, and a real
@@ -22,7 +21,9 @@ tokenizer -- good enough to reason about chunk-packing behavior without
 needing the real BPE tokenizer's exact counts anywhere in this file.
 """
 import errno
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -622,8 +623,6 @@ def test_download_model_downloads_every_part_and_returns_first_path(monkeypatch,
 # ---------------------------------------------------------------- load_model fallback ladder
 
 def test_load_model_falls_back_gpu_smaller_ctx_then_cpu(monkeypatch, tmp_path):
-    import llama_cpp
-
     attempts = []
 
     class FakeLlm:
@@ -635,7 +634,7 @@ def test_load_model_falls_back_gpu_smaller_ctx_then_cpu(monkeypatch, tmp_path):
             raise RuntimeError(f"simulated failure attempt {len(attempts)}")
         return FakeLlm()
 
-    monkeypatch.setattr(llama_cpp, "Llama", fake_llama)
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=fake_llama))
     result = summarize.load_model(tmp_path / "model.gguf", n_gpu_layers=-1, n_ctx=8192)
 
     assert isinstance(result, FakeLlm)
@@ -643,12 +642,10 @@ def test_load_model_falls_back_gpu_smaller_ctx_then_cpu(monkeypatch, tmp_path):
 
 
 def test_load_model_all_attempts_fail_raises_clear_summarization_error(monkeypatch, tmp_path):
-    import llama_cpp
-
     def always_fails(*a, **k):
         raise RuntimeError("simulated CUDA OOM")
 
-    monkeypatch.setattr(llama_cpp, "Llama", always_fails)
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=always_fails))
     with pytest.raises(summarize.SummarizationError, match="GPU or CPU"):
         summarize.load_model(tmp_path / "model.gguf")
 

@@ -110,8 +110,10 @@ cd gui_pyside
   request to `main` and every push to it, on a Windows runner without a GPU and
   with Python 3.12.10. Tests marked `hardware` and `slow` GUI tests do not run
   there. The runner is an administrator, so the tests that run `uninstall.ps1`
-  with `-FromUninstaller` are skipped: run them locally without elevation when
-  you change the uninstaller.
+  with `-FromUninstaller` and the unreadable-folder test are skipped: run them
+  locally without elevation when you change the uninstaller. The runner's code
+  page has no Cyrillic, so removing shortcuts to a Cyrillic folder is checked
+  only on a Windows whose code page has it.
 
 ## Code changes
 

@@ -21,7 +21,7 @@ from uninstall_harness import (
     FAKE_APPDATA_FILES, FAKE_CHUNK_DIR, FAKE_INSTALLER_LOG, FAKE_LIVE_FILES, FAKE_MODEL, FAKE_PYTHON_FILES,
     FAKE_SETUP_LOG, POWERSHELL, PROJECT_ROOT, PYTHON_MARKER, call_ps, fake_install, hold_open, make_junction,
     make_sandbox, make_shortcut, registry_values, run_uninstall, run_uninstall_in_console,
-    snapshot, write_private_python, write_root_markers,
+    shortcut_can_hold, snapshot, write_private_python, write_root_markers,
 )
 
 pytestmark = [
@@ -656,7 +656,9 @@ def test_cwd_inside_root_reports_could_not_delete(sb):  # Review Focus 1
 @pytest.mark.parametrize("name", ["Scr [1] ibby", "O'Brien $x", "\u0418\u0432\u0430\u043d Scribby"])
 def test_unusual_root_names(tmp_path, name):  # Review Focus 3
     sb = make_sandbox(tmp_path, root_name=name)
-    fake_install(sb)
+    # No shortcuts where the ANSI code page lacks the name's letters (Cyrillic
+    # on an English Windows): the rest of the removal is still checked.
+    fake_install(sb, shortcuts=shortcut_can_hold(sb.root))
     dry = run_uninstall(sb, "-DryRun")
     assert dry.returncode == 0, _out(dry)
     assert ENTRY_LINE in dry.stdout.splitlines()

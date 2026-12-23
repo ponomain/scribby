@@ -183,6 +183,15 @@ def write_private_python(folder: Path, marker: bool = True) -> None:
         (folder / PYTHON_MARKER).write_text("version=3.12.16\r\nsha256=x\r\n", encoding="ascii")
 
 
+def shortcut_can_hold(path: os.PathLike | str) -> bool:
+    """Whether WScript.Shell can store path: it converts to the ANSI code page."""
+    try:
+        str(path).encode("mbcs")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def make_shortcut(sb: Sandbox, lnk: Path, target: os.PathLike | str, arguments: str = "") -> None:
     """A real .lnk (WScript.Shell), only ever inside the sandbox."""
     assert is_strictly_inside(lnk, sb.base) and is_really_inside(lnk, sb.base), lnk
