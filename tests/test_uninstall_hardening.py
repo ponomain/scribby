@@ -50,13 +50,20 @@ def installed(sb):
 
 @pytest.fixture
 def denied(sb):
-    """deny(folder): the current user may no longer list folder; undone after."""
+    """deny(folder): the current user may no longer list folder; undone after.
+    Skips if folder stays listable: an elevated process with SeBackupPrivilege
+    enabled reads past a deny entry, and so would uninstall.ps1."""
     user = os.environ["USERNAME"]
     folders = []
 
     def deny(folder):
         subprocess.run(["icacls", str(folder), "/deny", f"{user}:(RD)"], check=True, capture_output=True)
         folders.append(folder)
+        try:
+            os.listdir(folder)
+        except PermissionError:
+            return
+        pytest.skip("a deny entry does not stop this process from listing a folder (elevated, SeBackupPrivilege)")
 
     yield deny
     for folder in folders:

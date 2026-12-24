@@ -17,6 +17,7 @@ copy. Every run goes through this module, which:
 """
 from __future__ import annotations
 
+import ctypes
 import json
 import os
 import shutil
@@ -26,6 +27,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Literal
+
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT_NAME = "uninstall.ps1"
@@ -180,6 +183,15 @@ def write_private_python(folder: Path, marker: bool = True) -> None:
         (folder / PYTHON_MARKER).write_text("version=3.12.16\r\nsha256=x\r\n", encoding="ascii")
 
 
+def shortcut_can_hold(path: os.PathLike | str) -> bool:
+    """Whether WScript.Shell can store path: it converts to the ANSI code page."""
+    try:
+        str(path).encode("mbcs")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def make_shortcut(sb: Sandbox, lnk: Path, target: os.PathLike | str, arguments: str = "") -> None:
     """A real .lnk (WScript.Shell), only ever inside the sandbox."""
     assert is_strictly_inside(lnk, sb.base) and is_really_inside(lnk, sb.base), lnk
@@ -311,6 +323,12 @@ def _root_args(sb: Sandbox, overrides: dict[str, Any] | None,
     return args
 
 
+def _skip_if_elevated(args: tuple[str, ...]) -> None:
+    # uninstall.ps1 exits 3 for -FromUninstaller from an administrator, as on CI runners.
+    if "-FromUninstaller" in args and ctypes.windll.shell32.IsUserAnAdmin():
+        pytest.skip("uninstall.ps1 refuses -FromUninstaller when elevated")
+
+
 def run_uninstall(sb: Sandbox, *args: str, stdin: str | None = None, timeout: int = 120,
                   overrides: dict[str, Any] | None = None, test_mode: bool = True,
                   allow_outside: Iterable[str] = (), encoding: str = "oem",
@@ -320,6 +338,7 @@ def run_uninstall(sb: Sandbox, *args: str, stdin: str | None = None, timeout: in
     relative or outside the sandbox (but then inside this test's tmp_path).
     encoding/errors: how stdout/stderr are decoded (a console run writes the
     OEM code page; -FromUninstaller writes UTF-8, as Inno reads it)."""
+    _skip_if_elevated(args)
     _assert_safe_script(sb)
     cmd = POWERSHELL + ["-File", str(sb.script)] + _root_args(sb, overrides, allow_outside) + list(args)
     kwargs: dict[str, Any] = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
@@ -433,6 +452,7 @@ def run_uninstall_in_console(sb: Sandbox, *args: str, steps: Iterable[tuple[str,
                              timeout: int = 60) -> dict[str, Any]:
     """run_uninstall, but with stdin a real console (not redirected), as when
     the shortcut is double-clicked. Host files live next to the sandbox."""
+    _skip_if_elevated(args)
     _assert_safe_script(sb)
     cmd = POWERSHELL + ["-File", str(sb.script)] + _root_args(sb, None, ()) + list(args)
     return run_in_console(sb.base.parent / "console", cmd, sandbox_env(sb), sb.base, steps, timeout)

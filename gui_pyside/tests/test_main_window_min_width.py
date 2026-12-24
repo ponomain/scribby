@@ -111,7 +111,9 @@ def test_window_minimum_grows_with_a_longer_language(main_window, qapp, long_lan
     assert win.width() >= need, "a window already narrower than the new minimum must be grown, not left clipped"
 
 
-def test_no_main_window_button_is_squeezed_below_its_minimum_at_the_minimum_width(main_window, qapp, long_language):
+def test_no_main_window_button_is_squeezed_below_its_minimum_at_the_minimum_width(
+        whisper_model_cached, main_window, qapp, long_language):
+    # whisper_model_cached: a taller page shows the scroll bar, whose 10 px arrows are buttons too.
     from PySide6.QtWidgets import QAbstractButton
 
     win = _shown(main_window, qapp)

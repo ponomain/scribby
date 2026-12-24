@@ -108,7 +108,7 @@ def test_the_overlay_scrollbar_does_not_cover_page_content(main_window, qapp):
         assert right < bar_left, f"{type(w).__name__} ends at x={right}, under the scrollbar at x={bar_left}"
 
 
-def test_default_size_on_a_large_screen_has_no_scrollbar(main_window, qapp):
+def test_default_size_on_a_large_screen_has_no_scrollbar(whisper_model_cached, main_window, qapp):
     from main import DEFAULT_WINDOW_SIZE, place_on_screen
 
     win = main_window

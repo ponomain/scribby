@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its previous run; runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Git Bash, as in the runs the suites were verified with. The Windows default,
+# PowerShell 7, passes its own PSModulePath to the PowerShell 5.1 the tests start.
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Last 3.12 release with a Windows build; development uses 3.12.16.
+  PYTHON_VERSION: "3.12.10"
+
+jobs:
+  engine:
+    name: Engine tests
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      # Without this, text files are checked out with CRLF and the byte check of
+      # uninstall-manifest.txt fails. .gitattributes still gives *.ps1 CRLF.
+      - name: Check out text files with LF
+        run: git config --global core.autocrlf input
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner's TEMP is an 8.3 path (RUNNER~1); tests compare long paths.
+      - name: Use the long form of TEMP
+        run: printf '%s\n' "TEMP=$LOCALAPPDATA\\Temp" "TMP=$LOCALAPPDATA\\Temp" >> "$GITHUB_ENV"
+
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          architecture: x64
+          cache: pip
+          cache-dependency-path: requirements-engine.txt
+
+      - name: Build venv312 with setup.ps1
+        env:
+          PYTHON_EXE: ${{ steps.python.outputs.python-path }}
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File setup.ps1 -SkipGui -PythonExe "$PYTHON_EXE"
+
+      - name: Run the engine suite
+        run: venv312/Scripts/python.exe -m pytest tests -ra
+
+  gui:
+    name: GUI tests
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Check out text files with LF
+        run: git config --global core.autocrlf input
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the long form of TEMP
+        run: printf '%s\n' "TEMP=$LOCALAPPDATA\\Temp" "TMP=$LOCALAPPDATA\\Temp" >> "$GITHUB_ENV"
+
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          architecture: x64
+          cache: pip
+          cache-dependency-path: requirements-gui.txt
+
+      - name: Build venv_gui with setup.ps1
+        env:
+          PYTHON_EXE: ${{ steps.python.outputs.python-path }}
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File setup.ps1 -SkipEngine -PythonExe "$PYTHON_EXE"
+
+      - name: Run the GUI suite
+        working-directory: gui_pyside
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ../venv_gui/Scripts/python.exe -m pytest -ra
