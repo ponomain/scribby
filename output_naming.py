@@ -96,6 +96,19 @@ def _read_source_mark(folder, name):
         return None
 
 
+def find_unwritable(paths) -> tuple[str, OSError] | None:
+    """The first existing file of `paths` that can't be opened for writing
+    (open in another program, read-only), with the error. Changes no file."""
+    for path in paths:
+        if os.path.exists(path):
+            try:
+                with open(path, "r+b"):
+                    pass
+            except OSError as e:
+                return path, e
+    return None
+
+
 def write_source_mark(folder: str, name: str, fingerprint: dict | None) -> None:
     """Marks `name` (as returned by resolve_output_name) as this source's. An
     existing mark is already the right one, and rewriting it could leave it
@@ -114,10 +127,6 @@ def resolve_output_name(source_path: str, output_dir: str | None, translate: boo
     compared, so the GUI doesn't read the source without need."""
     base = base_output_name(source_path, translate)
 
-    def numbered(number):
-        name = base if number == 1 else f"{base} ({number})"
-        return output_folder(source_path, output_dir, name), name
-
     # Listed rather than counted up from 1: the user may have deleted a lower
     # number since this source got its own.
     try:
@@ -128,16 +137,28 @@ def resolve_output_name(source_path: str, output_dir: str | None, translate: boo
     numbers = {1} | {int(match[1]) for match in map(pattern.match, entries) if match}
     fingerprint = None
     for number in sorted(numbers):
-        mark = _read_source_mark(*numbered(number))
+        name = _numbered(base, number)
+        mark = _read_source_mark(output_folder(source_path, output_dir, name), name)
         if mark is None:
             continue
         fingerprint = fingerprint or get_fingerprint()
         if fingerprint is None:
             break
         if mark == fingerprint:
-            return numbered(number)[1]
+            return name
+    return free_output_name(source_path, output_dir, translate)
 
+
+def _numbered(base, number):
+    return base if number == 1 else f"{base} ({number})"
+
+
+def free_output_name(source_path: str, output_dir: str | None, translate: bool) -> str:
+    """The first of `name`, `name (2)`, ... with no results at all, not even
+    this source's own."""
+    base = base_output_name(source_path, translate)
     for number in itertools.count(1):
-        folder, name = numbered(number)
+        name = _numbered(base, number)
+        folder = output_folder(source_path, output_dir, name)
         if not any(os.path.lexists(os.path.join(folder, name + suffix)) for suffix in RESULT_SUFFIXES):
             return name

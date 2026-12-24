@@ -7,6 +7,10 @@ may include breaking changes (command-line flags, the `_result.json` format).
 
 ## [Unreleased]
 
+### Changed
+
+- The main window subtitle reads "Local transcription with speaker labels".
+
 ### Fixed
 
 - Recordings with the same name, such as `meeting.mp3` and `meeting.m4a`, no
@@ -15,6 +19,14 @@ may include breaking changes (command-line flags, the `_result.json` format).
   the results tells which recording they belong to. Results from earlier
   versions have no such file and are never overwritten, so the next run of
   their recording is saved as `meeting (2)`.
+- The queue no longer starts the next file while "Rename speakers" is open. A
+  second run of the same recording could overwrite the names being entered.
+- When a previous result file is open in another program or read-only, the new
+  results are saved under the next free name, such as `meeting (2)`, instead of
+  being lost.
+- A run that makes no voice data deletes the `_speakers.json` of the results it
+  overwrites. "Rename speakers" could offer a voice from the earlier run for the
+  wrong speaker and save it into a profile.
 
 ## [0.1.1] - 2026-12-22
 

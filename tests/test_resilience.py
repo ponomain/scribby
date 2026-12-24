@@ -186,6 +186,38 @@ def test_a_source_removed_during_the_run_keeps_its_name_when_run_again_from_anot
     assert set(mark) == {"size", "mtime", "sha256"}, "the mark must not say what the source is called or where it is"
 
 
+@pytest.mark.parametrize("blocked, flags", [
+    ("meeting_transcript_speakers.srt", []),
+    ("meeting_result.json", []),
+    ("meeting_speakers.json", ["--speaker-embeddings"]),
+])
+def test_a_run_that_cannot_replace_a_previous_file_is_saved_under_a_free_name(
+    engine, monkeypatch, patch_engine, tmp_path, capsys, blocked, flags
+):
+    out_dir = tmp_path / "out"
+    source = write_tone_wav(tmp_path / "meeting.wav", duration_s=0.3)
+    args = ["--output-dir", str(out_dir), *flags]
+    _transcribe(engine, monkeypatch, patch_engine, source, "first run", *args)
+    # An earlier fallback: the same source's mark, and possibly renamed speakers.
+    second = out_dir / "meeting (2)"
+    second.mkdir()
+    for suffix in ("_source.json", "_result.json"):
+        (second / f"meeting (2){suffix}").write_bytes((out_dir / "meeting" / f"meeting{suffix}").read_bytes())
+    before = {path: path.read_bytes() for path in out_dir.rglob("*.*")}
+    (out_dir / "meeting" / blocked).chmod(0o444)
+    capsys.readouterr()
+
+    _transcribe(engine, monkeypatch, patch_engine, source, "second run", *args)
+
+    assert {path: path.read_bytes() for path in before} == before
+    third = out_dir / "meeting (3)"
+    assert "second run" in (third / "meeting (3)_transcript_speakers.txt").read_text(encoding="utf-8")
+    assert "second run" in (third / "meeting (3)_result.json").read_text(encoding="utf-8")
+    out = capsys.readouterr().out
+    assert [line for line in out.splitlines() if "[OUTPUT]" in line] == [f"[OUTPUT]{json.dumps('meeting (3)')}"]
+    assert f"Couldn't write to '{blocked}'" in out
+
+
 def _resolve(source, out_dir):
     return output_naming.resolve_output_name(
         str(source), str(out_dir), False, lambda: output_naming.source_fingerprint(str(source)))

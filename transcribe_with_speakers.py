@@ -2227,7 +2227,25 @@ def main():
     translate = args.task == "translate"
     wanted_name = output_naming.base_output_name(audio_path, translate)
     base_name = output_naming.resolve_output_name(audio_path, output_dir, translate, lambda: fingerprint)
-    target_dir = output_naming.output_folder(audio_path, output_dir, base_name)
+    # The voice-embedding sidecar only exists when diarization ran (see the
+    # write below), so a single-speaker run never writes it.
+    write_speakers_sidecar = args.speaker_embeddings and diarize
+
+    def outputs_for(name):
+        folder = output_naming.output_folder(audio_path, output_dir, name)
+        paths = [os.path.join(folder, name + suffix) for suffix in (
+            "_transcript_speakers.txt", "_transcript_speakers.srt", "_transcript_speakers.vtt",
+            "_result.json", "_speakers.json")]
+        return folder, paths, paths if write_speakers_sidecar else paths[:-1]
+
+    target_dir, paths, written_paths = outputs_for(base_name)
+    # Before anything is truncated: a file held by another program must cost
+    # neither the finished recognition nor the previous results.
+    blocked = output_naming.find_unwritable(written_paths)
+    if blocked:
+        base_name = output_naming.free_output_name(audio_path, output_dir, translate)
+        target_dir, paths, written_paths = outputs_for(base_name)
+    txt_path, srt_path, vtt_path, json_path, speakers_path = paths
     if output_dir:
         try:
             os.makedirs(target_dir, exist_ok=True)
@@ -2235,23 +2253,12 @@ def main():
             print(f"\nERROR: couldn't create output folder '{target_dir}': {e}")
             print("Check whether a file (not a folder) already exists at that exact path.")
             raise
-    txt_path = os.path.join(target_dir, base_name + "_transcript_speakers.txt")
-    srt_path = os.path.join(target_dir, base_name + "_transcript_speakers.srt")
-    vtt_path = os.path.join(target_dir, base_name + "_transcript_speakers.vtt")
-    json_path = os.path.join(target_dir, base_name + "_result.json")
-    speakers_path = os.path.join(target_dir, base_name + "_speakers.json")
     emit_output_name(base_name)
 
-    # The voice-embedding sidecar only exists when diarization ran (see the
-    # write below), so a single-speaker run neither writes nor overwrites it.
-    write_speakers_sidecar = args.speaker_embeddings and diarize
-    existing_outputs = [txt_path, srt_path, vtt_path, json_path]
-    if write_speakers_sidecar:
-        existing_outputs.append(speakers_path)
-    if any(os.path.exists(p) for p in existing_outputs):
+    if any(os.path.exists(p) for p in written_paths):
         print(
             f"WARNING: output already exists and will be overwritten: "
-            f"{', '.join(existing_outputs)}"
+            f"{', '.join(written_paths)}"
         )
 
     # Build the in-memory result list (the single source of truth) while
@@ -2294,6 +2301,16 @@ def main():
         # outputs.
         with open(json_path, "w", encoding="utf-8") as json_file:
             json.dump(results, json_file, ensure_ascii=False, indent=2)
+
+        # "Speaker 1" of this result need not be the voice an earlier run
+        # stored under that label. Only once the JSON is replaced: until then
+        # the old sidecar still matches it.
+        stale_voices_error = None
+        if not write_speakers_sidecar and os.path.lexists(speakers_path):
+            try:
+                os.remove(speakers_path)
+            except OSError as e:
+                stale_voices_error = e
 
         # VTT is generated unconditionally on every run, same as JSON, and
         # for the same reason written in one shot via the reusable exporter
@@ -2340,9 +2357,22 @@ def main():
 
     labelled = bool(speaker_names)
     print(f"\nDone!")
-    if base_name != wanted_name:
-        # Only now: a redirected stdout that can't encode the name raises
-        # here, and the results must already be on disk.
+    # The notices come only now: a redirected stdout that can't encode a name
+    # raises here, and the results must already be on disk.
+    if stale_voices_error:
+        print(
+            f"WARNING: couldn't delete the voice data of an earlier run, '{speakers_path}': "
+            f"{stale_voices_error.strerror}. Its voices may not match the speakers in this "
+            f"transcript. Delete the file before you rename speakers."
+        )
+    if blocked:
+        blocked_path, error = blocked
+        print(
+            f"Couldn't write to '{os.path.basename(blocked_path)}' ({error.strerror}): it may be open "
+            f"in another program or read-only. The earlier results are unchanged, and this run is "
+            f"saved as '{base_name}'."
+        )
+    elif base_name != wanted_name:
         print(
             f"The name '{wanted_name}' is taken by results of another recording, or by results "
             f"that don't say which recording they came from. Saved as '{base_name}' to keep them."

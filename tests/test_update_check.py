@@ -228,18 +228,28 @@ def test_tls_context_matches_urllib_default(monkeypatch):
     assert ours_alpn == reference_alpn == [["http/1.1"]]
 
 
-def _store_ca_not_loaded_by_default():
-    """DER of a Windows ROOT/CA-store certificate that `load_default_certs`
-    skips (not trusted for server auth), or None: a real CA the profile must
-    notice when it is added."""
-    if not hasattr(ssl, "enum_certificates"):
-        return None
-    loaded = set(_urllib_default_context().get_ca_certs(binary_form=True))
-    for store in ("ROOT", "CA"):
-        for der, encoding, _trust in ssl.enum_certificates(store):
-            if encoding == "x509_asn" and der not in loaded:
-                return der
-    return None
+# A self-signed CA made for this test (its key was discarded), so no OS store
+# holds it. A store certificate does not do: adding some of them changes nothing.
+_EXTRA_CA = """-----BEGIN CERTIFICATE-----
+MIIDFzCCAf+gAwIBAgIUZXpAi4aWE1MhfXBEW7zzou+iY9UwDQYJKoZIhvcNAQEL
+BQAwGjEYMBYGA1UEAwwPU2NyaWJieSB0ZXN0IENBMCAXDTI2MTIyNDE0NTMzNVoY
+DzIxMjYxMTMwMTQ1MzM1WjAaMRgwFgYDVQQDDA9TY3JpYmJ5IHRlc3QgQ0EwggEi
+MA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQC1TSxTuK/diyYkos4WLUnZa/zM
+UIidyYpn+8WMVFfCvGq8mMtgMwSOOdP+oGbv0ANIHJsBZkMb8QCX9aNdZ0PEjj2W
+zdxuR+QsxU+Bf+18NC2cooIsGHIQBEG6OlonJ0VBnARXtiH7gbBmXUbBckxZCFwS
+yTofV6WggEY8TC7K5OtRtmayKsPz70wW27QLPpWKzDS3zrqqVJoJi4Uh9WqoJXOo
+V5ZCeCHDk1F/t7NWpdPTCSSZlzgBuGjCdw4Exkrq3yeSaw+bKHRwyZHOBovAV5aA
+BZNrW8nKanAyImsbAOfcim4bqAbj+c07qBeMiMy0Ht6o1rWcCqD7CIi6v8rjAgMB
+AAGjUzBRMB0GA1UdDgQWBBQLWrR60RTETIWpNZop7/DbLJjSbDAfBgNVHSMEGDAW
+gBQLWrR60RTETIWpNZop7/DbLJjSbDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3
+DQEBCwUAA4IBAQBurRO3O7344uSK17+cJ/SA3M0gE9oENDxI38CYkRKawzsENu1/
+DlsNNvf6rAAyCFrL9fGPDCQ41OWqC0i6s3q/+Hv8ht4g2R6kZxyl3jKtvIvPX4C/
+hdtgRXa/qE+QhRIyR953Z5E4qXEiJHp3NdS/giYp0g2m9bYRBcppREGDcvqw+HdA
+fCWbpvKmvh7+JK5t+ES0x8/2+OxBKz5iDFtvpvm8s3SQNKgfx4YlXC78HXhgUpOy
+YmDLsnAvIVg6a/gnPMQZi7nmIRT8S3RnrMmSvh8ow0ygY8buprVAjeyVrcJKcdqK
+IZhYDkRRjZ9sPf1kLexkRFjXL3rDNVeupNP8
+-----END CERTIFICATE-----
+"""
 
 
 @pytest.mark.parametrize("mutation", ["minimum_version_tls1", "extra_ca"])
@@ -253,11 +263,7 @@ def test_tls_profile_catches_a_weakened_context(mutation):
             mutated.minimum_version = ssl.TLSVersion.TLSv1
         expected_keys = {"minimum_version"}
     else:
-        der = _store_ca_not_loaded_by_default()
-        if der is None:
-            pytest.skip("no extra CA certificate available in the OS store")
-        mutated.load_verify_locations(cadata=der)
-        # a v1 root without basicConstraints counts in the stats only
+        mutated.load_verify_locations(cadata=_EXTRA_CA)
         expected_keys = {"cert_store_stats", "ca_certs"}
     reference = _tls_profile(_urllib_default_context())
     changed = {key for key, value in _tls_profile(mutated).items() if reference[key] != value}
