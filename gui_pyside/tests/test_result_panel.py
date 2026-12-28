@@ -1,21 +1,7 @@
 # coding: utf-8
-"""The Result card: result_stack shows result_empty_page until the first log
-line, then result_log_page; the transcript itself opens in TranscriptWindow
-(test_transcript_window.py) via open_transcript_btn."""
+"""TaskTab's log buffer and line colours, and when the transcript button is
+enabled. Which page is shown when: test_done_card.py."""
 import pytest
-
-
-def test_fresh_tab_shows_empty_page(main_window):
-    tt = main_window.task_tab
-    tt._reset_log()
-    assert tt.result_stack.currentWidget() is tt.result_empty_page
-
-
-def test_first_log_line_switches_to_log_page(main_window):
-    tt = main_window.task_tab
-    tt._reset_log()
-    tt._append_log_line("Loading model...")
-    assert tt.result_stack.currentWidget() is tt.result_log_page
 
 
 def test_log_buffer_is_capped_at_seven_lines(main_window):
@@ -35,25 +21,6 @@ def test_blank_lines_are_not_appended_to_the_log(main_window):
     tt._append_log_line("   ")
     tt._append_log_line("")
     assert tt._log_lines == []
-
-
-@pytest.mark.parametrize("done, worker, rows", [
-    (True, None, [{"time": "00:00:01", "speaker_idx": 0, "text": "hi"}]),
-    (False, object(), None),     # any truthy stand-in for a running QThread
-    (True, None, None),
-], ids=["done_with_rows", "still_running", "done_without_rows"])
-def test_after_the_first_line_the_log_page_stays(main_window, done, worker, rows):
-    tt = main_window.task_tab
-    tt._reset_log()
-    tt._append_log_line("some log line")
-    tt._log_done = done
-    tt._worker = worker
-    tt._transcript_rows = rows
-    try:
-        tt._refresh_result_panel()
-        assert tt.result_stack.currentWidget() is tt.result_log_page
-    finally:
-        tt._worker = None
 
 
 # ---------------------------------------------------------------- transcript-button gating

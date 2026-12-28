@@ -14,7 +14,7 @@ The fix, pinned here:
   * the window's minimum width follows the content's real minimum (with a
     700 px floor), recomputed by Qt itself whenever any layout changes --
     a language switch, a button shown/hidden;
-  * the Log card's action buttons wrap onto another line instead of
+  * the result card's action buttons wrap onto another line instead of
     forcing the window wider (TrailingFlowLayout, RTL-mirrored);
   * text whose length is content-driven (the status line next to Start,
     the header subtitle) elides with an ellipsis and a full-text tooltip
@@ -28,6 +28,8 @@ matter."""
 import pytest
 from PySide6.QtCore import QTranslator, Qt
 from PySide6.QtWidgets import QLabel
+
+from gui_test_helpers import show_done_card
 
 WINDOW_FLOOR = 700
 WINDOW_MIN_HEIGHT = 400  # MainWindow.MIN_HEIGHT -- the page scrolls below its own height (2026-11-05)
@@ -81,9 +83,10 @@ def _content_min_width(win):
     return win.task_tab.layout().totalMinimumSize().width()
 
 
-def _journal_buttons(tt):
+def _card_buttons(tt):
+    """The wrapping row under "Open transcript"."""
     return [b for b in (tt.rename_speakers_btn, tt.export_docx_btn, tt.export_pdf_btn,
-                        tt.export_redacted_btn, tt.open_transcript_btn) if b.isVisibleTo(tt)]
+                        tt.export_redacted_btn, tt.open_result_btn) if b.isVisibleTo(tt)]
 
 
 # ---------------------------------------------------------------- window minimum
@@ -113,13 +116,14 @@ def test_window_minimum_grows_with_a_longer_language(main_window, qapp, long_lan
 
 def test_no_main_window_button_is_squeezed_below_its_minimum_at_the_minimum_width(
         whisper_model_cached, main_window, qapp, long_language):
-    # whisper_model_cached: a taller page shows the scroll bar, whose 10 px arrows are buttons too.
+    # whisper_model_cached: a page taller than the window shows the scroll bar, whose 10 px arrows are buttons too.
     from PySide6.QtWidgets import QAbstractButton
 
     win = _shown(main_window, qapp)
-    win.task_tab.export_redacted_btn.setVisible(True)  # PII masking on: the widest Log row
+    show_done_card(win.task_tab, details=True)
+    win.task_tab.export_redacted_btn.setVisible(True)  # PII masking on: the widest button row
     long_language(win)
-    win.resize(win.minimumWidth(), 800)
+    win.resize(win.minimumWidth(), 1200)
     _settle(qapp)
 
     squeezed = [
@@ -167,59 +171,58 @@ def test_header_subtitle_elides_with_the_full_text_as_tooltip(main_window, qapp,
     assert sub.fontMetrics().horizontalAdvance(shown) <= sub.contentsRect().width()
 
 
-# ---------------------------------------------------------------- Log card button row
+# ---------------------------------------------------------------- result card button row
 
 def _rows(buttons):
     return sorted({b.y() for b in buttons})
 
 
-def test_log_buttons_stay_on_one_right_aligned_line_when_there_is_room(main_window, qapp):
+def test_card_buttons_stay_on_one_line_under_the_main_one_when_there_is_room(main_window, qapp):
+    show_done_card(main_window.task_tab)
     win = _shown(main_window, qapp, width=2400)
     tt = win.task_tab
-    buttons = _journal_buttons(tt)
-    head = tt.rename_speakers_btn.parentWidget()
+    buttons = _card_buttons(tt)
 
     assert len(_rows(buttons)) == 1
     xs = [b.x() for b in buttons]
     assert xs == sorted(xs), "LTR: buttons keep their declared left-to-right order"
-    right_margin = head.layout().contentsMargins().right()
-    assert buttons[-1].geometry().right() == head.width() - right_margin - 1, "row stays right-aligned"
+    assert buttons[0].x() == tt.open_transcript_btn.x() == tt.done_card.details_btn.x(), "row starts at the left edge"
 
 
-def test_log_buttons_wrap_instead_of_shrinking_when_narrow(main_window, qapp, long_language):
+def test_card_buttons_wrap_instead_of_shrinking_when_narrow(main_window, qapp, long_language):
     win = _shown(main_window, qapp)
     tt = win.task_tab
+    show_done_card(tt)
     tt.export_redacted_btn.setVisible(True)
     long_language(win)
     win.resize(win.minimumWidth(), 800)
     _settle(qapp)
-    buttons = _journal_buttons(tt)
-    head = tt.rename_speakers_btn.parentWidget()
+    buttons = _card_buttons(tt)
+    card = tt.done_card
 
     assert len(_rows(buttons)) > 1, "with PII masking on and long labels the row has to wrap"
     for b in buttons:
         assert b.width() >= b.sizeHint().width(), f"{b.text()!r} shrunk to {b.width()}px"
-        assert head.rect().contains(b.geometry()), f"{b.text()!r} spills out of the card header"
+        assert card.rect().contains(b.geometry()), f"{b.text()!r} spills out of the card"
     for i, a in enumerate(buttons):
         for b in buttons[i + 1:]:
             assert not a.geometry().intersects(b.geometry()), f"{a.text()!r} overlaps {b.text()!r}"
-    assert head.height() >= 2 * buttons[0].height(), "the card header must grow to show the wrapped line"
-    assert not tt.result_title.geometry().intersects(buttons[0].geometry())
+    assert tt.open_transcript_btn.geometry().bottom() < buttons[0].y()
+    assert max(b.geometry().bottom() for b in buttons) < card.details_btn.y(), "the card must grow with the row"
 
 
-def test_log_buttons_mirror_in_rtl(main_window, qapp):
+def test_card_buttons_mirror_in_rtl(main_window, qapp):
     tt = main_window.task_tab
-    head = tt.rename_speakers_btn.parentWidget()
+    show_done_card(tt)
     win = _shown(main_window, qapp, width=2400)
-    head.setLayoutDirection(Qt.RightToLeft)
+    tt.done_card.setLayoutDirection(Qt.RightToLeft)
     _settle(qapp)
-    buttons = _journal_buttons(tt)
+    buttons = _card_buttons(tt)
 
     xs = [b.x() for b in buttons]
     assert xs == sorted(xs, reverse=True), "RTL: the first button sits rightmost"
-    left_margin = head.layout().contentsMargins().left()
-    assert buttons[-1].x() == left_margin, "RTL: the row is aligned to the left (trailing) edge"
-    assert tt.result_title.x() > buttons[0].geometry().right(), "RTL: the 'Log' title stays on the right"
+    assert buttons[0].geometry().right() == tt.open_transcript_btn.geometry().right(), "RTL: starts at the right edge"
+    assert "◂" in tt.done_card.details_btn.text(), "RTL: the closed Details arrow points left"
     del win
 
 

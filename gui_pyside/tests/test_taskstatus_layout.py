@@ -93,7 +93,8 @@ def _busy(tt):
 
 
 def _idle(tt):
-    return (not tt.check_busy_bar.isVisibleTo(tt) and tt.progress_bar.isVisibleTo(tt)
+    # The progress bar itself is only on the page once a run has started.
+    return (not tt.check_busy_bar.isVisibleTo(tt) and tt.progress_bar.isVisibleTo(tt) == (tt._worker is not None)
             and not tt.check_busy_bar.isStarted())
 
 

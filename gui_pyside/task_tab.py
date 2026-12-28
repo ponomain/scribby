@@ -63,10 +63,10 @@ import transcript_export
 from consent_dialog import ConsentDialog
 from hf_access_dialog import HfAccessDialog
 from widgets import (
-    Card, ClickableFrame, FocusRingButton, LinkButton, SegmentedControl, TrailingFlowLayout, row_divider,
-    set_focus_ring_tokens,
+    Card, ClickableFrame, FocusRingButton, LinkButton, SegmentedControl, row_divider, set_focus_ring_tokens,
 )
 import dialog_dirs
+from done_card import DoneCard
 from workers import (
     CAPTURE_UNSUPPORTED_FORMAT,
     LIVE_MODEL,
@@ -1318,7 +1318,7 @@ class TranscriptWindow(QWidget):
     Non-modal (`.show()`, not `.exec()` via `_ScrollableModalDialog`,
     main.py): unlike Settings, a user plausibly wants to keep
     this window open -- scrolling and searching a long transcript -- while
-    still watching the main tab (progress of a later run, Open result,
+    still watching the main tab (progress of a later run, Open folder,
     etc.); a modal `exec()` would block exactly that.
 
     One persistent instance per TaskTab (`TaskTab._transcript_window`),
@@ -1661,7 +1661,7 @@ class TranscriptWindow(QWidget):
 
             t_lbl = QLabel(row["time"])
             t_lbl.setFont(self._mono_font)
-            t_lbl.setStyleSheet(f"color: {tok['fg5']}; font-size: 10.5px;")
+            t_lbl.setStyleSheet(f"color: {tok['fg2']}; font-size: 10.5px;")
             t_lbl.setFixedWidth(56)
             rl.addWidget(t_lbl, 0, Qt.AlignmentFlag.AlignTop)
 
@@ -1772,11 +1772,11 @@ class TranscriptWindow(QWidget):
             }}
             QLineEdit:focus {{ border: 1px solid {tok['acc']}; }}
         """)
-        self.count_label.setStyleSheet(f"color: {tok['fg5']}; font-size: 11px; border: none; background: transparent;")
+        self.count_label.setStyleSheet(f"color: {tok['fg2']}; font-size: 11px; border: none; background: transparent;")
         self.scroll.setStyleSheet("background: transparent; border: none;")
         self.body.setStyleSheet("background: transparent;")
         for msg in (self.empty_msg, self.no_match_msg):
-            msg.setStyleSheet(f"color: {tok['fg5']}; font-size: 11.5px; border: none; background: transparent;")
+            msg.setStyleSheet(f"color: {tok['fg2']}; font-size: 11.5px; border: none; background: transparent;")
         self._style_speaker_chips()
         self._rebuild_rows()
 
@@ -2092,7 +2092,7 @@ class LiveTranscriptionWindow(QWidget):
             QLineEdit:focus {{ border: 1px solid {tok['acc']}; }}
         """)
         self.match_count_label.setStyleSheet(
-            f"color: {tok['fg5']}; font-size: 11px; border: none; background: transparent;")
+            f"color: {tok['fg2']}; font-size: 11px; border: none; background: transparent;")
         self.summary_btn.setStyleSheet(f"""
             QPushButton {{
                 background: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']};
@@ -2123,7 +2123,7 @@ class RenameSpeakersDialog(QDialog):
     something a user needs open alongside the rest of the UI the way a
     long transcript worth scrolling/searching is -- see TranscriptWindow's
     own docstring for that contrast. Opened from a "Rename speakers…"
-    button next to "Open transcript ↗" in the Result panel's header
+    button next to "Open transcript" in the result card
     (TaskTab._build_ui), gated the same way that button is: disabled until
     a run has actually produced a `_result.json` (TaskTab._on_finished).
 
@@ -2400,7 +2400,7 @@ class RenameSpeakersDialog(QDialog):
     def apply_theme(self, dark):
         tok = th.tokens(dark)
         self.setStyleSheet(f"QDialog {{ background-color: {tok['bg']}; color: {tok['fg']}; }}")
-        self.empty_msg.setStyleSheet(f"color: {tok['fg5']}; font-size: 12.5px;")
+        self.empty_msg.setStyleSheet(f"color: {tok['fg2']}; font-size: 12.5px;")
         for field in self._fields.values():
             field.setStyleSheet(f"""
                 QLineEdit {{
@@ -2453,7 +2453,7 @@ class QueuedFile:
 class RunSnapshot:
     """The inputs a batch run's output paths depend on, captured when the
     run starts (TaskTab._start_transcription_worker). Result paths after a
-    run -- Open result, transcript, Rename speakers, exports, summary -- are
+    run -- Open folder, transcript, Rename speakers, exports, summary -- are
     derived from this, so editing the output-dir field or flipping
     "Translate to English" during/after a run can't point the UI at another
     run's files."""
@@ -2611,6 +2611,9 @@ class TaskTab(QWidget):
         self._log_lines = []
         self._log_success = []              # per line of _log_lines: paint in the success colour
         self._log_done = False
+        self._card_shown = False            # stays True until the next run, see _refresh_result_panel
+        self._show_progress = False
+        self._run_elapsed = 0               # seconds the last successful run took, for the card
         self._worker = None
         self._start_time = None
         self._current_stage = None          # base stage name currently in progress, e.g. "diarize"
@@ -2764,6 +2767,7 @@ class TaskTab(QWidget):
         self._summary_text = ""
         self._summary_error = ""
         self._summary_percent = 0.0
+        self._summary_stage = None      # "download" | "load" | "summarize", whose percent that is
 
         self._build_ui()
         self._load_from_settings()
@@ -2963,16 +2967,22 @@ class TaskTab(QWidget):
         self.warning_frame.setVisible(False)
         outer.addWidget(self.warning_frame)
 
+        # ---- result card ---------------------------------------------------
+        self.done_card = DoneCard(tok, ElidingLabel())
+        self.done_card.detailsToggled.connect(lambda _shown: self._refresh_result_panel())
+        self.done_card.setVisible(False)
+        outer.addWidget(self.done_card)
+
         # ---- action row ---------------------------------------------------
-        action_row = QHBoxLayout()
+        # A widget, not a bare layout: _place_action_bar() moves it below the
+        # result card.
+        self.action_bar = QWidget()
+        action_row = QHBoxLayout(self.action_bar)
+        action_row.setContentsMargins(0, 0, 0, 0)
         action_row.setSpacing(12)
         self.run_btn = FocusRingButton(self.tr("▶  Start"))
         self.run_btn.clicked.connect(self._on_run_clicked)
         action_row.addWidget(self.run_btn)
-
-        self.open_result_btn = FocusRingButton(self.tr("Open result"))
-        self.open_result_btn.clicked.connect(self._open_output_folder)
-        action_row.addWidget(self.open_result_btn)
 
         action_row.addStretch(1)
         # Eliding: status text is content-driven ("Exported <filename>",
@@ -2984,7 +2994,7 @@ class TaskTab(QWidget):
         # still elides in the middle, keeping its trailing extension.
         self.status_label = WrappingStatusLabel()
         action_row.addWidget(self.status_label)
-        outer.addLayout(action_row)
+        outer.addWidget(self.action_bar)
 
         # ---- progress bar + overall % + timing ---------------------------
         # percent_label used to sit directly next to status_label in the
@@ -3024,7 +3034,25 @@ class TaskTab(QWidget):
         self.timing_label = QLabel("")
         outer.addWidget(self.timing_label)
 
-        # ---- result panel ---------------------------------------------
+        # ---- result actions (in the card) and the log --------------------
+        self.open_transcript_btn = FocusRingButton(self.tr("Open transcript"))
+        self.open_transcript_btn.clicked.connect(self._open_transcript_window)
+        self.rename_speakers_btn = FocusRingButton(self.tr("Rename speakers…"))
+        self.rename_speakers_btn.clicked.connect(self._open_rename_dialog)
+        self.export_docx_btn = FocusRingButton(self.tr("Export as DOCX"))
+        self.export_docx_btn.clicked.connect(self._export_docx)
+        self.export_pdf_btn = FocusRingButton(self.tr("Export as PDF"))
+        self.export_pdf_btn.clicked.connect(self._export_pdf)
+        # PII masking: hidden entirely (not just disabled) unless
+        # Settings -> "PII masking" is on -- see _update_export_redacted_visibility().
+        self.export_redacted_btn = FocusRingButton(self.tr("Export redacted"))
+        self.export_redacted_btn.clicked.connect(self._export_redacted)
+        self.open_result_btn = FocusRingButton(self.tr("Open folder"))
+        self.open_result_btn.clicked.connect(self._open_output_folder)
+        self.done_card.adopt_actions(self.open_transcript_btn, [
+            self.rename_speakers_btn, self.export_docx_btn, self.export_pdf_btn,
+            self.export_redacted_btn, self.open_result_btn])
+
         self.result_card = Card(tok)
         result_lay = QVBoxLayout(self.result_card)
         result_lay.setContentsMargins(0, 0, 0, 0)
@@ -3033,93 +3061,37 @@ class TaskTab(QWidget):
         result_head = QWidget()
         rh = QHBoxLayout(result_head)
         rh.setContentsMargins(16, 9, 16, 9)
-        rh.setSpacing(10)
-        # Static "Log" title, not the old dynamic "Result · <filename>" --
-        # this card only ever shows the diagnostic log now (the toggle that
-        # used to switch it to a rendered transcript is gone; the transcript
-        # lives in its own TranscriptWindow, opened via the button below,
-        # whose own title bar carries the output filename instead).
         self.result_title = QLabel(self.tr("Log"))
-        # Top-aligned (with a min height matching one button line, set in
-        # apply_theme) so it lines up with the first line of buttons once
-        # they wrap; with a single line it renders exactly as centered.
-        rh.addWidget(self.result_title, 0, Qt.AlignmentFlag.AlignTop)
+        rh.addWidget(self.result_title)
         rh.addStretch(1)
-        # Wraps onto another right-aligned line instead of shrinking the
-        # buttons when narrow -- this row is the widest in most locales
-        # (and in all of them once "Export redacted" is shown), so as a
-        # plain QHBoxLayout it alone dictated the window minimum width.
-        self._result_actions = TrailingFlowLayout(h_spacing=10, v_spacing=6)
-        rh.addLayout(self._result_actions)
-        self.rename_speakers_btn = FocusRingButton(self.tr("Rename speakers…"))
-        self.rename_speakers_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.rename_speakers_btn.clicked.connect(self._open_rename_dialog)
-        self._result_actions.addWidget(self.rename_speakers_btn)
-        self.export_docx_btn = FocusRingButton(self.tr("Export as DOCX"))
-        self.export_docx_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.export_docx_btn.clicked.connect(self._export_docx)
-        self._result_actions.addWidget(self.export_docx_btn)
-        self.export_pdf_btn = FocusRingButton(self.tr("Export as PDF"))
-        self.export_pdf_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.export_pdf_btn.clicked.connect(self._export_pdf)
-        self._result_actions.addWidget(self.export_pdf_btn)
-        # PII masking: hidden entirely (not just disabled) unless
-        # Settings -> "PII masking" is on -- see _update_export_redacted_visibility()
-        # below, called from __init__ and _on_settings_changed. Same
-        # "hidden when the opt-in toggle is off" contract the task asked
-        # for, distinct from rename/docx/pdf/open-transcript above, which
-        # stay always-visible and only toggle enabled/disabled.
-        self.export_redacted_btn = FocusRingButton(self.tr("Export redacted"))
-        self.export_redacted_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.export_redacted_btn.clicked.connect(self._export_redacted)
-        self._result_actions.addWidget(self.export_redacted_btn)
-        self.open_transcript_btn = FocusRingButton(self.tr("Open transcript ↗"))
-        self.open_transcript_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.open_transcript_btn.clicked.connect(self._open_transcript_window)
-        self._result_actions.addWidget(self.open_transcript_btn)
         result_lay.addWidget(result_head)
         self._result_head_sep = row_divider(tok)
         result_lay.addWidget(self._result_head_sep)
 
-        self.result_stack = QStackedWidget()
-        self.result_stack.setFixedHeight(168)
-
-        self.result_empty_page = QWidget()
-        ep_lay = QVBoxLayout(self.result_empty_page)
-        ep_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.result_empty_title = QLabel(self.tr("No output yet"))
-        self.result_empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.result_empty_hint = QLabel(
-            self.tr("Pick an audio or video file and press Start — the run's log will appear here."))
-        self.result_empty_hint.setWordWrap(True)
-        self.result_empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        ep_lay.addWidget(self.result_empty_title)
-        ep_lay.addWidget(self.result_empty_hint)
-        self.result_stack.addWidget(self.result_empty_page)
-
-        self.result_log_page = QWidget()
-        log_page_lay = QVBoxLayout(self.result_log_page)
-        log_page_lay.setContentsMargins(0, 0, 0, 0)
         self.log_text = QTextEdit()
         self.log_text.setReadOnly(True)
         self.log_text.setFrameShape(QFrame.Shape.NoFrame)
         self.log_text.setFont(mono)
-        log_page_lay.addWidget(self.log_text)
-        self.result_stack.addWidget(self.result_log_page)
-
-        result_lay.addWidget(self.result_stack)
+        self.log_text.setFixedHeight(168)
+        result_lay.addWidget(self.log_text)
         outer.addWidget(self.result_card)
 
         outer.addStretch(1)
 
+        tab_order = [self.hf_setup_link, self.run_btn, self.open_transcript_btn, self.rename_speakers_btn,
+                     self.export_docx_btn, self.export_pdf_btn, self.export_redacted_btn, self.open_result_btn,
+                     self.done_card.details_btn, self.log_text]
+        for before, after in zip(tab_order, tab_order[1:]):
+            QWidget.setTabOrder(before, after)
+
         # Plain container widgets laid edge-to-edge inside the cards. This
         # tab's selector-less stylesheet (apply_theme) hands the page
-        # background to every descendant, and a plain QWidget/QStackedWidget
+        # background to every descendant, and a plain QWidget
         # paints it: as opaque rectangles over the card, hiding the card's
         # own colour and cutting its rounded corners square. apply_theme()
         # makes these transparent instead (the setting cascades to their
         # children, e.g. the Speakers stepper's value label).
-        self._card_fill_widgets = (save_row, speak_row, self.queue_list_widget, result_head, self.result_stack)
+        self._card_fill_widgets = (save_row, speak_row, self.queue_list_widget, result_head)
 
         self._update_run_button_state()
         self._set_open_result_enabled(False)
@@ -3338,16 +3310,19 @@ class TaskTab(QWidget):
             return False
         if not self.audio_path or self._run_snapshot is None or not self._run_snapshot.audio_path:
             return False
-        same = (os.path.normcase(os.path.abspath(self._run_snapshot.audio_path))
-                == os.path.normcase(os.path.abspath(self.audio_path)))
-        if not same:
+        if not self._last_run_was(self.audio_path):
             return False
         return not (self._is_live_recording_path(self.audio_path) and os.path.isfile(self.audio_path))
+
+    def _last_run_was(self, path):
+        last = self._run_snapshot.audio_path if self._run_snapshot else None
+        return bool(path and last) and (
+            os.path.normcase(os.path.abspath(last)) == os.path.normcase(os.path.abspath(path)))
 
     def _reset_file_selection(self):
         """Back to "no file picked": current file, not-yet-started queue and
         an untouched auto-filled "Save to" folder. Deliberately keeps the
-        last run's log, progress and result buttons (Open result, Open
+        last run's log, progress and result buttons (Open folder, Open
         transcript, Rename/Export): those act on `self._run_snapshot`, not
         on the selection, and the next Start resets them anyway."""
         self.audio_path = None
@@ -4056,6 +4031,7 @@ class TaskTab(QWidget):
 
         n = len(self._batch_queue)
         self.queue_card.setVisible(n > 0)
+        self._refresh_result_panel()
         if n == 0:
             return
 
@@ -4202,13 +4178,15 @@ class TaskTab(QWidget):
                     "%n hour(s)) — press Start to transcribe it, or ✕ to discard it.",
                     "", live_capture.LIVE_FAILED_RETENTION_HOURS).format(
                         folder=os.path.dirname(kept.path)))
+            self._show_last_result()
             return
         if not self._batch_queue:
             self._batch_active = False
+            self._refresh_result_panel()
             return
         next_item = self._batch_queue.pop(0)
-        self._update_queue_ui()
         self._active_run_settings = next_item.settings
+        self._update_queue_ui()
         self._on_file_chosen(next_item.path)
         self._on_run_clicked()
 
@@ -4580,7 +4558,20 @@ class TaskTab(QWidget):
         tok = th.tokens(self.dark)
         running = self._is_busy()
         has_file = bool(self.audio_path)
-        self.run_btn.setText(self.tr("❚❚  Stop") if running else self.tr("▶  Start"))
+        self.run_btn.setText(self.tr("■  Stop") if running else self.tr("▶  Start"))
+        # One main action at a time: Open transcript once this very file is
+        # done, Start for any other file, Stop while something runs.
+        rerun = self._card_shown and not running and self._last_run_was(self.audio_path)
+        self.done_card.set_accent(not running and (rerun or not has_file))
+        if rerun:
+            self.run_btn.setStyleSheet(f"""
+                QPushButton {{
+                    background-color: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']};
+                    border-radius: 6px; padding: 8px 21px; font-weight: 600; font-size: 13.5px;
+                }}
+                QPushButton:hover {{ background-color: {tok['btnHi']}; }}
+            """)
+            return
         if not has_file and not running:
             self.run_btn.setStyleSheet(f"""
                 QPushButton {{
@@ -4987,6 +4978,7 @@ class TaskTab(QWidget):
             self._active_run_settings = None
             self._update_run_button_state()
             self.status_label.setText(self.tr("Check cancelled. Nothing was started."))
+            self._show_last_result()
             return
         if self._worker is not None:
             self._worker.stop()
@@ -5054,6 +5046,8 @@ class TaskTab(QWidget):
             self._active_run_settings = None
             if self._batch_queue:
                 self._maybe_advance_queue()
+            else:
+                self._refresh_result_panel()
             return
 
         self._single_speaker_once = bool(single_speaker_once)
@@ -5143,7 +5137,7 @@ class TaskTab(QWidget):
         """check_busy_bar has two owners (Start-time check, model download):
         shown while either needs it, named after the one that does."""
         busy = self._start_check_busy or self._download_kind is not None
-        self.progress_bar.setVisible(not busy)
+        self.progress_bar.setVisible(self._show_progress and not busy)
         self.check_busy_bar.setVisible(busy)
         self.check_busy_bar.setAccessibleName(self._busy_bar_name())
         if busy and not self.check_busy_bar.isStarted():
@@ -5270,6 +5264,7 @@ class TaskTab(QWidget):
             self.status_label.setText(self.tr(
                 "Batch paused: speaker identification isn't set up. Fix it, then press Start."))
             self._update_run_button_state()
+            self._show_last_result()
             return
         code = self._exec_hf_access_dialog(gate=True, initial=result)
         if code == HfAccessDialog.RESULT_NO_SPEAKERS:
@@ -5494,6 +5489,7 @@ class TaskTab(QWidget):
         self._status_before_silence = None
         self._elapsed_timer.start()
         self._update_run_button_state()
+        self._refresh_result_panel()
         self._set_open_result_enabled(False)
         self._set_transcript_button_enabled(False)
         self._set_rename_button_enabled(False)
@@ -5806,6 +5802,7 @@ class TaskTab(QWidget):
             self.status_label.setText(self.tr("Done"))
             self.timing_label.setText(self.tr("Took: {time}").format(time=self._fmt_time(total)))
             self._log_done = True
+            self._run_elapsed = total
             folder, txt_path, srt_path = self._expected_output_paths()
             self._append_log_line(f"✓ Done. Saved to {transcript_export.strip_bidi_controls(folder or '')}",
                                   success=True)
@@ -5931,6 +5928,7 @@ class TaskTab(QWidget):
         self._summary_enabled_this_run = True
         self._summary_state = "running"
         self._summary_percent = 0.0
+        self._summary_stage = None
         self._sync_transcript_window_summary()
         self.status_label.setText(self.tr("Summarizing — starting…"))
         # For the "download" stage's status line (see _on_summary_progress).
@@ -5967,6 +5965,7 @@ class TaskTab(QWidget):
     def _on_summary_progress(self, stage, percent):
         global _SUMMARY_FIRST_RUN_PENDING
         self._summary_percent = percent
+        self._summary_stage = stage
         # summarize.py reports a download only as 0% then 100%: a busy bar
         # in between, so the page doesn't look stuck at 0%.
         downloading = stage == "download" and percent < 100
@@ -5996,6 +5995,7 @@ class TaskTab(QWidget):
                 "while the graphics card gets ready; later ones are much faster.")
         self.status_label.setText(status)
         self._sync_transcript_window_summary()
+        self._sync_done_card()
 
     def _on_summary_finished_ok(self, text):
         self._summarize_worker = self._retire_thread(self._summarize_worker)
@@ -6018,7 +6018,7 @@ class TaskTab(QWidget):
         self._set_download_busy(None)
         self._summary_state = "error"
         self._summary_error = message
-        self.status_label.setText(self.tr("Done (summary failed — see the log below)"))
+        self.status_label.setText(self.tr("Done (summary failed — see Details)"))
         # An exception's English text quotes user-chosen names: strip its bidi
         # controls. A str is the worker's already sanitized, translated text
         # (its translation may wrap {error} in isolates that must stay).
@@ -6048,19 +6048,71 @@ class TaskTab(QWidget):
     # -------------------------------------------------------------- result panel
 
     def _refresh_result_panel(self):
-        """Only two states now that the Transcript/Log toggle is gone: the
-        log page (has content or is actively running) or the empty page.
-        The rendered transcript view used to be a third state here, gated
-        on `_panel_tab` -- it now lives entirely in TranscriptWindow,
-        opened separately (see `_open_transcript_window`), so this no
-        longer needs to choose between two non-empty pages."""
-        done = self._log_done and self._worker is None
-        running = self._worker is not None
-        is_empty = (not done) and (not running) and (not self._log_lines)
-        if is_empty:
-            self.result_stack.setCurrentWidget(self.result_empty_page)
+        """Which of three pages is shown: nothing before the first run;
+        progress and the log during a run, after a failure or Stop, and
+        between the files of a queue; the result card after a success, in a
+        queue already while the finished file is being summarized. Once
+        shown, the card stays until the next run starts: files picked or
+        queued meanwhile must not take away the buttons of the last result."""
+        waiting = bool(self._batch_queue) or self._active_run_settings is not None
+        card = self._log_done and self._worker is None and (
+            self._card_shown or self._summarize_worker is not None or not waiting)
+        self._card_shown = card
+        has_run = self._worker is not None or self._run_snapshot is not None or bool(self._log_lines)
+        self._show_progress = has_run and not card
+        if card:
+            self._sync_done_card()
+        show_log = self._show_progress or (card and self.done_card.details_shown())
+        self.result_card.setVisible(show_log)
+        self.timing_label.setVisible(show_log)
+        self.overall_caption.setVisible(self._show_progress)
+        self.percent_label.setVisible(self._show_progress)
+        self._sync_busy_bar()
+        if self.done_card.isHidden() == card:
+            self.done_card.setVisible(card)
+            self._place_action_bar(card)
+            self._style_run_button()
+
+    def _place_action_bar(self, below_card):
+        """Start goes under the result card, or above the progress bar during
+        a run; keyboard order follows."""
+        outer = self.layout()
+        outer.removeWidget(self.action_bar)
+        if below_card:
+            outer.insertWidget(outer.indexOf(self.result_card) + 1, self.action_bar)
+            QWidget.setTabOrder(self.log_text, self.run_btn)
         else:
-            self.result_stack.setCurrentWidget(self.result_log_page)
+            outer.insertWidget(outer.indexOf(self.progress_bar), self.action_bar)
+            QWidget.setTabOrder(self.hf_setup_link, self.run_btn)
+
+    def _show_last_result(self):
+        """The queue stopped before its next file started: bring back the last
+        finished file's card, which the queue holds back unless that file
+        was summarized."""
+        self._card_shown = self._log_done
+        self._refresh_result_panel()
+
+    def _sync_done_card(self):
+        path = self._run_snapshot.audio_path if self._run_snapshot else None
+        self.done_card.set_run(
+            transcript_export.strip_bidi_controls(os.path.basename(path or "")),
+            self.tr("Took: {time}").format(time=self._fmt_time(self._run_elapsed)),
+            empty=self._transcript_rows == [])  # None: the files couldn't be read
+        if self._summary_state == "running":
+            # Loading the model reports its own 0-100 %, which isn't the summary's.
+            percent = self._summary_percent if self._summary_stage == "summarize" else 0
+            #: Line in the "Transcript ready" card while the summary is generated.
+            line = self.tr("Writing the summary… {percent}%").format(percent=int(percent))
+        elif self._summary_state == "ready":
+            #: Line in the "Transcript ready" card: the summary file is on disk.
+            line = self.tr("Summary saved")
+        elif self._summary_state in ("error", "cancelled"):
+            #: Line in the "Transcript ready" card: the summary failed or was
+            #: stopped. "Details" is the button below that opens the log.
+            line = self.tr("No summary — see Details")
+        else:
+            line = ""
+        self.done_card.set_summary_line(line)
 
     # -------------------------------------------------------------- log
 
@@ -6068,6 +6120,7 @@ class TaskTab(QWidget):
         self._log_lines = []
         self._log_success = []
         self._log_done = False
+        self.done_card.set_details_shown(False)
         self._transcript_rows = []
         self._render_log()
         self._refresh_result_panel()
@@ -6193,18 +6246,11 @@ class TaskTab(QWidget):
         self.hf_setup_link.apply_theme(tok)
 
         self._style_run_button()
-        self.open_result_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {tok['btn']}; color: {tok['fg']}; border: 1px solid {tok['btnLine']};
-                border-radius: 6px; padding: 9px 18px; font-size: 13px;
-            }}
-            QPushButton:hover {{ background-color: {tok['btnHi']}; }}
-            QPushButton:disabled {{ color: {tok['dis']}; }}
-        """)
+        self.done_card.apply_theme(tok)
         self.status_label.setStyleSheet(f"color: {tok['fg2']}; font-size: 12.5px; border: none; background: transparent;")
         self.overall_caption.setStyleSheet(f"color: {tok['fg2']}; font-size: 12px; border: none; background: transparent;")
         self._set_percent(self.progress_bar.value())
-        self.timing_label.setStyleSheet(f"color: {tok['fg5']}; font-size: 11.5px; border: none; background: transparent;")
+        self.timing_label.setStyleSheet(f"color: {tok['fg2']}; font-size: 11.5px; border: none; background: transparent;")
 
         self.progress_bar.setCustomBarColor(tok["acc"], tok["acc"])
         overlay_color = QColor(tok["seg"])
@@ -6214,19 +6260,6 @@ class TaskTab(QWidget):
         self.result_card.apply_theme(tok)
         self._result_head_sep.setStyleSheet(f"background-color: {tok['sep']}; border: none;")
         self.result_title.setStyleSheet(f"color: {tok['fg2']}; font-size: 12px; border: none; background: transparent;")
-        for btn in (self.rename_speakers_btn, self.export_docx_btn, self.export_pdf_btn,
-                    self.export_redacted_btn, self.open_transcript_btn):
-            btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: transparent; color: {tok['acc']}; border: 1px solid {tok['btnLine']};
-                    border-radius: 6px; padding: 4px 12px; font-size: 11.5px; font-weight: 600;
-                }}
-                QPushButton:hover {{ background: {tok['btn']}; }}
-                QPushButton:disabled {{ color: {tok['dis']}; border-color: {tok['line2']}; }}
-            """)
-        self.result_title.setMinimumHeight(self.open_transcript_btn.sizeHint().height())
-        self.result_empty_title.setStyleSheet(f"color: {tok['fg3']}; font-size: 13px; border: none; background: transparent;")
-        self.result_empty_hint.setStyleSheet(f"color: {tok['fg5']}; font-size: 11.5px; border: none; background: transparent;")
         self.log_text.setStyleSheet(
             f"QTextEdit {{ background: transparent; color: {tok['fg4']}; border: none; padding: 12px 16px; }}"
         )
@@ -6244,8 +6277,8 @@ class TaskTab(QWidget):
         settings_tab.SettingsTab.retranslate_ui()'s docstring for why this
         step exists at all. Bounded scope (UI localization): covers the
         top-level page chrome, the
-        Save-to/Speakers/profile rows, the action row and result-panel
-        header buttons (and their state-dependent tooltips), DropZone/
+        Save-to/Speakers/profile rows, the action row, the result card
+        and its buttons (and their state-dependent tooltips), DropZone/
         SpeakersControl, the Live window and the transcript window, if
         already built (LiveTranscriptionWindow/LivePanel/TranscriptWindow --
         each has its own retranslate_ui(), called here; a window not built
@@ -6292,7 +6325,6 @@ class TaskTab(QWidget):
         self.check_busy_bar.setAccessibleName(self._busy_bar_name())
 
         self._style_run_button()
-        self.open_result_btn.setText(self.tr("Open result"))
         self._refresh_status_idle()
         self.overall_caption.setText(self.tr("Overall progress"))
 
@@ -6301,7 +6333,11 @@ class TaskTab(QWidget):
         self.export_docx_btn.setText(self.tr("Export as DOCX"))
         self.export_pdf_btn.setText(self.tr("Export as PDF"))
         self.export_redacted_btn.setText(self.tr("Export redacted"))
-        self.open_transcript_btn.setText(self.tr("Open transcript ↗"))
+        self.open_result_btn.setText(self.tr("Open folder"))
+        self.open_transcript_btn.setText(self.tr("Open transcript"))
+        self.done_card.retranslate_ui()
+        if self._card_shown:
+            self._sync_done_card()
         # Their "No transcript available yet" tooltip depends on the
         # enabled state -- re-applied for the state each button is in now.
         self._set_transcript_button_enabled(self.open_transcript_btn.isEnabled())
@@ -6310,8 +6346,6 @@ class TaskTab(QWidget):
         self._set_export_docx_button_enabled(self.export_docx_btn.isEnabled())
         self._set_export_pdf_button_enabled(self.export_pdf_btn.isEnabled())
         self._set_export_redacted_button_enabled(self.export_redacted_btn.isEnabled())
-        self.result_empty_title.setText(self.tr("No output yet"))
-        self.result_empty_hint.setText(self.tr("Pick an audio or video file and press Start — the run's log will appear here."))
 
         # Built once and reused (see _on_open_live_window), so it needs its
         # own re-render; not built yet means it will be built in the new

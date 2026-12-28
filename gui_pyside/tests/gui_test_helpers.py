@@ -165,6 +165,14 @@ def clickable_frame(tok):
     return f
 
 
+def show_done_card(tt, details=False):
+    """The page as a successful run leaves it, without running one."""
+    tt._append_log_line("Loading model...")
+    tt._log_done = True
+    tt._refresh_result_panel()
+    tt.done_card.set_details_shown(details)
+
+
 def assert_focus_cue(off, on, fg, underline=False, tol=12):
     """In the 4 px edge band, >= 1/3 of the pixels `on` changes over `off` must be `fg` (the rest:
     anti-aliasing, gap line), reaching all four edges (a ring) or exactly the bottom 2 rows (an underline)."""

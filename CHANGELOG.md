@@ -7,6 +7,30 @@ may include breaking changes (command-line flags, the `_result.json` format).
 
 ## [Unreleased]
 
+### Changed
+
+- After a successful run, a "Transcript ready" card holds "Open transcript",
+  "Rename speakers…", the DOCX, PDF and redacted exports, and "Open folder",
+  which was called "Open result". The card also shows the summary's progress,
+  and the log is collapsed under "Details". If the transcript has no text, the
+  card is titled "The transcript is empty".
+- Before the first run, the main window no longer shows the progress bar, the
+  result buttons or the log.
+- The "Stop" button shows a square. Faint grey text, and the green lines in the
+  log in the light theme, have more contrast.
+
+### Fixed
+
+- Setup and the uninstaller create and remove shortcuts even when a path has
+  characters outside the Windows ANSI code page.
+- Cards in Settings keep their rounded corners.
+
+### Security
+
+- A `_source.json` file larger than 4 KB in the output folder is ignored, so a
+  huge file planted in a shared folder cannot freeze the window or make saving
+  the results fail.
+
 ## [0.1.2] - 2026-12-28
 
 ### Changed

@@ -66,7 +66,7 @@ apart uses a model that needs your own free token.
 
 ## 5. Read, rename and export
 
-1. Click "Open transcript".
+1. On the "Transcript ready" card, click "Open transcript".
 
 ![Main window after a run, next to the transcript with speaker labels](images/main-window.png)
 
@@ -77,7 +77,7 @@ apart uses a model that needs your own free token.
 
 3. Click "Export as DOCX" or "Export as PDF". Rename first, so the names are in
    the exported file.
-4. TXT, SRT and VTT files are already saved: "Open result" opens their folder
-   ([file names](using.md#result-files)).
+4. TXT, SRT and VTT files are already saved: "Open folder" opens the folder
+   they are in ([file names](using.md#result-files)).
 
 If something fails, see [Troubleshooting](troubleshooting.md).

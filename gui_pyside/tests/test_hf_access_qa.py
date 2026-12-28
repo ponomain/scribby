@@ -249,7 +249,7 @@ def test_start_entry_every_outcome(main_window, tmp_path, monkeypatch, uncached,
     monkeypatch.setattr(hf_access, "_auth_check", OUTCOMES[state])
     tt._on_run_clicked()
     assert tt.status_label.text() == "Checking access to the speaker model…"
-    assert tt.run_btn.text() == "❚❚  Stop"
+    assert tt.run_btn.text() == "■  Stop"
     _settle(qapp, tt)
     assert tt.status_label.text() != "Checking access to the speaker model…"
     if state is AccessState.VERIFIED:

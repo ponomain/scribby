@@ -163,7 +163,7 @@ and `de`.
 
   ```powershell
   cd gui_pyside
-  ..\venv_gui\Lib\site-packages\PySide6\lupdate.exe main.py settings_tab.py task_tab.py params.py workers.py glossaries.py pii_patterns.py speaker_profiles.py summary_errors.py hf_access_dialog.py -ts translations\scribby_de.ts -source-language en -no-obsolete
+  ..\venv_gui\Lib\site-packages\PySide6\lupdate.exe main.py settings_tab.py task_tab.py params.py workers.py glossaries.py pii_patterns.py speaker_profiles.py summary_errors.py hf_access_dialog.py done_card.py -ts translations\scribby_de.ts -source-language en -no-obsolete
   ..\venv_gui\Lib\site-packages\PySide6\lrelease.exe translations\scribby_de.ts -qm translations\scribby_de.qm
   ```
 

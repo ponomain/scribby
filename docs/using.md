@@ -59,9 +59,11 @@ Check two settings before the first run:
    folder.
 3. Press "Start". A model that is not downloaded yet is downloaded first (the
    window says which one and how big it is), so the first run takes a while.
-4. When the status says "Done", use "Open result" (the folder), "Open
-   transcript" (the text, with search and a speaker filter) or the export
-   buttons.
+4. After a successful run, a "Transcript ready" card appears. With several
+   files it appears after the last one and, with summaries on, also while a
+   finished file is being summarized. Use "Open transcript" (the text, with
+   search and a speaker filter), "Rename speakers…", the export buttons or "Open
+   folder". "Details" on the card opens the log.
 
 ## Result files
 

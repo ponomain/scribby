@@ -177,6 +177,7 @@ keeps «Ocultado de datos personales».
 | Not checked (step state) | Не проверено | Nicht geprüft | Sin comprobar | Non vérifié | Não verificado | 未检查 | जांचा नहीं गया | لم يُتحقَّق منه |
 | Done (button, status) | Готово | Fertig | Listo | Terminé | Concluído | 完成 | हो गया | اكتمل |
 | Clear selection (drop zone ✕) | Убрать выбранный файл | Auswahl aufheben | Quitar la selección | Effacer la sélection | Limpar seleção | 清除选择 | चयन हटाएं | مسح التحديد |
+| Details (button that opens the log) | Подробности | Details | Detalles | Détails | Detalhes | 详细信息 | विवरण | التفاصيل |
 
 Step states are read aloud as `Step {n} of {total}, {title}, {state}`, so they
 are states, while the button is an action; keep the two apart where a language
@@ -294,7 +295,6 @@ translated `Generate summary` setting, in the locale's quote marks.
   `_`, `.` or `(` stays with its word.
 - Arrows meaning "next in reading order" are written `←`, because `→` is not
   mirrored automatically: paths (`الإعدادات ← عام`), `ترجمة ← EN`, `{speaker} ←`.
-  The `↗` in "Open transcript ↗" means "opens in a separate window" and stays.
 - The drop-zone subtitle writes the unit in Arabic (كيلوهرتز). Going back to
   `kHz` needs LRI … PDI around `{khz} kHz`, otherwise it shows as "kHz 48".
 
@@ -311,9 +311,11 @@ that quotes it in the same edit.
   recordings`; `test_consent_storage_paragraph_quotes_the_locales_own_ui_labels`
   checks it.
 - "press Start", "press Stop" and "with Browse…" quote the `▶  Start`,
-  `❚❚  Stop` and `Browse…` buttons. "Offline mode" in a sentence is the switch
+  `■  Stop` and `Browse…` buttons. "Offline mode" in a sentence is the switch
   label. `ru` writes «панели «Журнал»» for "the Log panel", because the bare
   noun does not read as a name.
+- "see Details", in the status line and on the result card, quotes the `Details`
+  button.
 - Windows labels ("Edit environment variables for your account", `Settings →
   System → Sound → Input` and others) are a best guess of the Windows interface
   in that language. `hi` keeps the English Windows labels in the first-run dialog.

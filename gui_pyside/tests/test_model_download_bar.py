@@ -43,6 +43,7 @@ def tt(main_window):
     tab._start_time = None
     tab._run_snapshot = None
     tab.audio_path = None
+    tab._append_log_line("Loading model...")
     yield tab
     tab._set_download_busy(None)
     tab._download_failure = None

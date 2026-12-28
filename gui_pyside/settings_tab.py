@@ -838,7 +838,7 @@ class SettingsTab(QWidget):
     def _build_ui(self):
         tok = th.tokens(self.dark)
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(22, 2, 22, 22)
+        outer.setContentsMargins(22, 16, 22, 22)
         outer.setSpacing(18)
 
         self.title_lbl = QLabel(self.tr("Settings"))
@@ -2585,7 +2585,12 @@ class SettingsTab(QWidget):
         self.dark = dark
         tok = th.tokens(dark)
         set_focus_ring_tokens(tok)
-        self.setStyleSheet(f"background-color: {tok['bg']}; color: {tok['fg']};")
+        # The "*" fill also reaches the plain QWidget rows inside a Card, whose
+        # square corners would cover its rounded ones. ".QWidget" matches that
+        # exact class only, not controls or the labels' tooltips.
+        self.setStyleSheet(
+            f"* {{ background-color: {tok['bg']}; color: {tok['fg']}; }}"
+            "Card .QWidget { background-color: transparent; }")
         self.title_lbl.setStyleSheet(f"color: {tok['fg']};")
 
         self.settings_seg.apply_theme(tok)
