@@ -17,6 +17,7 @@ copy. Every run goes through this module, which:
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import json
 import os
@@ -24,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Literal
@@ -183,23 +185,68 @@ def write_private_python(folder: Path, marker: bool = True) -> None:
         (folder / PYTHON_MARKER).write_text("version=3.12.16\r\nsha256=x\r\n", encoding="ascii")
 
 
-def shortcut_can_hold(path: os.PathLike | str) -> bool:
-    """Whether WScript.Shell can store path: it converts to the ANSI code page."""
+# IShellLinkW through ctypes: WScript.Shell loses letters outside the ANSI code
+# page, and the scripts' own C# helper is the code under test.
+# The numbers are vtable slots, in the order of shobjidl_core.h and objidl.h.
+
+
+@contextlib.contextmanager
+def _shell_link():
+    """call(slot, *args) on IShellLinkW, and the same on its IPersistFile."""
+    ole32 = ctypes.windll.ole32
+
+    def guid(text):
+        return ctypes.create_string_buffer(uuid.UUID(text).bytes_le, 16)
+
+    def caller(pointer):
+        def call(slot, *args):
+            table = ctypes.cast(pointer, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+            proto = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *(type(a) for a in args))
+            hr = proto(table[slot])(pointer, *args)
+            if hr < 0 and slot != 2:  # Release returns a count
+                raise ctypes.WinError(hr)
+        return call
+
+    initialized = ole32.CoInitialize(None) >= 0
+    link, file = ctypes.c_void_p(), ctypes.c_void_p()
     try:
-        str(path).encode("mbcs")
-    except UnicodeEncodeError:
-        return False
-    return True
+        hr = ole32.CoCreateInstance(guid("00021401-0000-0000-C000-000000000046"), None, 1,
+                                    guid("000214F9-0000-0000-C000-000000000046"), ctypes.byref(link))
+        assert hr == 0, hex(hr & 0xFFFFFFFF)
+        caller(link)(0, guid("0000010B-0000-0000-C000-000000000046"), ctypes.pointer(file))
+        yield caller(link), caller(file)
+    finally:
+        for pointer in (file, link):
+            if pointer:
+                caller(pointer)(2)
+        if initialized:
+            ole32.CoUninitialize()
+
+
+def read_shortcut(lnk: Path) -> dict[str, str]:
+    with _shell_link() as (link, file):
+        file(5, ctypes.c_wchar_p(str(lnk)), ctypes.c_ulong(0))
+        buffer = ctypes.create_unicode_buffer(4096)
+        text, size, index = ctypes.cast(buffer, ctypes.c_wchar_p), ctypes.c_int(4096), ctypes.c_int()
+        got = {}
+        link(3, text, size, ctypes.c_void_p(), ctypes.c_ulong(0))
+        got["Target"] = buffer.value
+        link(10, text, size)
+        got["Arguments"] = buffer.value
+        link(8, text, size)
+        got["WorkDir"] = buffer.value
+        link(16, text, size, ctypes.pointer(index))
+        got["Icon"] = f"{buffer.value},{index.value}"
+        return got
 
 
 def make_shortcut(sb: Sandbox, lnk: Path, target: os.PathLike | str, arguments: str = "") -> None:
-    """A real .lnk (WScript.Shell), only ever inside the sandbox."""
+    """A real .lnk, only ever inside the sandbox."""
     assert is_strictly_inside(lnk, sb.base) and is_really_inside(lnk, sb.base), lnk
-    command = ("$s = New-Object -ComObject WScript.Shell; "
-               f"$l = $s.CreateShortcut({ps_quote(lnk)}); $l.TargetPath = {ps_quote(target)}; "
-               f"$l.Arguments = {ps_quote(arguments)}; $l.Save()")
-    subprocess.run(POWERSHELL + ["-Command", command], check=True, capture_output=True,
-                   env=sandbox_env(sb), cwd=str(sb.base), stdin=subprocess.DEVNULL, timeout=60)
+    with _shell_link() as (link, file):
+        link(20, ctypes.c_wchar_p(str(target)))
+        link(11, ctypes.c_wchar_p(arguments))
+        file(6, ctypes.c_wchar_p(str(lnk)), ctypes.c_int(1))
     assert lnk.is_file(), lnk
 
 
@@ -332,15 +379,20 @@ def _skip_if_elevated(args: tuple[str, ...]) -> None:
 def run_uninstall(sb: Sandbox, *args: str, stdin: str | None = None, timeout: int = 120,
                   overrides: dict[str, Any] | None = None, test_mode: bool = True,
                   allow_outside: Iterable[str] = (), encoding: str = "oem",
-                  errors: str = "replace") -> subprocess.CompletedProcess:
+                  errors: str = "replace", before: str = "") -> subprocess.CompletedProcess:
     """Run the sandbox copy with every hidden root. overrides: parameter name
     -> value, None drops it. allow_outside: parameter names whose value may be
     relative or outside the sandbox (but then inside this test's tmp_path).
     encoding/errors: how stdout/stderr are decoded (a console run writes the
-    OEM code page; -FromUninstaller writes UTF-8, as Inno reads it)."""
+    OEM code page; -FromUninstaller writes UTF-8, as Inno reads it).
+    before: PowerShell code run first in the same session."""
     _skip_if_elevated(args)
     _assert_safe_script(sb)
-    cmd = POWERSHELL + ["-File", str(sb.script)] + _root_args(sb, overrides, allow_outside) + list(args)
+    script_args = _root_args(sb, overrides, allow_outside) + list(args)
+    cmd = POWERSHELL + ["-File", str(sb.script)] + script_args
+    if before:
+        quoted = " ".join(a if a.startswith("-") else ps_quote(a) for a in script_args)
+        cmd = POWERSHELL + ["-Command", f"{before}; & {ps_quote(sb.script)} {quoted}; exit $LASTEXITCODE"]
     kwargs: dict[str, Any] = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
     return subprocess.run(cmd, capture_output=True, encoding=encoding, errors=errors,
                           env=sandbox_env(sb, test_mode), cwd=str(sb.base), timeout=timeout,

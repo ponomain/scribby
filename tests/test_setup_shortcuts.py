@@ -6,7 +6,6 @@ Every run is a COPY of setup.ps1 inside a sandbox under tmp_path, always with
 the hidden -ShortcutsOnly hook and sandbox -ShortcutDirs: the real Start menu
 and desktop are never written (the conftest guard checks that too).
 """
-import json
 import os
 import re
 import shutil
@@ -17,7 +16,7 @@ import pytest
 
 from uninstall_harness import (
     LIST_SEPARATOR, POWERSHELL, PROJECT_ROOT, _norm, is_strictly_inside, make_sandbox,
-    make_shortcut, ps_quote, sandbox_env, snapshot,
+    make_shortcut, ps_quote, read_shortcut, sandbox_env, snapshot,
 )
 
 pytestmark = pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows PowerShell script")
@@ -40,27 +39,21 @@ def sb(tmp_path):
     return sandbox
 
 
-def _run_setup(sb, *args, dirs=True):
-    script = sb.root / "setup.ps1"
-    assert not is_strictly_inside(script, PROJECT_ROOT) and is_strictly_inside(script, sb.base), script
-    cmd = POWERSHELL + ["-File", str(script), "-ShortcutsOnly"]
-    if dirs:
-        for d in (sb.programs, sb.desktop):
-            assert is_strictly_inside(d, sb.base), d
-        cmd += ["-ShortcutDirs", LIST_SEPARATOR.join(str(d) for d in (sb.programs, sb.desktop))]
-    return subprocess.run(cmd + list(args), capture_output=True, encoding="oem", errors="replace",
+def _run_powershell(sb, *args):
+    return subprocess.run(POWERSHELL + list(args), capture_output=True, encoding="oem", errors="replace",
                           env=sandbox_env(sb, test_mode=False), cwd=str(sb.base),
                           stdin=subprocess.DEVNULL, timeout=120)
 
 
-def _read_lnk(sb, lnk):
-    command = (f"$l = (New-Object -ComObject WScript.Shell).CreateShortcut({ps_quote(lnk)}); "
-               "[pscustomobject]@{Target=$l.TargetPath; Arguments=$l.Arguments; "
-               "WorkDir=$l.WorkingDirectory; Icon=$l.IconLocation} | ConvertTo-Json -Compress")
-    proc = subprocess.run(POWERSHELL + ["-Command", command], capture_output=True, encoding="utf-8",
-                          env=sandbox_env(sb, test_mode=False), cwd=str(sb.base),
-                          stdin=subprocess.DEVNULL, timeout=60, check=True)
-    return json.loads(proc.stdout)
+def _run_setup(sb, *args, dirs=True):
+    script = sb.root / "setup.ps1"
+    assert not is_strictly_inside(script, PROJECT_ROOT) and is_strictly_inside(script, sb.base), script
+    cmd = ["-File", str(script), "-ShortcutsOnly"]
+    if dirs:
+        for d in (sb.programs, sb.desktop):
+            assert is_strictly_inside(d, sb.base), d
+        cmd += ["-ShortcutDirs", LIST_SEPARATOR.join(str(d) for d in (sb.programs, sb.desktop))]
+    return _run_powershell(sb, *cmd, *args)
 
 
 def _out(r):
@@ -68,7 +61,7 @@ def _out(r):
 
 
 def _assert_uninstall_lnk(sb, root):
-    lnk = _read_lnk(sb, root / UNINSTALL_LNK)
+    lnk = read_shortcut(root / UNINSTALL_LNK)
     assert lnk["Target"].lower().endswith(POWERSHELL_TAIL.lower()), lnk
     assert lnk["Arguments"] == f'-NoProfile -ExecutionPolicy Bypass -File "{root}\\uninstall.ps1"', lnk
     assert _norm(lnk["WorkDir"]) == _norm(sandbox_env(sb)["USERPROFILE"]), lnk
@@ -98,7 +91,7 @@ def test_foreign_scribby_lnk_not_overwritten(sb):  # F4
     assert r.returncode == 0, _out(r)
     assert foreign.read_bytes() == data
     assert f"[warn] Not replaced: {foreign} already exists and is not a Scribby shortcut." in r.stdout
-    lnk = _read_lnk(sb, sb.programs / "Scribby.lnk")
+    lnk = read_shortcut(sb.programs / "Scribby.lnk")
     assert is_strictly_inside(lnk["Target"], sb.root), lnk
 
 
@@ -129,7 +122,7 @@ def test_own_scribby_lnk_is_refreshed(tmp_path, sb, where):
     r = _run_setup(sb, "-CreateShortcut")
     assert r.returncode == 0, _out(r)
     assert "Not replaced" not in r.stdout, r.stdout
-    lnk = _read_lnk(sb, lnk_path)
+    lnk = read_shortcut(lnk_path)
     assert _norm(lnk["Target"]) == _norm(sb.root / "venv_gui" / "Scripts" / "pythonw.exe"), lnk
     assert lnk["Arguments"] == f'"{sb.root}\\gui_pyside\\main.py"', lnk
 
@@ -199,7 +192,7 @@ def test_scribby_shortcuts_carry_the_app_user_model_id(sb):
         lnk_path = folder / "Scribby.lnk"
         assert _read_app_id(sb, lnk_path) == _main_py_app_id(), lnk_path
         # Same target, arguments, working folder and icon as before.
-        lnk = _read_lnk(sb, lnk_path)
+        lnk = read_shortcut(lnk_path)
         assert _norm(lnk["Target"]) == _norm(sb.root / "venv_gui" / "Scripts" / "pythonw.exe"), lnk
         assert lnk["Arguments"] == f'"{sb.root}\\gui_pyside\\main.py"', lnk
         assert _norm(lnk["WorkDir"]) == _norm(sb.root), lnk
@@ -219,14 +212,51 @@ def test_refreshed_shortcut_gets_the_app_user_model_id(sb):
     assert _read_app_id(sb, lnk_path) == _main_py_app_id()
 
 
-def test_a_failed_app_user_model_id_is_only_a_warning():
-    # Add-Type can be blocked (constrained language mode): the shortcut is
-    # already saved and setup.ps1 goes on with a warning, never stops.
-    text = (PROJECT_ROOT / "setup.ps1").read_text(encoding="utf-8-sig")
-    body = text[text.index("function Set-OwnShortcut {"):text.index("# Start menu and desktop, or the -ShortcutDirs")]
-    m = re.search(r"\$lnk\.Save\(\)\s+if \(\$AppUserModelId\) \{.*?try \{\s+Set-ShortcutAppUserModelId \$Path "
-                  r"\$AppUserModelId\s+\} catch \{\s+Say-Warn \(", body, re.S)
-    assert m, body
+@pytest.mark.parametrize("parent,root_name", [
+    ("", "\u0416\u6f22 Scribby"),
+    ("\u0416\u6f22", "Scribby"),  # a user name: %TEMP% too, so Add-Type cannot compile
+])
+def test_shortcuts_are_created_under_a_path_outside_the_ansi_code_page(tmp_path, parent, root_name):
+    sb = make_sandbox(tmp_path / parent, root_name=root_name)
+    _prepare(sb)
+    r = _run_setup(sb, "-CreateShortcut")
+    assert r.returncode == 0, _out(r)
+    for folder in (sb.programs, sb.desktop):
+        assert (folder / "Scribby.lnk").is_file(), _out(r)
+        lnk = read_shortcut(folder / "Scribby.lnk")
+        assert _norm(lnk["Target"]) == _norm(sb.root / "venv_gui" / "Scripts" / "pythonw.exe"), lnk
+        assert lnk["Arguments"] == f'"{sb.root}\\gui_pyside\\main.py"', lnk
+    _assert_uninstall_lnk(sb, sb.root)
+    # The second run recognises them as its own.
+    r = _run_setup(sb, "-CreateShortcut")
+    assert r.returncode == 0 and "Not replaced" not in r.stdout, _out(r)
+
+
+def test_shortcuts_are_still_created_when_add_type_is_blocked(sb):
+    # Constrained language mode or an antivirus: only the taskbar identity is lost.
+    dirs = LIST_SEPARATOR.join(str(d) for d in (sb.programs, sb.desktop))
+    command = ("function Add-Type { throw 'blocked' }; "
+               f"& {ps_quote(sb.root / 'setup.ps1')} -ShortcutsOnly -CreateShortcut -ShortcutDirs {ps_quote(dirs)}; "
+               "exit $LASTEXITCODE")
+    r = _run_powershell(sb, "-Command", command)
+    assert r.returncode == 0, _out(r)
+    assert "one of its settings could not be written (blocked)" in r.stdout, r.stdout
+    lnk = read_shortcut(sb.desktop / "Scribby.lnk")
+    assert _norm(lnk["Target"]) == _norm(sb.root / "venv_gui" / "Scripts" / "pythonw.exe"), lnk
+    _assert_uninstall_lnk(sb, sb.root)
+
+
+def test_a_shortcut_made_by_wscript_is_still_own(sb):  # as 0.1.2 made them
+    lnk_path = sb.desktop / "Scribby.lnk"
+    target = sb.root / "venv_gui" / "Scripts" / "pythonw.exe"
+    r = _run_powershell(sb, "-Command",
+                        f"$l = (New-Object -ComObject WScript.Shell).CreateShortcut({ps_quote(lnk_path)}); "
+                        f"$l.TargetPath = {ps_quote(target)}; $l.Arguments = 'old'; $l.Save()")
+    assert r.returncode == 0 and lnk_path.is_file(), _out(r)
+    r = _run_setup(sb, "-CreateShortcut")
+    assert r.returncode == 0, _out(r)
+    assert "Not replaced" not in r.stdout, r.stdout
+    assert read_shortcut(lnk_path)["Arguments"] == f'"{sb.root}\\gui_pyside\\main.py"'
 
 
 def test_shortcut_dirs_without_hook_refused(sb):

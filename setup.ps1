@@ -1105,46 +1105,25 @@ function Test-EndsWithPath([string]$Path, [string]$Tail) {
     return ((Test-IsAbsolutePath $Path) -and $Path.EndsWith($Tail, [StringComparison]::OrdinalIgnoreCase))
 }
 
-function Get-ShortcutState([string]$LnkPath, [string]$Kind) {
-    # 'missing', 'own' (safe to rewrite) or 'foreign' (keep). Read-only: the
-    # shortcut is never saved here. A folder or a link with that name is foreign.
-    $attrs = $null
-    try { $attrs = [IO.File]::GetAttributes($LnkPath) } catch { $attrs = $null }
-    if ($null -eq $attrs) { return 'missing' }
-    $bad = [IO.FileAttributes]::Directory -bor [IO.FileAttributes]::ReparsePoint
-    if (($attrs -band $bad) -ne 0) { return 'foreign' }
-    try {
-        $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($LnkPath)
-        $target = [string]$lnk.TargetPath
-        $arguments = [string]$lnk.Arguments
-    } catch {
-        return 'foreign'
-    }
-    if ($Kind -eq 'Uninstall') {
-        if ((Test-EndsWithPath $target '\WindowsPowerShell\v1.0\powershell.exe') -and
-            $arguments -match '^-NoProfile -ExecutionPolicy Bypass -File "[^"]+\\uninstall\.ps1"$') { return 'own' }
-        # The windowed uninstaller: only this folder's own unins000.exe.
-        if ((Test-PathArgInside $target $Root) -and (Test-EndsWithPath $target ('\' + $InnoUninstallerName)) -and
-            $arguments -ceq $InnoUninstallerArgs) { return 'own' }
-        return 'foreign'
-    }
-    if ((Test-PathArgInside $target $Root) -or (Test-PathArgInside (Get-FirstArgument $arguments) $Root)) { return 'own' }
-    if ((Test-EndsWithPath $target ('\' + $GuiVenvName + '\Scripts\pythonw.exe')) -and
-        (Test-EndsWithPath (Get-Unquoted (Get-FirstArgument $arguments)) '\gui_pyside\main.py')) { return 'own' }
-    return 'foreign'
-}
+$script:ShellLinkError = ''
+$script:ShortcutFile = $null
+$script:ShortcutAppId = $null
 
-function Set-ShortcutAppUserModelId([string]$LnkPath, [string]$AppId) {
-    # Writes System.AppUserModel.ID into a saved .lnk (WScript.Shell cannot):
-    # the shell's own ShellLink object loads the file, sets the property
-    # through IPropertyStore and saves it back; target, arguments, working
-    # folder and icon stay as they are. Throws on failure: the caller decides.
-    if (-not ('ScribbySetup.ShortcutAppId' -as [type])) {
+function Test-ShellLinkHelpers {
+    # Compiles the C# shortcut helpers once. $false when Add-Type is not allowed
+    # or cannot compile (antivirus, %TEMP%); the reason is in ShellLinkError.
+    # A type cannot be replaced in a PowerShell session, and an older setup.ps1
+    # may have run in this window: each run compiles into its own namespace.
+    if ($script:ShortcutFile) { return $true }
+    if ($script:ShellLinkError) { return $false }
+    try {
+        $ns = 'ScribbySetup_' + [guid]::NewGuid().ToString('N')
         Add-Type -ErrorAction Stop -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
-namespace ScribbySetup {
+using System.Text;
+namespace SCRIBBY_NAMESPACE {
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     internal struct PropertyKey { public Guid FormatId; public int PropertyId; }
     // PROPVARIANT: 24 bytes on x64; only VT_LPWSTR (31) is used here.
@@ -1161,8 +1140,64 @@ namespace ScribbySetup {
         [PreserveSig] int SetValue(ref PropertyKey key, ref PropVariant value);
         [PreserveSig] int Commit();
     }
+    // Every method up to the last one used, in vtable order.
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IShellLinkW {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, IntPtr findData, uint flags);
+        void GetIDList(out IntPtr idList);
+        void SetIDList(IntPtr idList);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string path);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetHotkey(out short key);
+        void SetHotkey(short key);
+        void GetShowCmd(out int command);
+        void SetShowCmd(int command);
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, out int index);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string path, int index);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+        void Resolve(IntPtr window, uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+    }
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
     internal class ShellLinkObject { }
+    public static class ShortcutFile {
+        // {target, arguments}
+        public static string[] Read(string lnkPath) {
+            object link = new ShellLinkObject();
+            try {
+                ((IPersistFile)link).Load(lnkPath, 0);  // STGM_READ
+                StringBuilder target = new StringBuilder(4096);
+                StringBuilder arguments = new StringBuilder(4096);
+                ((IShellLinkW)link).GetPath(target, target.Capacity, IntPtr.Zero, 0);
+                ((IShellLinkW)link).GetArguments(arguments, arguments.Capacity);
+                return new string[] { target.ToString(), arguments.ToString() };
+            } finally {
+                Marshal.FinalReleaseComObject(link);
+            }
+        }
+        // An existing file is loaded first: settings not passed here stay.
+        public static void Write(string lnkPath, string target, string arguments, string workDir,
+                                 string iconPath, string description) {
+            object link = new ShellLinkObject();
+            try {
+                IPersistFile file = (IPersistFile)link;
+                if (System.IO.File.Exists(lnkPath)) { file.Load(lnkPath, 2); }  // STGM_READWRITE
+                IShellLinkW shell = (IShellLinkW)link;
+                shell.SetPath(target);
+                shell.SetArguments(arguments);
+                shell.SetWorkingDirectory(workDir);
+                if (!String.IsNullOrEmpty(iconPath)) { shell.SetIconLocation(iconPath, 0); }
+                shell.SetDescription(description);
+                file.Save(lnkPath, true);
+            } finally {
+                Marshal.FinalReleaseComObject(link);
+            }
+        }
+    }
     public static class ShortcutAppId {
         [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
         // PKEY_AppUserModel_ID
@@ -1212,9 +1247,93 @@ namespace ScribbySetup {
         }
     }
 }
-'@
+'@.Replace('SCRIBBY_NAMESPACE', $ns)
+        $script:ShortcutAppId = [type]"$ns.ShortcutAppId"
+        $script:ShortcutFile = [type]"$ns.ShortcutFile"
+        return $true
+    } catch {
+        $script:ShellLinkError = $_.Exception.Message
+        return $false
     }
-    [ScribbySetup.ShortcutAppId]::Set($LnkPath, $AppId)
+}
+
+# The fallback when the C# helpers are missing. Add-Type also fails when %TEMP%
+# holds characters outside the ANSI code page (csc.exe cannot write there), and
+# WScript.Shell cannot hold such characters at all; this object can.
+function Get-ShellLinkObject([string]$LnkPath) {
+    # The .lnk must exist.
+    $folder = (New-Object -ComObject Shell.Application).NameSpace([IO.Path]::GetDirectoryName($LnkPath))
+    return $folder.ParseName([IO.Path]::GetFileName($LnkPath)).GetLink
+}
+
+function Read-ShortcutLink([string]$LnkPath) {
+    # Read-only. Throws when the file is not a readable shortcut.
+    if (Test-ShellLinkHelpers) {
+        $link = $script:ShortcutFile::Read($LnkPath)
+        return [pscustomobject]@{ TargetPath = $link[0]; Arguments = $link[1] }
+    }
+    $lnk = Get-ShellLinkObject $LnkPath
+    return [pscustomobject]@{ TargetPath = [string]$lnk.Path; Arguments = [string]$lnk.Arguments }
+}
+
+function Write-ShortcutLink([string]$LnkPath, [string]$Target, [string]$Arguments, [string]$WorkDir,
+                            [string]$IconPath, [string]$Description) {
+    # An empty $IconPath leaves the icon alone. Throws on failure.
+    if (Test-ShellLinkHelpers) {
+        $script:ShortcutFile::Write($LnkPath, $Target, $Arguments, $WorkDir, $IconPath, $Description)
+        return
+    }
+    $isNew = -not [IO.File]::Exists($LnkPath)
+    try {
+        if ($isNew) { [IO.File]::WriteAllBytes($LnkPath, (New-Object byte[] 0)) }
+        $lnk = Get-ShellLinkObject $LnkPath
+        $lnk.Path             = $Target
+        $lnk.Arguments        = $Arguments
+        $lnk.WorkingDirectory = $WorkDir
+        if ($IconPath) { $lnk.SetIconLocation($IconPath, 0) }
+        $lnk.Description      = $Description
+        $lnk.Save()
+    } catch {
+        # An empty .lnk left behind would count as foreign on the next run.
+        if ($isNew) { [IO.File]::Delete($LnkPath) }
+        throw
+    }
+}
+
+function Get-ShortcutState([string]$LnkPath, [string]$Kind) {
+    # 'missing', 'own' (safe to rewrite) or 'foreign' (keep). Read-only: the
+    # shortcut is never saved here. A folder or a link with that name is foreign.
+    $attrs = $null
+    try { $attrs = [IO.File]::GetAttributes($LnkPath) } catch { $attrs = $null }
+    if ($null -eq $attrs) { return 'missing' }
+    $bad = [IO.FileAttributes]::Directory -bor [IO.FileAttributes]::ReparsePoint
+    if (($attrs -band $bad) -ne 0) { return 'foreign' }
+    try {
+        $lnk = Read-ShortcutLink $LnkPath
+        $target = $lnk.TargetPath
+        $arguments = $lnk.Arguments
+    } catch {
+        return 'foreign'
+    }
+    if ($Kind -eq 'Uninstall') {
+        if ((Test-EndsWithPath $target '\WindowsPowerShell\v1.0\powershell.exe') -and
+            $arguments -match '^-NoProfile -ExecutionPolicy Bypass -File "[^"]+\\uninstall\.ps1"$') { return 'own' }
+        # The windowed uninstaller: only this folder's own unins000.exe.
+        if ((Test-PathArgInside $target $Root) -and (Test-EndsWithPath $target ('\' + $InnoUninstallerName)) -and
+            $arguments -ceq $InnoUninstallerArgs) { return 'own' }
+        return 'foreign'
+    }
+    if ((Test-PathArgInside $target $Root) -or (Test-PathArgInside (Get-FirstArgument $arguments) $Root)) { return 'own' }
+    if ((Test-EndsWithPath $target ('\' + $GuiVenvName + '\Scripts\pythonw.exe')) -and
+        (Test-EndsWithPath (Get-Unquoted (Get-FirstArgument $arguments)) '\gui_pyside\main.py')) { return 'own' }
+    return 'foreign'
+}
+
+function Set-ShortcutAppUserModelId([string]$LnkPath, [string]$AppId) {
+    # Writes System.AppUserModel.ID into a saved .lnk through IPropertyStore;
+    # everything else in it stays. Throws on failure: the caller decides.
+    if (-not (Test-ShellLinkHelpers)) { throw $script:ShellLinkError }
+    $script:ShortcutAppId::Set($LnkPath, $AppId)
 }
 
 # Creates or refreshes one shortcut; keeps (and warns about) a foreign one.
@@ -1231,13 +1350,8 @@ function Set-OwnShortcut {
         return
     }
     $icon = Join-Path $Root 'assets\icon\scribby.ico'
-    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($Path)
-    $lnk.TargetPath       = $Target
-    $lnk.Arguments        = $Arguments
-    $lnk.WorkingDirectory = $WorkDir
-    if ([IO.File]::Exists($icon)) { $lnk.IconLocation = $icon + ',0' }
-    $lnk.Description      = $Description
-    $lnk.Save()
+    if (-not [IO.File]::Exists($icon)) { $icon = '' }
+    Write-ShortcutLink $Path $Target $Arguments $WorkDir $icon $Description
     if ($AppUserModelId) {
         # Without it the shortcut still works; only the running window shows
         # as a second taskbar icon next to a pinned Scribby (finding 21).

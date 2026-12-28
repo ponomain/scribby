@@ -341,20 +341,28 @@ function Test-IsReparsePoint([string]$Path) {
 }
 
 $script:NativeHelpers = $null
+$script:ReparseTag = $null
+$script:TreeWalk = $null
+$script:ShortcutFile = $null
 
 function Test-NativeHelpers {
-    # Compiles the C# helpers once: ReparseTag and TreeWalk. $false when
+    # Compiles the C# helpers once: files and shortcuts. $false when
     # Add-Type is not allowed (for example constrained language mode); the
-    # callers then use their slower PowerShell way.
+    # callers then use their own fallback.
     if ($null -eq $script:NativeHelpers) {
         try {
-            if (-not ('ScribbyUninstall.TreeWalk' -as [type])) {
-                Add-Type -ErrorAction Stop -TypeDefinition @'
+            # A type cannot be replaced in a PowerShell session, and an older
+            # uninstall.ps1 may have run in this window: then use a new namespace.
+            $ns = 'ScribbyUninstall'
+            if ("$ns.TreeWalk" -as [type]) { $ns += '_' + [guid]::NewGuid().ToString('N') }
+            Add-Type -ErrorAction Stop -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
-namespace ScribbyUninstall {
+using System.Runtime.InteropServices.ComTypes;
+using System.Text;
+namespace SCRIBBY_NAMESPACE {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     internal struct FindData {
         public uint Attributes;
@@ -480,9 +488,41 @@ namespace ScribbyUninstall {
             return new long[] { bytes, files };
         }
     }
-}
-'@
+    // Every method up to the last one used, in vtable order.
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IShellLinkW {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, IntPtr findData, uint flags);
+        void GetIDList(out IntPtr idList);
+        void SetIDList(IntPtr idList);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string path);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder text, int size);
+    }
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    internal class ShellLinkObject { }
+    public static class ShortcutFile {
+        // {target, arguments}
+        public static string[] Read(string lnkPath) {
+            object link = new ShellLinkObject();
+            try {
+                ((IPersistFile)link).Load(lnkPath, 0);  // STGM_READ
+                StringBuilder target = new StringBuilder(4096);
+                StringBuilder arguments = new StringBuilder(4096);
+                ((IShellLinkW)link).GetPath(target, target.Capacity, IntPtr.Zero, 0);
+                ((IShellLinkW)link).GetArguments(arguments, arguments.Capacity);
+                return new string[] { target.ToString(), arguments.ToString() };
+            } finally {
+                Marshal.FinalReleaseComObject(link);
             }
+        }
+    }
+}
+'@.Replace('SCRIBBY_NAMESPACE', $ns)
+            $script:ReparseTag = [type]"$ns.ReparseTag"
+            $script:TreeWalk = [type]"$ns.TreeWalk"
+            $script:ShortcutFile = [type]"$ns.ShortcutFile"
             $script:NativeHelpers = $true
         } catch {
             $script:NativeHelpers = $false
@@ -497,7 +537,7 @@ function Get-ReparseTag([string]$Path) {
     # opening the entry, so a OneDrive placeholder is not downloaded.
     if (-not (Test-NativeHelpers)) { return [long]-1 }
     try {
-        return [ScribbyUninstall.ReparseTag]::Get((ConvertTo-LongPath (Get-CanonicalPath $Path)))
+        return $script:ReparseTag::Get((ConvertTo-LongPath (Get-CanonicalPath $Path)))
     } catch {
         return [long]-1
     }
@@ -569,13 +609,13 @@ function Get-TreeEntries([string]$Dir, [bool]$SkipUnreadable = $false) {
     # Entries that vanish while listed are left out. A sub-folder that cannot
     # be listed stops the walk, or with $SkipUnreadable is listed but not
     # entered (for sizes and plans; the delete walk never skips).
-    # [ScribbyUninstall.TreeWalk]::List does the same in C# (T16 finding 23:
+    # TreeWalk.List does the same in C# (T16 finding 23:
     # this PowerShell loop took about a minute for a 7 GB install); the loop
     # below stays for when Add-Type is not allowed.
     $root = Get-CanonicalPath $Dir
     if (Test-NativeHelpers) {
         try {
-            return [ScribbyUninstall.TreeWalk]::List($root, $SkipUnreadable)
+            return $script:TreeWalk::List($root, $SkipUnreadable)
         } catch {
             # A .NET exception reaches PowerShell wrapped: rethrow the real one.
             if ($null -ne $_.Exception.InnerException) { throw $_.Exception.InnerException }
@@ -783,13 +823,31 @@ function Get-FirstArgument([string]$Arguments) {
     return $text.Substring(0, $space)
 }
 
+# The fallback when the C# helpers are missing. Add-Type also fails when %TEMP%
+# holds characters outside the ANSI code page (csc.exe cannot write there), and
+# WScript.Shell cannot hold such characters at all; this object can.
+function Get-ShellLinkObject([string]$LnkPath) {
+    # The .lnk must exist.
+    $folder = (New-Object -ComObject Shell.Application).NameSpace([IO.Path]::GetDirectoryName($LnkPath))
+    return $folder.ParseName([IO.Path]::GetFileName($LnkPath)).GetLink
+}
+
+function Read-ShortcutLink([string]$LnkPath) {
+    # Read-only. Throws when the file is not a readable shortcut.
+    if (Test-NativeHelpers) {
+        $link = $script:ShortcutFile::Read($LnkPath)
+        return [pscustomobject]@{ TargetPath = $link[0]; Arguments = $link[1] }
+    }
+    $lnk = Get-ShellLinkObject $LnkPath
+    return [pscustomobject]@{ TargetPath = [string]$lnk.Path; Arguments = [string]$lnk.Arguments }
+}
+
 function Test-ShortcutPointsInside([string]$LnkPath, [string]$Root) {
     # Read-only look at a .lnk: its target, or its first argument, lies
     # inside $Root. The shortcut is never saved.
     if (-not [IO.File]::Exists($LnkPath) -or (Test-IsReparsePoint $LnkPath)) { return $false }
     try {
-        $shell = New-Object -ComObject WScript.Shell
-        $lnk = $shell.CreateShortcut($LnkPath)
+        $lnk = Read-ShortcutLink $LnkPath
         if (Test-PathArgInside $lnk.TargetPath $Root) { return $true }
         return (Test-PathArgInside (Get-FirstArgument $lnk.Arguments) $Root)
     } catch {
@@ -1362,7 +1420,7 @@ function Get-TreeSize([string]$Path) {
     if ($null -eq $attrs -or ($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return [long]0 }
     $long = ConvertTo-LongPath (Get-CanonicalPath $Path)
     if (($attrs -band [IO.FileAttributes]::Directory) -eq 0) { return [long](New-Object IO.FileInfo($long)).Length }
-    if (Test-NativeHelpers) { return [long]([ScribbyUninstall.TreeWalk]::Measure((Get-CanonicalPath $Path))[0]) }
+    if (Test-NativeHelpers) { return [long]($script:TreeWalk::Measure((Get-CanonicalPath $Path))[0]) }
     $total = [long]0
     foreach ($entry in @(Get-TreeEntries $Path $true)) { $total += $entry.Length }
     return $total
@@ -1377,7 +1435,7 @@ function Test-CountSizes {
 }
 
 function Get-FileCount([string]$Dir) {
-    if (Test-NativeHelpers) { return [int]([ScribbyUninstall.TreeWalk]::Measure((Get-CanonicalPath $Dir))[1]) }
+    if (Test-NativeHelpers) { return [int]($script:TreeWalk::Measure((Get-CanonicalPath $Dir))[1]) }
     $count = 0
     foreach ($entry in @(Get-TreeEntries $Dir $true)) { if (-not $entry.IsDir -or $entry.IsReparse) { $count++ } }
     return $count
@@ -2200,7 +2258,7 @@ function Get-ProgramEntryCount($Plan, [bool]$IncludeSource) {
     foreach ($dir in @($program.Venvs) + @($program.Python) + @($program.Leftovers) + @($program.Caches)) {
         if (-not $dir -or -not (Test-IsPlainDir $dir)) { continue }
         try {
-            $total += [ScribbyUninstall.TreeWalk]::List((Get-CanonicalPath $dir), $true).Length + 1
+            $total += $script:TreeWalk::List((Get-CanonicalPath $dir), $true).Length + 1
         } catch {
             $total += 1
         }
