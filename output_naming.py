@@ -34,6 +34,9 @@ RESULT_SUFFIXES = (
     SOURCE_MARK_SUFFIX,
 )
 _FINGERPRINT_CHUNK_BYTES = 1024 * 1024
+# A real mark is about 130 bytes. The output folder may be shared, and a huge
+# planted one would hang the GUI or fail the save with MemoryError.
+_SOURCE_MARK_MAX_BYTES = 4096
 
 
 def output_folder_name(base_name: str) -> str:
@@ -90,8 +93,9 @@ def source_fingerprint(source_path: str) -> dict | None:
 
 def _read_source_mark(folder, name):
     try:
-        with open(os.path.join(folder, name + SOURCE_MARK_SUFFIX), encoding="utf-8") as mark:
-            return json.load(mark)
+        with open(os.path.join(folder, name + SOURCE_MARK_SUFFIX), "rb") as mark:
+            data = mark.read(_SOURCE_MARK_MAX_BYTES + 1)
+        return json.loads(data) if len(data) <= _SOURCE_MARK_MAX_BYTES else None
     except (OSError, ValueError, RecursionError):
         return None
 
