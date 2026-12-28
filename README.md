@@ -25,7 +25,7 @@ Scribby transcribes audio and video recordings and labels who is speaking
 command-line engine. Your audio and transcripts are not sent anywhere.
 
 > [!NOTE]
-> **This is an early release, v0.1.1.** The installer is not
+> **This is an early release, v0.1.2.** The installer is not
 > code-signed, so Windows SmartScreen will warn
 > ([what to do](docs/install.md#windows-smartscreen-warning)). Scribby was
 > tested on one GPU model only ([Requirements](docs/install.md#requirements)).
