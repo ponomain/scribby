@@ -274,6 +274,7 @@ tests/test_uninstall_walker.py
 tests/test_update_check.py
 tests/test_version.py
 tests/test_video_input.py
+tests/test_word_speakers.py
 tests/test_word_timestamps.py
 tests/uninstall_harness.py
 transcribe_with_speakers.py

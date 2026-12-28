@@ -33,8 +33,12 @@ Usage:
 import sys
 import os
 import argparse
+import bisect
+import collections
 import hashlib
+import itertools
 import json
+import re
 import shutil
 import wave
 import contextlib
@@ -248,6 +252,82 @@ def get_speaker_at_time(diarization_segments, time_point):
     return "Unknown"
 
 
+def _speaker_finder(turns):
+    """A function giving the speaker at a point in time or, in a pause, of the
+    nearest turn. Where turns overlap, the one that starts first wins."""
+    # Both entry formats start with the turn and end with the speaker.
+    turns = sorted(turns, key=lambda e: e[0].start)
+    latest_ends = list(itertools.accumulate((e[0].end for e in turns), max))
+
+    def find(time_point):
+        if not turns:
+            return "Unknown"
+        # Every turn before i is over; of the rest, turn i starts first.
+        i = bisect.bisect_left(latest_ends, time_point)
+        if i > 0 and (i == len(turns)
+                      or turns[i][0].start - time_point >= time_point - latest_ends[i - 1]):
+            i = bisect.bisect_left(latest_ends, latest_ends[i - 1])
+        return turns[i][-1]
+
+    return find
+
+
+# Chinese, Japanese, Thai, Lao and Burmese letters and full-width punctuation.
+_UNSPACED_SCRIPT = re.compile(
+    "[\u0e00-\u0eff\u1000-\u109f\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uff9f\U00020000-\U0003ffff]")
+
+
+def _spoken_words(words):
+    """Whisper's words grouped into the words a reader sees: it returns
+    "ivan@mail.ru" as " ivan", "@mail", ".ru", and only a leading space marks
+    a new word. Scripts written without spaces keep Whisper's own division."""
+    groups = []
+    for word in words:
+        if groups and not word.word.startswith(" ") and not _UNSPACED_SCRIPT.search(
+                groups[-1][-1].word[-1:] + word.word[:1]):
+            groups[-1].append(word)
+        else:
+            groups.append([word])
+    return groups
+
+
+def _has_digit(group):
+    return any(c.isdigit() for word in group for c in word.word)
+
+
+def _absorb_short_runs(speakers):
+    """Gives each run of one or two words to its longer neighbour, in place,
+    shortest run first: runs that short are mostly diarization noise."""
+    while True:
+        runs = [list(run) for _, run in itertools.groupby(range(len(speakers)), key=speakers.__getitem__)]
+        shortest = min(range(len(runs)), key=lambda i: len(runs[i]))
+        if len(runs) < 2 or len(runs[shortest]) > 2:
+            return
+        neighbours = [i for i in (shortest - 1, shortest + 1) if 0 <= i < len(runs)]
+        longer = max(neighbours, key=lambda i: len(runs[i]))
+        for i in runs[shortest]:
+            speakers[i] = speakers[runs[longer][0]]
+
+
+def _speaker_pieces(segment, diarization_segments, find_speaker, split):
+    """The segment as (raw speaker, words) pairs, cut where the speaker
+    changes; without ``split``, one pair with the speaker of most words."""
+    if not segment.words:
+        return [(get_speaker_at_time(diarization_segments, (segment.start + segment.end) / 2), [])]
+    groups = _spoken_words(segment.words)
+    speakers = [find_speaker((group[0].start + group[0].end) / 2) for group in groups]
+    if not split:
+        return [(collections.Counter(speakers).most_common(1)[0][0], segment.words)]
+    # An email or a number split across two lines would slip past redaction:
+    # groups are never cut, and neighbours with digits stay together.
+    for i in range(1, len(groups)):
+        if _has_digit(groups[i - 1]) and _has_digit(groups[i]):
+            speakers[i] = speakers[i - 1]
+    _absorb_short_runs(speakers)
+    return [(speaker, [word for _, group in run for word in group])
+            for speaker, run in itertools.groupby(zip(speakers, groups), key=lambda pair: pair[0])]
+
+
 # Value of an entry's "speaker" field when the transcript carries no speaker
 # labels at all: diarization was skipped (--speakers 1) or found fewer than
 # two distinct speakers (see build_result_segments). The key itself always
@@ -317,10 +397,21 @@ def export_vtt(results, vtt_path):
             _write_vtt_block(vtt_file, i, entry)
 
 
-def build_result_segments(whisper_segments, diarization_segments, on_entry=None, languages=None):
+def build_result_segments(whisper_segments, diarization_segments, on_entry=None, languages=None,
+                          word_turns=None, split=True):
     """Merges ASR segments with speaker labels into the in-memory shape the
     rest of the pipeline is built on: a list of
-    ``{start, end, speaker, text, words}`` dicts, one per Whisper segment.
+    ``{start, end, speaker, text, words}`` dicts, one per Whisper segment,
+    or several when the speaker changes inside it. ``split=False`` (the
+    translate task, where word times are unreliable) keeps one per segment,
+    with the speaker of most of its words.
+
+    Each word gets the speaker of the turn at its midpoint, or of the
+    nearest turn in a pause. ``word_turns`` is the diarization used for
+    that, without overlaps where pyannote provides one; None means
+    ``diarization_segments``. A segment without words gets the speaker at
+    its own midpoint, so only such a segment can be "Unknown" while there
+    are turns.
 
     This is the single source of truth that gets serialized verbatim to
     ``<name>_result.json``, and that every exporter (export_txt, export_srt,
@@ -335,9 +426,8 @@ def build_result_segments(whisper_segments, diarization_segments, on_entry=None,
     (no karaoke-style word-by-word display), it just needs to be correct and
     present in the JSON for a future consumer.
 
-    Emits the same "[PROGRESS]merge|..." lines and per-segment console
-    output the old inline merge loop did, at the same cadence (once per
-    input segment) -- the GUI parses those progress lines while this runs.
+    Emits one "[PROGRESS]merge|..." line per input segment, which the GUI
+    parses while this runs, and prints one console line per entry.
 
     ``on_entry(index, entry)``, if given, is called immediately after each
     entry is built (before moving on to the next segment). main() uses this
@@ -353,18 +443,18 @@ def build_result_segments(whisper_segments, diarization_segments, on_entry=None,
 
     Speaker labels are only written when they tell the reader something.
     ``diarization_segments=None`` (diarization skipped, --speakers 1), or
-    fewer than two distinct speakers across the transcript's segments,
-    gives every entry NO_SPEAKER_LABEL instead of "Speaker 1"/"Unknown":
-    "Unknown" gaps don't count as a second voice, and neither does a second
-    pyannote speaker that never covers any segment's midpoint (it would
-    never appear in the text). The speaker lookup runs as a first pass so
-    the decision is known before the first entry is written. It is the same
-    per-segment lookup as before, done once, and nothing is on disk yet
-    while it runs, so the crash-safety property above is unchanged.
+    fewer than two distinct speakers across the finished pieces, gives
+    every entry NO_SPEAKER_LABEL instead of "Speaker 1"/"Unknown" and cuts
+    no segment: "Unknown" doesn't count as a second voice, and neither does
+    a pyannote speaker left with no words after smoothing (it would never
+    appear in the text). The speaker lookup runs as a first pass so the
+    decision is known before the first entry is written. By then main() has
+    already emptied the TXT/SRT files, and a kill during the pass leaves
+    them empty, so the pass must stay fast.
 
     ``languages`` (second-language mode only, see transcribe_bilingual) is
     a list parallel to ``whisper_segments`` holding the language code each
-    segment was decoded in; each entry then gets a trailing
+    segment was decoded in; each of its entries then gets a trailing
     ``"language": "<code>"`` key. Left as None (every single-language run),
     no key is added, so those entries stay exactly
     ``{start, end, speaker, text, words}``.
@@ -373,14 +463,15 @@ def build_result_segments(whisper_segments, diarization_segments, on_entry=None,
     "Speaker N" mapping, used by the caller for the count and to key the
     --speaker-embeddings sidecar; empty when no labels were written.
     """
-    if diarization_segments is None:
-        raw_speakers = ["Unknown"] * len(whisper_segments)
-    else:
-        raw_speakers = [
-            get_speaker_at_time(diarization_segments, (seg.start + seg.end) / 2)
-            for seg in whisper_segments
-        ]
-    label_speakers = len({r for r in raw_speakers if r != "Unknown"}) >= 2
+    pieces_by_segment = []
+    if diarization_segments is not None:
+        find_speaker = _speaker_finder(diarization_segments if word_turns is None else word_turns)
+        pieces_by_segment = [_speaker_pieces(seg, diarization_segments, find_speaker, split)
+                             for seg in whisper_segments]
+    found = {speaker for pieces in pieces_by_segment for speaker, _ in pieces if speaker != "Unknown"}
+    label_speakers = len(found) >= 2
+    if not label_speakers:
+        pieces_by_segment = [[("Unknown", seg.words or [])] for seg in whisper_segments]
 
     speaker_names = {}
     next_speaker_num = 1
@@ -394,40 +485,44 @@ def build_result_segments(whisper_segments, diarization_segments, on_entry=None,
 
     results = []
     total_segments = len(whisper_segments) or 1
-    for i, (segment, raw_speaker) in enumerate(zip(whisper_segments, raw_speakers), start=1):
-        if not label_speakers:
-            speaker = NO_SPEAKER_LABEL
-        elif raw_speaker == "Unknown":
-            speaker = "Unknown"
-        else:
-            speaker = get_readable_name(raw_speaker)
-        text = segment.text.strip()
+    for i, (segment, pieces) in enumerate(zip(whisper_segments, pieces_by_segment), start=1):
+        for n, (raw_speaker, piece_words) in enumerate(pieces):
+            if not label_speakers:
+                speaker = NO_SPEAKER_LABEL
+            elif raw_speaker == "Unknown":
+                speaker = "Unknown"
+            else:
+                speaker = get_readable_name(raw_speaker)
+            text = segment.text if len(pieces) == 1 else "".join(w.word for w in piece_words)
+            text = text.strip()
+            start = segment.start if n == 0 else piece_words[0].start
+            end = segment.end if n == len(pieces) - 1 else piece_words[-1].end
 
-        prefix = f"{speaker}: " if speaker else ""
-        print(f"[{format_timestamp(segment.start)}] {prefix}{text}")
+            prefix = f"{speaker}: " if speaker else ""
+            print(f"[{format_timestamp(start)}] {prefix}{text}")
 
-        words = [
-            {
-                "start": w.start,
-                "end": w.end,
-                "word": w.word,
-                "probability": w.probability,
+            words = [
+                {
+                    "start": w.start,
+                    "end": w.end,
+                    "word": w.word,
+                    "probability": w.probability,
+                }
+                for w in piece_words
+            ]
+
+            entry = {
+                "start": start,
+                "end": end,
+                "speaker": speaker,
+                "text": text,
+                "words": words,
             }
-            for w in (segment.words or [])
-        ]
-
-        entry = {
-            "start": segment.start,
-            "end": segment.end,
-            "speaker": speaker,
-            "text": text,
-            "words": words,
-        }
-        if languages is not None:
-            entry["language"] = languages[i - 1]
-        results.append(entry)
-        if on_entry is not None:
-            on_entry(i, entry)
+            if languages is not None:
+                entry["language"] = languages[i - 1]
+            results.append(entry)
+            if on_entry is not None:
+                on_entry(len(results), entry)
         emit_progress("merge", i / total_segments * 100)
 
     return results, speaker_names
@@ -2135,6 +2230,7 @@ def main():
     # transcript without speaker labels.
     diarization_result = None
     diarization_segments = None
+    word_turns = None
     if not diarize:
         print("Exactly one speaker -- skipping speaker identification.")
     else:
@@ -2222,6 +2318,10 @@ def main():
             diarization_segments = list(diarization_result.speaker_diarization)
         else:
             diarization_segments = list(diarization_result.itertracks(yield_label=True))
+        # community-1 only: the same turns with one speaker at a time.
+        exclusive = getattr(diarization_result, "exclusive_speaker_diarization", None)
+        if exclusive is not None:
+            word_turns = list(exclusive)
 
     # --- Step 3: merge the text with the speakers ---
     translate = args.task == "translate"
@@ -2291,7 +2391,7 @@ def main():
 
             results, speaker_names = build_result_segments(
                 whisper_segments, diarization_segments, on_entry=write_entry,
-                languages=segment_languages,
+                languages=segment_languages, word_turns=word_turns, split=not translate,
             )
 
         # The JSON is the new single source of truth for this result --

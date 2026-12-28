@@ -18,6 +18,9 @@ may include breaking changes (command-line flags, the `_result.json` format).
   result buttons or the log.
 - The "Stop" button shows a square. Faint grey text, and the green lines in the
   log in the light theme, have more contrast.
+- The speaker is assigned word by word, and a line is split wherever the speaker
+  changes, except when translating to English. Words in a pause between speakers
+  go to the nearest one, so the "Unknown" label is now rare.
 
 ### Fixed
 
