@@ -77,3 +77,8 @@ verified against what Hugging Face reports.
 - Transcripts: next to the input file, unless you pick a "Save to" folder. A
   small `_source.json` file beside them holds the recording's size, modification
   time and a hash of parts of it, not its name or path.
+- Voice data, only with "Recognize speakers across recordings" on: a
+  `_speakers.json` file beside the transcript. A later run that overwrites the
+  transcript replaces this file, or deletes it if the run makes no voice data;
+  if the file can't be deleted, the log says so. Saved voice profiles are not
+  affected.

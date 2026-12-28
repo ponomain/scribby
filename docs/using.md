@@ -83,7 +83,13 @@ without one, they go next to the recording. For `meeting.mp3`:
 A new run on the same recording with the same "Save to" folder overwrites these
 files, even if you moved the recording. When another recording's results already
 use the name, the new ones are called `meeting (2)`, `meeting (3)` and so on,
-both the subfolder and the files; the log says so.
+both the subfolder and the files; the log says so. The same happens when one of
+the files to be overwritten is open in another program or read-only: the earlier
+results stay as they are. A run that makes no voice data deletes the
+`meeting_speakers.json` of the results it overwrites.
+
+While "Rename speakers" is open, the queue waits. It continues when you close
+the window.
 
 Scribby tells recordings apart by `meeting_source.json`. Results without it,
 such as those made by Scribby 0.1.1 or earlier, are never overwritten: the next

@@ -2648,6 +2648,9 @@ class TaskTab(QWidget):
         # the next queue-advance makes it the current file instead of
         # starting it.
         self._hold_queue_after_stop = False
+        # Starts held back while "Rename speakers" is open, in arrival order;
+        # None while it is closed (_defer_while_renaming).
+        self._deferred_starts = None
         # Periodic enforcement of the Live WAV retention limit while the app
         # runs (start_live_retention_checks). Only main() starts it, so a
         # TaskTab built in a test never scans a temp directory on its own.
@@ -2796,7 +2799,7 @@ class TaskTab(QWidget):
         # subtitle is the header's longest text in several locales and must
         # never be what pins the window's minimum width (see ElidingLabel).
         self.page_subtitle = ElidingLabel(elide_mode=Qt.TextElideMode.ElideRight)
-        self.page_subtitle.setText(self.tr("Fully offline, with speaker diarization"))
+        self.page_subtitle.setText(self.tr("Local transcription with speaker labels"))
         title_col.addWidget(self.page_title)
         title_col.addWidget(self.page_subtitle)
         head.addLayout(title_col, 1)
@@ -3927,6 +3930,8 @@ class TaskTab(QWidget):
             self.status_label.setText(self.tr(
                 "Live recording queued — it will be transcribed after the current run finishes."))
             return
+        if self._defer_while_renaming(lambda: self._on_live_session_finished(session_wav_path)):
+            return
         if self._is_kept_live_recording(self.audio_path) and not self._same_path(self.audio_path, session_wav_path):
             # A raw WAV kept from an earlier failed/cancelled run is the
             # current file: replacing it would orphan it (no longer
@@ -4178,6 +4183,8 @@ class TaskTab(QWidget):
         being queued and it actually starting from silently changing its
         engine args."""
         if self._worker is not None or self._summarize_worker is not None:
+            return
+        if self._defer_while_renaming(self._maybe_advance_queue):
             return
         if self._hold_queue_after_stop:
             # After a Stop that kept a queued Live recording (see
@@ -4679,13 +4686,29 @@ class TaskTab(QWidget):
             json_path, txt_path, srt_path, vtt_path, self.dark, parent=self,
             speakers_json_path=speakers_json_path, speaker_id_enabled=speaker_id_enabled,
         )
-        dialog.exec()
+        self._deferred_starts = []
+        try:
+            dialog.exec()
+        finally:
+            deferred, self._deferred_starts = self._deferred_starts, None
         if dialog.saved:
             self._transcript_rows = load_transcript_rows(json_path, srt_path)
             self._set_transcript_button_enabled(bool(self._transcript_rows))
             if self._transcript_window is not None:
                 title_hint = os.path.basename(txt_path) if txt_path else None
                 self._transcript_window.load_rows(self._transcript_rows, title_hint=title_hint)
+        if not self.app_closing:
+            for start in deferred:
+                start()
+
+    def _defer_while_renaming(self, start):
+        """True if "Rename speakers" is open: `start` is then called once it
+        closes. A run started under the dialog could overwrite the very files
+        it is about to save names into, with no question asked."""
+        if self._deferred_starts is None:
+            return False
+        self._deferred_starts.append(start)
+        return True
 
     def _export_docx(self):
         """Handler for "Export as DOCX" (DOCX only -- PDF has its own
@@ -5228,6 +5251,8 @@ class TaskTab(QWidget):
         # Never leave «Checking access…» on screen once the check is over
         # (the batch pause below sets its own line).
         self._refresh_status_idle()
+        if self._defer_while_renaming(lambda: self._on_start_access_result(result, auto)):
+            return
         if result.state is hf_access.AccessState.VERIFIED:
             self._set_hf_gate_failure(None)
             self._continue_run_after_gate()
@@ -6242,7 +6267,7 @@ class TaskTab(QWidget):
         time that label updates on its own (the next progress tick, the
         next terminal state), not necessarily instantly."""
         self.page_title.setText(self.tr("Transcription"))
-        self.page_subtitle.setText(self.tr("Fully offline, with speaker diarization"))
+        self.page_subtitle.setText(self.tr("Local transcription with speaker labels"))
         self.settings_text.setText(self.tr("Settings"))
         self.live_btn_label.setText(self.tr("Live"))
         self._update_chips()  # "Offline", "no VAD", "beam N", "Translate → EN" are translated

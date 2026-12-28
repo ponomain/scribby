@@ -22,9 +22,10 @@ from dataclasses import replace
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
+import hf_access
 import output_naming
 import task_tab
-from gui_test_helpers import FakeTranscribeWorker
+from gui_test_helpers import FakeSummarizeWorker, FakeTranscribeWorker
 from gui_test_helpers import audio as _audio
 from task_tab import QueuedFile
 
@@ -224,6 +225,75 @@ def test_declining_the_overwrite_inside_a_batch_skips_to_the_next_file(main_wind
 
     assert [w.args[-1] for w in FakeTranscribeWorker.instances] == [second]
     assert tt._batch_queue == []
+
+
+# ---------------------------------------------------------------- nothing starts under "Rename speakers"
+
+def _finished_run(tt, tmp_path):
+    clip = _audio(tmp_path)
+    tt._on_file_chosen(clip)
+    tt.output_dir_edit.setText(str(tmp_path / "out"))
+    tt._start_transcription_worker()
+    _write_result(tt)
+    tt._worker = None
+    return clip
+
+
+def _rename_dialog(monkeypatch, while_open, new_name=None):
+    """Replaces the dialog's exec(): `while_open` happens, then the user saves
+    `new_name` for Speaker 1, or cancels. Returns the run counts seen inside."""
+    runs_inside = []
+
+    def fake_exec(dialog):
+        while_open()
+        runs_inside.append(len(FakeTranscribeWorker.instances))
+        if new_name:
+            dialog._fields["Speaker 1"].setText(new_name)
+            dialog._on_save()
+
+    monkeypatch.setattr(task_tab.RenameSpeakersDialog, "exec", fake_exec)
+    return runs_inside
+
+
+@pytest.mark.parametrize("new_name, questions, runs_after", [("Alice", 1, 1), (None, 0, 2)], ids=["saved", "cancelled"])
+def test_the_queue_waits_for_the_rename_dialog(
+    main_window, monkeypatch, tmp_path, new_name, questions, runs_after
+):
+    tt = main_window.task_tab
+    monkeypatch.setattr(task_tab, "SummarizeWorker", FakeSummarizeWorker)
+    tt.settings_tab.summary_switch.setChecked(True)
+    clip = _finished_run(tt, tmp_path)
+    tt._batch_queue = [QueuedFile(clip, dict(tt.settings_tab.collect()))]
+    tt._on_finished(0)
+    asked = _questions(monkeypatch, QMessageBox.StandardButton.No)
+    runs_inside = _rename_dialog(monkeypatch, lambda: tt._on_summary_finished_ok("summary"), new_name)
+
+    tt.rename_speakers_btn.click()
+
+    assert runs_inside == [1]
+    assert len(asked) == questions
+    assert len(FakeTranscribeWorker.instances) == runs_after
+    assert tt._batch_queue == []
+
+
+@pytest.mark.parametrize("event", ["access_check", "live_recording"])
+def test_other_starts_wait_for_the_rename_dialog_too(main_window, monkeypatch, tmp_path, event):
+    tt = main_window.task_tab
+    clip = _finished_run(tt, tmp_path)
+    tt._on_finished(0)
+    _questions(monkeypatch, QMessageBox.StandardButton.Yes)
+    if event == "access_check":
+        expected = clip
+        result = hf_access.AccessResult(hf_access.AccessState.VERIFIED)
+        runs_inside = _rename_dialog(monkeypatch, lambda: tt._on_start_access_result(result, False))
+    else:
+        expected = _audio(tmp_path, "live_recording_2026-01-01_10-00-00.wav")
+        runs_inside = _rename_dialog(monkeypatch, lambda: tt._on_live_session_finished(expected))
+
+    tt.rename_speakers_btn.click()
+
+    assert runs_inside == [1]
+    assert [w.args[-1] for w in FakeTranscribeWorker.instances] == [clip, expected]
 
 
 # ---------------------------------------------------------------- "Run anyway?" declined
