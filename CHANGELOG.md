@@ -7,6 +7,8 @@ may include breaking changes (command-line flags, the `_result.json` format).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-28
+
 ### Changed
 
 - The main window subtitle reads "Local transcription with speaker labels".
@@ -27,6 +29,11 @@ may include breaking changes (command-line flags, the `_result.json` format).
 - A run that makes no voice data deletes the `_speakers.json` of the results it
   overwrites. "Rename speakers" could offer a voice from the earlier run for the
   wrong speaker and save it into a profile.
+
+### Security
+
+- `pypdf` is updated to 7.2.0 (GHSA-vxwm-8m4v-3m2w). Setup installs it, although
+  the app itself does not use it.
 
 ## [0.1.1] - 2026-12-22
 
