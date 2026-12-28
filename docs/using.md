@@ -80,13 +80,16 @@ without one, they go next to the recording. For `meeting.mp3`:
 | `meeting_speakers.json` | Voice data, only with "Recognize speakers across recordings" on (Settings, Privacy) |
 | `meeting_source.json` | The recording's size, modification time and a hash of parts of it, no name or path |
 
-A new run on the same recording with the same "Save to" folder overwrites these
-files, even if you moved the recording. When another recording's results already
-use the name, the new ones are called `meeting (2)`, `meeting (3)` and so on,
-both the subfolder and the files; the log says so. The same happens when one of
-the files to be overwritten is open in another program or read-only: the earlier
+A new run on the same recording with the same "Save to" folder overwrites the
+earlier results, even if you moved the recording. Exported DOCX, PDF and
+redacted files stay until you export again. When another recording's results
+already use the name, the new ones are called `meeting (2)`, `meeting (3)` and so on,
+both the subfolder and the files; the log says so. The same happens when the
+earlier transcript, subtitles, `meeting_result.json`, summary or voice data is
+open in another program that blocks changes, or is read-only: the earlier
 results stay as they are. A run that makes no voice data deletes the
-`meeting_speakers.json` of the results it overwrites.
+`meeting_speakers.json` of the results it overwrites, or empties it if another
+program prevents deleting it.
 
 While "Rename speakers" is open, the queue waits. It continues when you close
 the window.

@@ -2240,8 +2240,11 @@ def main():
 
     target_dir, paths, written_paths = outputs_for(base_name)
     # Before anything is truncated: a file held by another program must cost
-    # neither the finished recognition nor the previous results.
-    blocked = output_naming.find_unwritable(written_paths)
+    # neither the finished recognition nor the previous results. The voice data
+    # and the summary (the GUI writes it after this process exits) count even if
+    # this run makes none: the old ones must not stay beside a new transcript.
+    blocked = output_naming.find_unwritable(
+        [*paths, os.path.join(target_dir, base_name + ".summary.txt")])
     if blocked:
         base_name = output_naming.free_output_name(audio_path, output_dir, translate)
         target_dir, paths, written_paths = outputs_for(base_name)
@@ -2309,8 +2312,14 @@ def main():
         if not write_speakers_sidecar and os.path.lexists(speakers_path):
             try:
                 os.remove(speakers_path)
-            except OSError as e:
-                stale_voices_error = e
+            except OSError:
+                # Windows lets a program that holds a file open allow writing
+                # to it but not deleting it.
+                try:
+                    with open(speakers_path, "w", encoding="utf-8") as speakers_file:
+                        speakers_file.write("{}")
+                except OSError as e:
+                    stale_voices_error = e
 
         # VTT is generated unconditionally on every run, same as JSON, and
         # for the same reason written in one shot via the reusable exporter
