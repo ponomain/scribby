@@ -198,12 +198,15 @@ def test_a_rerun_that_fails_before_replacing_the_transcript_keeps_the_sidecar(re
     assert sidecar.exists() and result.read_bytes() == before
 
 
-def test_a_sidecar_that_cannot_be_deleted_does_not_fail_the_run(rerun, monkeypatch, capsys):
+@pytest.mark.parametrize("writable", [True, False])
+def test_a_sidecar_that_cannot_be_deleted_is_emptied_or_reported(rerun, monkeypatch, capsys, writable):
     sidecar, run = rerun
     real_remove = os.remove
 
     def locked(path, *args, **kwargs):
         if str(path) == str(sidecar):
+            if not writable:  # blocked only after the check at the start of the write
+                sidecar.chmod(0o444)
             raise PermissionError(13, "Access is denied")
         return real_remove(path, *args, **kwargs)
 
@@ -211,4 +214,8 @@ def test_a_sidecar_that_cannot_be_deleted_does_not_fail_the_run(rerun, monkeypat
     run()
 
     out = capsys.readouterr().out
-    assert "couldn't delete the voice data" in out and str(sidecar) in out
+    if writable:
+        assert json.loads(sidecar.read_text(encoding="utf-8")) == {}
+        assert "couldn't delete the voice data" not in out
+    else:
+        assert "couldn't delete the voice data" in out and str(sidecar) in out

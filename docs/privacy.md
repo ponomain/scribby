@@ -79,6 +79,8 @@ verified against what Hugging Face reports.
   time and a hash of parts of it, not its name or path.
 - Voice data, only with "Recognize speakers across recordings" on: a
   `_speakers.json` file beside the transcript. A later run that overwrites the
-  transcript replaces this file, or deletes it if the run makes no voice data;
-  if the file can't be deleted, the log says so. Saved voice profiles are not
-  affected.
+  transcript replaces this file, or deletes it if the run makes no voice data.
+  A file that can't be deleted is emptied; if that fails too, the log says so.
+  If the file is read-only or locked when the results are saved, it stays with
+  the earlier results and the new ones get another name. Saved voice profiles
+  are not affected.

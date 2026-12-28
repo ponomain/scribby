@@ -190,6 +190,9 @@ def test_a_source_removed_during_the_run_keeps_its_name_when_run_again_from_anot
     ("meeting_transcript_speakers.srt", []),
     ("meeting_result.json", []),
     ("meeting_speakers.json", ["--speaker-embeddings"]),
+    # Not written by this run, but it must not stay beside a new transcript.
+    ("meeting_speakers.json", []),
+    ("meeting.summary.txt", []),
 ])
 def test_a_run_that_cannot_replace_a_previous_file_is_saved_under_a_free_name(
     engine, monkeypatch, patch_engine, tmp_path, capsys, blocked, flags
@@ -198,6 +201,7 @@ def test_a_run_that_cannot_replace_a_previous_file_is_saved_under_a_free_name(
     source = write_tone_wav(tmp_path / "meeting.wav", duration_s=0.3)
     args = ["--output-dir", str(out_dir), *flags]
     _transcribe(engine, monkeypatch, patch_engine, source, "first run", *args)
+    (out_dir / "meeting" / blocked).touch()  # the GUI's summary, or voice data of a run that had it on
     # An earlier fallback: the same source's mark, and possibly renamed speakers.
     second = out_dir / "meeting (2)"
     second.mkdir()
