@@ -136,6 +136,8 @@ $ScribbyModelRepos = @(
     'Systran/faster-whisper-large-v2'
     'Systran/faster-whisper-large-v3'
     'dropbox-dash/faster-whisper-large-v3-turbo'
+    'istupakov/gigaam-v4-onnx'
+    'istupakov/parakeet-tdt-0.6b-v3-onnx'
     'pyannote/speaker-diarization-community-1'
     'bartowski/Qwen_Qwen3.5-9B-GGUF'
     'ggml-org/Qwen3.5-4B-GGUF'

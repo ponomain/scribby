@@ -28,6 +28,28 @@ translate to English, so "Translate to English" is unavailable with it. On
 Hindi it makes more mistakes than `large-v3` and can skip whole sentences. The
 main window warns you when the language is Hindi, but not with "Auto-detect".
 
+### GigaAM and Parakeet
+
+"Engine" at the top of the same tab switches from Whisper to GigaAM or
+Parakeet. On the development GPU both were about 4 times as fast as `large-v3`.
+
+| Model | Languages |
+|---|---|
+| GigaAM | Russian and English |
+| Parakeet | Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Ukrainian |
+
+Both detect the language themselves. The model size, beam size, second
+language, translation, glossary and VAD settings are unavailable with them and
+come back when you return to Whisper. "Language" and "Precision" stay
+available, but apply only to Whisper and Live. Speaker labels
+and subtitles work as with Whisper, but uncertain words are not marked in the
+transcript, because these models report no confidence.
+
+The Live window always uses Whisper while you speak. The transcript made from
+the finished recording uses the model selected here.
+
+### Terms and language
+
 Terminology presets, lists of names and jargon that help the model spell them,
 are created under "Terminology presets" on the same tab; none exist until you
 add one. In a file, a preset affects only the first 30 seconds of speech,
@@ -152,7 +174,15 @@ The defaults are `--model large-v3` and `--language ru`, unlike the GUI's. Pass
 names and jargon to the model, for example `--prompt "Kubernetes, gRPC"`, with
 the same 30-second limit as a terminology preset; presets exist only in the
 GUI. `--task translate` translates to English and stops with an error if the
-model is `large-v3-turbo`. The engine names and writes TXT, SRT, VTT and JSON as in
+model is `large-v3-turbo`.
+
+`--model gigaam-v4` and `--model parakeet-v3` select
+[GigaAM and Parakeet](#gigaam-and-parakeet). They stop with an error if you add
+`--task translate`, `--prompt`, `--second-language`, `--no-vad` or a
+`--language` they do not support, and ignore `--compute-type` and
+`--beam-size`.
+
+The engine names and writes TXT, SRT, VTT and JSON as in
 [Result files](#result-files); DOCX, PDF and summaries come only from the GUI.
 `--version` prints the version (the main window title shows it too), and
 `--detect-hardware` prints the GPU, VRAM and RAM as JSON without transcribing.

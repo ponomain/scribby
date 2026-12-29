@@ -110,7 +110,7 @@ def test_model_cached_is_false_without_a_cache_folder(tmp_path, monkeypatch):
 def test_download_done_and_run_end_recheck_the_banner(main_window, monkeypatch):
     tt = main_window.task_tab
     cached = {"value": False}
-    monkeypatch.setattr(task_tab.params, "model_cached", lambda model: cached["value"])
+    monkeypatch.setattr(task_tab.params, "model_cached", lambda model, device="cuda": cached["value"])
     tt._revalidate()
     assert any("isn't downloaded" in w for w in tt.hw_warnings)
 

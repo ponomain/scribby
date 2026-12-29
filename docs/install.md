@@ -68,6 +68,8 @@ to the Scribby folder:
 | Whisper `large-v3-turbo` | about 1.6 GB |
 | Whisper `medium` | about 1.5 GB |
 | Whisper `small` | about 0.5 GB |
+| GigaAM (optional) | about 0.95 GB for the GPU, 0.25 GB for the CPU |
+| Parakeet (optional) | about 1.5 GB |
 | Speaker identification (pyannote) | tens of MB |
 | Summary model Qwen3.5-9B (optional) | about 6.2 GB |
 | Summary model Qwen3.5-4B (optional) | about 3 GB |
@@ -221,8 +223,11 @@ finishes, with a warning, and Scribby starts in its previous language.
   this step fails, setup continues with a warning and only summaries are
   unavailable; run `setup.ps1` again to retry.
 - It checks Windows, Python, the NVIDIA driver, free space and connectivity
-  first. Afterwards it runs `pip check` and imports PyTorch, PySide6,
-  `llama_cpp` and the two cuBLAS DLLs.
+  first. Afterwards it runs `pip check`, imports PyTorch, PySide6,
+  `llama_cpp` and the two cuBLAS DLLs, and warns if ONNX Runtime, which runs
+  GigaAM and Parakeet, has no CUDA support. If that support was lost after the
+  installation and the GPU works, running `setup.ps1` again reinstalls
+  `onnxruntime-gpu` from PyPI.
 
 | Option | Effect |
 |---|---|

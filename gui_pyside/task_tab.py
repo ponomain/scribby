@@ -2460,6 +2460,7 @@ class RunSnapshot:
     audio_path: str
     output_dir: str
     translate: bool
+    model: str = ""  # the --model value, for the out-of-memory advice
     # From the engine's [OUTPUT] line; differs from the default name when
     # another recording already took that one. None until it arrives.
     output_name: str | None = None
@@ -4207,6 +4208,7 @@ class TaskTab(QWidget):
             audio_path=self.audio_path,
             output_dir=self.output_dir_edit.text().strip(),
             translate=bool(sc.get("translate")),
+            model=params.effective_model(sc),
         )
 
     def _expected_output_paths(self, snapshot=None):
@@ -4362,7 +4364,11 @@ class TaskTab(QWidget):
         #: Task tab chip: the beam size setting, e.g. "beam 5". {size} is the
         #: number. Keep it short.
         beam_text = self.tr("beam {size}").format(size=sc['beam_size'])
-        values = [sc["model"], sc["compute_type"], beam_text, lang_text, device_text, vad_text]
+        model = params.effective_model(sc)
+        if model in params.ONNX_MODELS:
+            values = [params.ENGINE_NAMES[model], device_text, vad_text]
+        else:
+            values = [model, sc["compute_type"], beam_text, lang_text, device_text, vad_text]
         if sc.get("translate"):
             #: Task tab chip: Settings -> "Translate to English" is on. "EN" is
             #: the target language code; keep the chip short.
@@ -4389,8 +4395,9 @@ class TaskTab(QWidget):
         warnings = []
         system = self.settings_tab.system or {}
         sc = self.settings_tab.collect()
-        model, compute, beam, device = sc["model"], sc["compute_type"], sc["beam_size"], sc["device"]
-        needed = params.estimate_memory_gb(model, compute)
+        model, compute, beam, device = params.effective_model(sc), sc["compute_type"], sc["beam_size"], sc["device"]
+        whisper = model not in params.ONNX_MODELS
+        needed = params.estimate_memory_gb(model, compute, device)
 
         if device == "cuda":
             if not system.get("cuda_available"):
@@ -4400,7 +4407,15 @@ class TaskTab(QWidget):
                 ))
             else:
                 vram = system.get("vram_gb") or 0
-                if needed > vram:
+                if needed > vram and not whisper:
+                    #: {engine} is GigaAM or Parakeet: they have no smaller
+                    #: model or cheaper precision to pick.
+                    warnings.append(self.tr(
+                        "⛔ {engine} needs ~{needed} GB of video memory, and this graphics card has "
+                        "{vram} GB. Switch Device to CPU in Settings → Recognition."
+                    ).format(engine=params.ENGINE_NAMES[model], needed=i18n.format_decimal(needed),
+                             vram=i18n.format_decimal(vram)))
+                elif needed > vram:
                     warnings.append(self.tr(
                         "⛔ Expected load ~{needed} GB exceeds available VRAM "
                         "({vram} GB). Pick a lighter model or a cheaper precision."
@@ -4411,7 +4426,7 @@ class TaskTab(QWidget):
                         "({vram} GB). Keep other heavy apps closed."
                     ).format(needed=i18n.format_decimal(needed), vram=i18n.format_decimal(vram)))
         else:
-            if compute in ("float16", "int8_float16"):
+            if whisper and compute in ("float16", "int8_float16"):
                 warnings.append(self.tr(
                     "⛔ float16 isn't supported on CPU — pick int8 (fast) "
                     "or float32 (slow and very heavy)."
@@ -4434,12 +4449,13 @@ class TaskTab(QWidget):
                 "whole sentences. For Hindi, large-v3 is better."
             ).format(model=model))
 
-        if beam >= 8:
+        if whisper and beam >= 8:
             warnings.append(self.tr("⚠ Beam size {beam} will noticeably slow things down.").format(beam=beam))
 
         offline = self.settings_tab.offline_mode()
-        if not params.model_cached(model):
-            mb = params.MODEL_DOWNLOAD_MB.get(model, 0)
+        if not params.model_cached(model, device):
+            mb = params.download_mb(model, device)
+            model = params.ENGINE_NAMES.get(model, model)
             if offline:
                 warnings.append(self.tr(
                     "⛔ Model {model} isn't downloaded yet, and Offline mode is on — the run will fail. "
@@ -4912,6 +4928,32 @@ class TaskTab(QWidget):
             return ["--speakers", str(v)]
         return ["--min-speakers", str(v), "--max-speakers", str(v + 2)]
 
+    @staticmethod
+    def _whisper_args(sc):
+        """The options that GigaAM and Parakeet don't have: the engine
+        rejects or ignores them there."""
+        args = ["--language", (sc["language"] or "ru").strip() or "ru"]
+        args += ["--compute-type", sc["compute_type"]]
+        args += ["--beam-size", str(sc["beam_size"])]
+        glossary_text = glossaries.get_glossary_text(sc["prompt_preset"])
+        if glossary_text:
+            args.append(f"--prompt={glossary_text}")
+        # Bilingual mode: the engine rejects --second-language together with
+        # --no-vad or --language auto, so never emit that combination (the
+        # settings tab already forces VAD on; this is defense in depth,
+        # including for queue snapshots).
+        second = (sc.get("second_language") or "").strip()
+        primary = (sc["language"] or "ru").strip() or "ru"
+        if not second or second == primary or primary == "auto":
+            second = ""
+        if second:
+            args += ["--second-language", second]
+        elif not sc["vad"]:
+            args.append("--no-vad")
+        if sc.get("translate"):
+            args += ["--task", "translate"]
+        return args
+
     def _build_args(self):
         # Per-file Settings snapshot (QA, 2026-09-14): a queue-advanced
         # file (_maybe_advance_queue) stages its own queued-at-enqueue-time
@@ -4940,28 +4982,10 @@ class TaskTab(QWidget):
         out = self.output_dir_edit.text().strip()
         if out:
             args.append(f"--output-dir={os.path.abspath(out)}")
-        args += ["--model", sc["model"]]
-        args += ["--language", (sc["language"] or "ru").strip() or "ru"]
-        args += ["--compute-type", sc["compute_type"]]
-        args += ["--beam-size", str(sc["beam_size"])]
-        glossary_text = glossaries.get_glossary_text(sc["prompt_preset"])
-        if glossary_text:
-            args.append(f"--prompt={glossary_text}")
-        args += ["--device", sc["device"]]
-        # Bilingual mode: the engine rejects --second-language together with
-        # --no-vad or --language auto, so never emit that combination (the
-        # settings tab already forces VAD on; this is defense in depth,
-        # including for queue snapshots).
-        second = (sc.get("second_language") or "").strip()
-        primary = (sc["language"] or "ru").strip() or "ru"
-        if not second or second == primary or primary == "auto":
-            second = ""
-        if second:
-            args += ["--second-language", second]
-        elif not sc["vad"]:
-            args.append("--no-vad")
-        if sc.get("translate"):
-            args += ["--task", "translate"]
+        model = params.effective_model(sc)
+        args += ["--model", model, "--device", sc["device"]]
+        if model not in params.ONNX_MODELS:
+            args += self._whisper_args(sc)
         # 2026-11-05: AND the live toggle -- turning voice identification
         # off must stop voiceprints at once, also for files queued while it
         # was on (the finding #5 snapshot only freezes opt-IN, never keeps
@@ -5185,6 +5209,12 @@ class TaskTab(QWidget):
 
     def _gpu_failure_text(self, failure):
         """Status line for workers.classify_gpu_failure()'s "oom"/"unusable"."""
+        if failure == "oom" and self._run_snapshot and self._run_snapshot.model in params.ONNX_MODELS:
+            #: As the next message, for a run with GigaAM or Parakeet: they have
+            #: no smaller Model or lighter Precision to choose.
+            return self.tr(
+                "Stopped: the GPU ran out of memory. Switch Device to CPU in Settings → Recognition, "
+                "or close other GPU-heavy programs. Details are in the log below.")
         if failure == "oom":
             #: Status line after a transcription failed because the graphics card
             #: (GPU) ran out of memory. "Settings → Recognition", "Model" and

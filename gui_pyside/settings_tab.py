@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
     QCompleter,
     QDialog,
     QFileDialog,
+    QGraphicsOpacityEffect,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -317,9 +318,22 @@ class LabeledSlider(QWidget):
         self.value_label.setText(str(self.display_values[i]))
         self._sync_a11y()
 
+    def set_blocked(self, reason):
+        """A non-empty `reason` turns the slider off and becomes its tooltip."""
+        for widget in (self.slider, self.value_label):
+            widget.setEnabled(not reason)
+            widget.setToolTip(reason)
+        # qfluentwidgets.Slider looks the same enabled and disabled.
+        dimmed = QGraphicsOpacityEffect(self.slider) if reason else None
+        if dimmed:
+            dimmed.setOpacity(0.4)
+        self.slider.setGraphicsEffect(dimmed)
+
     def apply_theme(self, tok):
         self.label.setStyleSheet(f"color: {tok['fg']}; font-size: 13px; border: none; background: transparent;")
-        self.value_label.setStyleSheet(f"color: {tok['fg']}; font-size: 12.5px; border: none; background: transparent;")
+        self.value_label.setStyleSheet(
+            f"QLabel {{ color: {tok['fg']}; font-size: 12.5px; border: none; background: transparent; }}"
+            f"QLabel:disabled {{ color: {tok['dis']}; }}")
         self.help_icon.apply_theme(tok)
 
 
@@ -910,10 +924,18 @@ class SettingsTab(QWidget):
         rec_lay = QVBoxLayout(self.recognition_card)
         rec_lay.setContentsMargins(18, 9, 18, 9)
         rec_lay.setSpacing(9)
+        self.engine_seg = SegmentedControl(list(params.ENGINE_NAMES.items()), tok)
+        self.engine_seg.currentChanged.connect(self._on_param_change)
+        #: Settings -> Recognition: the choice between Whisper, GigaAM and Parakeet.
+        self.engine_row = self._param_row(self.tr("Engine"), self.engine_seg, sub=self._engine_caption())
+        self.engine_row.layout().setContentsMargins(0, 0, 0, 0)  # the card has its own
+        rec_lay.addWidget(self.engine_row)
+        engine_divider = row_divider(tok)
+        rec_lay.addWidget(engine_divider)
         self.model_slider = LabeledSlider(self.tr("Model"), params.MODELS, tok, self._help_texts["model"])
         self.compute_slider = LabeledSlider(self.tr("Precision"), params.COMPUTE_TYPES, tok, self._help_texts["precision"])
         self.beam_slider = LabeledSlider(self.tr("Beam size"), params.BEAM_SIZES, tok, self._help_texts["beam_size"])
-        self._rec_dividers = []
+        self._rec_dividers = [engine_divider]
         for i, s in enumerate((self.model_slider, self.compute_slider, self.beam_slider)):
             if i:
                 d = row_divider(tok)
@@ -1589,6 +1611,8 @@ class SettingsTab(QWidget):
         self.theme_toggle.setAccessibleDescription(self.appearance_row._label.text())
         self.settings_seg.setAccessibleName(self.title_lbl.text())
         self.device_seg.setAccessibleName(self.device_row._label.text())
+        self.engine_seg.setAccessibleName(self.engine_row._label.text())
+        self.engine_seg.setAccessibleDescription(self.engine_row._sub_label.text())
         #: Screen-reader name of the "?" help buttons next to setting labels;
         #: the button's description is the help text itself.
         help_name = self.tr("Help")
@@ -1665,6 +1689,9 @@ class SettingsTab(QWidget):
     def _load_from_settings(self):
         s = self.settings
         self._bilingual_ready = False  # no persisting from half-loaded widgets, see _on_param_change
+        engine = s.get("engine")
+        self.engine_seg.setCurrent(engine if engine in params.ENGINE_NAMES else "whisper")
+        self._sync_engine()
         self.model_slider.set_by_value(s.get("model", "medium"))
         self.compute_slider.set_by_value(s.get("compute_type", "int8_float16"))
         beam = s.get("beam_size", 5)
@@ -1740,17 +1767,62 @@ class SettingsTab(QWidget):
     def _selected_model(self):
         return self.model_slider.display_values[self.model_slider.index()]
 
+    def _whisper_selected(self):
+        return self.engine_seg.currentKey() == "whisper"
+
+    def _engine_caption(self):
+        if self._whisper_selected():
+            return self.tr("About 100 languages.")
+        #: Under the choice of recognition model in Settings -> Recognition.
+        gigaam = self.tr("Russian and English. No terms glossary or translation.")
+        parakeet = self.tr(
+            "25 European languages; no Chinese, Hindi or Arabic. No terms glossary or translation.")
+        text = gigaam if self.engine_seg.currentKey() == "gigaam-v4" else parakeet
+        return text + "\n" + self._whisper_and_live_note()
+
+    def _whisper_and_live_note(self):
+        #: Shown while GigaAM or Parakeet is selected. "Language" and
+        #: "Precision" are the names of two settings on the same page; "Live
+        #: mode" is the live microphone transcription.
+        return self.tr("Language and Precision apply only to Whisper and Live mode.")
+
+    def _sync_engine(self):
+        """Turns off the controls GigaAM and Parakeet don't use. Their values
+        stay, so they are back with Whisper. Language and Precision stay on:
+        Live mode uses them. The second language, VAD and translation
+        switches are handled in _sync_bilingual/_sync_translate."""
+        blocked = not self._whisper_selected()
+        engine = params.ENGINE_NAMES[self.engine_seg.currentKey()]
+
+        def tip(text):
+            return wrap_tooltip(text.format(engine=engine)) if blocked else ""
+
+        #: Tooltip of a turned-off setting. {engine} is GigaAM or Parakeet.
+        unused = tip(self.tr("{engine} doesn't use this setting."))
+        self.model_slider.set_blocked(unused)
+        self.beam_slider.set_blocked(unused)
+        note = tip(self._whisper_and_live_note())
+        self.compute_slider.slider.setToolTip(note)
+        self.lang_combo.setToolTip(note)
+        self.preset_combo.setEnabled(not blocked)
+        self.preset_combo.setToolTip(tip(self.tr("{engine} doesn't use the glossary. Summaries still do.")))
+        self.engine_row._sub_label.setText(self._engine_caption())
+        self.engine_seg.setAccessibleDescription(self._engine_caption())
+
     def collect(self):
         return {
+            "engine": self.engine_seg.currentKey(),
             "model": self._selected_model(),
             "compute_type": self.compute_slider.display_values[self.compute_slider.index()],
             "beam_size": self.beam_slider.display_values[self.beam_slider.index()],
             "language": self.lang_combo.currentData() or "auto",
             "second_language": self._effective_second_language(),
-            "translate": self._selected_model() != params.TURBO_MODEL and self.translate_switch.isChecked(),
+            "translate": (self._whisper_selected() and self._selected_model() != params.TURBO_MODEL
+                          and self.translate_switch.isChecked()),
             "prompt_preset": self.preset_combo.currentData() or "none",
             "device": self.device_seg.currentKey() or "cpu",
-            "vad": True if self._effective_second_language() else self.vad_switch.isChecked(),
+            "vad": (not self._whisper_selected() or bool(self._effective_second_language())
+                    or self.vad_switch.isChecked()),
             "speaker_id_enabled": self.speaker_id_switch.isChecked(),
             "pii_masking_enabled": self.pii_masking_switch.isChecked(),
             "generate_summary": self.summary_switch.isChecked(),
@@ -1807,26 +1879,33 @@ class SettingsTab(QWidget):
         self._on_param_change()
 
     def _sync_translate(self):
-        """Turns the translation switch off and disables it while Turbo is
-        selected; restores the user's choice when it no longer is."""
-        blocked = self._selected_model() == params.TURBO_MODEL
+        """Turns the translation switch off and disables it while Turbo,
+        GigaAM or Parakeet is selected; then restores the user's choice."""
+        whisper = self._whisper_selected()
+        blocked = not whisper or self._selected_model() == params.TURBO_MODEL
         if blocked != self._translate_blocked:
             self._translate_blocked = blocked
             self.translate_switch.blockSignals(True)
             self.translate_switch.setChecked(False if blocked else self._translate_user)
             self.translate_switch.blockSignals(False)
             self.translate_switch.setEnabled(not blocked)
-        self.translate_switch.setToolTip(
-            wrap_tooltip(self.tr("The large-v3-turbo model can't translate. Pick another model, for example large-v3."))
-            if blocked else "")
+        if not whisper:
+            #: Tooltip. "Engine" is the name of the choice above.
+            tip = self.tr("{engine} can't translate. Set Engine to Whisper.").format(
+                engine=params.ENGINE_NAMES[self.engine_seg.currentKey()])
+        else:
+            tip = self.tr("The large-v3-turbo model can't translate. Pick another model, for example large-v3.")
+        self.translate_switch.setToolTip(wrap_tooltip(tip) if blocked else "")
 
     def _sync_bilingual(self):
         """Keeps the Second language switch/picker and the VAD switch
         consistent with Language: both disabled on Auto (the switch keeps its
         state), same-as-primary turns the switch off and forgets that pick,
-        and VAD forced on (user's own choice remembered) while bilingual."""
+        and VAD forced on (user's own choice remembered) while bilingual.
+        GigaAM and Parakeet disable all three and also force VAD on."""
         if not self._bilingual_ready:
             return
+        whisper = self._whisper_selected()
         primary = self.lang_combo.currentData() or "auto"
         auto = primary == "auto"
         if not auto and (self.second_lang_combo.currentData() or "") == primary:
@@ -1835,18 +1914,26 @@ class SettingsTab(QWidget):
         if not self.second_lang_switch.isChecked():
             # The idle picker previews what switching on will select.
             self._select_second_language(self._default_second_language(primary))
-        self.second_lang_switch.setEnabled(not auto)
-        self.second_lang_combo.setEnabled(not auto and self.second_lang_switch.isChecked())
-        bilingual = bool(self._effective_second_language())
-        if bilingual != self._vad_forced:
-            self._vad_forced = bilingual
+        self.second_lang_switch.setEnabled(whisper and not auto)
+        self.second_lang_combo.setEnabled(whisper and not auto and self.second_lang_switch.isChecked())
+        forced = not whisper or bool(self._effective_second_language())
+        if forced != self._vad_forced:
+            self._vad_forced = forced
             self.vad_switch.blockSignals(True)
-            self.vad_switch.setChecked(True if bilingual else self._vad_user)
+            self.vad_switch.setChecked(True if forced else self._vad_user)
             self.vad_switch.blockSignals(False)
-            self.vad_switch.setEnabled(not bilingual)
+            self.vad_switch.setEnabled(not forced)
         self._apply_bilingual_tooltips()
 
     def _apply_bilingual_tooltips(self):
+        if not self._whisper_selected():
+            engine = params.ENGINE_NAMES[self.engine_seg.currentKey()]
+            tip = wrap_tooltip(self.tr("{engine} doesn't use this setting.").format(engine=engine))
+            self.second_lang_switch.setToolTip(tip)
+            self.second_lang_combo.setToolTip(tip)
+            #: Tooltip of the VAD filter switch. {engine} is GigaAM or Parakeet.
+            self.vad_switch.setToolTip(wrap_tooltip(self.tr("Always on with {engine}.").format(engine=engine)))
+            return
         auto = (self.lang_combo.currentData() or "auto") == "auto"
         tip = wrap_tooltip(
             self.tr("Pick a specific Language first: two languages can't be combined with Auto-detect.")
@@ -1889,6 +1976,7 @@ class SettingsTab(QWidget):
     def _on_param_change(self, *_args):
         if not self._bilingual_ready:
             return  # still inside _load_from_settings(): widgets are half-populated, don't persist that
+        self._sync_engine()
         self._sync_bilingual()
         self._sync_translate()
         self._persist()
@@ -2353,8 +2441,12 @@ class SettingsTab(QWidget):
         if not self.system:
             return
         rec = params.recommend_settings(self.system)
+        self.engine_seg.setCurrent("whisper")
         self.model_slider.set_by_value(rec["model"])
-        self._sync_translate()  # set_by_value() emits no signal
+        # Neither call above emits a signal.
+        self._sync_engine()
+        self._sync_bilingual()
+        self._sync_translate()
         self.compute_slider.set_by_value(rec["compute_type"])
         beam = rec["beam_size"]
         self.beam_slider.set_by_value(beam if beam in params.BEAM_SIZES else params.BEAM_SIZES[0])
@@ -2655,7 +2747,7 @@ class SettingsTab(QWidget):
                      self.network_card, self.updates_card):
             card.apply_theme(tok)
 
-        for row in (self.lang_combo.parent(), self.second_language_row, self.second_lang_picker_row,
+        for row in (self.engine_row, self.lang_combo.parent(), self.second_language_row, self.second_lang_picker_row,
                     self.translate_switch.parent(), self.preset_combo.parent(),
                     self.device_seg.parent(), self.vad_switch.parent(), self.theme_toggle.parent(),
                     self.ui_lang_combo.parent(),
@@ -2673,6 +2765,7 @@ class SettingsTab(QWidget):
                       self.ui_lang_combo):
             combo.setStyleSheet(_combo_style(tok))
         self.device_seg.apply_theme(tok)
+        self.engine_seg.apply_theme(tok)
         self.vad_switch.apply_theme(tok)
         self.translate_switch.apply_theme(tok)
         self.second_lang_switch.apply_theme(tok)
@@ -2739,6 +2832,8 @@ class SettingsTab(QWidget):
             if key in self.settings_seg._buttons:
                 self.settings_seg._buttons[key].setText(text)
         self.hdr_recognition.title.setText(self.tr("Recognition").upper())
+        self.engine_row._label.setText(self.tr("Engine"))
+        self._sync_engine()
         self.model_slider.label.setText(self.tr("Model"))
         self.model_slider.help_icon.setToolTip(self._help_texts["model"])
         self.compute_slider.label.setText(self.tr("Precision"))

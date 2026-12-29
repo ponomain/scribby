@@ -49,6 +49,26 @@ GPU Scribby runs on the CPU, which is much slower and not supported.
 
 Update the driver as above, restart and click "Rescan".
 
+### GigaAM or Parakeet runs on the CPU although the GPU works
+
+Signs: the log says "ONNX Runtime could not use the GPU", or setup warns "ONNX
+Runtime has no CUDA support here". This happens when the `onnxruntime` package
+was reinstalled over `onnxruntime-gpu`; `pip check` does not notice it. Run
+this in the Scribby folder, or run setup again:
+
+```powershell
+venv312\Scripts\python.exe -m pip install --no-deps --force-reinstall onnxruntime-gpu==1.32.0
+```
+
+### "ERROR: CUDA error: GigaAM stopped working on the GPU" (or Parakeet)
+
+Update the NVIDIA driver, or set Device to CPU in Settings, Recognition.
+
+### "ERROR: CUDA out of memory while running GigaAM" (or Parakeet)
+
+Each needs about 3.4 GB of free GPU memory. Close other programs that use the
+GPU, or set Device to CPU in Settings, Recognition.
+
 ## Speaker labels
 
 ### "No Hugging Face token found" (Task tab) or "ERROR: Hugging Face token is not set."

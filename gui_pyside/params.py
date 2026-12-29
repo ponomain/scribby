@@ -11,6 +11,12 @@ that's still true now that this is the only GUI.
 """
 import functools
 import os
+import sys
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from onnx_recognizer import ONNX_MODELS  # noqa: E402  -- project root, loads no heavy package
 
 
 def QT_TRANSLATE_NOOP(_context, text):
@@ -24,6 +30,8 @@ MODELS = ["tiny", "base", "small", "medium", "large-v3-turbo", "large-v2", "larg
 WHISPER_REPO_OVERRIDES = {"large-v3-turbo": "dropbox-dash/faster-whisper-large-v3-turbo"}
 # Was not trained to translate and is weak on Hindi (CER 20.9% against 7.7% for large-v3).
 TURBO_MODEL = "large-v3-turbo"
+# Settings -> Recognition. Product names, the same in every UI language.
+ENGINE_NAMES = {"whisper": "Whisper", **{key: spec.label for key, spec in ONNX_MODELS.items()}}
 COMPUTE_TYPES = ["int8", "int8_float16", "float16", "float32"]
 BEAM_SIZES = [1, 2, 3, 5, 8, 10]
 
@@ -225,15 +233,44 @@ MODEL_DOWNLOAD_MB = {
 }
 
 
-def estimate_memory_gb(model, compute_type):
+# Peak use during recognition: GPU memory measured on 2026-12-28, RAM of the
+# engine process on 2026-12-29 (Whisper medium int8, measured the same way,
+# took 3.2 GB; the formula below gives 3.3).
+ONNX_MEMORY_GB = {
+    "gigaam-v4": {"cuda": 3.3, "cpu": 1.3},
+    "parakeet-v3": {"cuda": 3.4, "cpu": 4.1},
+}
+# The cuda numbers leave out what Windows and other programs already hold,
+# 0.25 GB on an idle laptop and more with a browser open.
+ONNX_GPU_HEADROOM_GB = 0.5
+
+
+def effective_model(sc):
+    """The --model value of a run. ``sc["model"]`` is only the Whisper size:
+    it stays set while GigaAM or Parakeet is selected."""
+    engine = sc.get("engine")
+    return engine if engine in ONNX_MODELS else sc["model"]
+
+
+def download_mb(model, device):
+    if model in ONNX_MODELS:
+        return round(ONNX_MODELS[model].download_gb(device) * 1000)
+    return MODEL_DOWNLOAD_MB.get(model, 0)
+
+
+def estimate_memory_gb(model, compute_type, device="cuda"):
+    if model in ONNX_MODELS:
+        headroom = ONNX_GPU_HEADROOM_GB if device == "cuda" else 0
+        return round(ONNX_MEMORY_GB[model][device] + headroom, 1)
     params = MODEL_PARAMS_B.get(model, 1.55)
     per_param = BYTES_PER_PARAM.get(compute_type, 2.0)
     return round(params * per_param + MEMORY_OVERHEAD_GB, 1)
 
 
-def model_cached(model):
+def model_cached(model, device="cuda"):
     """True if the faster-whisper `model` (a MODELS name) has a downloaded
-    model.bin in the Hugging Face cache. Local only, no network. The cache
+    model.bin in the Hugging Face cache; for GigaAM and Parakeet, every file
+    that `device` needs. Local only, no network. The cache
     folder comes from huggingface_hub.constants.HF_HUB_CACHE, which honours
     HF_HOME/HF_HUB_CACHE (the old hardcoded ~\\.cache\\huggingface\\hub did
     not), and the repo folder is matched exactly: a substring match let
@@ -241,9 +278,13 @@ def model_cached(model):
     try:
         from huggingface_hub import constants  # lazy: keeps this module light
 
-        repo_id = WHISPER_REPO_OVERRIDES.get(model, f"Systran/faster-whisper-{model}")
+        spec = ONNX_MODELS.get(model)
+        repo_id = spec.repo_id if spec else WHISPER_REPO_OVERRIDES.get(model, f"Systran/faster-whisper-{model}")
         repo_dir = os.path.join(constants.HF_HUB_CACHE, "models--" + repo_id.replace("/", "--"))
         snapshots = os.path.join(repo_dir, "snapshots")
+        if spec:
+            return all(os.path.isfile(os.path.join(snapshots, spec.revision, name))
+                       for name in spec.files(device))
         return any(os.path.isfile(os.path.join(snapshots, name, "model.bin"))
                    for name in os.listdir(snapshots))
     except Exception:

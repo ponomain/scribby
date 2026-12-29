@@ -34,7 +34,8 @@ command-line engine. Your audio and transcripts are not sent anywhere.
 ## What it does
 
 - Transcription with [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
-  (Whisper `tiny` to `large-v3`), with optional glossary presets for names and jargon.
+  (Whisper `tiny` to `large-v3`), with optional glossary presets for names and
+  jargon, or with [GigaAM or Parakeet](docs/using.md#gigaam-and-parakeet).
 - Speaker labels with [pyannote.audio](https://github.com/pyannote/pyannote-audio);
   speakers can be renamed afterwards.
 - A batch queue, Live mode for the default microphone, and exports to TXT, SRT,

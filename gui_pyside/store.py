@@ -12,6 +12,10 @@ SETTINGS_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), 
 SETTINGS_PATH = os.path.join(SETTINGS_DIR, "settings.json")
 
 DEFAULT_SETTINGS = {
+    # A params.ENGINE_NAMES key. Anything else means "whisper".
+    "engine": "whisper",
+    # The Whisper size, kept while another engine is selected; a run uses
+    # params.effective_model().
     "model": "medium",
     # Spoken language: "" = automatic, follows the UI language
     # (params.spoken_language_for_ui_locale(ui_language)) and keeps following

@@ -68,6 +68,7 @@ started as administrator, it deletes nothing.
   whole model folders, including models only earlier versions used:
   `Systran/faster-whisper-` in the sizes `tiny`, `base`, `small`, `medium`,
   `large-v2` and `large-v3`; `dropbox-dash/faster-whisper-large-v3-turbo`;
+  `istupakov/gigaam-v4-onnx`, `istupakov/parakeet-tdt-0.6b-v3-onnx`;
   `pyannote/speaker-diarization-community-1`,
   `pyannote/speaker-diarization-3.1`, `pyannote/segmentation-3.0`;
   `bartowski/Qwen_Qwen3.5-9B-GGUF`, `ggml-org/Qwen3.5-4B-GGUF`,

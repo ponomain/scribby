@@ -491,7 +491,7 @@ def patch_engine(engine, monkeypatch, reset_fakes, tmp_path):
     # (shutil.disk_usage()) -- no-op it by default so the rest of this
     # suite stays hermetic. test_disk_space_check.py restores/replaces it
     # explicitly to test the real behavior.
-    monkeypatch.setattr(engine, "preflight_check_disk_space", lambda model_choice, diarize=True: None)
+    monkeypatch.setattr(engine, "preflight_check_disk_space", lambda model_choice, diarize=True, device="cuda": None)
     # verify_download_hash_or_explain() runs after every model load (cached
     # or not -- see its docstring) and reaches the real Hugging Face API,
     # cache and %APPDATA% stamp file -- no-op it by default so the rest of

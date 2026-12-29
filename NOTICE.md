@@ -56,7 +56,8 @@ replaceable packages; they are not copied into this repository.
 
 ### Permissive licences (MIT, BSD, Apache-2.0 and similar)
 
-Among others: faster-whisper (MIT), CTranslate2 (MIT), pyannote.audio (MIT),
+Among others: faster-whisper (MIT), CTranslate2 (MIT), onnx-asr (MIT),
+onnxruntime and onnxruntime-gpu (MIT), pyannote.audio (MIT),
 PyTorch (a three-clause BSD licence for PyTorch itself; its package metadata
 declares `Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND
 BSD-3-Clause AND BSL-1.0 AND MIT` for the package with the code it bundles),
@@ -207,6 +208,8 @@ own terms. Check each model page for the current licence.
 |---|---|---|
 | Whisper, as `Systran/faster-whisper-*` (CTranslate2 conversions of OpenAI Whisper) | MIT | Public |
 | Whisper `large-v3-turbo`, as `dropbox-dash/faster-whisper-large-v3-turbo` (a CTranslate2 conversion of OpenAI Whisper) | MIT | Public |
+| GigaAM v4, as `istupakov/gigaam-v4-onnx` (an ONNX conversion of `ai-sage/GigaAM-v4`) | MIT | Public |
+| Parakeet TDT 0.6b v3, as `istupakov/parakeet-tdt-0.6b-v3-onnx` (an ONNX conversion of NVIDIA's model) | CC-BY-4.0 | Public. Attribution: NVIDIA, <https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3>; converted to ONNX by istupakov, <https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx> |
 | `pyannote/speaker-diarization-community-1` | CC-BY-4.0 | **Gated.** Each user must accept the terms on Hugging Face and use their own access token. Scribby does not mirror or redistribute it. Attribution: pyannote, <https://huggingface.co/pyannote/speaker-diarization-community-1> |
 | `bartowski/Qwen_Qwen3.5-9B-GGUF` (Qwen3.5-9B, Q4_K_M) | Apache-2.0 | Optional, for summaries |
 | `ggml-org/Qwen3.5-4B-GGUF` (Qwen3.5-4B, Q4_K_M) | Apache-2.0 | Optional, for summaries |

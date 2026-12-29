@@ -48,6 +48,7 @@ import dataclasses
 from scribby_version import version_text
 # Result names, shared with the GUI (project root, stdlib only).
 import output_naming
+import onnx_recognizer
 
 # `transcribe_with_speakers.py --version` on its own answers here, before the
 # torch/faster-whisper/pyannote imports below (several seconds, and a CUDA
@@ -1378,15 +1379,16 @@ def _is_repo_cached(repo_id):
         return True
 
 
-def check_disk_space_or_explain(repo_id, required_gb, label):
+def check_disk_space_or_explain(repo_id, required_gb, label, cached=None):
     """Fails fast, with a clear message, when there isn't enough free disk
     space to download a model -- instead of letting the download run out of
     room partway through and surface as an opaque low-level exception deep
     inside huggingface_hub/requests (a real risk for large-v3, ~3GB). Only
     actually checks anything when the repo isn't already cached locally --
     a fully-cached repo triggers no download regardless of free space.
+    ``cached`` replaces that lookup when the caller already knows the answer.
     """
-    if _is_repo_cached(repo_id):
+    if _is_repo_cached(repo_id) if cached is None else cached:
         return
     cache_dir = huggingface_hub.constants.HF_HUB_CACHE
     # The cache directory itself may not exist yet on a genuinely first-ever
@@ -1421,7 +1423,7 @@ def check_disk_space_or_explain(repo_id, required_gb, label):
         sys.exit(1)
 
 
-def preflight_check_disk_space(model_choice, diarize=True):
+def preflight_check_disk_space(model_choice, diarize=True, device="cuda"):
     """Called from main() before any heavy work starts (audio decoding,
     model loading). Split out as its own function, rather than inlined in
     main(), so tests can monkeypatch it to a no-op by default -- it hits the
@@ -1433,11 +1435,14 @@ def preflight_check_disk_space(model_choice, diarize=True):
     is reported by offline_preflight_or_explain instead)."""
     if hub_offline_mode():
         return
-    check_disk_space_or_explain(
-        whisper_repo_id(model_choice),
-        MODEL_DOWNLOAD_SIZE_GB.get(model_choice, 3.1),
-        f"the '{model_choice}' speech-recognition model",
-    )
+    label = f"the '{model_choice}' speech-recognition model"
+    spec = onnx_recognizer.ONNX_MODELS.get(model_choice)
+    if spec:
+        check_disk_space_or_explain(
+            spec.repo_id, spec.download_gb(device), label, cached=_onnx_files_cached(spec, device))
+    else:
+        check_disk_space_or_explain(
+            whisper_repo_id(model_choice), MODEL_DOWNLOAD_SIZE_GB.get(model_choice, 3.1), label)
     if not diarize:
         return
     check_disk_space_or_explain(
@@ -1498,19 +1503,27 @@ def _file_in_cache(repo_id, filename, revision):
     return isinstance(path, str) and os.path.isfile(path)
 
 
-def offline_preflight_or_explain(model_choice, diarize=True):
+def _onnx_files_cached(spec, device):
+    """Per file: the GPU and the CPU variant of GigaAM share one repo."""
+    return all(_file_in_cache(spec.repo_id, name, spec.revision) for name in spec.files(device))
+
+
+def offline_preflight_or_explain(model_choice, diarize=True, device="cuda"):
     """In offline mode, checks that the models this run needs are in the
     local cache BEFORE any audio decoding or model loading, and exits 1 with
     offline_missing_model_message() if one is not. One probe file per repo
-    (the Whisper weights; the pipeline's config.yaml at the pinned commit).
-    A partially cached repo that passes this is still caught at load time
+    (the Whisper weights; the pipeline's config.yaml at the pinned commit),
+    every file for GigaAM and Parakeet. A partially cached repo that passes this is still caught at load time
     (see the offline except branches in main()). No-op when online."""
     if not hub_offline_mode():
         return
-    needed = [(
-        whisper_repo_id(model_choice), "model.bin",
-        WHISPER_MODEL_REVISIONS.get(model_choice), f"the '{model_choice}' speech-recognition model",
-    )]
+    label = f"the '{model_choice}' speech-recognition model"
+    spec = onnx_recognizer.ONNX_MODELS.get(model_choice)
+    if spec:
+        needed = [(spec.repo_id, name, spec.revision, label) for name in spec.files(device)]
+    else:
+        needed = [(
+            whisper_repo_id(model_choice), "model.bin", WHISPER_MODEL_REVISIONS.get(model_choice), label)]
     if diarize:
         needed.append((
             DIARIZATION_REPO_ID, "config.yaml", DIARIZATION_PIPELINE_REVISION,
@@ -1826,6 +1839,93 @@ def verify_download_hash_or_explain(repo_id, label, hf_token, revision=None):
         _save_hash_stamps(stamps)
 
 
+def onnx_option_error(args, spec):
+    """The error message for an option GigaAM or Parakeet doesn't have, or None."""
+    for used, option in (
+        (args.live_session, "--live-session"),
+        (args.task == "translate", "--task translate"),
+        (args.prompt, "--prompt"),
+        (args.second_language, "--second-language"),
+        (args.no_vad, "--no-vad"),
+    ):
+        if used:
+            return f"ERROR: {option} works only with the Whisper models, not with --model {spec.key}."
+    if args.language != "auto" and args.language not in spec.languages:
+        return (
+            f"ERROR: --model {spec.key} doesn't support --language {args.language}. "
+            f"It recognizes: {', '.join(sorted(spec.languages))}."
+        )
+    return None
+
+
+def _download_onnx_model_or_explain(spec, device):
+    """Returns the folder with the files for ``device``. The same [DOWNLOAD]
+    lines and explanations as load_whisper_model_or_explain."""
+    from faster_whisper.utils import disabled_tqdm
+
+    label = f"the '{spec.key}' speech-recognition model"
+    downloading = not hub_offline_mode() and not _onnx_files_cached(spec, device)
+    if downloading:
+        emit_download("start", "speech", _download_size_mb(spec.download_gb(device)))
+    try:
+        folder = huggingface_hub.snapshot_download(
+            spec.repo_id, revision=spec.revision, allow_patterns=list(spec.files(device)),
+            token=False, local_files_only=not downloading, tqdm_class=disabled_tqdm,
+        )
+    except Exception as e:
+        if hub_offline_mode() and _is_offline_cache_miss(e):
+            print(offline_missing_model_message(label, spec.repo_id))
+            sys.exit(1)
+        if downloading:
+            if _is_network_failure(e):
+                emit_download("failed", "speech", "network")
+                print(network_failure_message(label))
+                sys.exit(1)
+            emit_download("failed", "speech")
+        raise
+    if downloading:
+        emit_download("done", "speech")
+    # Before the load: onnxruntime must not parse a file that was tampered with.
+    verify_download_hash_or_explain(spec.repo_id, label, False, revision=spec.revision)
+    return folder
+
+
+def recognize_with_onnx_or_explain(spec, device, waveform):
+    """Segments with words from GigaAM or Parakeet. The model lives only
+    inside this call, so its GPU memory is free before pyannote loads."""
+    try:
+        import onnx_asr  # noqa: F401
+    except ImportError:
+        print(f"ERROR: --model {spec.key} needs the onnx-asr package, which is not installed. "
+              "Run setup.ps1 again to install it.")
+        sys.exit(1)
+    folder = _download_onnx_model_or_explain(spec, device)
+    try:
+        model, used_device = onnx_recognizer.load_model(spec, folder, device)
+        if used_device != device:
+            print(f"WARNING: ONNX Runtime could not use the GPU, so {spec.label} runs on the CPU (slower). "
+                  "Run setup.ps1 again to repair the installation.")
+        print(f"Model: {spec.key}, device: {used_device}")
+        print("Recognizing speech...")
+        segments = onnx_recognizer.recognize(
+            model, spec, waveform, on_progress=lambda percent: emit_progress("transcribe", percent))
+    except Exception as e:
+        if device == "cuda" and any(onnx_recognizer.is_out_of_memory(link) for link in _exception_chain(e)):
+            print(f"ERROR: CUDA out of memory while running {spec.label}. Close other programs that "
+                  "use the GPU, or run with --device cpu.")
+            sys.exit(1)
+        if device == "cuda" and any(onnx_recognizer.is_gpu_failure(link) for link in _exception_chain(e)):
+            # "CUDA error:" is what the GUI recognizes (workers.classify_gpu_failure).
+            print(f"ERROR: CUDA error: {spec.label} stopped working on the GPU ({e}). Run with "
+                  "--device cpu, or update the NVIDIA driver.")
+            sys.exit(1)
+        raise
+    emit_progress("transcribe", 100)
+    if not segments:
+        print("No speech found in this recording.")
+    return segments
+
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Audio transcription with speaker identification (locally, on GPU)."
@@ -1859,9 +1959,13 @@ def parse_args():
     )
     parser.add_argument(
         "--model", default="large-v3",
-        choices=["tiny", "base", "small", "medium", "large-v3-turbo", "large-v2", "large-v3"],
+        choices=["tiny", "base", "small", "medium", "large-v3-turbo", "large-v2", "large-v3",
+                 "gigaam-v4", "parakeet-v3"],
         help="Whisper model size. Bigger = more accurate but slower (default large-v3). "
-             "large-v3-turbo is faster than large-v3, but can't translate and is weak on Hindi"
+             "large-v3-turbo is faster than large-v3, but can't translate and is weak on Hindi. "
+             "gigaam-v4 (Russian, English) and parakeet-v3 (25 European languages) are not "
+             "Whisper: --task translate, --prompt, --second-language and --no-vad don't work "
+             "with them, --compute-type and --beam-size are ignored"
     )
     parser.add_argument(
         "--language", default="ru",
@@ -2004,7 +2108,15 @@ def main():
         args.device = "cuda" if torch.cuda.is_available() else "cpu"
         print(f"--device not specified, auto-detected: {args.device}")
 
-    if args.compute_type is None:
+    onnx_spec = onnx_recognizer.ONNX_MODELS.get(args.model)
+    if onnx_spec:
+        onnx_error = onnx_option_error(args, onnx_spec)
+        if onnx_error:
+            print(onnx_error)
+            sys.exit(1)
+        if args.compute_type is not None or args.beam_size != 5:
+            print(f"--compute-type and --beam-size apply to Whisper only; {onnx_spec.label} ignores them.")
+    elif args.compute_type is None:
         # Same reasoning as --device above: the Device tooltip's
         # promise ("cpu -- works everywhere but slowly") only holds if the
         # no-flags path actually runs on a GPU-less machine. int8_float16
@@ -2041,7 +2153,7 @@ def main():
             f"--max-speakers ({args.max_speakers})."
         )
         sys.exit(1)
-    if args.beam_size < 1:
+    if not onnx_spec and args.beam_size < 1:
         print(f"ERROR: --beam-size must be at least 1 (got {args.beam_size}).")
         sys.exit(1)
     # argparse's `choices=` validates --compute-type and --device each on
@@ -2054,7 +2166,7 @@ def main():
     # config line, with nothing pointing the user at --compute-type as the
     # actual cause. Catching it here, before any heavy work starts, turns an
     # opaque stack trace into an actionable message.
-    if args.device == "cpu" and args.compute_type in ("float16", "int8_float16"):
+    if not onnx_spec and args.device == "cpu" and args.compute_type in ("float16", "int8_float16"):
         print(
             f"ERROR: --compute-type {args.compute_type} is not supported on --device cpu "
             f"(ctranslate2 has no CPU float16 acceleration path -- this fails immediately, "
@@ -2137,8 +2249,8 @@ def main():
     # audio decoding or loading models that would otherwise succeed. See
     # preflight_check_disk_space's own docstring for why this is a no-op
     # whenever the relevant model is already cached locally.
-    preflight_check_disk_space(args.model, diarize=diarize)
-    offline_preflight_or_explain(args.model, diarize=diarize)
+    preflight_check_disk_space(args.model, diarize=diarize, device=args.device)
+    offline_preflight_or_explain(args.model, diarize=diarize, device=args.device)
 
     whisper_revision = WHISPER_MODEL_REVISIONS.get(args.model)
     diarization_repo_id = DIARIZATION_REPO_ID
@@ -2170,76 +2282,79 @@ def main():
 
     # --- Step 1: transcribe speech to text (on GPU) ---
     print(_speech_model_loading_line(args.device))
-    _enable_ctranslate2_dll_fix_for(args.device)
-    try:
-        print(f"Model: {args.model}, precision: {args.compute_type}, device: {args.device}")
-        whisper_model = load_whisper_model_or_explain(
-            args.model, args.device, args.compute_type, whisper_revision)
-        # Every run, cached or freshly downloaded -- cheap when nothing
-        # changed, see verify_download_hash_or_explain's docstring.
-        verify_download_hash_or_explain(
-            whisper_repo_id(args.model), f"the '{args.model}' speech-recognition model", WHISPER_HF_TOKEN,
-            revision=whisper_revision,
-        )
+    segment_languages = None
+    if onnx_spec:
+        whisper_segments = recognize_with_onnx_or_explain(onnx_spec, args.device, waveform_np)
+    else:
+        _enable_ctranslate2_dll_fix_for(args.device)
+        try:
+            print(f"Model: {args.model}, precision: {args.compute_type}, device: {args.device}")
+            whisper_model = load_whisper_model_or_explain(
+                args.model, args.device, args.compute_type, whisper_revision)
+            # Every run, cached or freshly downloaded -- cheap when nothing
+            # changed, see verify_download_hash_or_explain's docstring.
+            verify_download_hash_or_explain(
+                whisper_repo_id(args.model), f"the '{args.model}' speech-recognition model", WHISPER_HF_TOKEN,
+                revision=whisper_revision,
+            )
 
-        print("Recognizing speech...")
-        segment_languages = None
-        if args.second_language:
-            print(
-                f"Second-language mode: {language} + {args.second_language} "
-                f"(a language is chosen for each speech segment)."
-            )
-            routed = transcribe_bilingual(
-                whisper_model, waveform_np, language, args.second_language,
-                beam_size=args.beam_size, initial_prompt=initial_prompt, task=args.task,
-                on_progress=lambda percent: emit_progress("transcribe", percent),
-            )
-            whisper_segments = [segment for segment, _ in routed]
-            segment_languages = [lang for _, lang in routed]
-            emit_progress("transcribe", 100)
-            secondary_count = segment_languages.count(args.second_language)
-            print(
-                f"Segments: {len(segment_languages) - secondary_count} in '{language}', "
-                f"{secondary_count} in '{args.second_language}'."
-            )
-        else:
-            segments, info = whisper_model.transcribe(
-                waveform_np,
-                language=language,
-                beam_size=args.beam_size,
-                vad_filter=not args.no_vad,
-                initial_prompt=initial_prompt,
-                task=args.task,
-                # False halves WER (fewer loops and dropped windows) but confines
-                # initial_prompt to the first 30 s window and strips most zh punctuation.
-                condition_on_previous_text=language in (None, "zh"),
-                # Word-level timestamps: unconditional, no
-                # CLI flag/GUI toggle. A direct A/B timing spot-check (3 runs
-                # each, tiny model/CPU, ~4.5s clip) showed no meaningfully
-                # measurable difference (~0.22s vs ~0.24s) -- not a rigorous
-                # benchmark across models/hardware, but enough to say there's no
-                # real trade-off here worth surfacing as a toggle. Populates
-                # each yielded segment's `.words` (a list of
-                # faster_whisper.transcribe.Word(start, end, word, probability)
-                # namedtuples, confirmed via inspect.signature against the
-                # installed faster-whisper 1.2.1 -- not assumed from general
-                # faster-whisper docs) instead of `None`. build_result_segments()
-                # below is what actually turns this into entry["words"].
-                word_timestamps=True,
-            )
-            # Whisper yields segments via a generator — iterate manually so we
-            # can report progress along the way (share of the recording processed).
-            total_duration = getattr(info, "duration", None) or 0
-            whisper_segments = []
-            for seg in segments:
-                whisper_segments.append(seg)
-                if total_duration:
-                    emit_progress("transcribe", seg.end / total_duration * 100)
-            emit_progress("transcribe", 100)
-    finally:
-        # Roll back the PATH/DLL directories BEFORE pyannote starts using
-        # the GPU via torch — otherwise a cuDNN version conflict occurs.
-        _disable_ctranslate2_dll_fix()
+            print("Recognizing speech...")
+            if args.second_language:
+                print(
+                    f"Second-language mode: {language} + {args.second_language} "
+                    f"(a language is chosen for each speech segment)."
+                )
+                routed = transcribe_bilingual(
+                    whisper_model, waveform_np, language, args.second_language,
+                    beam_size=args.beam_size, initial_prompt=initial_prompt, task=args.task,
+                    on_progress=lambda percent: emit_progress("transcribe", percent),
+                )
+                whisper_segments = [segment for segment, _ in routed]
+                segment_languages = [lang for _, lang in routed]
+                emit_progress("transcribe", 100)
+                secondary_count = segment_languages.count(args.second_language)
+                print(
+                    f"Segments: {len(segment_languages) - secondary_count} in '{language}', "
+                    f"{secondary_count} in '{args.second_language}'."
+                )
+            else:
+                segments, info = whisper_model.transcribe(
+                    waveform_np,
+                    language=language,
+                    beam_size=args.beam_size,
+                    vad_filter=not args.no_vad,
+                    initial_prompt=initial_prompt,
+                    task=args.task,
+                    # False halves WER (fewer loops and dropped windows) but confines
+                    # initial_prompt to the first 30 s window and strips most zh punctuation.
+                    condition_on_previous_text=language in (None, "zh"),
+                    # Word-level timestamps: unconditional, no
+                    # CLI flag/GUI toggle. A direct A/B timing spot-check (3 runs
+                    # each, tiny model/CPU, ~4.5s clip) showed no meaningfully
+                    # measurable difference (~0.22s vs ~0.24s) -- not a rigorous
+                    # benchmark across models/hardware, but enough to say there's no
+                    # real trade-off here worth surfacing as a toggle. Populates
+                    # each yielded segment's `.words` (a list of
+                    # faster_whisper.transcribe.Word(start, end, word, probability)
+                    # namedtuples, confirmed via inspect.signature against the
+                    # installed faster-whisper 1.2.1 -- not assumed from general
+                    # faster-whisper docs) instead of `None`. build_result_segments()
+                    # below is what actually turns this into entry["words"].
+                    word_timestamps=True,
+                )
+                # Whisper yields segments via a generator — iterate manually so we
+                # can report progress along the way (share of the recording processed).
+                total_duration = getattr(info, "duration", None) or 0
+                whisper_segments = []
+                for seg in segments:
+                    whisper_segments.append(seg)
+                    if total_duration:
+                        emit_progress("transcribe", seg.end / total_duration * 100)
+                emit_progress("transcribe", 100)
+        finally:
+            # Roll back the PATH/DLL directories BEFORE pyannote starts using
+            # the GPU via torch — otherwise a cuDNN version conflict occurs.
+            _disable_ctranslate2_dll_fix()
 
     # --- Step 2: diarization (speaker identification, on GPU) ---
     # Skipped entirely for a single-speaker run (single_speaker_requested):

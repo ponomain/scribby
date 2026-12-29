@@ -835,6 +835,14 @@ function Write-Marker {
     Set-Content -LiteralPath $marker -Value $lines -Encoding ASCII
 }
 
+function Get-OnnxGpuPin {
+    $pins = @(Get-Content -LiteralPath $EngineReq | Where-Object { $_ -match '^onnxruntime-gpu==[0-9.]+$' })
+    if ($pins.Count -ne 1) {
+        Stop-Setup 6 'No onnxruntime-gpu==... pin found in requirements-engine.txt; the file is damaged.'
+    }
+    return $pins[0]
+}
+
 function Install-Engine {
     param([string]$BasePython)
     Say-Step ('Engine environment (' + $EngineVenvName + ')')
@@ -842,6 +850,7 @@ function Install-Engine {
     if ($VenvOnly) { Say-Info '-VenvOnly: not installing packages.'; return }
     if ($state -eq 'ready') {
         $vpy = Join-Path (Join-Path $Root $EngineVenvName) 'Scripts\python.exe'
+        Repair-OnnxRuntime $vpy
         Test-EngineInstall $vpy
         [void]$script:Results.Add('engine: already set up')
         return
@@ -856,6 +865,7 @@ function Install-Engine {
     if ($torchPins.Count -lt 1) {
         Stop-Setup 6 'No torch==...+cuNNN pin found in requirements-engine.txt; the file is damaged.'
     }
+    $onnxGpuPin = Get-OnnxGpuPin
 
     Say-Stage 'engine 1/4'
     Say-Info ('Step 1/4: pin pip ' + $PipVersion)
@@ -868,6 +878,8 @@ function Install-Engine {
     Say-Stage 'engine 3/4'
     Say-Info 'Step 3/4: all other engine packages from PyPI (exact pins)'
     if ((Invoke-Pip $vpy @('install', '-r', $EngineReq)) -ne 0) { Stop-PipFailed 'the engine packages' }
+    # onnxruntime and onnxruntime-gpu share one folder: the GPU files must land last.
+    if ((Invoke-Pip $vpy @('install', '--no-deps', '--force-reinstall', $onnxGpuPin)) -ne 0) { Stop-PipFailed 'onnxruntime-gpu' }
 
     Say-Stage 'engine 4/4'
     Say-Info 'Step 4/4: consistency check'
@@ -877,6 +889,34 @@ function Install-Engine {
     Test-EngineInstall $vpy
     Write-Marker $EngineVenvName $EngineReq
     [void]$script:Results.Add($(if ($DryRun) { 'engine: would be installed' } else { 'engine: installed' }))
+}
+
+# True when onnxruntime imports, lists the CUDA provider and has its DLL.
+# No double quotes in the -c code (Windows PowerShell 5.1).
+function Test-OnnxCuda {
+    param([string]$Vpy)
+    $r = Invoke-Capture $Vpy @('-c', 'import os, onnxruntime as o; print(''CUDAExecutionProvider'' in o.get_available_providers() and os.path.isfile(os.path.join(os.path.dirname(o.__file__), ''capi'', ''onnxruntime_providers_cuda.dll'')))')
+    return ($r.ExitCode -eq 0 -and $r.Text -eq 'True')
+}
+
+# For an engine environment that is already set up. pip sees nothing wrong when
+# onnxruntime was installed over onnxruntime-gpu, so only a forced reinstall helps.
+function Repair-OnnxRuntime {
+    param([string]$Vpy)
+    $pin = Get-OnnxGpuPin
+    if ($DryRun) {
+        Say-Dry ('would check ONNX Runtime and, if its CUDA support is missing, run: python -m pip install --no-deps --force-reinstall ' + $pin)
+        return
+    }
+    if (Test-OnnxCuda $Vpy) { return }
+    # Without a usable GPU the missing part changes nothing, unless onnxruntime does not import at all.
+    $imports = (Invoke-Capture $Vpy @('-c', 'import onnxruntime')).ExitCode -eq 0
+    $gpu = (Invoke-Capture $Vpy @('-c', 'import torch; print(torch.cuda.is_available())')).Text -eq 'True'
+    if ($imports -and -not $gpu) { return }
+    Say-Info ('ONNX Runtime in ' + $EngineVenvName + ' is damaged or has no CUDA support; reinstalling ' + $pin + '.')
+    if ((Invoke-Pip $Vpy @('install', '--no-deps', '--force-reinstall', $pin)) -ne 0) {
+        Say-Warn ('Reinstalling ' + $pin + ' failed (see the pip error above). Run .\setup.ps1 again to retry (it needs pypi.org).')
+    }
 }
 
 function Test-EngineInstall {
@@ -892,6 +932,11 @@ function Test-EngineInstall {
     Say-Ok ('PyTorch ' + $tv[0] + ' imports; CUDA available: ' + $tv[$tv.Count - 1])
     if ($tv[$tv.Count - 1] -eq 'False') {
         Say-Warn 'PyTorch cannot see a CUDA GPU here (no NVIDIA driver, or a driver older than 580). Installation is complete, but transcription falls back to the CPU (much slower). To use an NVIDIA GPU, install the current driver from https://www.nvidia.com/Download/index.aspx'
+    }
+    if (Test-OnnxCuda $Vpy) {
+        Say-Ok 'ONNX Runtime has CUDA support (GigaAM, Parakeet)'
+    } else {
+        Say-Warn ('ONNX Runtime has no CUDA support here, so the GigaAM and Parakeet models run on the CPU (Whisper is not affected). To repair it, run: ' + $EngineVenvName + '\Scripts\python.exe -m pip install --no-deps --force-reinstall ' + (Get-OnnxGpuPin))
     }
 }
 
