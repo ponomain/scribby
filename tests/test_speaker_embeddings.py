@@ -15,9 +15,17 @@ import builtins
 import errno
 import json
 import os
+import re
+import types
+from pathlib import Path
 
+import numpy as np
 import pytest
+import torch
+from pyannote.audio.models.embedding.wespeaker import WeSpeakerResNet34
+from pyannote.core import SlidingWindow, SlidingWindowFeature
 
+import speaker_embeddings
 from fixtures.audio import write_tone_wav
 
 
@@ -219,3 +227,113 @@ def test_a_sidecar_that_cannot_be_deleted_is_emptied_or_reported(rerun, monkeypa
         assert "couldn't delete the voice data" not in out
     else:
         assert "couldn't delete the voice data" in out and str(sidecar) in out
+
+
+# ---------------------------------------------------------------- fast CPU embeddings (speaker_embeddings.py)
+# A real WeSpeaker network with random weights, no download.
+
+FRAMES = 589
+ORIGINAL = object()
+
+
+@pytest.fixture(scope="module")
+def network():
+    torch.manual_seed(0)
+    return WeSpeakerResNet34().eval()
+
+
+def make_pipeline(network):
+    embedding = types.SimpleNamespace(model_=network, device=torch.device("cpu"), min_num_samples=400)
+    return types.SimpleNamespace(get_embeddings=ORIGINAL, _embedding=embedding)
+
+
+def noise(seconds, seed=0):
+    return torch.from_numpy(np.random.default_rng(seed).standard_normal((1, int(seconds * 16000))).astype(np.float32))
+
+
+def embed(network, seconds, masks, exclude_overlap=False, hook=None, wave=None):
+    pipeline = make_pipeline(network)
+    assert speaker_embeddings.use_fast_cpu_embeddings(pipeline, "cpu")
+    wave = noise(seconds) if wave is None else wave
+    segments = SlidingWindowFeature(masks, SlidingWindow(start=0.0, duration=10.0, step=1.0))
+    return pipeline.get_embeddings(
+        {"waveform": wave, "sample_rate": 16000}, segments, exclude_overlap=exclude_overlap, hook=hook)
+
+
+def speaking(windows):
+    """Speaker 0 talks all the time, speaker 1 in the first half, speaker 2 never."""
+    masks = np.zeros((windows, FRAMES, 3), np.float32)
+    masks[:, :, 0] = 1
+    masks[:, : FRAMES // 2, 1] = 1
+    return masks
+
+
+@pytest.mark.parametrize("device, version, complete", [
+    ("cuda", "4.0.7", True), ("cpu", "4.0.8", True), ("cpu", "4.0.7", False)])
+def test_standard_path_is_kept(monkeypatch, network, device, version, complete):
+    monkeypatch.setattr(speaker_embeddings, "version", lambda name: version)
+    pipeline = make_pipeline(network) if complete else types.SimpleNamespace(get_embeddings=ORIGINAL)
+    assert speaker_embeddings.use_fast_cpu_embeddings(pipeline, device) is False
+    assert pipeline.get_embeddings is ORIGINAL
+
+
+def test_one_row_per_window_and_speaker(network):
+    steps = []
+    out = embed(network, 44, speaking(35),
+                hook=lambda name, artifact, total=None, completed=None: steps.append((name, total, completed)))
+    assert out.shape == (35, 3, 256) and np.isfinite(out).all()
+    bias = network.resnet.seg_1.bias.detach().numpy()
+    assert np.allclose(out[:, 2], bias) and not np.allclose(out[:, 0], bias)
+    assert steps == [("embeddings", 35, done) for done in (0, 32, 35)]
+
+
+@pytest.mark.parametrize("overlapped_frames, expected_frames", [
+    (FRAMES // 2, slice(FRAMES // 2, FRAMES)),   # enough clean speech: the overlap is dropped
+    (FRAMES, slice(0, FRAMES)),                  # none left: the whole speech is used
+])
+def test_overlap_is_left_out_of_a_voice(network, overlapped_frames, expected_frames):
+    masks = speaking(1)
+    masks[:, :, 1] = 0
+    masks[:, :overlapped_frames, 1] = 1
+    wanted = np.zeros_like(masks)
+    wanted[:, expected_frames, 0] = 1
+    got = embed(network, 10, masks, exclude_overlap=True)
+    assert np.allclose(got[0, 0], embed(network, 10, wanted)[0, 0], atol=1e-4)
+
+
+def test_silence_before_does_not_change_later_speech(network):
+    late = speaking(66)
+    late[:55] = 0
+    assert np.allclose(embed(network, 75, late)[60], embed(network, 75, speaking(66))[60], atol=1e-4)
+
+
+@pytest.mark.parametrize("index", [5, 13])
+def test_voice_comes_from_the_audio_under_its_mask(network, index):
+    masks = np.zeros((index + 1, FRAMES, 1), np.float32)
+    masks[index, FRAMES * 4 // 10:FRAMES // 2] = 1  # second 4 to 5 of the window
+
+    def change(*seconds):
+        wave = noise(24)
+        for second in seconds:
+            part = slice((index + second) * 16000, (index + second + 1) * 16000)
+            wave[:, part] = noise(24, seed=1)[:, part]
+        return np.linalg.norm(embed(network, 24, masks, wave=wave) - embed(network, 24, masks))
+
+    assert change(4) > 5 * change(2, 6)
+
+
+@pytest.mark.parametrize("seconds", [4, 11, 12.02, 20])  # 12.02 ends inside a feature step
+def test_end_of_a_recording_matches_the_network_run_on_that_audio(network, seconds):
+    index = max(int(seconds) - 10, 0)
+    window = noise(seconds)[:, index * 16000:][:, :160000]
+    window = torch.nn.functional.pad(window, (0, 160000 - window.shape[1]))  # as pyannote does
+    with torch.inference_mode():
+        direct = network(window[None], weights=torch.ones(1, FRAMES))[0].numpy()
+    got = embed(network, seconds, np.ones((index + 1, FRAMES, 1), np.float32))[index, 0]
+    spread = np.linalg.norm(direct - network.resnet.seg_1.bias.detach().numpy())
+    assert np.linalg.norm(got - direct) < 0.3 * spread
+
+
+def test_supported_version_is_the_pinned_one():
+    pins = (Path(__file__).parents[1] / "requirements-engine.txt").read_text(encoding="utf-8")
+    assert re.search(r"^pyannote-audio==(\S+)", pins, re.M)[1] == speaker_embeddings.SUPPORTED_PYANNOTE

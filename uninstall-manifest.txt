@@ -220,6 +220,7 @@ requirements-gui.txt
 run_transcribe.ps1
 scribby_version.py
 setup.ps1
+speaker_embeddings.py
 summarize.py
 summary_templates/default.md
 system_scan.py

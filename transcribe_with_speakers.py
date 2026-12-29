@@ -49,6 +49,7 @@ from scribby_version import version_text
 # Result names, shared with the GUI (project root, stdlib only).
 import output_naming
 import onnx_recognizer
+from speaker_embeddings import use_fast_cpu_embeddings
 
 # `transcribe_with_speakers.py --version` on its own answers here, before the
 # torch/faster-whisper/pyannote imports below (several seconds, and a CUDA
@@ -2415,6 +2416,9 @@ def main():
             revision=DIARIZATION_PIPELINE_REVISION,
         )
         diarization_pipeline.to(torch.device(args.device))
+        if not use_fast_cpu_embeddings(diarization_pipeline, args.device) and args.device == "cpu":
+            print("Note: fast speaker detection does not support this pyannote version; "
+                  "using the slower standard path.")
 
         if num_speakers:
             speakers_label = f"exactly {num_speakers} people"

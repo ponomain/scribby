@@ -41,6 +41,7 @@ may include breaking changes (command-line flags, the `_result.json` format).
 - The speaker is assigned word by word, and a line is split wherever the speaker
   changes, except when translating to English. Words in a pause between speakers
   go to the nearest one, so the "Unknown" label is now rare.
+- Without a GPU, speaker detection is several times as fast.
 
 ### Fixed
 
