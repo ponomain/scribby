@@ -97,7 +97,9 @@ HELP_TEXT = {
         "Speech recognition model size. Bigger = more accurate but slower "
         "and more memory-hungry. tiny/base = rough draft, small/medium = "
         "good balance, large-v2/large-v3 = max accuracy, needs a powerful "
-        "GPU."
+        "GPU. large-v3-turbo = much faster than large-v3, but it can't "
+        "translate to English and is weak on Hindi. With Language on "
+        "Auto-detect, Scribby can't warn you about Hindi in advance."
     ),
     "precision": (
         "Computation precision, trading quality for speed/memory. int8 = "
@@ -206,11 +208,13 @@ HELP_TEXT = {
 
 class LabeledSlider(QWidget):
     """"Model" / "Precision" / "Beam size" row: label + "?" icon, slider,
-    value 68px right-aligned bold. The label column is at least 96px and is
-    widened by align_label_columns() to the widest translated label, so the
-    three rows' sliders stay aligned."""
+    value right-aligned bold. The label column is at least 96px and is
+    widened by align_label_columns() to the widest translated label, the value
+    column is at least 68px and fits the widest value, so the three rows'
+    sliders stay aligned."""
 
     LABEL_COL_WIDTH = 96
+    VALUE_COL_WIDTH = 68
     # Cap in multiples of the label's line height so it scales with the font;
     # a label wider than this wraps instead of squeezing the slider.
     LABEL_COL_MAX_LINES = 14
@@ -219,8 +223,9 @@ class LabeledSlider(QWidget):
 
     @staticmethod
     def align_label_columns(sliders):
-        """Give every row the same label-column width: the widest label plus
-        its icon, between LABEL_COL_WIDTH and the cap. Call again after the
+        """Give every row the same label-column width (the widest label plus
+        its icon, between LABEL_COL_WIDTH and the cap) and the same
+        value-column width (the widest possible value). Call again after the
         labels' text changes (retranslate), since QLabel.setText() alone
         does not resize a fixed-width column."""
         def needed(s):
@@ -231,7 +236,15 @@ class LabeledSlider(QWidget):
         floor = LabeledSlider.LABEL_COL_WIDTH
         cap = max(floor, LabeledSlider.LABEL_COL_MAX_LINES * sliders[0].label.fontMetrics().height())
         width = min(max([floor] + [needed(s) for s in sliders]), cap)
+
+        def value_needed(s):
+            s.value_label.ensurePolished()
+            fm = s.value_label.fontMetrics()
+            return max(fm.horizontalAdvance(str(v)) for v in s.display_values) + 2
+
+        value_width = max([LabeledSlider.VALUE_COL_WIDTH] + [value_needed(s) for s in sliders])
         for s in sliders:
+            s.value_label.setFixedWidth(value_width)
             s._label_col.setFixedWidth(width)
             s.label.setWordWrap(needed(s) > width)
 
@@ -261,7 +274,7 @@ class LabeledSlider(QWidget):
         layout.addWidget(self.slider, 1)
 
         self.value_label = QLabel(str(display_values[0]))
-        self.value_label.setFixedWidth(68)
+        self.value_label.setFixedWidth(self.VALUE_COL_WIDTH)
         self.value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         vf = QFont()
         vf.setWeight(QFont.Weight.DemiBold)
@@ -650,6 +663,10 @@ class SettingsTab(QWidget):
         # is restored (and persisted) when bilingual mode ends.
         self._vad_user = True
         self._vad_forced = False
+        # Same pattern for translation, which Turbo can't do: off and disabled
+        # while Turbo is selected, the user's own choice stays on disk.
+        self._translate_user = False
+        self._translate_blocked = False
         self._bilingual_ready = False
         # Last second-language code picked before the switch went off; kept
         # for this session only (on disk "off" is just "").
@@ -720,7 +737,9 @@ class SettingsTab(QWidget):
                 "Speech recognition model size. Bigger = more accurate but slower "
                 "and more memory-hungry. tiny/base = rough draft, small/medium = "
                 "good balance, large-v2/large-v3 = max accuracy, needs a powerful "
-                "GPU."
+                "GPU. large-v3-turbo = much faster than large-v3, but it can't "
+                "translate to English and is weak on Hindi. With Language on "
+                "Auto-detect, Scribby can't warn you about Hindi in advance."
             ),
             "precision": self.tr(
                 "Computation precision, trading quality for speed/memory. int8 = "
@@ -977,7 +996,7 @@ class SettingsTab(QWidget):
         # translate it" extension, not an
         # unrelated recognition parameter like Terms glossary/Device/VAD.
         self.translate_switch = ToggleSwitch(tok)
-        self.translate_switch.toggled.connect(self._on_param_change)
+        self.translate_switch.toggled.connect(self._on_translate_toggled)
         self.translate_row = self._param_row(
             self.tr("Translate to English"), self.translate_switch,
             sub=self.tr("Output text in English instead of the spoken language"), help_text=self._help_texts["translate"])
@@ -1673,7 +1692,11 @@ class SettingsTab(QWidget):
         self.second_lang_switch.setChecked(second_idx >= 0)
         if second_idx >= 0:
             self.second_lang_combo.setCurrentIndex(second_idx)
-        self.translate_switch.setChecked(bool(s.get("translate", False)))
+        self._translate_user = bool(s.get("translate", False))
+        self._translate_blocked = False
+        self.translate_switch.setEnabled(True)
+        self.translate_switch.setChecked(self._translate_user)
+        self._sync_translate()
         ui_lang_idx = self.ui_lang_combo.findData(s.get("ui_language", i18n.DEFAULT_UI_LOCALE))
         self.ui_lang_combo.setCurrentIndex(ui_lang_idx if ui_lang_idx >= 0 else 0)
         self._reload_preset_combo(select_key=s.get("prompt_preset", "none"))
@@ -1714,14 +1737,17 @@ class SettingsTab(QWidget):
         if not explicit and saved_model != "":
             self._persist()
 
+    def _selected_model(self):
+        return self.model_slider.display_values[self.model_slider.index()]
+
     def collect(self):
         return {
-            "model": self.model_slider.display_values[self.model_slider.index()],
+            "model": self._selected_model(),
             "compute_type": self.compute_slider.display_values[self.compute_slider.index()],
             "beam_size": self.beam_slider.display_values[self.beam_slider.index()],
             "language": self.lang_combo.currentData() or "auto",
             "second_language": self._effective_second_language(),
-            "translate": self.translate_switch.isChecked(),
+            "translate": self._selected_model() != params.TURBO_MODEL and self.translate_switch.isChecked(),
             "prompt_preset": self.preset_combo.currentData() or "none",
             "device": self.device_seg.currentKey() or "cpu",
             "vad": True if self._effective_second_language() else self.vad_switch.isChecked(),
@@ -1775,6 +1801,25 @@ class SettingsTab(QWidget):
             self._vad_user = bool(checked)
         self._on_param_change()
 
+    def _on_translate_toggled(self, checked):
+        if not self._translate_blocked:
+            self._translate_user = bool(checked)
+        self._on_param_change()
+
+    def _sync_translate(self):
+        """Turns the translation switch off and disables it while Turbo is
+        selected; restores the user's choice when it no longer is."""
+        blocked = self._selected_model() == params.TURBO_MODEL
+        if blocked != self._translate_blocked:
+            self._translate_blocked = blocked
+            self.translate_switch.blockSignals(True)
+            self.translate_switch.setChecked(False if blocked else self._translate_user)
+            self.translate_switch.blockSignals(False)
+            self.translate_switch.setEnabled(not blocked)
+        self.translate_switch.setToolTip(
+            wrap_tooltip(self.tr("The large-v3-turbo model can't translate. Pick another model, for example large-v3."))
+            if blocked else "")
+
     def _sync_bilingual(self):
         """Keeps the Second language switch/picker and the VAD switch
         consistent with Language: both disabled on Auto (the switch keeps its
@@ -1827,6 +1872,7 @@ class SettingsTab(QWidget):
         s = store.load_settings()
         s.update(self.collect())
         s["vad"] = self._vad_user  # the user's own VAD choice, not the forced-on value
+        s["translate"] = self._translate_user  # likewise, not the value Turbo forces off
         # collect() reports the model a run uses; on disk, automatic stays ""
         # so it keeps following the hardware (see store.DEFAULT_SETTINGS).
         if self._summary_model_auto:
@@ -1844,6 +1890,7 @@ class SettingsTab(QWidget):
         if not self._bilingual_ready:
             return  # still inside _load_from_settings(): widgets are half-populated, don't persist that
         self._sync_bilingual()
+        self._sync_translate()
         self._persist()
         self.paramsChanged.emit()
 
@@ -1888,7 +1935,7 @@ class SettingsTab(QWidget):
 
     def recommended_summary_model(self):
         """summarize.recommended_model_key() for the last system scan's VRAM
-        (vikhr1_5b while there is no scan or no CUDA GPU)."""
+        (the small fallback while there is no scan or no CUDA GPU)."""
         return summarize.recommended_model_key((self.system or {}).get("vram_gb"))
 
     def summary_model_is_auto(self):
@@ -2307,6 +2354,7 @@ class SettingsTab(QWidget):
             return
         rec = params.recommend_settings(self.system)
         self.model_slider.set_by_value(rec["model"])
+        self._sync_translate()  # set_by_value() emits no signal
         self.compute_slider.set_by_value(rec["compute_type"])
         beam = rec["beam_size"]
         self.beam_slider.set_by_value(beam if beam in params.BEAM_SIZES else params.BEAM_SIZES[0])
@@ -2707,6 +2755,7 @@ class SettingsTab(QWidget):
         self.second_lang_picker_row._label.setText(self.tr("Other language"))
         self._populate_language_combos()
         self._apply_bilingual_tooltips()
+        self._sync_translate()
         self.translate_row._label.setText(self.tr("Translate to English"))
         self.translate_row._sub_label.setText(self.tr("Output text in English instead of the spoken language"))
         self.translate_row._help_icon.setToolTip(self._help_texts["translate"])

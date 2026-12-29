@@ -29,7 +29,7 @@ on English-only websites. Translated, they would be harder to look up.
   codes on the Task tab chips (`fr`, `en + ru`), and `VAD`.
 - Names: `Scribby`, `Hugging Face`, `GitHub`, `pyannote`, `llama.cpp`,
   `faster-whisper`, `NVIDIA CUDA Toolkit 13.x`, `CUDA 13`, `SHA256`, and model
-  labels such as `Qwen2.5-7B-Instruct (best quality)`.
+  labels such as `Qwen3.5-9B (best quality)`.
 - Host names, variables and commands: `huggingface.co`, `api.github.com`,
   `HF_TOKEN`, `hf auth login`, `hf cache delete`.
 - Labels on the English-only Hugging Face website: `New token`, `Read`,

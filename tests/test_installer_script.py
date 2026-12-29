@@ -741,10 +741,10 @@ def test_iss_welcome_text_is_short_and_keeps_the_required_statements(iss):
         assert "%2" in text and "NVIDIA" in text and "15–30" in text
     assert len(en) <= 480 and len(ru) <= 520, (len(en), len(ru))
     for needed in ("never leaves this computer", "for your Windows account only", "no administrator rights",
-                   "internet connection", "13 GB", "9 GB"):
+                   "internet connection", "13 GB", "11 GB"):
         assert needed in en, needed
     for needed in ("никуда не отправляется", "только для вашей учётной записи Windows",
-                   "права администратора не нужны", "интернет", "13 ГБ", "9 ГБ"):
+                   "права администратора не нужны", "интернет", "13 ГБ", "11 ГБ"):
         assert needed in ru, needed
 
 

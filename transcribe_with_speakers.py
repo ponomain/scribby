@@ -1293,9 +1293,19 @@ WHISPER_MODEL_REVISIONS = {
     "medium": "08e178d48790749d25932bbc082711ddcfdfbc4f",
     "large-v2": "f0fe81560cb8b68660e564f55dd99207059c092e",
     "large-v3": "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+    "large-v3-turbo": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",  # HF API, 2026-12-28
 }
 
-# The Systran/faster-whisper-* repos are public: never send the user's HF
+# Models that are not in Systran/faster-whisper-<size>. gui_pyside/params.py
+# keeps a copy (tests/test_whisper_turbo.py compares them).
+WHISPER_REPO_OVERRIDES = {"large-v3-turbo": "dropbox-dash/faster-whisper-large-v3-turbo"}
+
+
+def whisper_repo_id(model_choice) -> str:
+    return WHISPER_REPO_OVERRIDES.get(model_choice, f"Systran/faster-whisper-{model_choice}")
+
+
+# The Whisper repos (whisper_repo_id) are public: never send the user's HF
 # token there (2026-11-10): a token sent to a repo that doesn't need it is
 # pure exposure.
 # False, not None: with None huggingface_hub sends the implicit token anyway
@@ -1341,6 +1351,7 @@ MODEL_DOWNLOAD_SIZE_GB = {
     "medium": 1.6,
     "large-v2": 3.1,
     "large-v3": 3.1,
+    "large-v3-turbo": 1.6,
 }
 
 # pyannote/speaker-diarization-community-1, including its segmentation/,
@@ -1423,7 +1434,7 @@ def preflight_check_disk_space(model_choice, diarize=True):
     if hub_offline_mode():
         return
     check_disk_space_or_explain(
-        f"Systran/faster-whisper-{model_choice}",
+        whisper_repo_id(model_choice),
         MODEL_DOWNLOAD_SIZE_GB.get(model_choice, 3.1),
         f"the '{model_choice}' speech-recognition model",
     )
@@ -1497,7 +1508,7 @@ def offline_preflight_or_explain(model_choice, diarize=True):
     if not hub_offline_mode():
         return
     needed = [(
-        f"Systran/faster-whisper-{model_choice}", "model.bin",
+        whisper_repo_id(model_choice), "model.bin",
         WHISPER_MODEL_REVISIONS.get(model_choice), f"the '{model_choice}' speech-recognition model",
     )]
     if diarize:
@@ -1570,20 +1581,22 @@ def _download_size_mb(size_gb):
 
 
 def load_whisper_model_or_explain(model_choice, device, compute_type, revision):
-    """WhisperModel(...) for a public Systran repo (no token, see
+    """WhisperModel(...) for a public Whisper repo (no token, see
     WHISPER_HF_TOKEN). In offline mode a cache miss exits 1 with the
     explicit message instead of a traceback. Online, a model that is not in
     the cache is announced with [DOWNLOAD] lines (emit_download); if that
     download fails for a network reason it exits 1 with
     network_failure_message(). Every other error propagates unchanged."""
-    repo_id = f"Systran/faster-whisper-{model_choice}"
+    repo_id = whisper_repo_id(model_choice)
     label = f"the '{model_choice}' speech-recognition model"
     downloading = not hub_offline_mode() and not _file_in_cache(repo_id, "model.bin", revision)
     if downloading:
         emit_download("start", "speech", _download_size_mb(MODEL_DOWNLOAD_SIZE_GB.get(model_choice)))
     try:
         model = WhisperModel(
-            model_choice, device=device, compute_type=compute_type,
+            # faster-whisper's own "large-v3-turbo" name means another repo.
+            WHISPER_REPO_OVERRIDES.get(model_choice, model_choice),
+            device=device, compute_type=compute_type,
             revision=revision, use_auth_token=WHISPER_HF_TOKEN,
         )
     except Exception as e:
@@ -1846,8 +1859,9 @@ def parse_args():
     )
     parser.add_argument(
         "--model", default="large-v3",
-        choices=["tiny", "base", "small", "medium", "large-v2", "large-v3"],
-        help="Whisper model size. Bigger = more accurate but slower (default large-v3)"
+        choices=["tiny", "base", "small", "medium", "large-v3-turbo", "large-v2", "large-v3"],
+        help="Whisper model size. Bigger = more accurate but slower (default large-v3). "
+             "large-v3-turbo is faster than large-v3, but can't translate and is weak on Hindi"
     )
     parser.add_argument(
         "--language", default="ru",
@@ -1888,7 +1902,8 @@ def parse_args():
              "faster-whisper translate the speech to English text instead "
              "(a real faster-whisper API parameter, not a separate model). "
              "Output filenames get an '_en' suffix so a translated run never "
-             "overwrites a same-file transcribe run's output"
+             "overwrites a same-file transcribe run's output. "
+             "Not available with --model large-v3-turbo"
     )
     parser.add_argument(
         "--device", default=None, choices=["cuda", "cpu"],
@@ -2047,6 +2062,10 @@ def main():
             f"accurate) instead."
         )
         sys.exit(1)
+    if args.task == "translate" and args.model == "large-v3-turbo":
+        # Turbo was not trained to translate: it silently returns the source language.
+        print("ERROR: --model large-v3-turbo can't translate to English. Use --model large-v3 with --task translate.")
+        sys.exit(1)
     second_language_message = second_language_error(args)
     if second_language_message:
         print(second_language_message)
@@ -2069,7 +2088,7 @@ def main():
             live_whisper_model = load_whisper_model_or_explain(
                 args.model, args.device, args.compute_type, live_revision)
             verify_download_hash_or_explain(
-                f"Systran/faster-whisper-{args.model}", f"the '{args.model}' speech-recognition model",
+                whisper_repo_id(args.model), f"the '{args.model}' speech-recognition model",
                 WHISPER_HF_TOKEN, revision=live_revision,
             )
             live_language = None if args.language == "auto" else args.language
@@ -2121,7 +2140,6 @@ def main():
     preflight_check_disk_space(args.model, diarize=diarize)
     offline_preflight_or_explain(args.model, diarize=diarize)
 
-    whisper_repo_id = f"Systran/faster-whisper-{args.model}"
     whisper_revision = WHISPER_MODEL_REVISIONS.get(args.model)
     diarization_repo_id = DIARIZATION_REPO_ID
 
@@ -2160,7 +2178,7 @@ def main():
         # Every run, cached or freshly downloaded -- cheap when nothing
         # changed, see verify_download_hash_or_explain's docstring.
         verify_download_hash_or_explain(
-            whisper_repo_id, f"the '{args.model}' speech-recognition model", WHISPER_HF_TOKEN,
+            whisper_repo_id(args.model), f"the '{args.model}' speech-recognition model", WHISPER_HF_TOKEN,
             revision=whisper_revision,
         )
 

@@ -146,7 +146,8 @@ def _ast_constant(path, name):
 def test_model_table_covers_every_scribby_repo():
     import summarize
     models = _ast_constant(PROJECT_ROOT / "gui_pyside" / "params.py", "MODELS")
-    want = {f"Systran/faster-whisper-{m}" for m in models}
+    overrides = _ast_constant(PROJECT_ROOT / "gui_pyside" / "params.py", "WHISPER_REPO_OVERRIDES")
+    want = {overrides.get(m, f"Systran/faster-whisper-{m}") for m in models}
     want |= {_ast_constant(PROJECT_ROOT / "transcribe_with_speakers.py", "DIARIZATION_REPO_ID")}
     want |= {_ast_constant(PROJECT_ROOT / "hf_access.py", "DIARIZATION_REPO_ID")}
     want |= {s.repo_id for s in summarize.MODEL_CATALOG.values()}

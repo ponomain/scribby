@@ -1430,7 +1430,7 @@ class TranscriptWindow(QWidget):
         # ---- Summary page --------------------------------------------------
         # Kept deliberately simple (one scrollable, selectable label) rather
         # than a QTextEdit + toolbar: summary text is short (a few paragraphs
-        # at most, see summarize.MAX_TOKENS_FINAL) compared to a full
+        # at most, see SummaryModelSpec.max_tokens_final) compared to a full
         # transcript, and QLabel's TextSelectableByMouse already covers
         # "copy the summary out" without extra chrome.
         self.summary_page = QWidget()
@@ -4416,7 +4416,7 @@ class TaskTab(QWidget):
                     "⛔ float16 isn't supported on CPU — pick int8 (fast) "
                     "or float32 (slow and very heavy)."
                 ))
-            if model in ("medium", "large-v2", "large-v3"):
+            if model in ("medium", params.TURBO_MODEL, "large-v2", "large-v3"):
                 warnings.append(self.tr(
                     "⚠ Model {model} runs very slowly on CPU: an hour of audio can "
                     "take several hours to process."
@@ -4427,6 +4427,12 @@ class TaskTab(QWidget):
                     "⚠ Expected load ~{needed} GB is large for {ram} GB of RAM — "
                     "the system may start swapping and hang."
                 ).format(needed=i18n.format_decimal(needed), ram=i18n.format_decimal(ram)))
+
+        if model == params.TURBO_MODEL and "hi" in (sc["language"], sc["second_language"]):
+            warnings.append(self.tr(
+                "⚠ Model {model} is weak on Hindi: it makes more mistakes and can skip "
+                "whole sentences. For Hindi, large-v3 is better."
+            ).format(model=model))
 
         if beam >= 8:
             warnings.append(self.tr("⚠ Beam size {beam} will noticeably slow things down.").format(beam=beam))
@@ -4458,8 +4464,8 @@ class TaskTab(QWidget):
             ).format(old=old_name, new=new_label))
 
         # Same idea as the Whisper "isn't downloaded yet" note above: with the
-        # VRAM-based default (qwen7b on a big GPU) the first summary can mean
-        # a ~4.7 GB download -- say so before the run, not during it.
+        # VRAM-based default (qwen35_9b on a big GPU) the first summary can mean
+        # a ~6.2 GB download -- say so before the run, not during it.
         pending = self.settings_tab.summary_model_pending_download() if sc.get("generate_summary") else None
         if pending and offline:
             label, gb = pending

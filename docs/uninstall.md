@@ -67,8 +67,10 @@ started as administrator, it deletes nothing.
   `~\.cache\huggingface\hub`, or where `HF_HOME` / `HF_HUB_CACHE` point), as
   whole model folders, including models only earlier versions used:
   `Systran/faster-whisper-` in the sizes `tiny`, `base`, `small`, `medium`,
-  `large-v2` and `large-v3`; `pyannote/speaker-diarization-community-1`,
+  `large-v2` and `large-v3`; `dropbox-dash/faster-whisper-large-v3-turbo`;
+  `pyannote/speaker-diarization-community-1`,
   `pyannote/speaker-diarization-3.1`, `pyannote/segmentation-3.0`;
+  `bartowski/Qwen_Qwen3.5-9B-GGUF`, `ggml-org/Qwen3.5-4B-GGUF`,
   `Qwen/Qwen2.5-7B-Instruct-GGUF`, `Qwen/Qwen2.5-3B-Instruct-GGUF` and
   `Vikhrmodels/Vikhr-Qwen-2.5-1.5B-Instruct-GGUF`. If other tools on this
   computer used any of these, they will have to download them again. The first

@@ -84,7 +84,12 @@ Start it with `venv_gui\Scripts\python.exe gui_pyside\main.py` instead of
 
 - Vikhr 1.5B, the model for GPUs with less memory, was measured to be clearly
   less faithful than Qwen2.5-7B: it can attribute a name or a decision to the
-  wrong person. Check a summary before relying on it.
+  wrong person. The larger models make mistakes too. Check a summary before
+  relying on it.
+- The memory limits for Qwen3.5-9B and Qwen3.5-4B are calculated from
+  measurements on a 12 GB GPU and were not tried on 6 GB or 8 GB cards. If a
+  summary runs out of GPU memory, pick a smaller "Summary model" in Settings,
+  Summarization.
 - The first summary after Scribby starts is slow: about 20 to 30 seconds on
   the development GPU, up to about 36 seconds with a cold driver cache. The
   summary runtime has no native kernels for Blackwell (sm_120), so the driver

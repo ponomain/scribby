@@ -107,74 +107,74 @@
 <context>
     <name>GlossaryEditDialog</name>
     <message>
-        <location filename="../settings_tab.py" line="383"/>
+        <location filename="../settings_tab.py" line="396"/>
         <source>Edit terminology preset</source>
         <translation>शब्दावली प्रीसेट संपादित करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="383"/>
+        <location filename="../settings_tab.py" line="396"/>
         <source>New terminology preset</source>
         <translation>नया शब्दावली प्रीसेट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="393"/>
+        <location filename="../settings_tab.py" line="406"/>
         <source>Name</source>
         <translation>नाम</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="400"/>
+        <location filename="../settings_tab.py" line="413"/>
         <source>Terms</source>
         <translation>शब्द</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="403"/>
+        <location filename="../settings_tab.py" line="416"/>
         <source>Get prompt</source>
         <translation>प्रॉम्प्ट पाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="408"/>
+        <location filename="../settings_tab.py" line="421"/>
         <source>Scribby recognizes names, titles and specialized words better when it knows them in advance. Click &quot;Get prompt&quot;, paste it into any chatbot (ChatGPT, Claude, Gemini and so on), copy the list of terms it returns and paste it into the Terms field. Scribby itself sends nothing anywhere. Don&apos;t put personal data in the list.</source>
         <translation>अगर Scribby को नाम, शीर्षक और खास शब्द पहले से पता हों, तो वह उन्हें बेहतर पहचानता है। “प्रॉम्प्ट पाएं” पर क्लिक करें, प्रॉम्प्ट को किसी भी चैटबॉट (ChatGPT, Claude, Gemini वगैरह) में पेस्ट करें, उससे मिली शब्दों की सूची कॉपी करें और उसे “शब्द” फ़ील्ड में पेस्ट करें। Scribby खुद कहीं कुछ नहीं भेजता। सूची में व्यक्तिगत डेटा न डालें।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="412"/>
+        <location filename="../settings_tab.py" line="425"/>
         <source>Help</source>
         <translation>सहायता</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="424"/>
+        <location filename="../settings_tab.py" line="437"/>
         <source>Prompt copied. Paste it into any chatbot.</source>
         <translation>प्रॉम्प्ट कॉपी हो गया। इसे किसी भी चैटबॉट में पेस्ट करें।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="439"/>
+        <location filename="../settings_tab.py" line="452"/>
         <source>Cancel</source>
         <translation>रद्द करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="443"/>
+        <location filename="../settings_tab.py" line="456"/>
         <source>Save</source>
         <translation>सहेजें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="469"/>
+        <location filename="../settings_tab.py" line="482"/>
         <source>I use a speech-to-text app. Give me a list of terms that are likely to be spoken in recordings on this topic: {name}. Include names, product and company names, abbreviations and specialized words that a speech recognizer could get wrong. Rules: one line, terms separated by commas, no explanations, no numbering; at most 50 terms, most important last; write each term the way it should appear in the transcript (keep English terms in English). If the topic is broader than the title, I will add a few words below.</source>
         <extracomment>Copied to the clipboard by &quot;Get prompt&quot; for the user to paste into a chatbot. {name} is the preset name; keep it as is. Whisper keeps the END of a long term list, so &quot;most important last&quot; must stay last.</extracomment>
         <translation>मेरे पास एक स्पीच-टू-टेक्स्ट ऐप है। इस विषय की रिकॉर्डिंग्स में जिन शब्दों के बोले जाने की संभावना है, उनकी सूची दें: {name}। इसमें नाम, प्रोडक्ट और कंपनियों के नाम, संक्षिप्त रूप और ऐसे खास शब्द शामिल करें जिन्हें स्पीच रिकग्निशन गलत समझ सकता है। नियम: एक ही पंक्ति, शब्द कॉमा से अलग, कोई व्याख्या नहीं, कोई क्रमांक नहीं; ज़्यादा से ज़्यादा 50 शब्द, सबसे ज़रूरी आख़िर में; हर शब्द वैसे ही लिखें जैसे वह ट्रांसक्रिप्ट में दिखना चाहिए (अंग्रेज़ी शब्द अंग्रेज़ी में ही रखें)। अगर विषय शीर्षक से ज़्यादा व्यापक है, तो नीचे कुछ और शब्द लिखे होंगे।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="485"/>
+        <location filename="../settings_tab.py" line="498"/>
         <source>Enter a name first: the chatbot uses it to understand the topic.</source>
         <translation>पहले नाम दर्ज करें: चैटबॉट इसी से विषय समझता है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="495"/>
+        <location filename="../settings_tab.py" line="508"/>
         <source>Terms: about {n}. Fits.</source>
         <extracomment>Under the Terms box. {n} is the number of terms typed.</extracomment>
         <translation>शब्द: लगभग {n}। सीमा के भीतर।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="499"/>
+        <location filename="../settings_tab.py" line="512"/>
         <source>Terms: about {n}. Too long: Whisper only uses the last ~224 tokens, the rest will be dropped.</source>
         <extracomment>Under the Terms box; saving still works. {n} is the number of terms typed.</extracomment>
         <translation>शब्द: लगभग {n}। बहुत लंबा: Whisper सिर्फ़ आखिरी लगभग 224 टोकन इस्तेमाल करता है, बाकी हटा दिए जाएंगे।</translation>
@@ -337,9 +337,9 @@
     </message>
     <message>
         <location filename="../hf_access_dialog.py" line="530"/>
-        <source>Speech recognition uses Whisper models (MIT licence) in the faster-whisper format. The optional summaries use Qwen2.5-7B-Instruct or Vikhr-Qwen-2.5-1.5B-Instruct model files (Apache-2.0 licence). These download without any token.</source>
-        <extracomment>Model, licence and format names (Whisper, MIT, faster-whisper, Qwen2.5-7B-Instruct, Vikhr-Qwen-2.5-1.5B-Instruct, Apache-2.0) stay as they are.</extracomment>
-        <translation>स्पीच रिकग्निशन के लिए faster-whisper फ़ॉर्मेट में Whisper मॉडल (MIT लाइसेंस) उपयोग होते हैं। वैकल्पिक सारांशों के लिए Qwen2.5-7B-Instruct या Vikhr-Qwen-2.5-1.5B-Instruct मॉडल फ़ाइलें (Apache-2.0 लाइसेंस) उपयोग होती हैं। ये बिना किसी टोकन के डाउनलोड होते हैं।</translation>
+        <source>Speech recognition uses Whisper models (MIT licence) in the faster-whisper format. The optional summaries use Qwen3.5-9B, Qwen3.5-4B, Qwen2.5-7B-Instruct or Vikhr-Qwen-2.5-1.5B-Instruct model files (Apache-2.0 licence). These download without any token.</source>
+        <extracomment>Model, licence and format names (Whisper, MIT, faster-whisper, Qwen3.5-9B, Qwen3.5-4B, Qwen2.5-7B-Instruct, Vikhr-Qwen-2.5-1.5B-Instruct, Apache-2.0) stay as they are.</extracomment>
+        <translation>स्पीच रिकग्निशन के लिए faster-whisper फ़ॉर्मेट में Whisper मॉडल (MIT लाइसेंस) उपयोग होते हैं। वैकल्पिक सारांशों के लिए Qwen3.5-9B, Qwen3.5-4B, Qwen2.5-7B-Instruct या Vikhr-Qwen-2.5-1.5B-Instruct मॉडल फ़ाइलें (Apache-2.0 लाइसेंस) उपयोग होती हैं। ये बिना किसी टोकन के डाउनलोड होते हैं।</translation>
     </message>
     <message>
         <location filename="../hf_access_dialog.py" line="534"/>
@@ -600,507 +600,507 @@
 <context>
     <name>Languages</name>
     <message>
-        <location filename="../params.py" line="52"/>
+        <location filename="../params.py" line="56"/>
         <source>Auto-detect</source>
         <translation>स्वतः पहचान</translation>
     </message>
     <message>
-        <location filename="../params.py" line="53"/>
+        <location filename="../params.py" line="57"/>
         <source>Afrikaans</source>
         <translation>अफ़्रीकान्स</translation>
     </message>
     <message>
-        <location filename="../params.py" line="54"/>
+        <location filename="../params.py" line="58"/>
         <source>Amharic</source>
         <translation>अम्हारिक</translation>
     </message>
     <message>
-        <location filename="../params.py" line="55"/>
+        <location filename="../params.py" line="59"/>
         <source>Arabic</source>
         <translation>अरबी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="56"/>
+        <location filename="../params.py" line="60"/>
         <source>Assamese</source>
         <translation>असमिया</translation>
     </message>
     <message>
-        <location filename="../params.py" line="57"/>
+        <location filename="../params.py" line="61"/>
         <source>Azerbaijani</source>
         <translation>अज़रबैजानी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="58"/>
+        <location filename="../params.py" line="62"/>
         <source>Bashkir</source>
         <translation>बश्किर</translation>
     </message>
     <message>
-        <location filename="../params.py" line="59"/>
+        <location filename="../params.py" line="63"/>
         <source>Belarusian</source>
         <translation>बेलारूसी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="60"/>
+        <location filename="../params.py" line="64"/>
         <source>Bulgarian</source>
         <translation>बुल्गारियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="61"/>
+        <location filename="../params.py" line="65"/>
         <source>Bengali</source>
         <translation>बंगाली</translation>
     </message>
     <message>
-        <location filename="../params.py" line="62"/>
+        <location filename="../params.py" line="66"/>
         <source>Tibetan</source>
         <translation>तिब्बती</translation>
     </message>
     <message>
-        <location filename="../params.py" line="63"/>
+        <location filename="../params.py" line="67"/>
         <source>Breton</source>
         <translation>ब्रेटन</translation>
     </message>
     <message>
-        <location filename="../params.py" line="64"/>
+        <location filename="../params.py" line="68"/>
         <source>Bosnian</source>
         <translation>बोस्नियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="65"/>
+        <location filename="../params.py" line="69"/>
         <source>Catalan</source>
         <translation>कैटलन</translation>
     </message>
     <message>
-        <location filename="../params.py" line="66"/>
+        <location filename="../params.py" line="70"/>
         <source>Czech</source>
         <translation>चेक</translation>
     </message>
     <message>
-        <location filename="../params.py" line="67"/>
+        <location filename="../params.py" line="71"/>
         <source>Welsh</source>
         <translation>वेल्श</translation>
     </message>
     <message>
-        <location filename="../params.py" line="68"/>
+        <location filename="../params.py" line="72"/>
         <source>Danish</source>
         <translation>डेनिश</translation>
     </message>
     <message>
-        <location filename="../params.py" line="69"/>
+        <location filename="../params.py" line="73"/>
         <source>German</source>
         <translation>जर्मन</translation>
     </message>
     <message>
-        <location filename="../params.py" line="70"/>
+        <location filename="../params.py" line="74"/>
         <source>Greek</source>
         <translation>यूनानी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="71"/>
+        <location filename="../params.py" line="75"/>
         <source>English</source>
         <translation>अंग्रेज़ी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="72"/>
+        <location filename="../params.py" line="76"/>
         <source>Spanish</source>
         <translation>स्पेनिश</translation>
     </message>
     <message>
-        <location filename="../params.py" line="73"/>
+        <location filename="../params.py" line="77"/>
         <source>Estonian</source>
         <translation>एस्टोनियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="74"/>
+        <location filename="../params.py" line="78"/>
         <source>Basque</source>
         <translation>बास्क</translation>
     </message>
     <message>
-        <location filename="../params.py" line="75"/>
+        <location filename="../params.py" line="79"/>
         <source>Persian</source>
         <translation>फ़ारसी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="76"/>
+        <location filename="../params.py" line="80"/>
         <source>Finnish</source>
         <translation>फ़िनिश</translation>
     </message>
     <message>
-        <location filename="../params.py" line="77"/>
+        <location filename="../params.py" line="81"/>
         <source>Faroese</source>
         <translation>फ़रोइज़</translation>
     </message>
     <message>
-        <location filename="../params.py" line="78"/>
+        <location filename="../params.py" line="82"/>
         <source>French</source>
         <translation>फ़्रेंच</translation>
     </message>
     <message>
-        <location filename="../params.py" line="79"/>
+        <location filename="../params.py" line="83"/>
         <source>Galician</source>
         <translation>गैलिशियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="80"/>
+        <location filename="../params.py" line="84"/>
         <source>Gujarati</source>
         <translation>गुजराती</translation>
     </message>
     <message>
-        <location filename="../params.py" line="81"/>
+        <location filename="../params.py" line="85"/>
         <source>Hausa</source>
         <translation>हौसा</translation>
     </message>
     <message>
-        <location filename="../params.py" line="82"/>
+        <location filename="../params.py" line="86"/>
         <source>Hawaiian</source>
         <translation>हवाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="83"/>
+        <location filename="../params.py" line="87"/>
         <source>Hebrew</source>
         <translation>हिब्रू</translation>
     </message>
     <message>
-        <location filename="../params.py" line="84"/>
+        <location filename="../params.py" line="88"/>
         <source>Hindi</source>
         <translation>हिन्दी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="85"/>
+        <location filename="../params.py" line="89"/>
         <source>Croatian</source>
         <translation>क्रोएशियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="86"/>
+        <location filename="../params.py" line="90"/>
         <source>Haitian Creole</source>
         <translation>हैतियाई क्रियोल</translation>
     </message>
     <message>
-        <location filename="../params.py" line="87"/>
+        <location filename="../params.py" line="91"/>
         <source>Hungarian</source>
         <translation>हंगेरियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="88"/>
+        <location filename="../params.py" line="92"/>
         <source>Armenian</source>
         <translation>आर्मेनियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="89"/>
+        <location filename="../params.py" line="93"/>
         <source>Indonesian</source>
         <translation>इंडोनेशियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="90"/>
+        <location filename="../params.py" line="94"/>
         <source>Icelandic</source>
         <translation>आइसलैंडिक</translation>
     </message>
     <message>
-        <location filename="../params.py" line="91"/>
+        <location filename="../params.py" line="95"/>
         <source>Italian</source>
         <translation>इतालवी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="92"/>
+        <location filename="../params.py" line="96"/>
         <source>Japanese</source>
         <translation>जापानी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="93"/>
+        <location filename="../params.py" line="97"/>
         <source>Javanese</source>
         <translation>जावानी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="94"/>
+        <location filename="../params.py" line="98"/>
         <source>Georgian</source>
         <translation>जॉर्जियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="95"/>
+        <location filename="../params.py" line="99"/>
         <source>Kazakh</source>
         <translation>कज़ाख़</translation>
     </message>
     <message>
-        <location filename="../params.py" line="96"/>
+        <location filename="../params.py" line="100"/>
         <source>Khmer</source>
         <translation>खमेर</translation>
     </message>
     <message>
-        <location filename="../params.py" line="97"/>
+        <location filename="../params.py" line="101"/>
         <source>Kannada</source>
         <translation>कन्नड़</translation>
     </message>
     <message>
-        <location filename="../params.py" line="98"/>
+        <location filename="../params.py" line="102"/>
         <source>Korean</source>
         <translation>कोरियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="99"/>
+        <location filename="../params.py" line="103"/>
         <source>Latin</source>
         <translation>लैटिन</translation>
     </message>
     <message>
-        <location filename="../params.py" line="100"/>
+        <location filename="../params.py" line="104"/>
         <source>Luxembourgish</source>
         <translation>लग्ज़मबर्गी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="101"/>
+        <location filename="../params.py" line="105"/>
         <source>Lingala</source>
         <translation>लिंगाला</translation>
     </message>
     <message>
-        <location filename="../params.py" line="102"/>
+        <location filename="../params.py" line="106"/>
         <source>Lao</source>
         <translation>लाओ</translation>
     </message>
     <message>
-        <location filename="../params.py" line="103"/>
+        <location filename="../params.py" line="107"/>
         <source>Lithuanian</source>
         <translation>लिथुआनियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="104"/>
+        <location filename="../params.py" line="108"/>
         <source>Latvian</source>
         <translation>लातवियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="105"/>
+        <location filename="../params.py" line="109"/>
         <source>Malagasy</source>
         <translation>मालागासी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="106"/>
+        <location filename="../params.py" line="110"/>
         <source>Maori</source>
         <translation>माओरी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="107"/>
+        <location filename="../params.py" line="111"/>
         <source>Macedonian</source>
         <translation>मैसिडोनियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="108"/>
+        <location filename="../params.py" line="112"/>
         <source>Malayalam</source>
         <translation>मलयालम</translation>
     </message>
     <message>
-        <location filename="../params.py" line="109"/>
+        <location filename="../params.py" line="113"/>
         <source>Mongolian</source>
         <translation>मंगोलियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="110"/>
+        <location filename="../params.py" line="114"/>
         <source>Marathi</source>
         <translation>मराठी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="111"/>
+        <location filename="../params.py" line="115"/>
         <source>Malay</source>
         <translation>मलय</translation>
     </message>
     <message>
-        <location filename="../params.py" line="112"/>
+        <location filename="../params.py" line="116"/>
         <source>Maltese</source>
         <translation>माल्टीज़</translation>
     </message>
     <message>
-        <location filename="../params.py" line="113"/>
+        <location filename="../params.py" line="117"/>
         <source>Myanmar</source>
         <translation>बर्मी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="114"/>
+        <location filename="../params.py" line="118"/>
         <source>Nepali</source>
         <translation>नेपाली</translation>
     </message>
     <message>
-        <location filename="../params.py" line="115"/>
+        <location filename="../params.py" line="119"/>
         <source>Dutch</source>
         <translation>डच</translation>
     </message>
     <message>
-        <location filename="../params.py" line="116"/>
+        <location filename="../params.py" line="120"/>
         <source>Nynorsk</source>
         <translation>नॉर्वेजियन नाइनॉर्स्क</translation>
     </message>
     <message>
-        <location filename="../params.py" line="117"/>
+        <location filename="../params.py" line="121"/>
         <source>Norwegian</source>
         <translation>नॉर्वेजियन</translation>
     </message>
     <message>
-        <location filename="../params.py" line="118"/>
+        <location filename="../params.py" line="122"/>
         <source>Occitan</source>
         <translation>ऑक्सीटान</translation>
     </message>
     <message>
-        <location filename="../params.py" line="119"/>
+        <location filename="../params.py" line="123"/>
         <source>Punjabi</source>
         <translation>पंजाबी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="120"/>
+        <location filename="../params.py" line="124"/>
         <source>Polish</source>
         <translation>पोलिश</translation>
     </message>
     <message>
-        <location filename="../params.py" line="121"/>
+        <location filename="../params.py" line="125"/>
         <source>Pashto</source>
         <translation>पश्तो</translation>
     </message>
     <message>
-        <location filename="../params.py" line="122"/>
+        <location filename="../params.py" line="126"/>
         <source>Portuguese</source>
         <translation>पुर्तगाली</translation>
     </message>
     <message>
-        <location filename="../params.py" line="123"/>
+        <location filename="../params.py" line="127"/>
         <source>Romanian</source>
         <translation>रोमानियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="124"/>
+        <location filename="../params.py" line="128"/>
         <source>Russian</source>
         <translation>रूसी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="125"/>
+        <location filename="../params.py" line="129"/>
         <source>Sanskrit</source>
         <translation>संस्कृत</translation>
     </message>
     <message>
-        <location filename="../params.py" line="126"/>
+        <location filename="../params.py" line="130"/>
         <source>Sindhi</source>
         <translation>सिंधी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="127"/>
+        <location filename="../params.py" line="131"/>
         <source>Sinhala</source>
         <translation>सिंहला</translation>
     </message>
     <message>
-        <location filename="../params.py" line="128"/>
+        <location filename="../params.py" line="132"/>
         <source>Slovak</source>
         <translation>स्लोवाक</translation>
     </message>
     <message>
-        <location filename="../params.py" line="129"/>
+        <location filename="../params.py" line="133"/>
         <source>Slovenian</source>
         <translation>स्लोवेनियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="130"/>
+        <location filename="../params.py" line="134"/>
         <source>Shona</source>
         <translation>शोना</translation>
     </message>
     <message>
-        <location filename="../params.py" line="131"/>
+        <location filename="../params.py" line="135"/>
         <source>Somali</source>
         <translation>सोमाली</translation>
     </message>
     <message>
-        <location filename="../params.py" line="132"/>
+        <location filename="../params.py" line="136"/>
         <source>Albanian</source>
         <translation>अल्बानियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="133"/>
+        <location filename="../params.py" line="137"/>
         <source>Serbian</source>
         <translation>सर्बियाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="134"/>
+        <location filename="../params.py" line="138"/>
         <source>Sundanese</source>
         <translation>सुंडानी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="135"/>
+        <location filename="../params.py" line="139"/>
         <source>Swedish</source>
         <translation>स्वीडिश</translation>
     </message>
     <message>
-        <location filename="../params.py" line="136"/>
+        <location filename="../params.py" line="140"/>
         <source>Swahili</source>
         <translation>स्वाहिली</translation>
     </message>
     <message>
-        <location filename="../params.py" line="137"/>
+        <location filename="../params.py" line="141"/>
         <source>Tamil</source>
         <translation>तमिल</translation>
     </message>
     <message>
-        <location filename="../params.py" line="138"/>
+        <location filename="../params.py" line="142"/>
         <source>Telugu</source>
         <translation>तेलुगु</translation>
     </message>
     <message>
-        <location filename="../params.py" line="139"/>
+        <location filename="../params.py" line="143"/>
         <source>Tajik</source>
         <translation>ताजिक</translation>
     </message>
     <message>
-        <location filename="../params.py" line="140"/>
+        <location filename="../params.py" line="144"/>
         <source>Thai</source>
         <translation>थाई</translation>
     </message>
     <message>
-        <location filename="../params.py" line="141"/>
+        <location filename="../params.py" line="145"/>
         <source>Turkmen</source>
         <translation>तुर्कमेन</translation>
     </message>
     <message>
-        <location filename="../params.py" line="142"/>
+        <location filename="../params.py" line="146"/>
         <source>Tagalog</source>
         <translation>तागालोग</translation>
     </message>
     <message>
-        <location filename="../params.py" line="143"/>
+        <location filename="../params.py" line="147"/>
         <source>Turkish</source>
         <translation>तुर्की</translation>
     </message>
     <message>
-        <location filename="../params.py" line="144"/>
+        <location filename="../params.py" line="148"/>
         <source>Tatar</source>
         <translation>तातार</translation>
     </message>
     <message>
-        <location filename="../params.py" line="145"/>
+        <location filename="../params.py" line="149"/>
         <source>Ukrainian</source>
         <translation>यूक्रेनी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="146"/>
+        <location filename="../params.py" line="150"/>
         <source>Urdu</source>
         <translation>उर्दू</translation>
     </message>
     <message>
-        <location filename="../params.py" line="147"/>
+        <location filename="../params.py" line="151"/>
         <source>Uzbek</source>
         <translation>उज़्बेक</translation>
     </message>
     <message>
-        <location filename="../params.py" line="148"/>
+        <location filename="../params.py" line="152"/>
         <source>Vietnamese</source>
         <translation>वियतनामी</translation>
     </message>
     <message>
-        <location filename="../params.py" line="149"/>
+        <location filename="../params.py" line="153"/>
         <source>Yiddish</source>
         <translation>यिडिश</translation>
     </message>
     <message>
-        <location filename="../params.py" line="150"/>
+        <location filename="../params.py" line="154"/>
         <source>Yoruba</source>
         <translation>योरूबा</translation>
     </message>
     <message>
-        <location filename="../params.py" line="151"/>
+        <location filename="../params.py" line="155"/>
         <source>Cantonese</source>
         <translation>कैंटोनीज़</translation>
     </message>
     <message>
-        <location filename="../params.py" line="152"/>
+        <location filename="../params.py" line="156"/>
         <source>Chinese</source>
         <translation>चीनी</translation>
     </message>
@@ -1230,32 +1230,32 @@ It may take a few seconds to actually stop -- a single in-progress generation st
 <context>
     <name>PIIPatternEditDialog</name>
     <message>
-        <location filename="../settings_tab.py" line="551"/>
+        <location filename="../settings_tab.py" line="564"/>
         <source>Edit PII pattern</source>
         <translation>PII पैटर्न संपादित करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="551"/>
+        <location filename="../settings_tab.py" line="564"/>
         <source>New PII pattern</source>
         <translation>नया PII पैटर्न</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="561"/>
+        <location filename="../settings_tab.py" line="574"/>
         <source>Label</source>
         <translation>लेबल</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="566"/>
+        <location filename="../settings_tab.py" line="579"/>
         <source>Pattern (regular expression)</source>
         <translation>पैटर्न (रेगुलर एक्सप्रेशन)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="580"/>
+        <location filename="../settings_tab.py" line="593"/>
         <source>Cancel</source>
         <translation>रद्द करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="584"/>
+        <location filename="../settings_tab.py" line="597"/>
         <source>Save</source>
         <translation>सहेजें</translation>
     </message>
@@ -1409,590 +1409,595 @@ This can happen if another Scribby window saved a profile with the same name at 
 <context>
     <name>SettingsTab</name>
     <message>
-        <location filename="../settings_tab.py" line="720"/>
-        <source>Speech recognition model size. Bigger = more accurate but slower and more memory-hungry. tiny/base = rough draft, small/medium = good balance, large-v2/large-v3 = max accuracy, needs a powerful GPU.</source>
-        <translation>स्पीच रिकग्निशन मॉडल का आकार। बड़ा = अधिक सटीक लेकिन धीमा और अधिक मेमोरी लेने वाला। tiny/base = मोटा-मोटा ड्राफ्ट, small/medium = अच्छा संतुलन, large-v2/large-v3 = अधिकतम सटीकता, इसके लिए शक्तिशाली GPU चाहिए।</translation>
-    </message>
-    <message>
-        <location filename="../settings_tab.py" line="726"/>
+        <location filename="../settings_tab.py" line="745"/>
         <source>Computation precision, trading quality for speed/memory. int8 = most economical, noticeable quality loss. int8_float16 = economical, minimal quality loss (usual GPU choice). float16 = more accurate, more VRAM. float32 = max accuracy, very memory-hungry. On CPU only int8 makes sense.</source>
         <translation>गणना की सटीकता, गुणवत्ता और गति/मेमोरी के बीच एक समझौता। int8 = सबसे किफ़ायती, स्पष्ट गुणवत्ता हानि। int8_float16 = किफ़ायती, न्यूनतम गुणवत्ता हानि (GPU के लिए सामान्य विकल्प)। float16 = अधिक सटीक, अधिक VRAM। float32 = अधिकतम सटीकता, बहुत अधिक मेमोरी लेने वाला। CPU पर केवल int8 ही उपयोगी है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="733"/>
+        <location filename="../settings_tab.py" line="752"/>
         <source>How many transcription candidates the model considers before picking the best one. 1 = fast but more errors. 5 = default, good balance. 8-10 = slightly more accurate but noticeably slower.</source>
         <translation>सबसे अच्छा चुनने से पहले मॉडल कितने ट्रांसक्रिप्शन विकल्पों पर विचार करता है। 1 = तेज़ लेकिन ज़्यादा गलतियां। 5 = डिफ़ॉल्ट मान, अच्छा संतुलन। 8-10 = थोड़ा अधिक सटीक लेकिन काफ़ी धीमा।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="738"/>
+        <location filename="../settings_tab.py" line="757"/>
         <source>Language spoken in the recording. Specifying it is more accurate than auto. auto = model detects it itself, useful when unknown in advance, but can be less accurate on mixed speech. Type to search the full list (faster-whisper&apos;s ~100 supported languages).</source>
         <translation>रिकॉर्डिंग में बोली गई भाषा। इसे बताना auto से ज़्यादा सटीक है। auto = मॉडल खुद इसका पता लगाता है, जब भाषा पहले से पता न हो तो उपयोगी, लेकिन मिली-जुली बोली पर कम सटीक हो सकता है। पूरी सूची में खोजने के लिए टाइप करें (faster-whisper द्वारा समर्थित लगभग 100 भाषाएं)।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="752"/>
+        <location filename="../settings_tab.py" line="771"/>
         <source>Where to run computation. cuda = NVIDIA GPU, several times faster. cpu = works everywhere but slowly. If cuda is unavailable, no suitable GPU was found or drivers/libraries are misconfigured.</source>
         <translation>गणना कहां चलाई जाए। cuda = NVIDIA GPU, कई गुना तेज़। cpu = हर जगह काम करता है लेकिन धीरे। अगर cuda उपलब्ध नहीं है, तो इसका मतलब है कि कोई उपयुक्त GPU नहीं मिला या ड्राइवर/लाइब्रेरी सही तरह कॉन्फ़िगर नहीं हैं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="758"/>
+        <location filename="../settings_tab.py" line="777"/>
         <source>Cuts out silent stretches before recognition. Speeds up processing and removes hallucinated text during pauses. Usually best left on.</source>
         <translation>पहचान से पहले खामोश हिस्सों को हटा देता है। प्रोसेसिंग तेज़ करता है और रुकावटों के दौरान भ्रामक (hallucinated) टेक्स्ट हटा देता है। आमतौर पर इसे चालू ही रखना बेहतर है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="763"/>
+        <location filename="../settings_tab.py" line="782"/>
         <source>Use when the recording has speech in two languages: Scribby picks one of the two for each speech segment. Set the main language in &apos;Language&apos; (not auto). Needs the VAD filter (kept on automatically) and is slower, about 1.4x on large-v3, more on smaller models. Live mode uses only the main language.</source>
         <translation>जब रिकॉर्डिंग में दो भाषाओं में बोली गई बातें हों, तब इसका उपयोग करें: Scribby हर बोले गए हिस्से के लिए इन दोनों में से एक भाषा चुनता है। मुख्य भाषा “भाषा” में तय करें (स्वतः पहचान नहीं)। इसके लिए VAD फ़िल्टर ज़रूरी है (अपने-आप चालू रखा जाता है) और प्रोसेसिंग धीमी होती है: large-v3 पर लगभग 1.4 गुना, छोटे मॉडलों पर और ज़्यादा। लाइव मोड में केवल मुख्य भाषा का उपयोग होता है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="770"/>
+        <location filename="../settings_tab.py" line="789"/>
         <source>Translates the speech to English text instead of transcribing it in its original language (faster-whisper&apos;s own task=translate, not a separate translation pass). Output filenames get an &apos;_en&apos; suffix, so a translated run never overwrites a plain transcription of the same file.</source>
         <translation>बोली को उसकी मूल भाषा में ट्रांसक्राइब करने के बजाय अंग्रेज़ी टेक्स्ट में अनुवाद करता है (faster-whisper का अपना task=translate मोड, कोई अलग अनुवाद चरण नहीं)। आउटपुट फ़ाइल के नामों में “_en” प्रत्यय जुड़ जाता है, इसलिए अनुवाद वाला रन उसी फ़ाइल की सामान्य ट्रांसक्रिप्शन को कभी ओवरराइट नहीं करता।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="777"/>
+        <location filename="../settings_tab.py" line="796"/>
         <source>After a run, suggests renaming a detected speaker to a name you&apos;ve previously confirmed (e.g. &apos;Speaker 1&apos; -&gt; &apos;Nikolai&apos;), based on voice similarity -- never automatic, always a suggestion you confirm in the Rename speakers dialog. When on, the app computes and can save a voice profile for EVERY speaker in a recording you confirm, not just your own voice -- other participants may not know this is happening. Getting their consent is your responsibility, the same way it already is for recording the conversation at all. Off by default. Saved profiles are listed below and can be deleted at any time, including after turning this off.</source>
         <translation>रन के बाद, आवाज़ की समानता के आधार पर पहचाने गए किसी बोलने वाले का नाम उस नाम में बदलने का सुझाव देता है जिसे आप पहले पुष्टि कर चुके हैं (जैसे “Speaker 1” -&gt; “Nikolai”) — कभी भी अपने आप नहीं, हमेशा केवल एक सुझाव जिसकी पुष्टि आप “बोलने वालों का नाम बदलें” डायलॉग में करते हैं। चालू होने पर, ऐप आपकी पुष्टि की गई रिकॉर्डिंग के हर बोलने वाले के लिए आवाज़ प्रोफ़ाइल बना और सहेज सकता है, न कि सिर्फ़ आपकी अपनी आवाज़ के लिए — हो सकता है बाकी लोगों को इसकी जानकारी न हो। उनकी सहमति लेना आपकी ज़िम्मेदारी है, ठीक वैसे ही जैसे बातचीत रिकॉर्ड करने के लिए है। डिफ़ॉल्ट रूप से बंद। सहेजी गई प्रोफ़ाइलें नीचे सूचीबद्ध हैं और इसे बंद करने के बाद भी किसी भी समय हटाई जा सकती हैं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="803"/>
+        <location filename="../settings_tab.py" line="822"/>
         <source>After transcription finishes, also generate a text summary using a local LLM (llama.cpp). Runs after speech recognition/diarization are done and their GPU memory is freed, so it doesn&apos;t compete with them for VRAM. Needs a one-time model download (see &apos;Summary model&apos; below for sizes).</source>
         <translation>ट्रांसक्रिप्शन पूरा होने के बाद, एक लोकल LLM (llama.cpp) का उपयोग करके टेक्स्ट सारांश भी तैयार करता है। स्पीच रिकग्निशन/डायराइज़ेशन पूरा होने और उनकी GPU मेमोरी खाली होने के बाद चलता है, इसलिए VRAM के लिए उनसे प्रतिस्पर्धा नहीं करता। इसके लिए एक बार मॉडल डाउनलोड करना ज़रूरी है (आकार के लिए नीचे “सारांश मॉडल” देखें)।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="816"/>
+        <location filename="../settings_tab.py" line="835"/>
         <source>Which local LLM to use for the summary. Hover an item in the list for what it&apos;s best for.</source>
         <translation>सारांश के लिए कौन-सा लोकल LLM इस्तेमाल करना है। किसी आइटम पर सूची में होवर करें, यह देखने के लिए कि वह किस काम के लिए सबसे अच्छा है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="822"/>
+        <location filename="../settings_tab.py" line="841"/>
         <source>The section structure the summary is written to (Overview, Key topics, Decisions, ...). &apos;Add template...&apos; lets you use your own structure from a .md file; &apos;Export&apos; saves the selected template&apos;s markdown so you can inspect or edit it.</source>
         <translation>वह सेक्शन संरचना जिसमें सारांश लिखा जाता है (Overview, Key topics, Decisions, ...)। “टेम्पलेट जोड़ें…” से आप .md फ़ाइल से अपनी खुद की संरचना इस्तेमाल कर सकते हैं; “एक्सपोर्ट” चुने गए टेम्पलेट का markdown सहेजता है ताकि आप उसे देख या संपादित कर सकें।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="844"/>
-        <location filename="../settings_tab.py" line="2686"/>
+        <location filename="../settings_tab.py" line="863"/>
+        <location filename="../settings_tab.py" line="2734"/>
         <source>Settings</source>
         <translation>सेटिंग्स</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="852"/>
-        <location filename="../settings_tab.py" line="887"/>
-        <location filename="../settings_tab.py" line="2688"/>
-        <location filename="../settings_tab.py" line="2693"/>
+        <location filename="../settings_tab.py" line="871"/>
+        <location filename="../settings_tab.py" line="906"/>
+        <location filename="../settings_tab.py" line="2736"/>
+        <location filename="../settings_tab.py" line="2741"/>
         <source>Recognition</source>
         <translation>रिकग्निशन</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="852"/>
-        <location filename="../settings_tab.py" line="2688"/>
+        <location filename="../settings_tab.py" line="871"/>
+        <location filename="../settings_tab.py" line="2736"/>
         <source>Privacy</source>
         <translation>निजता</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="853"/>
-        <location filename="../settings_tab.py" line="1187"/>
-        <location filename="../settings_tab.py" line="2689"/>
-        <location filename="../settings_tab.py" line="2755"/>
+        <location filename="../settings_tab.py" line="872"/>
+        <location filename="../settings_tab.py" line="1206"/>
+        <location filename="../settings_tab.py" line="2737"/>
+        <location filename="../settings_tab.py" line="2804"/>
         <source>Summarization</source>
         <translation>सारांश तैयार करना</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="853"/>
-        <location filename="../settings_tab.py" line="2689"/>
+        <location filename="../settings_tab.py" line="872"/>
+        <location filename="../settings_tab.py" line="2737"/>
         <source>General</source>
         <translation>सामान्य</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="894"/>
-        <location filename="../settings_tab.py" line="2694"/>
+        <location filename="../settings_tab.py" line="913"/>
+        <location filename="../settings_tab.py" line="2742"/>
         <source>Model</source>
         <translation>मॉडल</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="895"/>
-        <location filename="../settings_tab.py" line="2696"/>
+        <location filename="../settings_tab.py" line="914"/>
+        <location filename="../settings_tab.py" line="2744"/>
         <source>Precision</source>
         <translation>सटीकता</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="896"/>
-        <location filename="../settings_tab.py" line="2698"/>
+        <location filename="../settings_tab.py" line="915"/>
+        <location filename="../settings_tab.py" line="2746"/>
         <source>Beam size</source>
         <translation>बीम साइज़</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="956"/>
-        <location filename="../settings_tab.py" line="2702"/>
+        <location filename="../settings_tab.py" line="975"/>
+        <location filename="../settings_tab.py" line="2750"/>
         <source>Language</source>
         <translation>भाषा</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="967"/>
-        <location filename="../settings_tab.py" line="2704"/>
+        <location filename="../settings_tab.py" line="986"/>
+        <location filename="../settings_tab.py" line="2752"/>
         <source>Second language</source>
         <translation>दूसरी भाषा</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="968"/>
-        <location filename="../settings_tab.py" line="2705"/>
+        <location filename="../settings_tab.py" line="987"/>
+        <location filename="../settings_tab.py" line="2753"/>
         <source>The recording has speech in two languages</source>
         <translation>रिकॉर्डिंग में दो भाषाओं में बातचीत है</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="972"/>
-        <location filename="../settings_tab.py" line="2707"/>
+        <location filename="../settings_tab.py" line="991"/>
+        <location filename="../settings_tab.py" line="2755"/>
         <source>Other language</source>
         <translation>अन्य भाषा</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="982"/>
-        <location filename="../settings_tab.py" line="2710"/>
+        <location filename="../settings_tab.py" line="1001"/>
+        <location filename="../settings_tab.py" line="2759"/>
         <source>Translate to English</source>
         <translation>अंग्रेज़ी में अनुवाद करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="983"/>
-        <location filename="../settings_tab.py" line="2711"/>
+        <location filename="../settings_tab.py" line="1002"/>
+        <location filename="../settings_tab.py" line="2760"/>
         <source>Output text in English instead of the spoken language</source>
         <translation>बोली गई भाषा के बजाय अंग्रेज़ी में टेक्स्ट दिखाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="990"/>
-        <location filename="../settings_tab.py" line="2713"/>
+        <location filename="../settings_tab.py" line="1009"/>
+        <location filename="../settings_tab.py" line="2762"/>
         <source>Terms glossary</source>
         <translation>शब्दावली ग्लॉसरी</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="994"/>
+        <location filename="../settings_tab.py" line="1013"/>
         <source>GPU (cuda)</source>
         <translation>GPU (cuda)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="994"/>
-        <location filename="../settings_tab.py" line="1442"/>
-        <location filename="../settings_tab.py" line="2786"/>
+        <location filename="../settings_tab.py" line="1013"/>
+        <location filename="../settings_tab.py" line="1461"/>
+        <location filename="../settings_tab.py" line="2835"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="996"/>
-        <location filename="../settings_tab.py" line="2715"/>
+        <location filename="../settings_tab.py" line="1015"/>
+        <location filename="../settings_tab.py" line="2764"/>
         <source>Device</source>
         <translation>डिवाइस</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1003"/>
-        <location filename="../settings_tab.py" line="2718"/>
+        <location filename="../settings_tab.py" line="1022"/>
+        <location filename="../settings_tab.py" line="2767"/>
         <source>VAD filter</source>
         <translation>VAD फ़िल्टर</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1003"/>
-        <location filename="../settings_tab.py" line="2719"/>
+        <location filename="../settings_tab.py" line="1022"/>
+        <location filename="../settings_tab.py" line="2768"/>
         <source>Skip stretches without speech</source>
         <translation>बिना बोली वाले हिस्से छोड़ दें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1010"/>
-        <location filename="../settings_tab.py" line="2721"/>
+        <location filename="../settings_tab.py" line="1029"/>
+        <location filename="../settings_tab.py" line="2770"/>
         <source>Reset to recommended</source>
         <translation>अनुशंसित मानों पर रीसेट करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1018"/>
-        <location filename="../settings_tab.py" line="1591"/>
-        <location filename="../settings_tab.py" line="2723"/>
+        <location filename="../settings_tab.py" line="1037"/>
+        <location filename="../settings_tab.py" line="1610"/>
+        <location filename="../settings_tab.py" line="2772"/>
         <source>Terminology presets</source>
         <translation>शब्दावली प्रीसेट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1034"/>
-        <location filename="../settings_tab.py" line="1165"/>
-        <location filename="../settings_tab.py" line="2724"/>
-        <location filename="../settings_tab.py" line="2751"/>
+        <location filename="../settings_tab.py" line="1053"/>
+        <location filename="../settings_tab.py" line="1184"/>
+        <location filename="../settings_tab.py" line="2773"/>
+        <location filename="../settings_tab.py" line="2800"/>
         <source>New…</source>
         <translation>नया…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1037"/>
-        <location filename="../settings_tab.py" line="1168"/>
-        <location filename="../settings_tab.py" line="2725"/>
-        <location filename="../settings_tab.py" line="2752"/>
+        <location filename="../settings_tab.py" line="1056"/>
+        <location filename="../settings_tab.py" line="1187"/>
+        <location filename="../settings_tab.py" line="2774"/>
+        <location filename="../settings_tab.py" line="2801"/>
         <source>Edit…</source>
         <translation>संपादित करें…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1040"/>
-        <location filename="../settings_tab.py" line="1108"/>
-        <location filename="../settings_tab.py" line="1171"/>
-        <location filename="../settings_tab.py" line="2726"/>
-        <location filename="../settings_tab.py" line="2741"/>
-        <location filename="../settings_tab.py" line="2753"/>
+        <location filename="../settings_tab.py" line="1059"/>
+        <location filename="../settings_tab.py" line="1127"/>
+        <location filename="../settings_tab.py" line="1190"/>
+        <location filename="../settings_tab.py" line="2775"/>
+        <location filename="../settings_tab.py" line="2790"/>
+        <location filename="../settings_tab.py" line="2802"/>
         <source>Delete</source>
         <translation>हटाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1062"/>
-        <location filename="../settings_tab.py" line="1592"/>
-        <location filename="../settings_tab.py" line="2729"/>
+        <location filename="../settings_tab.py" line="1081"/>
+        <location filename="../settings_tab.py" line="1611"/>
+        <location filename="../settings_tab.py" line="2778"/>
         <source>Voice identification</source>
         <translation>आवाज़ की पहचान</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1073"/>
-        <location filename="../settings_tab.py" line="2730"/>
+        <location filename="../settings_tab.py" line="1092"/>
+        <location filename="../settings_tab.py" line="2779"/>
         <source>Recognize speakers across recordings</source>
         <translation>रिकॉर्डिंग्स में बोलने वालों को पहचानें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1074"/>
-        <location filename="../settings_tab.py" line="2731"/>
+        <location filename="../settings_tab.py" line="1093"/>
+        <location filename="../settings_tab.py" line="2780"/>
         <source>Saves a voice profile for everyone in the recording, not just you</source>
         <translation>रिकॉर्डिंग में मौजूद हर व्यक्ति की आवाज़ प्रोफ़ाइल सहेजता है, न कि सिर्फ़ आपकी</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1105"/>
-        <location filename="../settings_tab.py" line="2740"/>
+        <location filename="../settings_tab.py" line="1124"/>
+        <location filename="../settings_tab.py" line="2789"/>
         <source>Rename…</source>
         <translation>नाम बदलें…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1130"/>
-        <location filename="../settings_tab.py" line="1593"/>
-        <location filename="../settings_tab.py" line="2744"/>
+        <location filename="../settings_tab.py" line="1149"/>
+        <location filename="../settings_tab.py" line="1612"/>
+        <location filename="../settings_tab.py" line="2793"/>
         <source>PII masking</source>
         <translation>PII मास्किंग</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1141"/>
-        <location filename="../settings_tab.py" line="2745"/>
+        <location filename="../settings_tab.py" line="1160"/>
+        <location filename="../settings_tab.py" line="2794"/>
         <source>Mask PII in redacted export</source>
         <translation>रिडैक्टेड एक्सपोर्ट में PII मास्क करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1142"/>
-        <location filename="../settings_tab.py" line="2746"/>
+        <location filename="../settings_tab.py" line="1161"/>
+        <location filename="../settings_tab.py" line="2795"/>
         <source>Phone/email/card/ID numbers -- built-in patterns plus your own</source>
         <translation>फ़ोन/ईमेल/कार्ड/ID नंबर — बिल्ट-इन पैटर्न प्लस आपके अपने</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1152"/>
-        <location filename="../settings_tab.py" line="2749"/>
+        <location filename="../settings_tab.py" line="1171"/>
+        <location filename="../settings_tab.py" line="2798"/>
         <source>Custom patterns (e.g. case numbers, patient IDs) applied in addition to the built-in detectors above.</source>
         <translation>कस्टम पैटर्न (जैसे केस नंबर, पेशेंट ID) जो ऊपर दिए बिल्ट-इन डिटेक्टरों के अलावा लागू होते हैं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1198"/>
-        <location filename="../settings_tab.py" line="2756"/>
+        <location filename="../settings_tab.py" line="1217"/>
+        <location filename="../settings_tab.py" line="2805"/>
         <location filename="../task_tab.py" line="1576"/>
         <source>Generate summary</source>
         <translation>सारांश तैयार करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1199"/>
-        <location filename="../settings_tab.py" line="2757"/>
+        <location filename="../settings_tab.py" line="1218"/>
+        <location filename="../settings_tab.py" line="2806"/>
         <source>Local LLM, runs after transcription</source>
         <translation>लोकल LLM, ट्रांसक्रिप्शन के बाद चलता है</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1246"/>
-        <location filename="../settings_tab.py" line="2759"/>
+        <location filename="../settings_tab.py" line="1265"/>
+        <location filename="../settings_tab.py" line="2808"/>
         <source>Summary model</source>
         <translation>सारांश मॉडल</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1247"/>
-        <location filename="../settings_tab.py" line="1913"/>
+        <location filename="../settings_tab.py" line="1266"/>
+        <location filename="../settings_tab.py" line="1960"/>
         <source>Picked automatically for this PC</source>
         <translation>इस पीसी के लिए स्वतः चुना गया</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1289"/>
-        <location filename="../settings_tab.py" line="2764"/>
+        <location filename="../settings_tab.py" line="1308"/>
+        <location filename="../settings_tab.py" line="2813"/>
         <source>Add template…</source>
         <translation>टेम्पलेट जोड़ें…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1292"/>
-        <location filename="../settings_tab.py" line="2765"/>
+        <location filename="../settings_tab.py" line="1311"/>
+        <location filename="../settings_tab.py" line="2814"/>
         <source>Export</source>
         <translation>एक्सपोर्ट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1278"/>
-        <location filename="../settings_tab.py" line="2762"/>
+        <location filename="../settings_tab.py" line="1297"/>
+        <location filename="../settings_tab.py" line="2811"/>
         <source>Summary template</source>
         <translation>सारांश टेम्पलेट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="744"/>
+        <location filename="../settings_tab.py" line="763"/>
         <source>Hints the model about expected terminology, so English terms don&apos;t turn into phonetic mush. none = no hint. In a file, the hint affects only the first 30 seconds of speech, unless &apos;Language&apos; is Chinese or Auto-detect and no &apos;Second language&apos; is set. Also used by summarization (see &apos;Summary model&apos; below) if enabled, so the summary doesn&apos;t mangle the same terms.</source>
         <translation>मॉडल को अपेक्षित शब्दावली का संकेत देता है, ताकि अंग्रेज़ी शब्द ध्वन्यात्मक गड़बड़ी में न बदल जाएं। none = कोई संकेत नहीं। फ़ाइल में संकेत सिर्फ़ स्पीच के पहले 30 सेकंड पर असर डालता है, जब तक कि “भाषा” में “चीनी” या “स्वतः पहचान” न चुना गया हो और “दूसरी भाषा” सेट न हो। यदि सारांश तैयार करना चालू है (नीचे “सारांश मॉडल” देखें) तो इसका उपयोग वहां भी होता है, ताकि सारांश उन्हीं शब्दों को गलत न बनाए।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="790"/>
+        <location filename="../settings_tab.py" line="809"/>
         <source>Regex-only first pass over common, well-structured PII shapes -- phone numbers, email addresses, credit/debit card numbers, and SSN/passport-shaped national IDs -- plus any custom patterns you add below. This is a best-effort detector, not a guarantee: it can both miss real PII in an unusual format and flag ordinary numbers (a date, a case number) that happen to look like one of these shapes -- always review a redacted export before sharing it. When on, a new &apos;Export redacted&apos; button appears next to the other export buttons; it never changes the existing TXT/SRT/VTT/DOCX/PDF exports, which always stay the full, unredacted transcript.</source>
         <translation>सिर्फ़ रेगुलर एक्सप्रेशन पर आधारित पहला पास, जो आम और अच्छी तरह संरचित निजी जानकारी के रूपों — फ़ोन नंबर, ईमेल पते, क्रेडिट/डेबिट कार्ड नंबर, और SSN/पासपोर्ट जैसे राष्ट्रीय पहचान नंबर — के साथ-साथ नीचे आपके जोड़े गए किसी भी कस्टम पैटर्न पर भी काम करता है। यह पूरी कोशिश करने वाला डिटेक्टर है, कोई गारंटी नहीं: यह असामान्य फ़ॉर्मेट में असली निजी जानकारी को चूक भी सकता है और साधारण नंबरों (तारीख, केस नंबर) को गलती से इनमें से किसी रूप जैसा मानकर चिह्नित भी कर सकता है — शेयर करने से पहले हमेशा रिडैक्टेड एक्सपोर्ट की जांच करें। चालू होने पर, बाकी एक्सपोर्ट बटनों के साथ एक नया “रिडैक्टेड एक्सपोर्ट करें” बटन दिखाई देता है; यह मौजूदा TXT/SRT/VTT/DOCX/PDF एक्सपोर्ट को कभी नहीं बदलता, जो हमेशा पूरा, बिना रिडैक्ट किया हुआ ट्रांसक्रिप्ट ही रहते हैं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="831"/>
+        <location filename="../settings_tab.py" line="850"/>
         <source>Use only models that are already downloaded. Scribby will not contact Hugging Face or GitHub: no downloads, no online integrity checks and no update check. A model that isn&apos;t downloaded yet stops the run with an error until you turn this off.</source>
         <extracomment>Tooltip of Settings -&gt; General -&gt; &quot;Offline mode&quot;. Hugging Face is the model hosting site, GitHub hosts Scribby&apos;s releases (the update check); keep both names as is.</extracomment>
         <translation>केवल वे मॉडल इस्तेमाल करें जो पहले से डाउनलोड हो चुके हैं। Scribby, Hugging Face या GitHub से संपर्क नहीं करेगा: न डाउनलोड होंगे, न ऑनलाइन अखंडता जांच, न अपडेट जांच। जो मॉडल अभी डाउनलोड नहीं हुआ है, वह इस मोड को बंद करने तक रन को त्रुटि के साथ रोक देता है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1088"/>
-        <location filename="../settings_tab.py" line="2734"/>
+        <location filename="../settings_tab.py" line="1107"/>
+        <location filename="../settings_tab.py" line="2783"/>
         <source>Saved voice profiles. These identify real people. Deleting a profile also removes that voice from the _speakers.json file it was saved from (if Scribby recorded that file). Other _speakers.json files next to your transcripts keep every speaker&apos;s voice until you delete them -- turning this feature off doesn&apos;t delete them.</source>
         <translation>सहेजी गई आवाज़ प्रोफ़ाइलें। ये असली लोगों की पहचान करती हैं। प्रोफ़ाइल हटाने पर वह आवाज़ उस _speakers.json फ़ाइल से भी हटा दी जाती है जिससे प्रोफ़ाइल सहेजी गई थी (यदि Scribby ने उस फ़ाइल का पथ दर्ज किया था)। आपके ट्रांसक्रिप्ट के पास मौजूद अन्य _speakers.json फ़ाइलें हर बोलने वाले की आवाज़ तब तक रखती हैं जब तक आप इन फ़ाइलों को हटा नहीं देते — यह सुविधा बंद करने से वे नहीं हटतीं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1311"/>
-        <location filename="../settings_tab.py" line="1321"/>
-        <location filename="../settings_tab.py" line="2767"/>
-        <location filename="../settings_tab.py" line="2768"/>
+        <location filename="../settings_tab.py" line="1330"/>
+        <location filename="../settings_tab.py" line="1340"/>
+        <location filename="../settings_tab.py" line="2816"/>
+        <location filename="../settings_tab.py" line="2817"/>
         <source>Appearance</source>
         <translation>दिखावट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1331"/>
-        <location filename="../settings_tab.py" line="2769"/>
+        <location filename="../settings_tab.py" line="1350"/>
+        <location filename="../settings_tab.py" line="2818"/>
         <source>Interface language</source>
         <translation>इंटरफ़ेस की भाषा</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1345"/>
-        <location filename="../settings_tab.py" line="2771"/>
+        <location filename="../settings_tab.py" line="1364"/>
+        <location filename="../settings_tab.py" line="2820"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
         <translation>नेटवर्क</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1355"/>
-        <location filename="../settings_tab.py" line="2772"/>
+        <location filename="../settings_tab.py" line="1374"/>
+        <location filename="../settings_tab.py" line="2821"/>
         <source>Offline mode</source>
         <translation>ऑफ़लाइन मोड</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1357"/>
-        <location filename="../settings_tab.py" line="2773"/>
+        <location filename="../settings_tab.py" line="1376"/>
+        <location filename="../settings_tab.py" line="2822"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
         <translation>केवल डाउनलोड किए गए मॉडल इस्तेमाल करें, कभी ऑनलाइन न जाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1376"/>
-        <location filename="../settings_tab.py" line="2776"/>
+        <location filename="../settings_tab.py" line="1395"/>
+        <location filename="../settings_tab.py" line="2825"/>
         <source>Updates</source>
         <extracomment>Settings -&gt; General section header: the installed version and the check for a newer Scribby release.</extracomment>
         <translation>अपडेट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1386"/>
-        <location filename="../settings_tab.py" line="2778"/>
+        <location filename="../settings_tab.py" line="1405"/>
+        <location filename="../settings_tab.py" line="2827"/>
         <source>Check for updates</source>
         <extracomment>Settings -&gt; General -&gt; Updates button: asks GitHub whether a newer Scribby release exists.</extracomment>
         <translation>अपडेट जांचें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1409"/>
-        <location filename="../settings_tab.py" line="2779"/>
+        <location filename="../settings_tab.py" line="1428"/>
+        <location filename="../settings_tab.py" line="2828"/>
         <source>Open release page</source>
         <extracomment>Settings -&gt; General -&gt; Updates link shown with a newer version: opens the Scribby releases page on GitHub in the browser.</extracomment>
         <translation>रिलीज़ पेज खोलें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1420"/>
-        <location filename="../settings_tab.py" line="2780"/>
+        <location filename="../settings_tab.py" line="1439"/>
+        <location filename="../settings_tab.py" line="2829"/>
         <source>Check every week</source>
         <extracomment>Settings -&gt; General -&gt; Updates switch: the automatic check.</extracomment>
         <translation>हर हफ़्ते जांचें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1422"/>
-        <location filename="../settings_tab.py" line="2781"/>
+        <location filename="../settings_tab.py" line="1441"/>
+        <location filename="../settings_tab.py" line="2830"/>
         <source>When Scribby starts, at most once a week. Never in Offline mode.</source>
         <extracomment>Caption under &quot;Check every week&quot;.</extracomment>
         <translation>Scribby शुरू होने पर, हफ़्ते में अधिकतम एक बार। ऑफ़लाइन मोड में कभी नहीं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1432"/>
-        <location filename="../settings_tab.py" line="2784"/>
+        <location filename="../settings_tab.py" line="1451"/>
+        <location filename="../settings_tab.py" line="2833"/>
         <source>System</source>
         <translation>सिस्टम</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1432"/>
-        <location filename="../settings_tab.py" line="2785"/>
+        <location filename="../settings_tab.py" line="1451"/>
+        <location filename="../settings_tab.py" line="2834"/>
         <source>Rescan</source>
         <translation>फिर से स्कैन करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1442"/>
-        <location filename="../settings_tab.py" line="2786"/>
+        <location filename="../settings_tab.py" line="1461"/>
+        <location filename="../settings_tab.py" line="2835"/>
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1442"/>
-        <location filename="../settings_tab.py" line="2786"/>
+        <location filename="../settings_tab.py" line="1461"/>
+        <location filename="../settings_tab.py" line="2835"/>
         <source>RAM</source>
         <translation>RAM</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1569"/>
+        <location filename="../settings_tab.py" line="1588"/>
         <source>Dark theme</source>
         <extracomment>Screen-reader name of the Appearance switch (&quot;checked&quot; means dark).</extracomment>
         <translation>डार्क थीम</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1575"/>
+        <location filename="../settings_tab.py" line="1594"/>
         <source>Help</source>
         <extracomment>Screen-reader name of the &quot;?&quot; help buttons next to setting labels; the button&apos;s description is the help text itself.</extracomment>
         <translation>सहायता</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1984"/>
+        <location filename="../settings_tab.py" line="2031"/>
         <source>None</source>
         <translation>कोई नहीं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1807"/>
+        <location filename="../settings_tab.py" line="1852"/>
         <source>Pick a specific Language first: two languages can&apos;t be combined with Auto-detect.</source>
         <translation>पहले कोई विशिष्ट भाषा चुनें: दूसरी भाषा को भाषा के स्वतः पहचान के साथ नहीं जोड़ा जा सकता।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1809"/>
+        <location filename="../settings_tab.py" line="737"/>
+        <source>Speech recognition model size. Bigger = more accurate but slower and more memory-hungry. tiny/base = rough draft, small/medium = good balance, large-v2/large-v3 = max accuracy, needs a powerful GPU. large-v3-turbo = much faster than large-v3, but it can&apos;t translate to English and is weak on Hindi. With Language on Auto-detect, Scribby can&apos;t warn you about Hindi in advance.</source>
+        <translation>स्पीच रिकग्निशन मॉडल का आकार। बड़ा = अधिक सटीक लेकिन धीमा और अधिक मेमोरी लेने वाला। tiny/base = मोटा-मोटा ड्राफ्ट, small/medium = अच्छा संतुलन, large-v2/large-v3 = अधिकतम सटीकता, इसके लिए शक्तिशाली GPU चाहिए। large-v3-turbo = large-v3 से काफ़ी तेज़, लेकिन अंग्रेज़ी में अनुवाद नहीं कर सकता और हिन्दी में कमज़ोर है। “भाषा” में “स्वतः पहचान” चुनी हो, तो Scribby हिन्दी के बारे में पहले से चेतावनी नहीं दे सकता।</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="1820"/>
+        <source>The large-v3-turbo model can&apos;t translate. Pick another model, for example large-v3.</source>
+        <translation>large-v3-turbo मॉडल अनुवाद नहीं कर सकता। कोई दूसरा मॉडल चुनें, जैसे large-v3।</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="1854"/>
         <source>A second language spoken in the recording. VAD filter stays on.</source>
         <translation>रिकॉर्डिंग में बोली जाने वाली दूसरी भाषा। VAD फ़िल्टर चालू रहता है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1813"/>
+        <location filename="../settings_tab.py" line="1858"/>
         <source>Always on while a second language is set.</source>
         <translation>दूसरी भाषा सेट होने पर हमेशा चालू रहता है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1917"/>
+        <location filename="../settings_tab.py" line="1964"/>
         <source>Recommended for this PC: {model}</source>
         <translation>इस पीसी के लिए अनुशंसित: {model}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2045"/>
+        <location filename="../settings_tab.py" line="2092"/>
         <source>Delete terminology preset</source>
         <translation>शब्दावली प्रीसेट हटाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2046"/>
-        <location filename="../settings_tab.py" line="2195"/>
+        <location filename="../settings_tab.py" line="2093"/>
+        <location filename="../settings_tab.py" line="2242"/>
         <source>Delete &quot;{name}&quot;? This can&apos;t be undone.</source>
         <translation>क्या “{name}” हटाएं? इसे पूर्ववत नहीं किया जा सकता।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2070"/>
+        <location filename="../settings_tab.py" line="2117"/>
         <source>{name}  ·  saved {date}</source>
         <translation>{name}  ·  सहेजा गया {date}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2104"/>
+        <location filename="../settings_tab.py" line="2151"/>
         <source>Rename voice profile</source>
         <translation>आवाज़ प्रोफ़ाइल का नाम बदलें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2104"/>
+        <location filename="../settings_tab.py" line="2151"/>
         <source>Name</source>
         <translation>नाम</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2110"/>
+        <location filename="../settings_tab.py" line="2157"/>
         <source>Couldn&apos;t rename profile</source>
         <translation>प्रोफ़ाइल का नाम नहीं बदला जा सका</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2121"/>
+        <location filename="../settings_tab.py" line="2168"/>
         <source>Delete voice profile</source>
         <translation>आवाज़ प्रोफ़ाइल हटाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2123"/>
+        <location filename="../settings_tab.py" line="2170"/>
         <source>Delete the saved voice profile &quot;{name}&quot;? This can&apos;t be undone -- the app will no longer suggest this name for that voice in future recordings.</source>
         <translation>क्या सहेजी गई आवाज़ प्रोफ़ाइल “{name}” हटाएं? इसे पूर्ववत नहीं किया जा सकता — ऐप भविष्य की रिकॉर्डिंग्स में इस आवाज़ के लिए अब यह नाम सुझाएगा नहीं।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2194"/>
+        <location filename="../settings_tab.py" line="2241"/>
         <source>Delete PII pattern</source>
         <translation>PII पैटर्न हटाएं</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2253"/>
+        <location filename="../settings_tab.py" line="2300"/>
         <source>Add summary template</source>
         <translation>सारांश टेम्पलेट जोड़ें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2253"/>
-        <location filename="../settings_tab.py" line="2279"/>
+        <location filename="../settings_tab.py" line="2300"/>
+        <location filename="../settings_tab.py" line="2326"/>
         <source>Markdown files (*.md)</source>
         <translation>Markdown फ़ाइलें (*.md)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2260"/>
+        <location filename="../settings_tab.py" line="2307"/>
         <source>Add template</source>
         <translation>टेम्पलेट जोड़ें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2272"/>
-        <location filename="../settings_tab.py" line="2290"/>
+        <location filename="../settings_tab.py" line="2319"/>
+        <location filename="../settings_tab.py" line="2337"/>
         <source>Export template</source>
         <translation>टेम्पलेट एक्सपोर्ट करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2277"/>
+        <location filename="../settings_tab.py" line="2324"/>
         <source>Export summary template</source>
         <translation>सारांश टेम्पलेट एक्सपोर्ट करें</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2290"/>
+        <location filename="../settings_tab.py" line="2337"/>
         <source>Couldn&apos;t save &apos;{path}&apos;: {error}</source>
         <translation>“{path}” सहेजा नहीं जा सका: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2321"/>
+        <location filename="../settings_tab.py" line="2369"/>
         <source>Scanning (first run, ~10s)…</source>
         <translation>स्कैन हो रहा है (पहली बार चलाने पर, लगभग 10 सेकंड)…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2321"/>
+        <location filename="../settings_tab.py" line="2369"/>
         <source>Scanning…</source>
         <translation>स्कैन हो रहा है…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2366"/>
+        <location filename="../settings_tab.py" line="2414"/>
         <source>Failed to run: {error}</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan could not be started. {error} is the operating system&apos;s error text.</extracomment>
         <translation>चलाना विफल रहा: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2370"/>
+        <location filename="../settings_tab.py" line="2418"/>
         <source>empty output</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan ended without printing a result. Shown after &quot;Error: &quot;.</extracomment>
         <translation>खाली आउटपुट</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2373"/>
+        <location filename="../settings_tab.py" line="2421"/>
         <source>Error: {error}</source>
         <translation>त्रुटि: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2383"/>
+        <location filename="../settings_tab.py" line="2431"/>
         <source>{gpu} · CUDA not working</source>
         <translation>{gpu} · CUDA काम नहीं कर रहा</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2385"/>
+        <location filename="../settings_tab.py" line="2433"/>
         <source>No CUDA detected</source>
         <translation>कोई CUDA नहीं मिला</translation>
     </message>
     <message numerus="yes">
-        <location filename="../settings_tab.py" line="2390"/>
+        <location filename="../settings_tab.py" line="2438"/>
         <source>%n thread(s)</source>
         <extracomment>Settings -&gt; System, the CPU row: the number of logical processor threads.</extracomment>
         <translation>
@@ -2001,62 +2006,62 @@ This can happen if another Scribby window saved a profile with the same name at 
         </translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2423"/>
+        <location filename="../settings_tab.py" line="2471"/>
         <source>Installed version: {version}</source>
         <extracomment>Settings -&gt; General -&gt; Updates, first row. {version} is the installed Scribby version, digits and dots like 0.1.0.</extracomment>
         <translation>इंस्टॉल किया गया वर्शन: {version}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2429"/>
+        <location filename="../settings_tab.py" line="2477"/>
         <source>Turn off Offline mode to check for updates.</source>
         <extracomment>Caption under the installed version while Offline mode is on (the &quot;Check for updates&quot; button is disabled then).</extracomment>
         <translation>अपडेट जांचने के लिए ऑफ़लाइन मोड बंद करें।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2434"/>
+        <location filename="../settings_tab.py" line="2482"/>
         <source>Asks GitHub for the latest version number. GitHub sees your IP address and that the request is from Scribby; no files or settings are sent.</source>
         <extracomment>Caption under the installed version: what the check sends. GitHub is the site that hosts Scribby, keep the name as is. Must stay literally true: the request carries the IP address (as every connection does) and a fixed &quot;Scribby&quot; User-Agent, nothing else.</extracomment>
         <translation>GitHub से नवीनतम वर्शन नंबर पूछता है। GitHub आपका IP पता देखता है और यह भी कि अनुरोध Scribby से आया है; कोई फ़ाइल या सेटिंग नहीं भेजी जाती।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2442"/>
+        <location filename="../settings_tab.py" line="2490"/>
         <source>Version {version} is available.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result. {version} is the newer version, digits and dots like 0.2.0.</extracomment>
         <translation>वर्शन {version} उपलब्ध है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2445"/>
+        <location filename="../settings_tab.py" line="2493"/>
         <source>You have the latest version.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: nothing newer exists.</extracomment>
         <translation>आपके पास नवीनतम वर्शन है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2449"/>
+        <location filename="../settings_tab.py" line="2497"/>
         <source>No releases have been published yet.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: the project has not published any release on GitHub yet.</extracomment>
         <translation>अभी तक कोई रिलीज़ प्रकाशित नहीं हुई है।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2452"/>
+        <location filename="../settings_tab.py" line="2500"/>
         <source>Couldn&apos;t check for updates. Try again later.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: no network, GitHub did not answer, or the answer could not be read.</extracomment>
         <translation>अपडेट की जांच नहीं हो सकी। बाद में फिर से कोशिश करें।</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2485"/>
+        <location filename="../settings_tab.py" line="2533"/>
         <source>Checking for updates…</source>
         <extracomment>Settings -&gt; General -&gt; Updates, while a check the user started runs.</extracomment>
         <translation>अपडेट की जांच हो रही है…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2380"/>
-        <location filename="../settings_tab.py" line="2388"/>
+        <location filename="../settings_tab.py" line="2428"/>
+        <location filename="../settings_tab.py" line="2436"/>
         <source>{gb} GB</source>
         <translation>{gb} GB</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2395"/>
-        <location filename="../settings_tab.py" line="2717"/>
+        <location filename="../settings_tab.py" line="2443"/>
+        <location filename="../settings_tab.py" line="2766"/>
         <source>CUDA not detected</source>
         <translation>CUDA नहीं मिला</translation>
     </message>
@@ -2291,115 +2296,115 @@ This means a corrupted download or a modified file in the Hugging Face cache. De
     <name>TaskTab</name>
     <message>
         <location filename="../task_tab.py" line="2797"/>
-        <location filename="../task_tab.py" line="6299"/>
+        <location filename="../task_tab.py" line="6308"/>
         <source>Transcription</source>
         <translation>ट्रांसक्रिप्शन</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2806"/>
-        <location filename="../task_tab.py" line="6300"/>
+        <location filename="../task_tab.py" line="6309"/>
         <source>Local transcription with speaker labels</source>
         <translation>बोलने वालों के लेबल के साथ लोकल ट्रांसक्रिप्शन</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2820"/>
-        <location filename="../task_tab.py" line="6302"/>
+        <location filename="../task_tab.py" line="6311"/>
         <source>Live</source>
         <translation>लाइव</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2831"/>
-        <location filename="../task_tab.py" line="6301"/>
+        <location filename="../task_tab.py" line="6310"/>
         <source>Settings</source>
         <translation>सेटिंग्स</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2887"/>
-        <location filename="../task_tab.py" line="6309"/>
+        <location filename="../task_tab.py" line="6318"/>
         <source>Save to</source>
         <translation>यहां सहेजें</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2888"/>
-        <location filename="../task_tab.py" line="6310"/>
+        <location filename="../task_tab.py" line="6319"/>
         <source>Next to the source file by default</source>
         <translation>डिफ़ॉल्ट रूप से स्रोत फ़ाइल के बगल में</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2894"/>
-        <location filename="../task_tab.py" line="6311"/>
+        <location filename="../task_tab.py" line="6320"/>
         <source>Not selected</source>
         <translation>चुना नहीं गया</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2899"/>
-        <location filename="../task_tab.py" line="6312"/>
+        <location filename="../task_tab.py" line="6321"/>
         <source>Browse…</source>
         <translation>ब्राउज़ करें…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2911"/>
-        <location filename="../task_tab.py" line="6313"/>
+        <location filename="../task_tab.py" line="6322"/>
         <source>Speakers</source>
         <translation>बोलने वाले</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2939"/>
-        <location filename="../task_tab.py" line="6317"/>
+        <location filename="../task_tab.py" line="6326"/>
         <source>Profile</source>
         <translation>प्रोफ़ाइल</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2947"/>
-        <location filename="../task_tab.py" line="6318"/>
+        <location filename="../task_tab.py" line="6327"/>
         <source>Change…</source>
         <translation>बदलें…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2962"/>
-        <location filename="../task_tab.py" line="6319"/>
+        <location filename="../task_tab.py" line="6328"/>
         <source>Set up speaker identification…</source>
         <translation>बोलने वालों की पहचान सेट अप करें…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2983"/>
-        <location filename="../task_tab.py" line="4561"/>
+        <location filename="../task_tab.py" line="4567"/>
         <source>▶  Start</source>
         <translation>▶  शुरू करें</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3027"/>
-        <location filename="../task_tab.py" line="6326"/>
+        <location filename="../task_tab.py" line="6335"/>
         <source>Overall progress</source>
         <translation>कुल प्रगति</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3064"/>
-        <location filename="../task_tab.py" line="6328"/>
+        <location filename="../task_tab.py" line="6337"/>
         <source>Log</source>
         <translation>लॉग</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3040"/>
-        <location filename="../task_tab.py" line="6329"/>
+        <location filename="../task_tab.py" line="6338"/>
         <source>Rename speakers…</source>
         <translation>बोलने वालों का नाम बदलें…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3042"/>
-        <location filename="../task_tab.py" line="6330"/>
+        <location filename="../task_tab.py" line="6339"/>
         <source>Export as DOCX</source>
         <translation>DOCX के रूप में एक्सपोर्ट करें</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3044"/>
-        <location filename="../task_tab.py" line="6331"/>
+        <location filename="../task_tab.py" line="6340"/>
         <source>Export as PDF</source>
         <translation>PDF के रूप में एक्सपोर्ट करें</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3048"/>
-        <location filename="../task_tab.py" line="6332"/>
+        <location filename="../task_tab.py" line="6341"/>
         <source>Export redacted</source>
         <translation>रिडैक्टेड एक्सपोर्ट करें</translation>
     </message>
@@ -2572,7 +2577,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="4043"/>
-        <location filename="../task_tab.py" line="5459"/>
+        <location filename="../task_tab.py" line="5465"/>
         <source>%n more file(s) queued</source>
         <translation>
             <numerusform>%n और फ़ाइल कतार में</numerusform>
@@ -2648,49 +2653,49 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         <translation>⚠ अनुमानित लोड ~{needed} GB, {ram} GB RAM के लिए बड़ा है — सिस्टम स्वैप करना शुरू कर सकता है और हैंग हो सकता है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4432"/>
+        <location filename="../task_tab.py" line="4438"/>
         <source>⚠ Beam size {beam} will noticeably slow things down.</source>
         <translation>⚠ बीम साइज़ {beam} प्रोसेसिंग को काफ़ी धीमा कर देगा।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4439"/>
+        <location filename="../task_tab.py" line="4445"/>
         <source>⛔ Model {model} isn&apos;t downloaded yet, and Offline mode is on — the run will fail. Turn off Offline mode in Settings → General to download it (~{mb} MB).</source>
         <translation>⛔ मॉडल {model} अभी डाउनलोड नहीं हुआ है, और ऑफ़लाइन मोड चालू है — रन विफल हो जाएगा। इसे डाउनलोड करने (~{mb} MB) के लिए सेटिंग्स → सामान्य में ऑफ़लाइन मोड बंद करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4444"/>
+        <location filename="../task_tab.py" line="4450"/>
         <source>ℹ Model {model} isn&apos;t downloaded yet — needs ~{mb} MB and an internet connection.</source>
         <translation>ℹ मॉडल {model} अभी डाउनलोड नहीं हुआ है — इसके लिए ~{mb} MB और इंटरनेट कनेक्शन चाहिए।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4467"/>
+        <location filename="../task_tab.py" line="4473"/>
         <source>⚠ Summary model {model} isn&apos;t downloaded yet, and Offline mode is on — no summary will be made. Turn off Offline mode in Settings → General to download it (~{gb} GB).</source>
         <translation>⚠ सारांश मॉडल {model} अभी डाउनलोड नहीं हुआ है, और ऑफ़लाइन मोड चालू है — कोई सारांश नहीं बनेगा। इसे डाउनलोड करने (~{gb} GB) के लिए सेटिंग्स → सामान्य में ऑफ़लाइन मोड बंद करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4473"/>
+        <location filename="../task_tab.py" line="4479"/>
         <source>ℹ Summary model {model} isn&apos;t downloaded yet — the first summary downloads ~{gb} GB and needs an internet connection.</source>
         <translation>ℹ सारांश मॉडल {model} अभी डाउनलोड नहीं हुआ है — पहला सारांश तैयार करते समय ~{gb} GB डाउनलोड होगा और इंटरनेट कनेक्शन चाहिए।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4495"/>
+        <location filename="../task_tab.py" line="4501"/>
         <source>⛔ No Hugging Face token found — diarization won&apos;t be able to download its model. Set the HF_TOKEN environment variable or sign in with “hf auth login”.</source>
         <translation>⛔ Hugging Face टोकन नहीं मिला — स्पीकर डायराइज़ेशन अपना मॉडल डाउनलोड नहीं कर पाएगा। HF_TOKEN एनवायरनमेंट वेरिएबल सेट करें या “hf auth login” से साइन इन करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5678"/>
+        <location filename="../task_tab.py" line="5684"/>
         <source>Elapsed: {time}</source>
         <extracomment>Progress timer. {time} is the elapsed time, H:MM:SS or M:SS (Latin digits).</extracomment>
         <translation>बीता हुआ समय: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5682"/>
+        <location filename="../task_tab.py" line="5688"/>
         <source>Elapsed: {elapsed}   |   Remaining (approx.): {remaining}</source>
         <extracomment>Progress timer with an estimate. {elapsed} and {remaining} are times, H:MM:SS or M:SS (Latin digits); the &quot;|&quot; only separates the two parts.</extracomment>
         <translation>बीता हुआ समय: {elapsed}   |   शेष (लगभग): {remaining}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="5882"/>
+        <location filename="../task_tab.py" line="5888"/>
         <source>Stopped (code {code}). Your live recording is kept in {folder} (deleted automatically after %n hour(s)) — press Start to retry, or ✕ to discard it.</source>
         <translation>
             <numerusform>रोक दिया गया (कोड {code})। आपकी लाइव रिकॉर्डिंग {folder} में रखी है (%n घंटे बाद अपने-आप हटा दी जाएगी) — दोबारा कोशिश करने के लिए शुरू करें दबाएं, या हटाने के लिए ✕ दबाएं।</numerusform>
@@ -2698,41 +2703,41 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4604"/>
-        <location filename="../task_tab.py" line="4619"/>
-        <location filename="../task_tab.py" line="4627"/>
-        <location filename="../task_tab.py" line="4634"/>
-        <location filename="../task_tab.py" line="4641"/>
+        <location filename="../task_tab.py" line="4610"/>
+        <location filename="../task_tab.py" line="4625"/>
+        <location filename="../task_tab.py" line="4633"/>
+        <location filename="../task_tab.py" line="4640"/>
+        <location filename="../task_tab.py" line="4647"/>
         <source>No transcript available yet — finish a run first.</source>
         <translation>अभी कोई ट्रांसक्रिप्ट उपलब्ध नहीं है — पहले एक रन पूरा करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4617"/>
+        <location filename="../task_tab.py" line="4623"/>
         <source>This transcript has no speaker labels — there are no speakers to rename.</source>
         <translation>इस ट्रांसक्रिप्ट में बोलने वालों के लेबल नहीं हैं — नाम बदलने के लिए कोई बोलने वाला नहीं है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4723"/>
-        <location filename="../task_tab.py" line="4760"/>
-        <location filename="../task_tab.py" line="4811"/>
+        <location filename="../task_tab.py" line="4729"/>
+        <location filename="../task_tab.py" line="4766"/>
+        <location filename="../task_tab.py" line="4817"/>
         <source>Nothing to export</source>
         <translation>एक्सपोर्ट करने के लिए कुछ नहीं है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4725"/>
-        <location filename="../task_tab.py" line="4762"/>
-        <location filename="../task_tab.py" line="4813"/>
+        <location filename="../task_tab.py" line="4731"/>
+        <location filename="../task_tab.py" line="4768"/>
+        <location filename="../task_tab.py" line="4819"/>
         <source>No transcript result available to export — run a transcription first (or check that its _result.json file still exists).</source>
         <translation>एक्सपोर्ट करने के लिए कोई ट्रांसक्रिप्शन परिणाम उपलब्ध नहीं है — पहले एक ट्रांसक्रिप्शन चलाएं (या जांचें कि इसकी _result.json फ़ाइल अभी भी मौजूद है)।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4735"/>
+        <location filename="../task_tab.py" line="4741"/>
         <source>Couldn&apos;t export DOCX</source>
         <translation>DOCX एक्सपोर्ट नहीं किया जा सका</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4737"/>
-        <location filename="../task_tab.py" line="4774"/>
+        <location filename="../task_tab.py" line="4743"/>
+        <location filename="../task_tab.py" line="4780"/>
         <source>Export failed while writing to disk: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
@@ -2741,44 +2746,44 @@ Check that the destination isn&apos;t open in another program and is writable, t
 जांचें कि गंतव्य किसी अन्य प्रोग्राम में खुला न हो और लिखने योग्य हो, फिर दोबारा कोशिश करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4743"/>
-        <location filename="../task_tab.py" line="4779"/>
-        <location filename="../task_tab.py" line="4836"/>
+        <location filename="../task_tab.py" line="4749"/>
+        <location filename="../task_tab.py" line="4785"/>
+        <location filename="../task_tab.py" line="4842"/>
         <source>Exported {filename}</source>
         <translation>{filename} एक्सपोर्ट किया गया</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4772"/>
+        <location filename="../task_tab.py" line="4778"/>
         <source>Couldn&apos;t export PDF</source>
         <translation>PDF एक्सपोर्ट नहीं किया जा सका</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4823"/>
+        <location filename="../task_tab.py" line="4829"/>
         <source>Redacting…</source>
         <translation>रिडैक्ट किया जा रहा है…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4845"/>
+        <location filename="../task_tab.py" line="4851"/>
         <source>Redaction timed out — nothing exported</source>
         <translation>रिडैक्शन का समय समाप्त — कुछ भी एक्सपोर्ट नहीं हुआ</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4852"/>
+        <location filename="../task_tab.py" line="4858"/>
         <source>Redaction timed out</source>
         <translation>रिडैक्शन का समय समाप्त</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4864"/>
+        <location filename="../task_tab.py" line="4870"/>
         <source>Redaction failed — see message</source>
         <translation>रिडैक्शन विफल — संदेश देखें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4866"/>
+        <location filename="../task_tab.py" line="4872"/>
         <source>Couldn&apos;t export redacted transcript</source>
         <translation>रिडैक्टेड ट्रांसक्रिप्ट एक्सपोर्ट नहीं किया जा सका</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4868"/>
+        <location filename="../task_tab.py" line="4874"/>
         <source>Export failed: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
@@ -2787,13 +2792,13 @@ Check that the destination isn&apos;t open in another program and is writable, t
 जांचें कि गंतव्य किसी अन्य प्रोग्राम में खुला न हो और लिखने योग्य हो, फिर दोबारा कोशिश करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4996"/>
+        <location filename="../task_tab.py" line="5002"/>
         <source>Stopping summary…</source>
         <translation>सारांश रोका जा रहा है…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2920"/>
-        <location filename="../task_tab.py" line="6314"/>
+        <location filename="../task_tab.py" line="6323"/>
         <source>Detect automatically or set the count; 1 = no speaker labels</source>
         <translation>स्वतः पहचानें या संख्या तय करें; 1 = बोलने वालों के लेबल नहीं</translation>
     </message>
@@ -2828,12 +2833,12 @@ Check that the destination isn&apos;t open in another program and is writable, t
         <translation>लाइव रिकॉर्डिंग हटाएं</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4456"/>
+        <location filename="../task_tab.py" line="4462"/>
         <source>ℹ The summary model {old} is no longer included, for licensing reasons. Summaries now use {new}; you can choose another model in Settings → Summarization.</source>
         <translation>ℹ सारांश मॉडल {old} लाइसेंस संबंधी कारणों से अब शामिल नहीं है। सारांश अब {new} का उपयोग करते हैं; आप सेटिंग्स → सारांश तैयार करना में कोई दूसरा मॉडल चुन सकते हैं।</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="4854"/>
+        <location filename="../task_tab.py" line="4860"/>
         <source>Redaction took longer than %n second(s) and was stopped before finishing, so nothing was exported. This usually means one of the custom PII patterns in Settings → Privacy → &quot;PII masking&quot; is pathologically slow on this transcript&apos;s text — try removing or simplifying the most recently added one and export again.</source>
         <translation>
             <numerusform>रिडैक्शन में %n सेकंड से ज़्यादा समय लगा और इसे पूरा होने से पहले रोक दिया गया, इसलिए कुछ भी एक्सपोर्ट नहीं हुआ। आमतौर पर इसका मतलब है कि सेटिंग्स → निजता → “PII मास्किंग” में आपके कस्टम PII पैटर्न में से कोई एक इस ट्रांसक्रिप्ट के टेक्स्ट पर बेहद धीमा चल रहा है — सबसे हाल में जोड़े गए पैटर्न को हटाकर या सरल बनाकर देखें और फिर से एक्सपोर्ट करें।</numerusform>
@@ -2841,22 +2846,22 @@ Check that the destination isn&apos;t open in another program and is writable, t
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4980"/>
+        <location filename="../task_tab.py" line="4986"/>
         <source>Check cancelled. Nothing was started.</source>
         <translation>जांच रद्द की गई। कुछ भी शुरू नहीं हुआ।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5012"/>
+        <location filename="../task_tab.py" line="5018"/>
         <source>Choose an existing audio or video file</source>
         <translation>कोई मौजूदा ऑडियो या वीडियो फ़ाइल चुनें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5033"/>
+        <location filename="../task_tab.py" line="5039"/>
         <source>Possible problems</source>
         <translation>संभावित समस्याएं</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5034"/>
+        <location filename="../task_tab.py" line="5040"/>
         <source>Serious warnings were found:
 
 {warnings}
@@ -2870,20 +2875,20 @@ Run anyway?</source>
     </message>
     <message>
         <location filename="../task_tab.py" line="3021"/>
-        <location filename="../task_tab.py" line="5089"/>
-        <location filename="../task_tab.py" line="5151"/>
+        <location filename="../task_tab.py" line="5095"/>
+        <location filename="../task_tab.py" line="5157"/>
         <source>Checking access to the speaker model…</source>
         <translation>बोलने वालों की पहचान के मॉडल तक पहुंच जांची जा रही है…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3038"/>
-        <location filename="../task_tab.py" line="6334"/>
+        <location filename="../task_tab.py" line="6343"/>
         <source>Open transcript</source>
         <translation>ट्रांसक्रिप्ट खोलें</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3050"/>
-        <location filename="../task_tab.py" line="6333"/>
+        <location filename="../task_tab.py" line="6342"/>
         <source>Open folder</source>
         <translation>फ़ोल्डर खोलें</translation>
     </message>
@@ -2893,71 +2898,76 @@ Run anyway?</source>
         <translation>⛔ GPU चुना गया है, लेकिन कोई काम करने वाला CUDA नहीं मिला — रन लगभग निश्चित रूप से विफल होगा। सेटिंग्स → रिकग्निशन में “डिवाइस” को CPU पर स्विच करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4561"/>
+        <location filename="../task_tab.py" line="4433"/>
+        <source>⚠ Model {model} is weak on Hindi: it makes more mistakes and can skip whole sentences. For Hindi, large-v3 is better.</source>
+        <translation>⚠ मॉडल {model} हिन्दी में कमज़ोर है: यह ज़्यादा गलतियां करता है और पूरे वाक्य छोड़ सकता है। हिन्दी के लिए large-v3 बेहतर है।</translation>
+    </message>
+    <message>
+        <location filename="../task_tab.py" line="4567"/>
         <source>■  Stop</source>
         <translation>■  रोकें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5158"/>
+        <location filename="../task_tab.py" line="5164"/>
         <source>Downloading a model…</source>
         <translation>एक मॉडल डाउनलोड हो रहा है…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5165"/>
+        <location filename="../task_tab.py" line="5171"/>
         <source>Downloading the speech recognition model (~{gb} GB). This happens only once.</source>
         <translation>स्पीच रिकग्निशन मॉडल डाउनलोड हो रहा है (~{gb} GB)। ऐसा केवल एक बार होता है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5169"/>
+        <location filename="../task_tab.py" line="5175"/>
         <source>Downloading the speaker identification model. This happens only once.</source>
         <translation>बोलने वालों की पहचान का मॉडल डाउनलोड हो रहा है। ऐसा केवल एक बार होता है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5175"/>
+        <location filename="../task_tab.py" line="5181"/>
         <source>Couldn&apos;t reach the model download server. Check your internet connection and run again.</source>
         <translation>मॉडल डाउनलोड सर्वर से संपर्क नहीं हो सका। अपना इंटरनेट कनेक्शन जांचें और फिर से चलाएं।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5178"/>
+        <location filename="../task_tab.py" line="5184"/>
         <source>The model download didn&apos;t finish. See the details below.</source>
         <translation>मॉडल का डाउनलोड पूरा नहीं हुआ। विवरण नीचे देखें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5187"/>
+        <location filename="../task_tab.py" line="5193"/>
         <source>Stopped: the GPU ran out of memory. Choose a smaller Model or a lighter Precision in Settings → Recognition, or close other GPU-heavy programs. Details are in the log below.</source>
         <extracomment>Status line after a transcription failed because the graphics card (GPU) ran out of memory. &quot;Settings → Recognition&quot;, &quot;Model&quot; and &quot;Precision&quot; are the names of that settings page and its controls.</extracomment>
         <translation>रोका गया: GPU की मेमोरी ख़त्म हो गई। सेटिंग्स → रिकग्निशन में छोटा “मॉडल” या हल्की “सटीकता” चुनें, या GPU का ज़्यादा इस्तेमाल करने वाले दूसरे प्रोग्राम बंद करें। विवरण नीचे लॉग में है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5195"/>
+        <location filename="../task_tab.py" line="5201"/>
         <source>Stopped: the GPU (CUDA) isn&apos;t working on this computer. Switch Device to CPU in Settings → Recognition, or update the NVIDIA driver. Details are in the log below.</source>
         <extracomment>Status line after a transcription failed because CUDA (the NVIDIA GPU runtime, keep the name) doesn&apos;t work: no GPU, a driver or library error. &quot;Settings → Recognition&quot; and &quot;Device&quot; are the names of that settings page and its control.</extracomment>
         <translation>रोका गया: इस कंप्यूटर पर GPU (CUDA) काम नहीं कर रहा है। सेटिंग्स → रिकग्निशन में “डिवाइस” को CPU पर स्विच करें, या NVIDIA ड्राइवर अपडेट करें। विवरण नीचे लॉग में है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5265"/>
+        <location filename="../task_tab.py" line="5271"/>
         <source>Batch paused: speaker identification isn&apos;t set up. Fix it, then press Start.</source>
         <translation>बैच रुका हुआ है: बोलने वालों की पहचान सेट अप नहीं है। इसे ठीक करें, फिर “शुरू करें” दबाएं।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5289"/>
+        <location filename="../task_tab.py" line="5295"/>
         <source>Not started: speaker identification isn&apos;t ready.</source>
         <extracomment>TaskTab status line after Start with speaker labels failed the Hugging Face access check (no token, invalid token, no access, or Hugging Face unreachable) and the user closed the setup dialog without starting. &quot;isn&apos;t ready&quot; covers all of these causes, not only &quot;not configured&quot;; keep it that general.</extracomment>
         <translation>शुरू नहीं हुआ: बोलने वालों की पहचान तैयार नहीं है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5352"/>
+        <location filename="../task_tab.py" line="5358"/>
         <source>Check cancelled, but the pasted token stayed in the Hugging Face token file.</source>
         <extracomment>TaskTab status line, shown after the user closed the speaker setup dialog while a pasted token was being saved and putting the token file back failed. &quot;Hugging Face token file&quot; as elsewhere.</extracomment>
         <translation>जांच रद्द की गई, लेकिन आपका पेस्ट किया हुआ टोकन अब भी Hugging Face टोकन फ़ाइल में है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5420"/>
+        <location filename="../task_tab.py" line="5426"/>
         <source>Replace edited transcript?</source>
         <translation>संपादित ट्रांसक्रिप्ट को बदलें?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5422"/>
+        <location filename="../task_tab.py" line="5428"/>
         <source>A transcript of &quot;{filename}&quot; with renamed speakers already exists in:
 {folder}
 
@@ -2968,155 +2978,155 @@ Running it again replaces that transcript, and the speaker names you entered wil
 इसे फिर से चलाने पर वह ट्रांसक्रिप्ट बदल जाएगा, और आपके दर्ज किए गए बोलने वालों के नाम खो जाएंगे। क्या आप इसे बदलना चाहते हैं?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5449"/>
+        <location filename="../task_tab.py" line="5455"/>
         <source>Starting (loading the model may take a while)…</source>
         <translation>शुरू हो रहा है (मॉडल लोड होने में कुछ समय लग सकता है)…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5459"/>
+        <location filename="../task_tab.py" line="5465"/>
         <source>last file in this batch</source>
         <translation>इस बैच की आख़िरी फ़ाइल</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5460"/>
+        <location filename="../task_tab.py" line="5466"/>
         <source>▶ Batch: {filename} — {more}</source>
         <translation>▶ बैच: {filename} — {more}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5528"/>
+        <location filename="../task_tab.py" line="5534"/>
         <source>No news from the speech engine for {time}. It may still be downloading or loading the model. If this doesn&apos;t change in a few minutes, press Stop and try again.</source>
         <extracomment>Status line, shown (not a dialog) when the speech engine has printed nothing for a while; the run keeps going. {time} is how long, M:SS or H:MM:SS (Latin digits). &quot;Stop&quot; is the Stop button.</extracomment>
         <translation>स्पीच इंजन से {time} से कोई ख़बर नहीं मिली है। हो सकता है कि वह अभी भी मॉडल डाउनलोड या लोड कर रहा हो। अगर कुछ मिनटों में यह नहीं बदलता, तो “रोकें” दबाएं और फिर से कोशिश करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5600"/>
+        <location filename="../task_tab.py" line="5606"/>
         <source>Speech recognition</source>
         <translation>स्पीच रिकग्निशन</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5602"/>
+        <location filename="../task_tab.py" line="5608"/>
         <source>Speaker detection</source>
         <translation>बोलने वालों की पहचान</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5604"/>
+        <location filename="../task_tab.py" line="5610"/>
         <source>Assembling result</source>
         <translation>परिणाम तैयार किया जा रहा है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5619"/>
+        <location filename="../task_tab.py" line="5625"/>
         <source>{title}{sub_suffix}: {percent:.0f}%</source>
         <translation>{title}{sub_suffix}: {percent:.0f}%</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5802"/>
-        <location filename="../task_tab.py" line="6166"/>
+        <location filename="../task_tab.py" line="5808"/>
+        <location filename="../task_tab.py" line="6175"/>
         <source>Done</source>
         <translation>हो गया</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5803"/>
-        <location filename="../task_tab.py" line="6096"/>
+        <location filename="../task_tab.py" line="5809"/>
+        <location filename="../task_tab.py" line="6105"/>
         <source>Took: {time}</source>
         <translation>लगा समय: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5895"/>
+        <location filename="../task_tab.py" line="5901"/>
         <source>Stopped.</source>
         <extracomment>Status line after the user pressed Stop during a transcription.</extracomment>
         <translation>रोका गया।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5897"/>
+        <location filename="../task_tab.py" line="5903"/>
         <source>Stopped by you.</source>
         <extracomment>Log line after the user pressed Stop during a transcription.</extracomment>
         <translation>आपने रोका।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5908"/>
+        <location filename="../task_tab.py" line="5914"/>
         <source>Stopped with an error (code {code}) — see the log below</source>
         <translation>त्रुटि के साथ रुका (कोड {code}) — नीचे लॉग देखें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5909"/>
+        <location filename="../task_tab.py" line="5915"/>
         <source>Stopped after: {time}</source>
         <translation>इसके बाद रुका: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5933"/>
+        <location filename="../task_tab.py" line="5939"/>
         <source>Summarizing — starting…</source>
         <translation>सारांश तैयार हो रहा है — शुरू हो रहा है…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5958"/>
+        <location filename="../task_tab.py" line="5964"/>
         <source>Downloading model</source>
         <translation>मॉडल डाउनलोड हो रहा है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5960"/>
+        <location filename="../task_tab.py" line="5966"/>
         <source>Loading model</source>
         <translation>मॉडल लोड हो रहा है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5962"/>
+        <location filename="../task_tab.py" line="5968"/>
         <source>Generating summary</source>
         <translation>सारांश तैयार हो रहा है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5975"/>
+        <location filename="../task_tab.py" line="5981"/>
         <source>Summarizing — {title}: {percent:.0f}%</source>
         <translation>सारांश तैयार हो रहा है — {title}: {percent:.0f}%</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5984"/>
+        <location filename="../task_tab.py" line="5990"/>
         <source>one-time download of ~{gb} GB</source>
         <translation>एक बार का डाउनलोड ~{gb} GB</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5994"/>
+        <location filename="../task_tab.py" line="6000"/>
         <source>the first summary after Scribby starts can take up to a minute while the graphics card gets ready; later ones are much faster.</source>
         <translation>Scribby शुरू होने के बाद पहला सारांश बनने में एक मिनट तक लग सकता है, क्योंकि तब तक ग्राफ़िक्स कार्ड तैयार हो रहा होता है; बाद वाले काफ़ी तेज़ बनते हैं।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6006"/>
+        <location filename="../task_tab.py" line="6012"/>
         <source>Done — summary ready</source>
         <translation>हो गया — सारांश तैयार है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6021"/>
+        <location filename="../task_tab.py" line="6027"/>
         <source>Done (summary failed — see Details)</source>
         <translation>हो गया (सारांश तैयार करना विफल रहा — “विवरण” देखें)</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6038"/>
+        <location filename="../task_tab.py" line="6044"/>
         <source>Done (summary cancelled)</source>
         <translation>हो गया (सारांश तैयार करना रद्द किया गया)</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6102"/>
+        <location filename="../task_tab.py" line="6111"/>
         <source>Writing the summary… {percent}%</source>
         <extracomment>Line in the &quot;Transcript ready&quot; card while the summary is generated.</extracomment>
         <translation>सारांश तैयार हो रहा है… {percent}%</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6105"/>
+        <location filename="../task_tab.py" line="6114"/>
         <source>Summary saved</source>
         <extracomment>Line in the &quot;Transcript ready&quot; card: the summary file is on disk.</extracomment>
         <translation>सारांश सहेजा गया</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6109"/>
+        <location filename="../task_tab.py" line="6118"/>
         <source>No summary — see Details</source>
         <extracomment>Line in the &quot;Transcript ready&quot; card: the summary failed or was stopped. &quot;Details&quot; is the button below that opens the log.</extracomment>
         <translation>सारांश नहीं है — “विवरण” देखें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6172"/>
+        <location filename="../task_tab.py" line="6181"/>
         <source>Ready to start</source>
         <translation>शुरू करने के लिए तैयार</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6174"/>
+        <location filename="../task_tab.py" line="6183"/>
         <source>No file selected</source>
         <translation>कोई फ़ाइल नहीं चुनी गई</translation>
     </message>

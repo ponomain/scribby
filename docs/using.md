@@ -22,6 +22,12 @@ from your GPU's memory: `large-v3` with 7 GB or more, `medium` with 5 to 7 GB,
 picks `small` with 16 GB of RAM or more and `base` otherwise. You can change
 the model in Settings, Recognition.
 
+Scribby never picks `large-v3-turbo` itself. On the development GPU it was
+about 3 times as fast as `large-v3` and used half the GPU memory. It cannot
+translate to English, so "Translate to English" is unavailable with it. On
+Hindi it makes more mistakes than `large-v3` and can skip whole sentences. The
+main window warns you when the language is Hindi, but not with "Auto-detect".
+
 Terminology presets, lists of names and jargon that help the model spell them,
 are created under "Terminology presets" on the same tab; none exist until you
 add one. In a file, a preset affects only the first 30 seconds of speech,
@@ -110,10 +116,17 @@ If the transcript has fewer than two speakers, its lines have no speaker label.
 Summaries are off by default. Switch on "Generate summary" in Settings,
 Summarization; the summary is made after the transcription finishes and shown
 on the "Summary" tab of the transcript window. The summary model is downloaded the first time you make
-one, and the window shows its size. Scribby picks Qwen2.5-7B (about 4.7 GB)
-when the GPU has about 7.8 GB of VRAM or more, otherwise Vikhr 1.5B (about
-1 GB), which is also used when VRAM is unknown. "Summary model" in the same
-tab picks one yourself. Summaries are made only in the GUI. Their limits are in
+one, and the window shows its size. Scribby picks it by the GPU's memory:
+
+| VRAM | Summary model | Download |
+|---|---|---|
+| about 7.8 GB or more | Qwen3.5-9B | about 6.2 GB |
+| about 5.4 to 7.8 GB | Qwen3.5-4B | about 3 GB |
+| less, or unknown | Vikhr 1.5B | about 1 GB |
+
+"Summary model" in the same tab picks one yourself. It also offers Qwen2.5-7B
+(about 4.7 GB), which made fewer errors in Russian than Qwen3.5-9B in our
+tests. Summaries are made only in the GUI. Their limits are in
 [troubleshooting.md](troubleshooting.md#summaries).
 
 ## Command line
@@ -138,7 +151,8 @@ The defaults are `--model large-v3` and `--language ru`, unlike the GUI's. Pass
 `--language en`, another code or `auto` for other speech. `--prompt` passes
 names and jargon to the model, for example `--prompt "Kubernetes, gRPC"`, with
 the same 30-second limit as a terminology preset; presets exist only in the
-GUI. The engine names and writes TXT, SRT, VTT and JSON as in
+GUI. `--task translate` translates to English and stops with an error if the
+model is `large-v3-turbo`. The engine names and writes TXT, SRT, VTT and JSON as in
 [Result files](#result-files); DOCX, PDF and summaries come only from the GUI.
 `--version` prints the version (the main window title shows it too), and
 `--detect-hardware` prints the GPU, VRAM and RAM as JSON without transcribing.

@@ -19,7 +19,11 @@ def QT_TRANSLATE_NOOP(_context, text):
     return text
 
 
-MODELS = ["tiny", "base", "small", "medium", "large-v2", "large-v3"]
+MODELS = ["tiny", "base", "small", "medium", "large-v3-turbo", "large-v2", "large-v3"]
+# Copy of the engine's table; tests/test_whisper_turbo.py compares them.
+WHISPER_REPO_OVERRIDES = {"large-v3-turbo": "dropbox-dash/faster-whisper-large-v3-turbo"}
+# Was not trained to translate and is weak on Hindi (CER 20.9% against 7.7% for large-v3).
+TURBO_MODEL = "large-v3-turbo"
 COMPUTE_TYPES = ["int8", "int8_float16", "float16", "float32"]
 BEAM_SIZES = [1, 2, 3, 5, 8, 10]
 
@@ -211,13 +215,13 @@ def sorted_language_codes(locale_name="en", include_auto=True):
 # / _model_cached, same duplication rationale as above).
 MODEL_PARAMS_B = {
     "tiny": 0.039, "base": 0.074, "small": 0.244,
-    "medium": 0.769, "large-v2": 1.55, "large-v3": 1.55,
+    "medium": 0.769, "large-v3-turbo": 0.81, "large-v2": 1.55, "large-v3": 1.55,
 }
 BYTES_PER_PARAM = {"int8": 1.0, "int8_float16": 1.2, "float16": 2.0, "float32": 4.0}
 MEMORY_OVERHEAD_GB = 2.5
 MODEL_DOWNLOAD_MB = {
     "tiny": 75, "base": 145, "small": 484,
-    "medium": 1500, "large-v2": 3000, "large-v3": 3000,
+    "medium": 1500, "large-v3-turbo": 1600, "large-v2": 3000, "large-v3": 3000,
 }
 
 
@@ -237,7 +241,8 @@ def model_cached(model):
     try:
         from huggingface_hub import constants  # lazy: keeps this module light
 
-        repo_dir = os.path.join(constants.HF_HUB_CACHE, f"models--Systran--faster-whisper-{model}")
+        repo_id = WHISPER_REPO_OVERRIDES.get(model, f"Systran/faster-whisper-{model}")
+        repo_dir = os.path.join(constants.HF_HUB_CACHE, "models--" + repo_id.replace("/", "--"))
         snapshots = os.path.join(repo_dir, "snapshots")
         return any(os.path.isfile(os.path.join(snapshots, name, "model.bin"))
                    for name in os.listdir(snapshots))

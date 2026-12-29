@@ -162,6 +162,7 @@ gui_pyside/tests/test_transcript_export.py
 gui_pyside/tests/test_transcript_rows.py
 gui_pyside/tests/test_transcript_window.py
 gui_pyside/tests/test_transcript_window_retranslate.py
+gui_pyside/tests/test_turbo_model.py
 gui_pyside/tests/test_update_check_worker.py
 gui_pyside/tests/test_update_notice_bar.py
 gui_pyside/tests/test_version_title.py
@@ -274,6 +275,7 @@ tests/test_uninstall_walker.py
 tests/test_update_check.py
 tests/test_version.py
 tests/test_video_input.py
+tests/test_whisper_turbo.py
 tests/test_word_speakers.py
 tests/test_word_timestamps.py
 tests/uninstall_harness.py

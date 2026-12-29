@@ -24,6 +24,9 @@ def test_slider_labels_fit_after_language_switch(qapp, no_live_workers, platform
                 assert s.label.heightForWidth(s.label.width()) <= s.label.height(), s.label.text()
             else:
                 assert s.label.sizeHint().width() <= s.label.width(), s.label.text()
+            for i in range(len(s.display_values)):
+                s.slider.setValue(i)
+                assert s.value_label.sizeHint().width() <= s.value_label.width(), s.value_label.text()
         assert len({s.slider.x() for s in sliders}) == 1
     finally:
         tab.hide()

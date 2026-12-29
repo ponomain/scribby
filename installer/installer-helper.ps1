@@ -38,7 +38,7 @@ param(
     [string]$Root,
     [string]$MinDriverMajor,
     [string]$MinFreeGbApp = '13',
-    [string]$MinFreeGbProfile = '9',
+    [string]$MinFreeGbProfile = '11',
     [string]$NoNvidiaPolicy = 'warn',
     [string]$Version,
     [string]$Sha256,

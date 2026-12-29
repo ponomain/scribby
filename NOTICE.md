@@ -206,7 +206,10 @@ own terms. Check each model page for the current licence.
 | Model | Licence | Notes |
 |---|---|---|
 | Whisper, as `Systran/faster-whisper-*` (CTranslate2 conversions of OpenAI Whisper) | MIT | Public |
+| Whisper `large-v3-turbo`, as `dropbox-dash/faster-whisper-large-v3-turbo` (a CTranslate2 conversion of OpenAI Whisper) | MIT | Public |
 | `pyannote/speaker-diarization-community-1` | CC-BY-4.0 | **Gated.** Each user must accept the terms on Hugging Face and use their own access token. Scribby does not mirror or redistribute it. Attribution: pyannote, <https://huggingface.co/pyannote/speaker-diarization-community-1> |
+| `bartowski/Qwen_Qwen3.5-9B-GGUF` (Qwen3.5-9B, Q4_K_M) | Apache-2.0 | Optional, for summaries |
+| `ggml-org/Qwen3.5-4B-GGUF` (Qwen3.5-4B, Q4_K_M) | Apache-2.0 | Optional, for summaries |
 | `Qwen/Qwen2.5-7B-Instruct-GGUF` (Qwen2.5-7B-Instruct, Q4_K_M) | Apache-2.0 | Optional, for summaries |
 | `Vikhrmodels/Vikhr-Qwen-2.5-1.5B-Instruct-GGUF` (Vikhr-Qwen-2.5-1.5B-Instruct, Q4_K_M) | Apache-2.0 | Optional, for summaries. The model file's metadata names the fine-tuning dataset `Vikhrmodels/GrandMaster-PRO-MAX`, whose dataset card declares `apache-2.0` (<https://huggingface.co/datasets/Vikhrmodels/GrandMaster-PRO-MAX>) |
 

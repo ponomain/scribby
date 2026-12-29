@@ -7,8 +7,22 @@ may include breaking changes (command-line flags, the `_result.json` format).
 
 ## [Unreleased]
 
+### Added
+
+- The Whisper model `large-v3-turbo` (about 1.6 GB), in Settings and as
+  `--model large-v3-turbo`: about 3 times as fast as `large-v3` on the
+  development GPU, with half the GPU memory. It cannot translate to English and
+  is weak on Hindi. The default model stays the same.
+- The summary models Qwen3.5-9B (about 6.2 GB) and Qwen3.5-4B (about 3 GB).
+
 ### Changed
 
+- The automatic summary model is Qwen3.5-9B with about 7.8 GB of VRAM or more
+  and Qwen3.5-4B with about 5.4 to 7.8 GB. If you never picked a summary model,
+  the next summary downloads the new one, even when Qwen2.5-7B or Vikhr is
+  already on disk. In Offline mode no summary is made until the new model is
+  downloaded; to use a model that is already on disk, pick it in Settings,
+  Summarization. A model you picked yourself stays selected.
 - After a successful run, a "Transcript ready" card holds "Open transcript",
   "Rename speakers…", the DOCX, PDF and redacted exports, and "Open folder",
   which was called "Open result". The card also shows the summary's progress,

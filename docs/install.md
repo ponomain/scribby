@@ -65,9 +65,12 @@ to the Scribby folder:
 | Model | Download |
 |---|---|
 | Whisper `large-v3` | about 2.9 GB |
+| Whisper `large-v3-turbo` | about 1.6 GB |
 | Whisper `medium` | about 1.5 GB |
 | Whisper `small` | about 0.5 GB |
 | Speaker identification (pyannote) | tens of MB |
+| Summary model Qwen3.5-9B (optional) | about 6.2 GB |
+| Summary model Qwen3.5-4B (optional) | about 3 GB |
 | Summary model Qwen2.5-7B (optional) | about 4.7 GB |
 | Summary model Vikhr 1.5B (optional) | about 1 GB |
 
