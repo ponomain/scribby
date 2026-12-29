@@ -30,6 +30,7 @@ class OnnxModelSpec:
     quantization_cpu: str | None
     languages: frozenset[str]  # from the model card
     start_shift_s: float  # how much later than large-v3 the model starts a word
+    speech_pad_ms: int  # measured per model: 800 makes Parakeet worse on meetings
     download_gb_gpu: float
     download_gb_cpu: float
 
@@ -62,6 +63,7 @@ ONNX_MODELS = {spec.key: spec for spec in (
         quantization_cpu="int8",
         languages=frozenset({"ru", "en"}),
         start_shift_s=0.3,
+        speech_pad_ms=800,
         download_gb_gpu=0.95,
         download_gb_cpu=0.25,
     ),
@@ -79,6 +81,7 @@ ONNX_MODELS = {spec.key: spec for spec in (
             "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it",
             "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"}),
         start_shift_s=0.15,
+        speech_pad_ms=200,
         download_gb_gpu=1.47,
         download_gb_cpu=1.47,
     ),
@@ -187,7 +190,7 @@ def recognize(model, spec, waveform, *, on_progress=None):
 
     # Memory grows with the piece length: 323 s in one piece took 10 GB.
     speech = get_speech_timestamps(waveform, VadOptions(
-        min_silence_duration_ms=500, speech_pad_ms=200, max_speech_duration_s=30))
+        min_silence_duration_ms=500, speech_pad_ms=spec.speech_pad_ms, max_speech_duration_s=30))
     if not speech:
         return []
     spans = [(piece["start"] / SAMPLE_RATE, piece["end"] / SAMPLE_RATE) for piece in speech]
