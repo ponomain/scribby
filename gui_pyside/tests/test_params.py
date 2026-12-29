@@ -65,6 +65,16 @@ def test_estimate_memory_gb_known_model_and_compute_type():
     assert params.estimate_memory_gb("large-v3", "float16") == round(1.55 * 2.0 + 2.5, 1)
 
 
+@pytest.mark.parametrize("model, compute_type, with_detection, without", [
+    ("small", "int8_float16", 2.3, 0.7),
+    ("large-v3", "int8_float16", 3.8, 2.4),
+    ("large-v3", "float16", 5.6, 4.1),
+])
+def test_whisper_gpu_estimate_covers_the_measured_peak(model, compute_type, with_detection, without):
+    assert with_detection <= params.estimate_memory_gb(model, compute_type) <= with_detection + 0.7
+    assert without <= params.estimate_memory_gb(model, compute_type, detect_speakers=False) <= without + 0.7
+
+
 def test_estimate_memory_gb_unknown_model_falls_back_to_largest():
     """Unknown model name -> MODEL_PARAMS_B.get(model, 1.55), i.e. treated
     as if it were as heavy as large-v2/large-v3 -- a deliberately

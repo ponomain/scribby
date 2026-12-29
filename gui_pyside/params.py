@@ -228,19 +228,25 @@ MODEL_PARAMS_B = {
     "medium": 0.769, "large-v3-turbo": 0.81, "large-v2": 1.55, "large-v3": 1.55,
 }
 BYTES_PER_PARAM = {"int8": 1.0, "int8_float16": 1.2, "float16": 2.0, "float32": 4.0}
+# The Whisper model stays in GPU memory while speaker detection runs, so the
+# two add up. Measured in GB on 2026-12-29 with PyTorch capped at 1750 MiB, where
+# detection still passes (1500 fails): small int8_float16 2.3, large-v3 int8_float16 3.8,
+# float16 5.6; without detection 0.7, 2.4 and 4.1.
 MEMORY_OVERHEAD_GB = 2.5
+MEMORY_OVERHEAD_NO_DETECTION_GB = 1.0
 MODEL_DOWNLOAD_MB = {
     "tiny": 75, "base": 145, "small": 484,
     "medium": 1500, "large-v3-turbo": 1600, "large-v2": 3000, "large-v3": 3000,
 }
 
 
-# Peak use during recognition: GPU memory measured on 2026-12-28, RAM of the
-# engine process on 2026-12-29 (Whisper medium int8, measured the same way,
+# Peak use during recognition, measured on 2026-12-29. "cuda": pieces of up to
+# 30 s (GigaAM 26); speaker detection starts after the model is freed and needs less (2.1).
+# "cpu": RAM of the engine process (Whisper medium int8, measured the same way,
 # took 3.2 GB; the formula below gives 3.3).
 ONNX_MEMORY_GB = {
-    "gigaam-v4": {"cuda": 3.3, "cpu": 1.3},
-    "parakeet-v3": {"cuda": 3.4, "cpu": 4.1},
+    "gigaam-v4": {"cuda": 2.5, "cpu": 1.3},
+    "parakeet-v3": {"cuda": 2.6, "cpu": 4.1},
 }
 # The cuda numbers leave out what Windows and other programs already hold,
 # 0.25 GB on an idle laptop and more with a browser open.
@@ -260,13 +266,16 @@ def download_mb(model, device):
     return MODEL_DOWNLOAD_MB.get(model, 0)
 
 
-def estimate_memory_gb(model, compute_type, device="cuda"):
+def estimate_memory_gb(model, compute_type, device="cuda", detect_speakers=True):
+    """``detect_speakers`` matters only for Whisper on the GPU: RAM was not
+    measured without detection."""
     if model in ONNX_MODELS:
         headroom = ONNX_GPU_HEADROOM_GB if device == "cuda" else 0
         return round(ONNX_MEMORY_GB[model][device] + headroom, 1)
     params = MODEL_PARAMS_B.get(model, 1.55)
     per_param = BYTES_PER_PARAM.get(compute_type, 2.0)
-    return round(params * per_param + MEMORY_OVERHEAD_GB, 1)
+    alone = device == "cuda" and not detect_speakers
+    return round(params * per_param + (MEMORY_OVERHEAD_NO_DETECTION_GB if alone else MEMORY_OVERHEAD_GB), 1)
 
 
 def model_cached(model, device="cuda"):

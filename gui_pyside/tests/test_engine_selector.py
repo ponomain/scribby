@@ -59,7 +59,7 @@ def test_reset_to_recommended_returns_to_whisper(busy_whisper_settings, no_live_
 
 
 @pytest.mark.parametrize("engine, vram, warned", [
-    ("gigaam-v4", 4.0, True), ("parakeet-v3", 4.0, True), ("parakeet-v3", 6.0, False)])
+    ("gigaam-v4", 4.0, False), ("parakeet-v3", 4.0, False), ("parakeet-v3", 3.5, True)])
 def test_small_graphics_card_is_warned_about(main_window, engine, vram, warned):
     st, task = main_window.settings_tab, main_window.task_tab
     st.system = {"cuda_available": True, "vram_gb": vram}
@@ -67,6 +67,24 @@ def test_small_graphics_card_is_warned_about(main_window, engine, vram, warned):
     _pick(st, engine)
     task._revalidate()
     assert any("VRAM limit" in w for w in task.hw_warnings) is warned
+
+
+@pytest.mark.parametrize("model, vram, speakers, expected, absent", [
+    ("large-v3", 4.0, 2, ["lighter model", "Exact", "~2.9 GB"], ["CPU"]),
+    ("large-v3", 4.0, 1, [], ["GB of video memory", "VRAM"]),
+    ("large-v3", 2.6, 2, ["lighter model"], ["Exact"]),
+    ("tiny", 2.0, 2, ["Whisper needs", "Device to CPU", "Exact"], ["lighter model"]),
+])
+def test_whisper_memory_warning_gives_advice_that_helps(main_window, model, vram, speakers, expected, absent):
+    st, task = main_window.settings_tab, main_window.task_tab
+    st.system = {"cuda_available": True, "vram_gb": vram}
+    st._set_device("cuda")
+    st.model_combo.setCurrentIndex(params.MODELS.index(model))
+    st.compute_combo.setCurrentIndex(params.COMPUTE_TYPES.index("int8_float16"))
+    task.speakers_control.set_state("exact", speakers)
+    task._revalidate()
+    text = " ".join(w for w in task.hw_warnings if "VRAM" in w or "video memory" in w)
+    assert all(part in text for part in expected) and not any(part in text for part in absent)
 
 
 def test_build_args_for_onnx_engine(busy_whisper_settings):

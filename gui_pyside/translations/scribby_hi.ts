@@ -2428,115 +2428,115 @@ This means a corrupted download or a modified file in the Hugging Face cache. De
     <name>TaskTab</name>
     <message>
         <location filename="../task_tab.py" line="2798"/>
-        <location filename="../task_tab.py" line="6338"/>
+        <location filename="../task_tab.py" line="6348"/>
         <source>Transcription</source>
         <translation>ट्रांसक्रिप्शन</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2807"/>
-        <location filename="../task_tab.py" line="6339"/>
+        <location filename="../task_tab.py" line="6349"/>
         <source>Local transcription with speaker labels</source>
         <translation>बोलने वालों के लेबल के साथ लोकल ट्रांसक्रिप्शन</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2821"/>
-        <location filename="../task_tab.py" line="6341"/>
+        <location filename="../task_tab.py" line="6351"/>
         <source>Live</source>
         <translation>लाइव</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2832"/>
-        <location filename="../task_tab.py" line="6340"/>
+        <location filename="../task_tab.py" line="6350"/>
         <source>Settings</source>
         <translation>सेटिंग्स</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2888"/>
-        <location filename="../task_tab.py" line="6348"/>
+        <location filename="../task_tab.py" line="6358"/>
         <source>Save to</source>
         <translation>यहां सहेजें</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2889"/>
-        <location filename="../task_tab.py" line="6349"/>
+        <location filename="../task_tab.py" line="6359"/>
         <source>Next to the source file by default</source>
         <translation>डिफ़ॉल्ट रूप से स्रोत फ़ाइल के बगल में</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2895"/>
-        <location filename="../task_tab.py" line="6350"/>
+        <location filename="../task_tab.py" line="6360"/>
         <source>Not selected</source>
         <translation>चुना नहीं गया</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2900"/>
-        <location filename="../task_tab.py" line="6351"/>
+        <location filename="../task_tab.py" line="6361"/>
         <source>Browse…</source>
         <translation>ब्राउज़ करें…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2912"/>
-        <location filename="../task_tab.py" line="6352"/>
+        <location filename="../task_tab.py" line="6362"/>
         <source>Speakers</source>
         <translation>बोलने वाले</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2940"/>
-        <location filename="../task_tab.py" line="6356"/>
+        <location filename="../task_tab.py" line="6366"/>
         <source>Profile</source>
         <translation>प्रोफ़ाइल</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2948"/>
-        <location filename="../task_tab.py" line="6357"/>
+        <location filename="../task_tab.py" line="6367"/>
         <source>Change…</source>
         <translation>बदलें…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2963"/>
-        <location filename="../task_tab.py" line="6358"/>
+        <location filename="../task_tab.py" line="6368"/>
         <source>Set up speaker identification…</source>
         <translation>बोलने वालों की पहचान सेट अप करें…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2984"/>
-        <location filename="../task_tab.py" line="4583"/>
+        <location filename="../task_tab.py" line="4593"/>
         <source>▶  Start</source>
         <translation>▶  शुरू करें</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3028"/>
-        <location filename="../task_tab.py" line="6365"/>
+        <location filename="../task_tab.py" line="6375"/>
         <source>Overall progress</source>
         <translation>कुल प्रगति</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3065"/>
-        <location filename="../task_tab.py" line="6367"/>
+        <location filename="../task_tab.py" line="6377"/>
         <source>Log</source>
         <translation>लॉग</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3041"/>
-        <location filename="../task_tab.py" line="6368"/>
+        <location filename="../task_tab.py" line="6378"/>
         <source>Rename speakers…</source>
         <translation>बोलने वालों का नाम बदलें…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3043"/>
-        <location filename="../task_tab.py" line="6369"/>
+        <location filename="../task_tab.py" line="6379"/>
         <source>Export as DOCX</source>
         <translation>DOCX के रूप में एक्सपोर्ट करें</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3045"/>
-        <location filename="../task_tab.py" line="6370"/>
+        <location filename="../task_tab.py" line="6380"/>
         <source>Export as PDF</source>
         <translation>PDF के रूप में एक्सपोर्ट करें</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3049"/>
-        <location filename="../task_tab.py" line="6371"/>
+        <location filename="../task_tab.py" line="6381"/>
         <source>Export redacted</source>
         <translation>रिडैक्टेड एक्सपोर्ट करें</translation>
     </message>
@@ -2709,7 +2709,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="4044"/>
-        <location filename="../task_tab.py" line="5495"/>
+        <location filename="../task_tab.py" line="5505"/>
         <source>%n more file(s) queued</source>
         <translation>
             <numerusform>%n और फ़ाइल कतार में</numerusform>
@@ -2760,74 +2760,74 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         <translation>ऑफ़लाइन</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4420"/>
+        <location filename="../task_tab.py" line="4422"/>
         <source>⛔ Expected load ~{needed} GB exceeds available VRAM ({vram} GB). Pick a lighter model or a cheaper precision.</source>
         <translation>⛔ अनुमानित लोड ~{needed} GB उपलब्ध VRAM ({vram} GB) से अधिक है। हल्का मॉडल या सस्ती precision चुनें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4425"/>
+        <location filename="../task_tab.py" line="4435"/>
         <source>⚠ Expected load ~{needed} GB is close to the VRAM limit ({vram} GB). Keep other heavy apps closed.</source>
         <translation>⚠ अनुमानित लोड ~{needed} GB, VRAM की सीमा ({vram} GB) के करीं है। दूसरे भारी ऐप्स बंद रखें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4431"/>
+        <location filename="../task_tab.py" line="4441"/>
         <source>⛔ float16 isn&apos;t supported on CPU — pick int8 (fast) or float32 (slow and very heavy).</source>
         <translation>⛔ CPU पर float16 समर्थित नहीं है — int8 (तेज़) या float32 (धीमा और बहुत भारी) चुनें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4436"/>
+        <location filename="../task_tab.py" line="4446"/>
         <source>⚠ Model {model} runs very slowly on CPU: an hour of audio can take several hours to process.</source>
         <translation>⚠ मॉडल {model} CPU पर बहुत धीमा चलता है: एक घंटे के ऑडियो को प्रोसेस होने में कई घंटे लग सकते हैं।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4442"/>
+        <location filename="../task_tab.py" line="4452"/>
         <source>⚠ Expected load ~{needed} GB is large for {ram} GB of RAM — the system may start swapping and hang.</source>
         <translation>⚠ अनुमानित लोड ~{needed} GB, {ram} GB RAM के लिए बड़ा है — सिस्टम स्वैप करना शुरू कर सकता है और हैंग हो सकता है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4453"/>
+        <location filename="../task_tab.py" line="4463"/>
         <source>⚠ Beam size {beam} will noticeably slow things down.</source>
         <translation>⚠ बीम साइज़ {beam} प्रोसेसिंग को काफ़ी धीमा कर देगा।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4461"/>
+        <location filename="../task_tab.py" line="4471"/>
         <source>⛔ Model {model} isn&apos;t downloaded yet, and Offline mode is on — the run will fail. Turn off Offline mode in Settings → General to download it (~{mb} MB).</source>
         <translation>⛔ मॉडल {model} अभी डाउनलोड नहीं हुआ है, और ऑफ़लाइन मोड चालू है — रन विफल हो जाएगा। इसे डाउनलोड करने (~{mb} MB) के लिए सेटिंग्स → सामान्य में ऑफ़लाइन मोड बंद करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4466"/>
+        <location filename="../task_tab.py" line="4476"/>
         <source>ℹ Model {model} isn&apos;t downloaded yet — needs ~{mb} MB and an internet connection.</source>
         <translation>ℹ मॉडल {model} अभी डाउनलोड नहीं हुआ है — इसके लिए ~{mb} MB और इंटरनेट कनेक्शन चाहिए।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4489"/>
+        <location filename="../task_tab.py" line="4499"/>
         <source>⚠ Summary model {model} isn&apos;t downloaded yet, and Offline mode is on — no summary will be made. Turn off Offline mode in Settings → General to download it (~{gb} GB).</source>
         <translation>⚠ सारांश मॉडल {model} अभी डाउनलोड नहीं हुआ है, और ऑफ़लाइन मोड चालू है — कोई सारांश नहीं बनेगा। इसे डाउनलोड करने (~{gb} GB) के लिए सेटिंग्स → सामान्य में ऑफ़लाइन मोड बंद करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4495"/>
+        <location filename="../task_tab.py" line="4505"/>
         <source>ℹ Summary model {model} isn&apos;t downloaded yet — the first summary downloads ~{gb} GB and needs an internet connection.</source>
         <translation>ℹ सारांश मॉडल {model} अभी डाउनलोड नहीं हुआ है — पहला सारांश तैयार करते समय ~{gb} GB डाउनलोड होगा और इंटरनेट कनेक्शन चाहिए।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4517"/>
+        <location filename="../task_tab.py" line="4527"/>
         <source>⛔ No Hugging Face token found — diarization won&apos;t be able to download its model. Set the HF_TOKEN environment variable or sign in with “hf auth login”.</source>
         <translation>⛔ Hugging Face टोकन नहीं मिला — स्पीकर डायराइज़ेशन अपना मॉडल डाउनलोड नहीं कर पाएगा। HF_TOKEN एनवायरनमेंट वेरिएबल सेट करें या “hf auth login” से साइन इन करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5714"/>
+        <location filename="../task_tab.py" line="5724"/>
         <source>Elapsed: {time}</source>
         <extracomment>Progress timer. {time} is the elapsed time, H:MM:SS or M:SS (Latin digits).</extracomment>
         <translation>बीता हुआ समय: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5718"/>
+        <location filename="../task_tab.py" line="5728"/>
         <source>Elapsed: {elapsed}   |   Remaining (approx.): {remaining}</source>
         <extracomment>Progress timer with an estimate. {elapsed} and {remaining} are times, H:MM:SS or M:SS (Latin digits); the &quot;|&quot; only separates the two parts.</extracomment>
         <translation>बीता हुआ समय: {elapsed}   |   शेष (लगभग): {remaining}</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="5918"/>
+        <location filename="../task_tab.py" line="5928"/>
         <source>Stopped (code {code}). Your live recording is kept in {folder} (deleted automatically after %n hour(s)) — press Start to retry, or ✕ to discard it.</source>
         <translation>
             <numerusform>रोक दिया गया (कोड {code})। आपकी लाइव रिकॉर्डिंग {folder} में रखी है (%n घंटे बाद अपने-आप हटा दी जाएगी) — दोबारा कोशिश करने के लिए शुरू करें दबाएं, या हटाने के लिए ✕ दबाएं।</numerusform>
@@ -2835,41 +2835,41 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4626"/>
-        <location filename="../task_tab.py" line="4641"/>
-        <location filename="../task_tab.py" line="4649"/>
-        <location filename="../task_tab.py" line="4656"/>
-        <location filename="../task_tab.py" line="4663"/>
+        <location filename="../task_tab.py" line="4636"/>
+        <location filename="../task_tab.py" line="4651"/>
+        <location filename="../task_tab.py" line="4659"/>
+        <location filename="../task_tab.py" line="4666"/>
+        <location filename="../task_tab.py" line="4673"/>
         <source>No transcript available yet — finish a run first.</source>
         <translation>अभी कोई ट्रांसक्रिप्ट उपलब्ध नहीं है — पहले एक रन पूरा करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4639"/>
+        <location filename="../task_tab.py" line="4649"/>
         <source>This transcript has no speaker labels — there are no speakers to rename.</source>
         <translation>इस ट्रांसक्रिप्ट में बोलने वालों के लेबल नहीं हैं — नाम बदलने के लिए कोई बोलने वाला नहीं है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4745"/>
-        <location filename="../task_tab.py" line="4782"/>
-        <location filename="../task_tab.py" line="4833"/>
+        <location filename="../task_tab.py" line="4755"/>
+        <location filename="../task_tab.py" line="4792"/>
+        <location filename="../task_tab.py" line="4843"/>
         <source>Nothing to export</source>
         <translation>एक्सपोर्ट करने के लिए कुछ नहीं है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4747"/>
-        <location filename="../task_tab.py" line="4784"/>
-        <location filename="../task_tab.py" line="4835"/>
+        <location filename="../task_tab.py" line="4757"/>
+        <location filename="../task_tab.py" line="4794"/>
+        <location filename="../task_tab.py" line="4845"/>
         <source>No transcript result available to export — run a transcription first (or check that its _result.json file still exists).</source>
         <translation>एक्सपोर्ट करने के लिए कोई ट्रांसक्रिप्शन परिणाम उपलब्ध नहीं है — पहले एक ट्रांसक्रिप्शन चलाएं (या जांचें कि इसकी _result.json फ़ाइल अभी भी मौजूद है)।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4757"/>
+        <location filename="../task_tab.py" line="4767"/>
         <source>Couldn&apos;t export DOCX</source>
         <translation>DOCX एक्सपोर्ट नहीं किया जा सका</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4759"/>
-        <location filename="../task_tab.py" line="4796"/>
+        <location filename="../task_tab.py" line="4769"/>
+        <location filename="../task_tab.py" line="4806"/>
         <source>Export failed while writing to disk: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
@@ -2878,44 +2878,44 @@ Check that the destination isn&apos;t open in another program and is writable, t
 जांचें कि गंतव्य किसी अन्य प्रोग्राम में खुला न हो और लिखने योग्य हो, फिर दोबारा कोशिश करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4765"/>
-        <location filename="../task_tab.py" line="4801"/>
-        <location filename="../task_tab.py" line="4858"/>
+        <location filename="../task_tab.py" line="4775"/>
+        <location filename="../task_tab.py" line="4811"/>
+        <location filename="../task_tab.py" line="4868"/>
         <source>Exported {filename}</source>
         <translation>{filename} एक्सपोर्ट किया गया</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4794"/>
+        <location filename="../task_tab.py" line="4804"/>
         <source>Couldn&apos;t export PDF</source>
         <translation>PDF एक्सपोर्ट नहीं किया जा सका</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4845"/>
+        <location filename="../task_tab.py" line="4855"/>
         <source>Redacting…</source>
         <translation>रिडैक्ट किया जा रहा है…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4867"/>
+        <location filename="../task_tab.py" line="4877"/>
         <source>Redaction timed out — nothing exported</source>
         <translation>रिडैक्शन का समय समाप्त — कुछ भी एक्सपोर्ट नहीं हुआ</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4874"/>
+        <location filename="../task_tab.py" line="4884"/>
         <source>Redaction timed out</source>
         <translation>रिडैक्शन का समय समाप्त</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4886"/>
+        <location filename="../task_tab.py" line="4896"/>
         <source>Redaction failed — see message</source>
         <translation>रिडैक्शन विफल — संदेश देखें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4888"/>
+        <location filename="../task_tab.py" line="4898"/>
         <source>Couldn&apos;t export redacted transcript</source>
         <translation>रिडैक्टेड ट्रांसक्रिप्ट एक्सपोर्ट नहीं किया जा सका</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4890"/>
+        <location filename="../task_tab.py" line="4900"/>
         <source>Export failed: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
@@ -2924,13 +2924,13 @@ Check that the destination isn&apos;t open in another program and is writable, t
 जांचें कि गंतव्य किसी अन्य प्रोग्राम में खुला न हो और लिखने योग्य हो, फिर दोबारा कोशिश करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5026"/>
+        <location filename="../task_tab.py" line="5036"/>
         <source>Stopping summary…</source>
         <translation>सारांश रोका जा रहा है…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2921"/>
-        <location filename="../task_tab.py" line="6353"/>
+        <location filename="../task_tab.py" line="6363"/>
         <source>Detect automatically or set the count; 1 = no speaker labels</source>
         <translation>स्वतः पहचानें या संख्या तय करें; 1 = बोलने वालों के लेबल नहीं</translation>
     </message>
@@ -2965,12 +2965,12 @@ Check that the destination isn&apos;t open in another program and is writable, t
         <translation>लाइव रिकॉर्डिंग हटाएं</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4478"/>
+        <location filename="../task_tab.py" line="4488"/>
         <source>ℹ The summary model {old} is no longer included, for licensing reasons. Summaries now use {new}; you can choose another model in Settings → Summarization.</source>
         <translation>ℹ सारांश मॉडल {old} लाइसेंस संबंधी कारणों से अब शामिल नहीं है। सारांश अब {new} का उपयोग करते हैं; आप सेटिंग्स → सारांश तैयार करना में कोई दूसरा मॉडल चुन सकते हैं।</translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="4876"/>
+        <location filename="../task_tab.py" line="4886"/>
         <source>Redaction took longer than %n second(s) and was stopped before finishing, so nothing was exported. This usually means one of the custom PII patterns in Settings → Privacy → &quot;PII masking&quot; is pathologically slow on this transcript&apos;s text — try removing or simplifying the most recently added one and export again.</source>
         <translation>
             <numerusform>रिडैक्शन में %n सेकंड से ज़्यादा समय लगा और इसे पूरा होने से पहले रोक दिया गया, इसलिए कुछ भी एक्सपोर्ट नहीं हुआ। आमतौर पर इसका मतलब है कि सेटिंग्स → निजता → “PII मास्किंग” में आपके कस्टम PII पैटर्न में से कोई एक इस ट्रांसक्रिप्ट के टेक्स्ट पर बेहद धीमा चल रहा है — सबसे हाल में जोड़े गए पैटर्न को हटाकर या सरल बनाकर देखें और फिर से एक्सपोर्ट करें।</numerusform>
@@ -2978,22 +2978,22 @@ Check that the destination isn&apos;t open in another program and is writable, t
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5010"/>
+        <location filename="../task_tab.py" line="5020"/>
         <source>Check cancelled. Nothing was started.</source>
         <translation>जांच रद्द की गई। कुछ भी शुरू नहीं हुआ।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5042"/>
+        <location filename="../task_tab.py" line="5052"/>
         <source>Choose an existing audio or video file</source>
         <translation>कोई मौजूदा ऑडियो या वीडियो फ़ाइल चुनें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5063"/>
+        <location filename="../task_tab.py" line="5073"/>
         <source>Possible problems</source>
         <translation>संभावित समस्याएं</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5064"/>
+        <location filename="../task_tab.py" line="5074"/>
         <source>Serious warnings were found:
 
 {warnings}
@@ -3007,111 +3007,117 @@ Run anyway?</source>
     </message>
     <message>
         <location filename="../task_tab.py" line="3022"/>
-        <location filename="../task_tab.py" line="5119"/>
-        <location filename="../task_tab.py" line="5181"/>
+        <location filename="../task_tab.py" line="5129"/>
+        <location filename="../task_tab.py" line="5191"/>
         <source>Checking access to the speaker model…</source>
         <translation>बोलने वालों की पहचान के मॉडल तक पहुंच जांची जा रही है…</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3039"/>
-        <location filename="../task_tab.py" line="6373"/>
+        <location filename="../task_tab.py" line="6383"/>
         <source>Open transcript</source>
         <translation>ट्रांसक्रिप्ट खोलें</translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3051"/>
-        <location filename="../task_tab.py" line="6372"/>
+        <location filename="../task_tab.py" line="6382"/>
         <source>Open folder</source>
         <translation>फ़ोल्डर खोलें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4405"/>
+        <location filename="../task_tab.py" line="4406"/>
         <source>⛔ GPU is selected, but no working CUDA was detected — the run will almost certainly fail. Switch Device to CPU in Settings → Recognition.</source>
         <translation>⛔ GPU चुना गया है, लेकिन कोई काम करने वाला CUDA नहीं मिला — रन लगभग निश्चित रूप से विफल होगा। सेटिंग्स → रिकग्निशन में “डिवाइस” को CPU पर स्विच करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4414"/>
+        <location filename="../task_tab.py" line="4416"/>
         <source>⛔ {engine} needs ~{needed} GB of video memory, and this graphics card has {vram} GB. Switch Device to CPU in Settings → Recognition.</source>
-        <extracomment>{engine} is GigaAM or Parakeet: they have no smaller model or cheaper precision to pick.</extracomment>
+        <extracomment>{engine} is GigaAM or Parakeet, which have no smaller model to pick, or Whisper when even its smallest does not fit.</extracomment>
         <translation>⛔ {engine} को ~{needed} GB वीडियो मेमोरी चाहिए, जबकि इस ग्राफ़िक्स कार्ड में {vram} GB है। सेटिंग्स → रिकग्निशन में “डिवाइस” को CPU पर स्विच करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4448"/>
+        <location filename="../task_tab.py" line="4430"/>
+        <source>If the recording has one speaker, set Speakers to “Exact” and 1: without speaker detection it needs ~{needed} GB.</source>
+        <extracomment>Added after a &quot;not enough video memory&quot; warning. &quot;Speakers&quot; and &quot;Exact&quot; are the control&apos;s label and option on the Task tab.</extracomment>
+        <translation>अगर रिकॉर्डिंग में एक ही बोलने वाला है, तो “बोलने वाले” को “सटीक” = 1 पर सेट करें: बोलने वालों की पहचान के बिना ~{needed} GB चाहिए।</translation>
+    </message>
+    <message>
+        <location filename="../task_tab.py" line="4458"/>
         <source>⚠ Model {model} is weak on Hindi: it makes more mistakes and can skip whole sentences. For Hindi, large-v3 is better.</source>
         <translation>⚠ मॉडल {model} हिन्दी में कमज़ोर है: यह ज़्यादा गलतियां करता है और पूरे वाक्य छोड़ सकता है। हिन्दी के लिए large-v3 बेहतर है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4583"/>
+        <location filename="../task_tab.py" line="4593"/>
         <source>■  Stop</source>
         <translation>■  रोकें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5188"/>
+        <location filename="../task_tab.py" line="5198"/>
         <source>Downloading a model…</source>
         <translation>एक मॉडल डाउनलोड हो रहा है…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5195"/>
+        <location filename="../task_tab.py" line="5205"/>
         <source>Downloading the speech recognition model (~{gb} GB). This happens only once.</source>
         <translation>स्पीच रिकग्निशन मॉडल डाउनलोड हो रहा है (~{gb} GB)। ऐसा केवल एक बार होता है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5199"/>
+        <location filename="../task_tab.py" line="5209"/>
         <source>Downloading the speaker identification model. This happens only once.</source>
         <translation>बोलने वालों की पहचान का मॉडल डाउनलोड हो रहा है। ऐसा केवल एक बार होता है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5205"/>
+        <location filename="../task_tab.py" line="5215"/>
         <source>Couldn&apos;t reach the model download server. Check your internet connection and run again.</source>
         <translation>मॉडल डाउनलोड सर्वर से संपर्क नहीं हो सका। अपना इंटरनेट कनेक्शन जांचें और फिर से चलाएं।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5208"/>
+        <location filename="../task_tab.py" line="5218"/>
         <source>The model download didn&apos;t finish. See the details below.</source>
         <translation>मॉडल का डाउनलोड पूरा नहीं हुआ। विवरण नीचे देखें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5216"/>
+        <location filename="../task_tab.py" line="5226"/>
         <source>Stopped: the GPU ran out of memory. Switch Device to CPU in Settings → Recognition, or close other GPU-heavy programs. Details are in the log below.</source>
         <extracomment>As the next message, for a run with GigaAM or Parakeet: they have no smaller Model or lighter Precision to choose.</extracomment>
         <translation>रोका गया: GPU की मेमोरी ख़त्म हो गई। सेटिंग्स → रिकग्निशन में “डिवाइस” को CPU पर स्विच करें, या GPU का ज़्यादा इस्तेमाल करने वाले दूसरे प्रोग्राम बंद करें। विवरण नीचे लॉग में है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5223"/>
+        <location filename="../task_tab.py" line="5233"/>
         <source>Stopped: the GPU ran out of memory. Choose a smaller Model or a lighter Precision in Settings → Recognition, or close other GPU-heavy programs. Details are in the log below.</source>
         <extracomment>Status line after a transcription failed because the graphics card (GPU) ran out of memory. &quot;Settings → Recognition&quot;, &quot;Model&quot; and &quot;Precision&quot; are the names of that settings page and its controls.</extracomment>
         <translation>रोका गया: GPU की मेमोरी ख़त्म हो गई। सेटिंग्स → रिकग्निशन में छोटा “मॉडल” या हल्की “सटीकता” चुनें, या GPU का ज़्यादा इस्तेमाल करने वाले दूसरे प्रोग्राम बंद करें। विवरण नीचे लॉग में है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5231"/>
+        <location filename="../task_tab.py" line="5241"/>
         <source>Stopped: the GPU (CUDA) isn&apos;t working on this computer. Switch Device to CPU in Settings → Recognition, or update the NVIDIA driver. Details are in the log below.</source>
         <extracomment>Status line after a transcription failed because CUDA (the NVIDIA GPU runtime, keep the name) doesn&apos;t work: no GPU, a driver or library error. &quot;Settings → Recognition&quot; and &quot;Device&quot; are the names of that settings page and its control.</extracomment>
         <translation>रोका गया: इस कंप्यूटर पर GPU (CUDA) काम नहीं कर रहा है। सेटिंग्स → रिकग्निशन में “डिवाइस” को CPU पर स्विच करें, या NVIDIA ड्राइवर अपडेट करें। विवरण नीचे लॉग में है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5301"/>
+        <location filename="../task_tab.py" line="5311"/>
         <source>Batch paused: speaker identification isn&apos;t set up. Fix it, then press Start.</source>
         <translation>बैच रुका हुआ है: बोलने वालों की पहचान सेट अप नहीं है। इसे ठीक करें, फिर “शुरू करें” दबाएं।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5325"/>
+        <location filename="../task_tab.py" line="5335"/>
         <source>Not started: speaker identification isn&apos;t ready.</source>
         <extracomment>TaskTab status line after Start with speaker labels failed the Hugging Face access check (no token, invalid token, no access, or Hugging Face unreachable) and the user closed the setup dialog without starting. &quot;isn&apos;t ready&quot; covers all of these causes, not only &quot;not configured&quot;; keep it that general.</extracomment>
         <translation>शुरू नहीं हुआ: बोलने वालों की पहचान तैयार नहीं है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5388"/>
+        <location filename="../task_tab.py" line="5398"/>
         <source>Check cancelled, but the pasted token stayed in the Hugging Face token file.</source>
         <extracomment>TaskTab status line, shown after the user closed the speaker setup dialog while a pasted token was being saved and putting the token file back failed. &quot;Hugging Face token file&quot; as elsewhere.</extracomment>
         <translation>जांच रद्द की गई, लेकिन आपका पेस्ट किया हुआ टोकन अब भी Hugging Face टोकन फ़ाइल में है।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5456"/>
+        <location filename="../task_tab.py" line="5466"/>
         <source>Replace edited transcript?</source>
         <translation>संपादित ट्रांसक्रिप्ट को बदलें?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5458"/>
+        <location filename="../task_tab.py" line="5468"/>
         <source>A transcript of &quot;{filename}&quot; with renamed speakers already exists in:
 {folder}
 
@@ -3122,155 +3128,155 @@ Running it again replaces that transcript, and the speaker names you entered wil
 इसे फिर से चलाने पर वह ट्रांसक्रिप्ट बदल जाएगा, और आपके दर्ज किए गए बोलने वालों के नाम खो जाएंगे। क्या आप इसे बदलना चाहते हैं?</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5485"/>
+        <location filename="../task_tab.py" line="5495"/>
         <source>Starting (loading the model may take a while)…</source>
         <translation>शुरू हो रहा है (मॉडल लोड होने में कुछ समय लग सकता है)…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5495"/>
+        <location filename="../task_tab.py" line="5505"/>
         <source>last file in this batch</source>
         <translation>इस बैच की आख़िरी फ़ाइल</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5496"/>
+        <location filename="../task_tab.py" line="5506"/>
         <source>▶ Batch: {filename} — {more}</source>
         <translation>▶ बैच: {filename} — {more}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5564"/>
+        <location filename="../task_tab.py" line="5574"/>
         <source>No news from the speech engine for {time}. It may still be downloading or loading the model. If this doesn&apos;t change in a few minutes, press Stop and try again.</source>
         <extracomment>Status line, shown (not a dialog) when the speech engine has printed nothing for a while; the run keeps going. {time} is how long, M:SS or H:MM:SS (Latin digits). &quot;Stop&quot; is the Stop button.</extracomment>
         <translation>स्पीच इंजन से {time} से कोई ख़बर नहीं मिली है। हो सकता है कि वह अभी भी मॉडल डाउनलोड या लोड कर रहा हो। अगर कुछ मिनटों में यह नहीं बदलता, तो “रोकें” दबाएं और फिर से कोशिश करें।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5636"/>
+        <location filename="../task_tab.py" line="5646"/>
         <source>Speech recognition</source>
         <translation>स्पीच रिकग्निशन</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5638"/>
+        <location filename="../task_tab.py" line="5648"/>
         <source>Speaker detection</source>
         <translation>बोलने वालों की पहचान</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5640"/>
+        <location filename="../task_tab.py" line="5650"/>
         <source>Assembling result</source>
         <translation>परिणाम तैयार किया जा रहा है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5655"/>
+        <location filename="../task_tab.py" line="5665"/>
         <source>{title}{sub_suffix}: {percent:.0f}%</source>
         <translation>{title}{sub_suffix}: {percent:.0f}%</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5838"/>
-        <location filename="../task_tab.py" line="6205"/>
+        <location filename="../task_tab.py" line="5848"/>
+        <location filename="../task_tab.py" line="6215"/>
         <source>Done</source>
         <translation>हो गया</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5839"/>
-        <location filename="../task_tab.py" line="6135"/>
+        <location filename="../task_tab.py" line="5849"/>
+        <location filename="../task_tab.py" line="6145"/>
         <source>Took: {time}</source>
         <translation>लगा समय: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5931"/>
+        <location filename="../task_tab.py" line="5941"/>
         <source>Stopped.</source>
         <extracomment>Status line after the user pressed Stop during a transcription.</extracomment>
         <translation>रोका गया।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5933"/>
+        <location filename="../task_tab.py" line="5943"/>
         <source>Stopped by you.</source>
         <extracomment>Log line after the user pressed Stop during a transcription.</extracomment>
         <translation>आपने रोका।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5944"/>
+        <location filename="../task_tab.py" line="5954"/>
         <source>Stopped with an error (code {code}) — see the log below</source>
         <translation>त्रुटि के साथ रुका (कोड {code}) — नीचे लॉग देखें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5945"/>
+        <location filename="../task_tab.py" line="5955"/>
         <source>Stopped after: {time}</source>
         <translation>इसके बाद रुका: {time}</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5969"/>
+        <location filename="../task_tab.py" line="5979"/>
         <source>Summarizing — starting…</source>
         <translation>सारांश तैयार हो रहा है — शुरू हो रहा है…</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5994"/>
+        <location filename="../task_tab.py" line="6004"/>
         <source>Downloading model</source>
         <translation>मॉडल डाउनलोड हो रहा है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5996"/>
+        <location filename="../task_tab.py" line="6006"/>
         <source>Loading model</source>
         <translation>मॉडल लोड हो रहा है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5998"/>
+        <location filename="../task_tab.py" line="6008"/>
         <source>Generating summary</source>
         <translation>सारांश तैयार हो रहा है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6011"/>
+        <location filename="../task_tab.py" line="6021"/>
         <source>Summarizing — {title}: {percent:.0f}%</source>
         <translation>सारांश तैयार हो रहा है — {title}: {percent:.0f}%</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6020"/>
+        <location filename="../task_tab.py" line="6030"/>
         <source>one-time download of ~{gb} GB</source>
         <translation>एक बार का डाउनलोड ~{gb} GB</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6030"/>
+        <location filename="../task_tab.py" line="6040"/>
         <source>the first summary after Scribby starts can take up to a minute while the graphics card gets ready; later ones are much faster.</source>
         <translation>Scribby शुरू होने के बाद पहला सारांश बनने में एक मिनट तक लग सकता है, क्योंकि तब तक ग्राफ़िक्स कार्ड तैयार हो रहा होता है; बाद वाले काफ़ी तेज़ बनते हैं।</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6042"/>
+        <location filename="../task_tab.py" line="6052"/>
         <source>Done — summary ready</source>
         <translation>हो गया — सारांश तैयार है</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6057"/>
+        <location filename="../task_tab.py" line="6067"/>
         <source>Done (summary failed — see Details)</source>
         <translation>हो गया (सारांश तैयार करना विफल रहा — “विवरण” देखें)</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6074"/>
+        <location filename="../task_tab.py" line="6084"/>
         <source>Done (summary cancelled)</source>
         <translation>हो गया (सारांश तैयार करना रद्द किया गया)</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6141"/>
+        <location filename="../task_tab.py" line="6151"/>
         <source>Writing the summary… {percent}%</source>
         <extracomment>Line in the &quot;Transcript ready&quot; card while the summary is generated.</extracomment>
         <translation>सारांश तैयार हो रहा है… {percent}%</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6144"/>
+        <location filename="../task_tab.py" line="6154"/>
         <source>Summary saved</source>
         <extracomment>Line in the &quot;Transcript ready&quot; card: the summary file is on disk.</extracomment>
         <translation>सारांश सहेजा गया</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6148"/>
+        <location filename="../task_tab.py" line="6158"/>
         <source>No summary — see Details</source>
         <extracomment>Line in the &quot;Transcript ready&quot; card: the summary failed or was stopped. &quot;Details&quot; is the button below that opens the log.</extracomment>
         <translation>सारांश नहीं है — “विवरण” देखें</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6211"/>
+        <location filename="../task_tab.py" line="6221"/>
         <source>Ready to start</source>
         <translation>शुरू करने के लिए तैयार</translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6213"/>
+        <location filename="../task_tab.py" line="6223"/>
         <source>No file selected</source>
         <translation>कोई फ़ाइल नहीं चुनी गई</translation>
     </message>

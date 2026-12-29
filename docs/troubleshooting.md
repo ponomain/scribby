@@ -66,7 +66,7 @@ Update the NVIDIA driver, or set Device to CPU in Settings, Recognition.
 
 ### "ERROR: CUDA out of memory while running GigaAM" (or Parakeet)
 
-Each needs about 3.4 GB of free GPU memory. Close other programs that use the
+Each needs about 2.6 GB of free GPU memory. Close other programs that use the
 GPU, or set Device to CPU in Settings, Recognition.
 
 ## Speaker labels

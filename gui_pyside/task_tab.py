@@ -4397,7 +4397,8 @@ class TaskTab(QWidget):
         sc = self.settings_tab.collect()
         model, compute, beam, device = params.effective_model(sc), sc["compute_type"], sc["beam_size"], sc["device"]
         whisper = model not in params.ONNX_MODELS
-        needed = params.estimate_memory_gb(model, compute, device)
+        detect = not self.speakers_control.single_speaker()
+        needed = params.estimate_memory_gb(model, compute, device, detect)
 
         if device == "cuda":
             if not system.get("cuda_available"):
@@ -4407,20 +4408,29 @@ class TaskTab(QWidget):
                 ))
             else:
                 vram = system.get("vram_gb") or 0
-                if needed > vram and not whisper:
-                    #: {engine} is GigaAM or Parakeet: they have no smaller
-                    #: model or cheaper precision to pick.
+                too_small_for_any = whisper and params.estimate_memory_gb("tiny", "int8", device, detect) > vram
+                if needed > vram and (not whisper or too_small_for_any):
+                    #: {engine} is GigaAM or Parakeet, which have no smaller
+                    #: model to pick, or Whisper when even its smallest does not fit.
                     warnings.append(self.tr(
                         "⛔ {engine} needs ~{needed} GB of video memory, and this graphics card has "
                         "{vram} GB. Switch Device to CPU in Settings → Recognition."
-                    ).format(engine=params.ENGINE_NAMES[model], needed=i18n.format_decimal(needed),
+                    ).format(engine=params.ENGINE_NAMES.get(model, "Whisper"), needed=i18n.format_decimal(needed),
                              vram=i18n.format_decimal(vram)))
                 elif needed > vram:
                     warnings.append(self.tr(
                         "⛔ Expected load ~{needed} GB exceeds available VRAM "
                         "({vram} GB). Pick a lighter model or a cheaper precision."
                     ).format(needed=i18n.format_decimal(needed), vram=i18n.format_decimal(vram)))
-                elif needed > vram * 0.85:
+                alone = params.estimate_memory_gb(model, compute, device, False)
+                if needed > vram >= alone:
+                    #: Added after a "not enough video memory" warning. "Speakers"
+                    #: and "Exact" are the control's label and option on the Task tab.
+                    warnings[-1] += " " + self.tr(
+                        "If the recording has one speaker, set Speakers to “Exact” and 1: "
+                        "without speaker detection it needs ~{needed} GB."
+                    ).format(needed=i18n.format_decimal(alone))
+                elif vram * 0.85 < needed <= vram:
                     warnings.append(self.tr(
                         "⚠ Expected load ~{needed} GB is close to the VRAM limit "
                         "({vram} GB). Keep other heavy apps closed."

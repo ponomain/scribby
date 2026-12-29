@@ -2419,115 +2419,115 @@ This means a corrupted download or a modified file in the Hugging Face cache. De
     <name>TaskTab</name>
     <message>
         <location filename="../task_tab.py" line="2798"/>
-        <location filename="../task_tab.py" line="6338"/>
+        <location filename="../task_tab.py" line="6348"/>
         <source>Transcription</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2807"/>
-        <location filename="../task_tab.py" line="6339"/>
+        <location filename="../task_tab.py" line="6349"/>
         <source>Local transcription with speaker labels</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2821"/>
-        <location filename="../task_tab.py" line="6341"/>
+        <location filename="../task_tab.py" line="6351"/>
         <source>Live</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2832"/>
-        <location filename="../task_tab.py" line="6340"/>
+        <location filename="../task_tab.py" line="6350"/>
         <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2888"/>
-        <location filename="../task_tab.py" line="6348"/>
+        <location filename="../task_tab.py" line="6358"/>
         <source>Save to</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2889"/>
-        <location filename="../task_tab.py" line="6349"/>
+        <location filename="../task_tab.py" line="6359"/>
         <source>Next to the source file by default</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2895"/>
-        <location filename="../task_tab.py" line="6350"/>
+        <location filename="../task_tab.py" line="6360"/>
         <source>Not selected</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2900"/>
-        <location filename="../task_tab.py" line="6351"/>
+        <location filename="../task_tab.py" line="6361"/>
         <source>Browse…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2912"/>
-        <location filename="../task_tab.py" line="6352"/>
+        <location filename="../task_tab.py" line="6362"/>
         <source>Speakers</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2940"/>
-        <location filename="../task_tab.py" line="6356"/>
+        <location filename="../task_tab.py" line="6366"/>
         <source>Profile</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2948"/>
-        <location filename="../task_tab.py" line="6357"/>
+        <location filename="../task_tab.py" line="6367"/>
         <source>Change…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2963"/>
-        <location filename="../task_tab.py" line="6358"/>
+        <location filename="../task_tab.py" line="6368"/>
         <source>Set up speaker identification…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2984"/>
-        <location filename="../task_tab.py" line="4583"/>
+        <location filename="../task_tab.py" line="4593"/>
         <source>▶  Start</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3028"/>
-        <location filename="../task_tab.py" line="6365"/>
+        <location filename="../task_tab.py" line="6375"/>
         <source>Overall progress</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3065"/>
-        <location filename="../task_tab.py" line="6367"/>
+        <location filename="../task_tab.py" line="6377"/>
         <source>Log</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3041"/>
-        <location filename="../task_tab.py" line="6368"/>
+        <location filename="../task_tab.py" line="6378"/>
         <source>Rename speakers…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3043"/>
-        <location filename="../task_tab.py" line="6369"/>
+        <location filename="../task_tab.py" line="6379"/>
         <source>Export as DOCX</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3045"/>
-        <location filename="../task_tab.py" line="6370"/>
+        <location filename="../task_tab.py" line="6380"/>
         <source>Export as PDF</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3049"/>
-        <location filename="../task_tab.py" line="6371"/>
+        <location filename="../task_tab.py" line="6381"/>
         <source>Export redacted</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2694,7 +2694,7 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
     </message>
     <message numerus="yes">
         <location filename="../task_tab.py" line="4044"/>
-        <location filename="../task_tab.py" line="5495"/>
+        <location filename="../task_tab.py" line="5505"/>
         <source>%n more file(s) queued</source>
         <translation>
             <numerusform>%n more file queued</numerusform>
@@ -2745,74 +2745,74 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4420"/>
+        <location filename="../task_tab.py" line="4422"/>
         <source>⛔ Expected load ~{needed} GB exceeds available VRAM ({vram} GB). Pick a lighter model or a cheaper precision.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4425"/>
+        <location filename="../task_tab.py" line="4435"/>
         <source>⚠ Expected load ~{needed} GB is close to the VRAM limit ({vram} GB). Keep other heavy apps closed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4431"/>
+        <location filename="../task_tab.py" line="4441"/>
         <source>⛔ float16 isn&apos;t supported on CPU — pick int8 (fast) or float32 (slow and very heavy).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4436"/>
+        <location filename="../task_tab.py" line="4446"/>
         <source>⚠ Model {model} runs very slowly on CPU: an hour of audio can take several hours to process.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4442"/>
+        <location filename="../task_tab.py" line="4452"/>
         <source>⚠ Expected load ~{needed} GB is large for {ram} GB of RAM — the system may start swapping and hang.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4453"/>
+        <location filename="../task_tab.py" line="4463"/>
         <source>⚠ Beam size {beam} will noticeably slow things down.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4461"/>
+        <location filename="../task_tab.py" line="4471"/>
         <source>⛔ Model {model} isn&apos;t downloaded yet, and Offline mode is on — the run will fail. Turn off Offline mode in Settings → General to download it (~{mb} MB).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4466"/>
+        <location filename="../task_tab.py" line="4476"/>
         <source>ℹ Model {model} isn&apos;t downloaded yet — needs ~{mb} MB and an internet connection.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4489"/>
+        <location filename="../task_tab.py" line="4499"/>
         <source>⚠ Summary model {model} isn&apos;t downloaded yet, and Offline mode is on — no summary will be made. Turn off Offline mode in Settings → General to download it (~{gb} GB).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4495"/>
+        <location filename="../task_tab.py" line="4505"/>
         <source>ℹ Summary model {model} isn&apos;t downloaded yet — the first summary downloads ~{gb} GB and needs an internet connection.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4517"/>
+        <location filename="../task_tab.py" line="4527"/>
         <source>⛔ No Hugging Face token found — diarization won&apos;t be able to download its model. Set the HF_TOKEN environment variable or sign in with “hf auth login”.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5714"/>
+        <location filename="../task_tab.py" line="5724"/>
         <source>Elapsed: {time}</source>
         <extracomment>Progress timer. {time} is the elapsed time, H:MM:SS or M:SS (Latin digits).</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5718"/>
+        <location filename="../task_tab.py" line="5728"/>
         <source>Elapsed: {elapsed}   |   Remaining (approx.): {remaining}</source>
         <extracomment>Progress timer with an estimate. {elapsed} and {remaining} are times, H:MM:SS or M:SS (Latin digits); the &quot;|&quot; only separates the two parts.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="5918"/>
+        <location filename="../task_tab.py" line="5928"/>
         <source>Stopped (code {code}). Your live recording is kept in {folder} (deleted automatically after %n hour(s)) — press Start to retry, or ✕ to discard it.</source>
         <translation>
             <numerusform>Stopped (code {code}). Your live recording is kept in {folder} (deleted automatically after %n hour) — press Start to retry, or ✕ to discard it.</numerusform>
@@ -2820,98 +2820,98 @@ Recording has stopped. No audio was recorded, so there is nothing to transcribe.
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4626"/>
-        <location filename="../task_tab.py" line="4641"/>
-        <location filename="../task_tab.py" line="4649"/>
-        <location filename="../task_tab.py" line="4656"/>
-        <location filename="../task_tab.py" line="4663"/>
+        <location filename="../task_tab.py" line="4636"/>
+        <location filename="../task_tab.py" line="4651"/>
+        <location filename="../task_tab.py" line="4659"/>
+        <location filename="../task_tab.py" line="4666"/>
+        <location filename="../task_tab.py" line="4673"/>
         <source>No transcript available yet — finish a run first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4639"/>
+        <location filename="../task_tab.py" line="4649"/>
         <source>This transcript has no speaker labels — there are no speakers to rename.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4745"/>
-        <location filename="../task_tab.py" line="4782"/>
-        <location filename="../task_tab.py" line="4833"/>
+        <location filename="../task_tab.py" line="4755"/>
+        <location filename="../task_tab.py" line="4792"/>
+        <location filename="../task_tab.py" line="4843"/>
         <source>Nothing to export</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4747"/>
-        <location filename="../task_tab.py" line="4784"/>
-        <location filename="../task_tab.py" line="4835"/>
+        <location filename="../task_tab.py" line="4757"/>
+        <location filename="../task_tab.py" line="4794"/>
+        <location filename="../task_tab.py" line="4845"/>
         <source>No transcript result available to export — run a transcription first (or check that its _result.json file still exists).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4757"/>
+        <location filename="../task_tab.py" line="4767"/>
         <source>Couldn&apos;t export DOCX</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4759"/>
-        <location filename="../task_tab.py" line="4796"/>
+        <location filename="../task_tab.py" line="4769"/>
+        <location filename="../task_tab.py" line="4806"/>
         <source>Export failed while writing to disk: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4765"/>
-        <location filename="../task_tab.py" line="4801"/>
-        <location filename="../task_tab.py" line="4858"/>
+        <location filename="../task_tab.py" line="4775"/>
+        <location filename="../task_tab.py" line="4811"/>
+        <location filename="../task_tab.py" line="4868"/>
         <source>Exported {filename}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4794"/>
+        <location filename="../task_tab.py" line="4804"/>
         <source>Couldn&apos;t export PDF</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4845"/>
+        <location filename="../task_tab.py" line="4855"/>
         <source>Redacting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4867"/>
+        <location filename="../task_tab.py" line="4877"/>
         <source>Redaction timed out — nothing exported</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4874"/>
+        <location filename="../task_tab.py" line="4884"/>
         <source>Redaction timed out</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4886"/>
+        <location filename="../task_tab.py" line="4896"/>
         <source>Redaction failed — see message</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4888"/>
+        <location filename="../task_tab.py" line="4898"/>
         <source>Couldn&apos;t export redacted transcript</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4890"/>
+        <location filename="../task_tab.py" line="4900"/>
         <source>Export failed: {error}
 
 Check that the destination isn&apos;t open in another program and is writable, then try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5026"/>
+        <location filename="../task_tab.py" line="5036"/>
         <source>Stopping summary…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="2921"/>
-        <location filename="../task_tab.py" line="6353"/>
+        <location filename="../task_tab.py" line="6363"/>
         <source>Detect automatically or set the count; 1 = no speaker labels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2946,12 +2946,12 @@ Check that the destination isn&apos;t open in another program and is writable, t
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4478"/>
+        <location filename="../task_tab.py" line="4488"/>
         <source>ℹ The summary model {old} is no longer included, for licensing reasons. Summaries now use {new}; you can choose another model in Settings → Summarization.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <location filename="../task_tab.py" line="4876"/>
+        <location filename="../task_tab.py" line="4886"/>
         <source>Redaction took longer than %n second(s) and was stopped before finishing, so nothing was exported. This usually means one of the custom PII patterns in Settings → Privacy → &quot;PII masking&quot; is pathologically slow on this transcript&apos;s text — try removing or simplifying the most recently added one and export again.</source>
         <translation>
             <numerusform>Redaction took longer than %n second and was stopped before finishing, so nothing was exported. This usually means one of the custom PII patterns in Settings → Privacy → &quot;PII masking&quot; is pathologically slow on this transcript&apos;s text — try removing or simplifying the most recently added one and export again.</numerusform>
@@ -2959,22 +2959,22 @@ Check that the destination isn&apos;t open in another program and is writable, t
         </translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5010"/>
+        <location filename="../task_tab.py" line="5020"/>
         <source>Check cancelled. Nothing was started.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5042"/>
+        <location filename="../task_tab.py" line="5052"/>
         <source>Choose an existing audio or video file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5063"/>
+        <location filename="../task_tab.py" line="5073"/>
         <source>Possible problems</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5064"/>
+        <location filename="../task_tab.py" line="5074"/>
         <source>Serious warnings were found:
 
 {warnings}
@@ -2984,111 +2984,117 @@ Run anyway?</source>
     </message>
     <message>
         <location filename="../task_tab.py" line="3022"/>
-        <location filename="../task_tab.py" line="5119"/>
-        <location filename="../task_tab.py" line="5181"/>
+        <location filename="../task_tab.py" line="5129"/>
+        <location filename="../task_tab.py" line="5191"/>
         <source>Checking access to the speaker model…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3039"/>
-        <location filename="../task_tab.py" line="6373"/>
+        <location filename="../task_tab.py" line="6383"/>
         <source>Open transcript</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location filename="../task_tab.py" line="3051"/>
-        <location filename="../task_tab.py" line="6372"/>
+        <location filename="../task_tab.py" line="6382"/>
         <source>Open folder</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4405"/>
+        <location filename="../task_tab.py" line="4406"/>
         <source>⛔ GPU is selected, but no working CUDA was detected — the run will almost certainly fail. Switch Device to CPU in Settings → Recognition.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4414"/>
+        <location filename="../task_tab.py" line="4416"/>
         <source>⛔ {engine} needs ~{needed} GB of video memory, and this graphics card has {vram} GB. Switch Device to CPU in Settings → Recognition.</source>
-        <extracomment>{engine} is GigaAM or Parakeet: they have no smaller model or cheaper precision to pick.</extracomment>
+        <extracomment>{engine} is GigaAM or Parakeet, which have no smaller model to pick, or Whisper when even its smallest does not fit.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4448"/>
+        <location filename="../task_tab.py" line="4430"/>
+        <source>If the recording has one speaker, set Speakers to “Exact” and 1: without speaker detection it needs ~{needed} GB.</source>
+        <extracomment>Added after a &quot;not enough video memory&quot; warning. &quot;Speakers&quot; and &quot;Exact&quot; are the control&apos;s label and option on the Task tab.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../task_tab.py" line="4458"/>
         <source>⚠ Model {model} is weak on Hindi: it makes more mistakes and can skip whole sentences. For Hindi, large-v3 is better.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="4583"/>
+        <location filename="../task_tab.py" line="4593"/>
         <source>■  Stop</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5188"/>
+        <location filename="../task_tab.py" line="5198"/>
         <source>Downloading a model…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5195"/>
+        <location filename="../task_tab.py" line="5205"/>
         <source>Downloading the speech recognition model (~{gb} GB). This happens only once.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5199"/>
+        <location filename="../task_tab.py" line="5209"/>
         <source>Downloading the speaker identification model. This happens only once.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5205"/>
+        <location filename="../task_tab.py" line="5215"/>
         <source>Couldn&apos;t reach the model download server. Check your internet connection and run again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5208"/>
+        <location filename="../task_tab.py" line="5218"/>
         <source>The model download didn&apos;t finish. See the details below.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5216"/>
+        <location filename="../task_tab.py" line="5226"/>
         <source>Stopped: the GPU ran out of memory. Switch Device to CPU in Settings → Recognition, or close other GPU-heavy programs. Details are in the log below.</source>
         <extracomment>As the next message, for a run with GigaAM or Parakeet: they have no smaller Model or lighter Precision to choose.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5223"/>
+        <location filename="../task_tab.py" line="5233"/>
         <source>Stopped: the GPU ran out of memory. Choose a smaller Model or a lighter Precision in Settings → Recognition, or close other GPU-heavy programs. Details are in the log below.</source>
         <extracomment>Status line after a transcription failed because the graphics card (GPU) ran out of memory. &quot;Settings → Recognition&quot;, &quot;Model&quot; and &quot;Precision&quot; are the names of that settings page and its controls.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5231"/>
+        <location filename="../task_tab.py" line="5241"/>
         <source>Stopped: the GPU (CUDA) isn&apos;t working on this computer. Switch Device to CPU in Settings → Recognition, or update the NVIDIA driver. Details are in the log below.</source>
         <extracomment>Status line after a transcription failed because CUDA (the NVIDIA GPU runtime, keep the name) doesn&apos;t work: no GPU, a driver or library error. &quot;Settings → Recognition&quot; and &quot;Device&quot; are the names of that settings page and its control.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5301"/>
+        <location filename="../task_tab.py" line="5311"/>
         <source>Batch paused: speaker identification isn&apos;t set up. Fix it, then press Start.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5325"/>
+        <location filename="../task_tab.py" line="5335"/>
         <source>Not started: speaker identification isn&apos;t ready.</source>
         <extracomment>TaskTab status line after Start with speaker labels failed the Hugging Face access check (no token, invalid token, no access, or Hugging Face unreachable) and the user closed the setup dialog without starting. &quot;isn&apos;t ready&quot; covers all of these causes, not only &quot;not configured&quot;; keep it that general.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5388"/>
+        <location filename="../task_tab.py" line="5398"/>
         <source>Check cancelled, but the pasted token stayed in the Hugging Face token file.</source>
         <extracomment>TaskTab status line, shown after the user closed the speaker setup dialog while a pasted token was being saved and putting the token file back failed. &quot;Hugging Face token file&quot; as elsewhere.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5456"/>
+        <location filename="../task_tab.py" line="5466"/>
         <source>Replace edited transcript?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5458"/>
+        <location filename="../task_tab.py" line="5468"/>
         <source>A transcript of &quot;{filename}&quot; with renamed speakers already exists in:
 {folder}
 
@@ -3096,155 +3102,155 @@ Running it again replaces that transcript, and the speaker names you entered wil
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5485"/>
+        <location filename="../task_tab.py" line="5495"/>
         <source>Starting (loading the model may take a while)…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5495"/>
+        <location filename="../task_tab.py" line="5505"/>
         <source>last file in this batch</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5496"/>
+        <location filename="../task_tab.py" line="5506"/>
         <source>▶ Batch: {filename} — {more}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5564"/>
+        <location filename="../task_tab.py" line="5574"/>
         <source>No news from the speech engine for {time}. It may still be downloading or loading the model. If this doesn&apos;t change in a few minutes, press Stop and try again.</source>
         <extracomment>Status line, shown (not a dialog) when the speech engine has printed nothing for a while; the run keeps going. {time} is how long, M:SS or H:MM:SS (Latin digits). &quot;Stop&quot; is the Stop button.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5636"/>
+        <location filename="../task_tab.py" line="5646"/>
         <source>Speech recognition</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5638"/>
+        <location filename="../task_tab.py" line="5648"/>
         <source>Speaker detection</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5640"/>
+        <location filename="../task_tab.py" line="5650"/>
         <source>Assembling result</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5655"/>
+        <location filename="../task_tab.py" line="5665"/>
         <source>{title}{sub_suffix}: {percent:.0f}%</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5838"/>
-        <location filename="../task_tab.py" line="6205"/>
+        <location filename="../task_tab.py" line="5848"/>
+        <location filename="../task_tab.py" line="6215"/>
         <source>Done</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5839"/>
-        <location filename="../task_tab.py" line="6135"/>
+        <location filename="../task_tab.py" line="5849"/>
+        <location filename="../task_tab.py" line="6145"/>
         <source>Took: {time}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5931"/>
+        <location filename="../task_tab.py" line="5941"/>
         <source>Stopped.</source>
         <extracomment>Status line after the user pressed Stop during a transcription.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5933"/>
+        <location filename="../task_tab.py" line="5943"/>
         <source>Stopped by you.</source>
         <extracomment>Log line after the user pressed Stop during a transcription.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5944"/>
+        <location filename="../task_tab.py" line="5954"/>
         <source>Stopped with an error (code {code}) — see the log below</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5945"/>
+        <location filename="../task_tab.py" line="5955"/>
         <source>Stopped after: {time}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5969"/>
+        <location filename="../task_tab.py" line="5979"/>
         <source>Summarizing — starting…</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5994"/>
+        <location filename="../task_tab.py" line="6004"/>
         <source>Downloading model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5996"/>
+        <location filename="../task_tab.py" line="6006"/>
         <source>Loading model</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="5998"/>
+        <location filename="../task_tab.py" line="6008"/>
         <source>Generating summary</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6011"/>
+        <location filename="../task_tab.py" line="6021"/>
         <source>Summarizing — {title}: {percent:.0f}%</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6020"/>
+        <location filename="../task_tab.py" line="6030"/>
         <source>one-time download of ~{gb} GB</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6030"/>
+        <location filename="../task_tab.py" line="6040"/>
         <source>the first summary after Scribby starts can take up to a minute while the graphics card gets ready; later ones are much faster.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6042"/>
+        <location filename="../task_tab.py" line="6052"/>
         <source>Done — summary ready</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6057"/>
+        <location filename="../task_tab.py" line="6067"/>
         <source>Done (summary failed — see Details)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6074"/>
+        <location filename="../task_tab.py" line="6084"/>
         <source>Done (summary cancelled)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6141"/>
+        <location filename="../task_tab.py" line="6151"/>
         <source>Writing the summary… {percent}%</source>
         <extracomment>Line in the &quot;Transcript ready&quot; card while the summary is generated.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6144"/>
+        <location filename="../task_tab.py" line="6154"/>
         <source>Summary saved</source>
         <extracomment>Line in the &quot;Transcript ready&quot; card: the summary file is on disk.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6148"/>
+        <location filename="../task_tab.py" line="6158"/>
         <source>No summary — see Details</source>
         <extracomment>Line in the &quot;Transcript ready&quot; card: the summary failed or was stopped. &quot;Details&quot; is the button below that opens the log.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6211"/>
+        <location filename="../task_tab.py" line="6221"/>
         <source>Ready to start</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../task_tab.py" line="6213"/>
+        <location filename="../task_tab.py" line="6223"/>
         <source>No file selected</source>
         <translation type="unfinished"></translation>
     </message>
