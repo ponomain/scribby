@@ -24,9 +24,9 @@ def busy_whisper_settings(main_window, monkeypatch):
 
 def test_engine_disables_and_restores(busy_whisper_settings, no_live_workers):
     st = busy_whisper_settings.settings_tab
-    controls = [st.model_slider.slider, st.beam_slider.slider,
+    controls = [st.model_combo, st.beam_slider.slider,
                 st.second_lang_switch, st.translate_switch, st.preset_combo, st.vad_switch]
-    used_by_live = [st.compute_slider.slider, st.lang_combo]
+    used_by_live = [st.compute_combo, st.lang_combo]
     before = st.collect()
 
     _pick(st, "parakeet-v3")
@@ -54,7 +54,7 @@ def test_reset_to_recommended_returns_to_whisper(busy_whisper_settings, no_live_
     # The controls GigaAM had turned off are back with the user's values.
     now = st.collect()
     assert (now["engine"], now["model"], now["translate"], now["vad"]) == ("whisper", "large-v3", True, False)
-    assert st.model_slider.slider.isEnabled() and st.vad_switch.isEnabled()
+    assert st.model_combo.isEnabled() and st.vad_switch.isEnabled()
     assert no_live_workers["engine"] == "whisper"
 
 

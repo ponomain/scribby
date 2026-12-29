@@ -76,8 +76,7 @@ def test_task_tab_persist_does_not_clobber_settings_tab_write(qapp, seeded_setti
     task_tab = TaskTab(settings_tab, lambda: None, dark=True)
 
     # SettingsTab writes a field it owns (model) to the real file.
-    settings_tab.model_slider.set_by_value("large-v3")
-    settings_tab._on_param_change()
+    settings_tab.model_combo.setCurrentIndex(settings_tab.model_combo.findData("large-v3"))
     assert store.load_settings()["model"] == "large-v3"
 
     # TaskTab now persists a change to a field it owns (speaker_mode/speakers).

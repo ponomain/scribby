@@ -7,13 +7,13 @@ import store
 
 
 def _set_model(st, model):
-    st.model_slider.slider.setValue(params.MODELS.index(model))
+    st.model_combo.setCurrentIndex(st.model_combo.findData(model))
 
 
 @pytest.mark.parametrize("leave", [
     lambda st: _set_model(st, "large-v3"),
     lambda st: st.apply_recommended(),
-], ids=["slider", "reset-to-recommended"])
+], ids=["list", "reset-to-recommended"])
 def test_turbo_blocks_translation_and_gives_the_choice_back(main_window, no_live_workers, leave):
     st = main_window.settings_tab
     _set_model(st, "large-v3")

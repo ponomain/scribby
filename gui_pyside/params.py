@@ -25,7 +25,7 @@ def QT_TRANSLATE_NOOP(_context, text):
     return text
 
 
-MODELS = ["tiny", "base", "small", "medium", "large-v3-turbo", "large-v2", "large-v3"]
+MODELS = ["tiny", "base", "small", "medium", "large-v2", "large-v3", "large-v3-turbo"]
 # Copy of the engine's table; tests/test_whisper_turbo.py compares them.
 WHISPER_REPO_OVERRIDES = {"large-v3-turbo": "dropbox-dash/faster-whisper-large-v3-turbo"}
 # Was not trained to translate and is weak on Hindi (CER 20.9% against 7.7% for large-v3).
@@ -33,6 +33,8 @@ TURBO_MODEL = "large-v3-turbo"
 # Settings -> Recognition. Product names, the same in every UI language.
 ENGINE_NAMES = {"whisper": "Whisper", **{key: spec.label for key, spec in ONNX_MODELS.items()}}
 COMPUTE_TYPES = ["int8", "int8_float16", "float16", "float32"]
+# The engine refuses these with --device cpu.
+CPU_UNSUPPORTED_COMPUTE = ("int8_float16", "float16")
 BEAM_SIZES = [1, 2, 3, 5, 8, 10]
 
 # Spoken-language list. Code set (everything except "auto") is

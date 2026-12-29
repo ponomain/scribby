@@ -20,7 +20,12 @@ On the first start Scribby scans the computer for about 10 seconds ("Scanning
 from your GPU's memory: `large-v3` with 7 GB or more, `medium` with 5 to 7 GB,
 `small` with 3.5 to 5 GB, `base` below that. Without a working CUDA GPU it
 picks `small` with 16 GB of RAM or more and `base` otherwise. You can change
-the model in Settings, Recognition.
+the model in Settings, Recognition. The "Model" list shows the download size of
+each model and marks the ones already downloaded.
+
+On the CPU, `int8_float16` and `float16` in the "Precision" list are
+unavailable, and Scribby uses `int8` instead of them. Your choice comes back
+when you switch "Device" to the GPU.
 
 Scribby never picks `large-v3-turbo` itself. On the development GPU it was
 about 3 times as fast as `large-v3` and used half the GPU memory. It cannot

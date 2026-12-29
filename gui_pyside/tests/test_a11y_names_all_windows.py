@@ -130,21 +130,16 @@ def test_scrollbar_arrow_buttons_are_not_tab_stops(main_window):
 
 # ---------------------------------------------------------------- Settings stock widgets
 
-def test_sliders_named_after_label_and_describe_the_shown_value(main_window):
+def test_slider_named_after_label_and_describes_the_shown_value(main_window):
     st = main_window.settings_tab
-    for s in (st.model_slider, st.compute_slider, st.beam_slider):
-        assert s.slider.accessibleName() == s.label.text() != ""
-        assert s.slider.accessibleDescription() == s.value_label.text()
-    st.model_slider.slider.setValue(st.model_slider.slider.maximum())
-    assert st.model_slider.slider.accessibleDescription() == st.model_slider.value_label.text() == str(
-        st.model_slider.display_values[-1])
+    assert st.beam_slider.slider.accessibleName() == st.beam_slider.label.text() != ""
     st.beam_slider.set_by_value(st.beam_slider.display_values[0])
     assert st.beam_slider.slider.accessibleDescription() == str(st.beam_slider.display_values[0])
 
 
 def test_combos_their_popup_lists_and_editors_are_named_after_the_row_label(main_window):
     st = main_window.settings_tab
-    for combo in (st.lang_combo, st.second_lang_combo, st.preset_combo, st.summary_model_combo,
+    for combo in (st.model_combo, st.compute_combo, st.lang_combo, st.second_lang_combo, st.preset_combo, st.summary_model_combo,
                   st.summary_template_combo, st.ui_lang_combo):
         label = combo.parent()._label.text()
         assert label
@@ -169,9 +164,8 @@ def test_settings_names_follow_a_language_switch(main_window):
         assert win.settings_dialog._scroll.accessibleName() == win.settings_dialog.windowTitle() == "Settings"
         assert win.page_scroll.accessibleName() == win.task_tab.page_title.text() != ""
         st.ui_lang_combo.setCurrentIndex(st.ui_lang_combo.findData("ru"))
-        for s in (st.model_slider, st.compute_slider, st.beam_slider):
-            assert s.slider.accessibleName() == s.label.text()
-        assert st.model_slider.slider.accessibleName() != "Model"
+        assert st.beam_slider.slider.accessibleName() == st.beam_slider.label.text() != "Beam size"
+        assert st.model_combo.accessibleName() == st.model_row._label.text() != "Model"
         assert st.lang_combo.accessibleName() == st.lang_combo.parent()._label.text() != "Language"
         assert st.ui_lang_combo.view().accessibleName() == st.ui_lang_combo.parent()._label.text()
         assert st.glossary_list.accessibleName() == st.tr("Terminology presets")

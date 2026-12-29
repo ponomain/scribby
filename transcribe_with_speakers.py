@@ -1959,7 +1959,7 @@ def parse_args():
     )
     parser.add_argument(
         "--model", default="large-v3",
-        choices=["tiny", "base", "small", "medium", "large-v3-turbo", "large-v2", "large-v3",
+        choices=["tiny", "base", "small", "medium", "large-v2", "large-v3", "large-v3-turbo",
                  "gigaam-v4", "parakeet-v3"],
         help="Whisper model size. Bigger = more accurate but slower (default large-v3). "
              "large-v3-turbo is faster than large-v3, but can't translate and is weak on Hindi. "
