@@ -30,8 +30,8 @@ def test_engine_disables_and_restores(busy_whisper_settings, no_live_workers):
     before = st.collect()
 
     _pick(st, "parakeet-v3")
-    assert all(c.isEnabled() and "Live mode" in c.toolTip() for c in used_by_live)
-    assert "Live mode" in st.engine_row._sub_label.text()
+    assert all(c.isEnabled() and "With Parakeet" in c.toolTip() for c in used_by_live)
+    assert "With Parakeet" in st.engine_row._sub_label.text()
     assert [c.isEnabled() for c in controls] == [False] * len(controls)
     assert all("Parakeet" in c.toolTip() for c in controls)
     assert st.device_seg.isEnabled()

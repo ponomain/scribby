@@ -1781,10 +1781,11 @@ class SettingsTab(QWidget):
         return text + "\n" + self._whisper_and_live_note()
 
     def _whisper_and_live_note(self):
-        #: Shown while GigaAM or Parakeet is selected. "Language" and
-        #: "Precision" are the names of two settings on the same page; "Live
-        #: mode" is the live microphone transcription.
-        return self.tr("Language and Precision apply only to Whisper and Live mode.")
+        #: Shown while GigaAM or Parakeet is selected; {engine} is its name.
+        #: "Language" and "Precision" are the names of two settings on the
+        #: same page; "Live mode" is the live microphone transcription.
+        return self.tr("With {engine}, Language and Precision affect only Live mode.").format(
+            engine=params.ENGINE_NAMES[self.engine_seg.currentKey()])
 
     def _sync_engine(self):
         """Turns off the controls GigaAM and Parakeet don't use. Their values

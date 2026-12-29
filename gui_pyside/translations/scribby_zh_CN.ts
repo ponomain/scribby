@@ -1460,102 +1460,102 @@ This can happen if another Scribby window saved a profile with the same name at 
     </message>
     <message>
         <location filename="../settings_tab.py" line="877"/>
-        <location filename="../settings_tab.py" line="2827"/>
+        <location filename="../settings_tab.py" line="2828"/>
         <source>Settings</source>
         <translation>设置</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="885"/>
         <location filename="../settings_tab.py" line="920"/>
-        <location filename="../settings_tab.py" line="2829"/>
-        <location filename="../settings_tab.py" line="2834"/>
+        <location filename="../settings_tab.py" line="2830"/>
+        <location filename="../settings_tab.py" line="2835"/>
         <source>Recognition</source>
         <translation>识别</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="885"/>
-        <location filename="../settings_tab.py" line="2829"/>
+        <location filename="../settings_tab.py" line="2830"/>
         <source>Privacy</source>
         <translation>隐私</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="886"/>
         <location filename="../settings_tab.py" line="1228"/>
-        <location filename="../settings_tab.py" line="2830"/>
-        <location filename="../settings_tab.py" line="2899"/>
+        <location filename="../settings_tab.py" line="2831"/>
+        <location filename="../settings_tab.py" line="2900"/>
         <source>Summarization</source>
         <translation>摘要生成</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="886"/>
-        <location filename="../settings_tab.py" line="2830"/>
+        <location filename="../settings_tab.py" line="2831"/>
         <source>General</source>
         <translation>常规</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="930"/>
-        <location filename="../settings_tab.py" line="2835"/>
+        <location filename="../settings_tab.py" line="2836"/>
         <source>Engine</source>
         <extracomment>Settings -&gt; Recognition: the choice between Whisper, GigaAM and Parakeet.</extracomment>
         <translation>引擎</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="935"/>
-        <location filename="../settings_tab.py" line="2837"/>
+        <location filename="../settings_tab.py" line="2838"/>
         <source>Model</source>
         <translation>模型</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="936"/>
-        <location filename="../settings_tab.py" line="2839"/>
+        <location filename="../settings_tab.py" line="2840"/>
         <source>Precision</source>
         <translation>精度</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="937"/>
-        <location filename="../settings_tab.py" line="2841"/>
+        <location filename="../settings_tab.py" line="2842"/>
         <source>Beam size</source>
         <translation>束宽（beam size）</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="997"/>
-        <location filename="../settings_tab.py" line="2845"/>
+        <location filename="../settings_tab.py" line="2846"/>
         <source>Language</source>
         <translation>语言</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1008"/>
-        <location filename="../settings_tab.py" line="2847"/>
+        <location filename="../settings_tab.py" line="2848"/>
         <source>Second language</source>
         <translation>第二语言</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1009"/>
-        <location filename="../settings_tab.py" line="2848"/>
+        <location filename="../settings_tab.py" line="2849"/>
         <source>The recording has speech in two languages</source>
         <translation>录音中包含两种语言的语音</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1013"/>
-        <location filename="../settings_tab.py" line="2850"/>
+        <location filename="../settings_tab.py" line="2851"/>
         <source>Other language</source>
         <translation>另一种语言</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1023"/>
-        <location filename="../settings_tab.py" line="2854"/>
+        <location filename="../settings_tab.py" line="2855"/>
         <source>Translate to English</source>
         <translation>翻译为英文</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1024"/>
-        <location filename="../settings_tab.py" line="2855"/>
+        <location filename="../settings_tab.py" line="2856"/>
         <source>Output text in English instead of the spoken language</source>
         <translation>输出英文文本，而非所说的语言</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1031"/>
-        <location filename="../settings_tab.py" line="2857"/>
+        <location filename="../settings_tab.py" line="2858"/>
         <source>Terms glossary</source>
         <translation>术语表</translation>
     </message>
@@ -1567,54 +1567,54 @@ This can happen if another Scribby window saved a profile with the same name at 
     <message>
         <location filename="../settings_tab.py" line="1035"/>
         <location filename="../settings_tab.py" line="1483"/>
-        <location filename="../settings_tab.py" line="2930"/>
+        <location filename="../settings_tab.py" line="2931"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1037"/>
-        <location filename="../settings_tab.py" line="2859"/>
+        <location filename="../settings_tab.py" line="2860"/>
         <source>Device</source>
         <translation>设备</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1044"/>
-        <location filename="../settings_tab.py" line="2862"/>
+        <location filename="../settings_tab.py" line="2863"/>
         <source>VAD filter</source>
         <translation>VAD 过滤</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1044"/>
-        <location filename="../settings_tab.py" line="2863"/>
+        <location filename="../settings_tab.py" line="2864"/>
         <source>Skip stretches without speech</source>
         <translation>跳过无语音的片段</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1051"/>
-        <location filename="../settings_tab.py" line="2865"/>
+        <location filename="../settings_tab.py" line="2866"/>
         <source>Reset to recommended</source>
         <translation>重置为推荐值</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1059"/>
         <location filename="../settings_tab.py" line="1634"/>
-        <location filename="../settings_tab.py" line="2867"/>
+        <location filename="../settings_tab.py" line="2868"/>
         <source>Terminology presets</source>
         <translation>术语预设</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1075"/>
         <location filename="../settings_tab.py" line="1206"/>
-        <location filename="../settings_tab.py" line="2868"/>
-        <location filename="../settings_tab.py" line="2895"/>
+        <location filename="../settings_tab.py" line="2869"/>
+        <location filename="../settings_tab.py" line="2896"/>
         <source>New…</source>
         <translation>新建…</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1078"/>
         <location filename="../settings_tab.py" line="1209"/>
-        <location filename="../settings_tab.py" line="2869"/>
-        <location filename="../settings_tab.py" line="2896"/>
+        <location filename="../settings_tab.py" line="2870"/>
+        <location filename="../settings_tab.py" line="2897"/>
         <source>Edit…</source>
         <translation>编辑…</translation>
     </message>
@@ -1622,102 +1622,102 @@ This can happen if another Scribby window saved a profile with the same name at 
         <location filename="../settings_tab.py" line="1081"/>
         <location filename="../settings_tab.py" line="1149"/>
         <location filename="../settings_tab.py" line="1212"/>
-        <location filename="../settings_tab.py" line="2870"/>
-        <location filename="../settings_tab.py" line="2885"/>
-        <location filename="../settings_tab.py" line="2897"/>
+        <location filename="../settings_tab.py" line="2871"/>
+        <location filename="../settings_tab.py" line="2886"/>
+        <location filename="../settings_tab.py" line="2898"/>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1103"/>
         <location filename="../settings_tab.py" line="1635"/>
-        <location filename="../settings_tab.py" line="2873"/>
+        <location filename="../settings_tab.py" line="2874"/>
         <source>Voice identification</source>
         <translation>声纹识别</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1114"/>
-        <location filename="../settings_tab.py" line="2874"/>
+        <location filename="../settings_tab.py" line="2875"/>
         <source>Recognize speakers across recordings</source>
         <translation>跨录音识别说话人</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1115"/>
-        <location filename="../settings_tab.py" line="2875"/>
+        <location filename="../settings_tab.py" line="2876"/>
         <source>Saves a voice profile for everyone in the recording, not just you</source>
         <translation>为录音中的每个人（而不仅是你）保存一份声纹档案</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1146"/>
-        <location filename="../settings_tab.py" line="2884"/>
+        <location filename="../settings_tab.py" line="2885"/>
         <source>Rename…</source>
         <translation>重命名…</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1171"/>
         <location filename="../settings_tab.py" line="1636"/>
-        <location filename="../settings_tab.py" line="2888"/>
+        <location filename="../settings_tab.py" line="2889"/>
         <source>PII masking</source>
         <translation>个人信息脱敏</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1182"/>
-        <location filename="../settings_tab.py" line="2889"/>
+        <location filename="../settings_tab.py" line="2890"/>
         <source>Mask PII in redacted export</source>
         <translation>在脱敏导出中屏蔽个人信息</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1183"/>
-        <location filename="../settings_tab.py" line="2890"/>
+        <location filename="../settings_tab.py" line="2891"/>
         <source>Phone/email/card/ID numbers -- built-in patterns plus your own</source>
         <translation>电话/邮箱/卡号/证件号码 — 内置模式加上你自己的模式</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1193"/>
-        <location filename="../settings_tab.py" line="2893"/>
+        <location filename="../settings_tab.py" line="2894"/>
         <source>Custom patterns (e.g. case numbers, patient IDs) applied in addition to the built-in detectors above.</source>
         <translation>除上方内置检测器外，另外应用的自定义模式（例如案件编号、患者 ID）。</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1239"/>
-        <location filename="../settings_tab.py" line="2900"/>
+        <location filename="../settings_tab.py" line="2901"/>
         <location filename="../task_tab.py" line="1576"/>
         <source>Generate summary</source>
         <translation>生成摘要</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1240"/>
-        <location filename="../settings_tab.py" line="2901"/>
+        <location filename="../settings_tab.py" line="2902"/>
         <source>Local LLM, runs after transcription</source>
         <translation>本地 LLM，在转录完成后运行</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1287"/>
-        <location filename="../settings_tab.py" line="2903"/>
+        <location filename="../settings_tab.py" line="2904"/>
         <source>Summary model</source>
         <translation>摘要模型</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1288"/>
-        <location filename="../settings_tab.py" line="2048"/>
+        <location filename="../settings_tab.py" line="2049"/>
         <source>Picked automatically for this PC</source>
         <translation>已为此电脑自动选择</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1330"/>
-        <location filename="../settings_tab.py" line="2908"/>
+        <location filename="../settings_tab.py" line="2909"/>
         <source>Add template…</source>
         <translation>添加模板…</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1333"/>
-        <location filename="../settings_tab.py" line="2909"/>
+        <location filename="../settings_tab.py" line="2910"/>
         <source>Export</source>
         <translation>导出</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1319"/>
-        <location filename="../settings_tab.py" line="2906"/>
+        <location filename="../settings_tab.py" line="2907"/>
         <source>Summary template</source>
         <translation>摘要模板</translation>
     </message>
@@ -1739,100 +1739,100 @@ This can happen if another Scribby window saved a profile with the same name at 
     </message>
     <message>
         <location filename="../settings_tab.py" line="1129"/>
-        <location filename="../settings_tab.py" line="2878"/>
+        <location filename="../settings_tab.py" line="2879"/>
         <source>Saved voice profiles. These identify real people. Deleting a profile also removes that voice from the _speakers.json file it was saved from (if Scribby recorded that file). Other _speakers.json files next to your transcripts keep every speaker&apos;s voice until you delete them -- turning this feature off doesn&apos;t delete them.</source>
         <translation>已保存的声纹档案。它们可用于识别真实的人。删除档案时，也会从该档案所来自的 _speakers.json 文件中移除这个声音（前提是 Scribby 记录了该文件的路径）。转录文本旁的其他 _speakers.json 文件会一直保留每位说话人的声音，直到你删除这些文件——关闭此功能不会删除它们。</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1352"/>
         <location filename="../settings_tab.py" line="1362"/>
-        <location filename="../settings_tab.py" line="2911"/>
         <location filename="../settings_tab.py" line="2912"/>
+        <location filename="../settings_tab.py" line="2913"/>
         <source>Appearance</source>
         <translation>外观</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1372"/>
-        <location filename="../settings_tab.py" line="2913"/>
+        <location filename="../settings_tab.py" line="2914"/>
         <source>Interface language</source>
         <translation>界面语言</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1386"/>
-        <location filename="../settings_tab.py" line="2915"/>
+        <location filename="../settings_tab.py" line="2916"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
         <translation>网络</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1396"/>
-        <location filename="../settings_tab.py" line="2916"/>
+        <location filename="../settings_tab.py" line="2917"/>
         <source>Offline mode</source>
         <translation>离线模式</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1398"/>
-        <location filename="../settings_tab.py" line="2917"/>
+        <location filename="../settings_tab.py" line="2918"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
         <translation>仅使用已下载的模型，绝不联网</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1417"/>
-        <location filename="../settings_tab.py" line="2920"/>
+        <location filename="../settings_tab.py" line="2921"/>
         <source>Updates</source>
         <extracomment>Settings -&gt; General section header: the installed version and the check for a newer Scribby release.</extracomment>
         <translation>更新</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1427"/>
-        <location filename="../settings_tab.py" line="2922"/>
+        <location filename="../settings_tab.py" line="2923"/>
         <source>Check for updates</source>
         <extracomment>Settings -&gt; General -&gt; Updates button: asks GitHub whether a newer Scribby release exists.</extracomment>
         <translation>检查更新</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1450"/>
-        <location filename="../settings_tab.py" line="2923"/>
+        <location filename="../settings_tab.py" line="2924"/>
         <source>Open release page</source>
         <extracomment>Settings -&gt; General -&gt; Updates link shown with a newer version: opens the Scribby releases page on GitHub in the browser.</extracomment>
         <translation>打开发布页面</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1461"/>
-        <location filename="../settings_tab.py" line="2924"/>
+        <location filename="../settings_tab.py" line="2925"/>
         <source>Check every week</source>
         <extracomment>Settings -&gt; General -&gt; Updates switch: the automatic check.</extracomment>
         <translation>每周检查</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1463"/>
-        <location filename="../settings_tab.py" line="2925"/>
+        <location filename="../settings_tab.py" line="2926"/>
         <source>When Scribby starts, at most once a week. Never in Offline mode.</source>
         <extracomment>Caption under &quot;Check every week&quot;.</extracomment>
         <translation>在 Scribby 启动时检查，每周最多一次。离线模式下从不检查。</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1473"/>
-        <location filename="../settings_tab.py" line="2928"/>
+        <location filename="../settings_tab.py" line="2929"/>
         <source>System</source>
         <translation>系统</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1473"/>
-        <location filename="../settings_tab.py" line="2929"/>
+        <location filename="../settings_tab.py" line="2930"/>
         <source>Rescan</source>
         <translation>重新扫描</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1483"/>
-        <location filename="../settings_tab.py" line="2930"/>
+        <location filename="../settings_tab.py" line="2931"/>
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
     <message>
         <location filename="../settings_tab.py" line="1483"/>
-        <location filename="../settings_tab.py" line="2930"/>
+        <location filename="../settings_tab.py" line="2931"/>
         <source>RAM</source>
         <translation>RAM</translation>
     </message>
@@ -1849,24 +1849,18 @@ This can happen if another Scribby window saved a profile with the same name at 
         <translation>帮助</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1787"/>
-        <source>Language and Precision apply only to Whisper and Live mode.</source>
-        <extracomment>Shown while GigaAM or Parakeet is selected. &quot;Language&quot; and &quot;Precision&quot; are the names of two settings on the same page; &quot;Live mode&quot; is the live microphone transcription.</extracomment>
-        <translation>“语言”和“精度”仅适用于 Whisper 和实时模式。</translation>
-    </message>
-    <message>
-        <location filename="../settings_tab.py" line="1894"/>
+        <location filename="../settings_tab.py" line="1895"/>
         <source>{engine} can&apos;t translate. Set Engine to Whisper.</source>
         <extracomment>Tooltip. &quot;Engine&quot; is the name of the choice above.</extracomment>
         <translation>{engine} 不能翻译。请将“引擎”设为 Whisper。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2119"/>
+        <location filename="../settings_tab.py" line="2120"/>
         <source>None</source>
         <translation>无</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1939"/>
+        <location filename="../settings_tab.py" line="1940"/>
         <source>Pick a specific Language first: two languages can&apos;t be combined with Auto-detect.</source>
         <translation>请先选择具体的语言：第二语言无法与自动检测语言搭配使用。</translation>
     </message>
@@ -1892,160 +1886,166 @@ This can happen if another Scribby window saved a profile with the same name at 
         <translation>约 100 种语言。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1801"/>
-        <location filename="../settings_tab.py" line="1931"/>
+        <location filename="../settings_tab.py" line="1787"/>
+        <source>With {engine}, Language and Precision affect only Live mode.</source>
+        <extracomment>Shown while GigaAM or Parakeet is selected; {engine} is its name. &quot;Language&quot; and &quot;Precision&quot; are the names of two settings on the same page; &quot;Live mode&quot; is the live microphone transcription.</extracomment>
+        <translation>使用 {engine} 时，“语言”和“精度”仅影响实时模式。</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="1802"/>
+        <location filename="../settings_tab.py" line="1932"/>
         <source>{engine} doesn&apos;t use this setting.</source>
         <extracomment>Tooltip of a turned-off setting. {engine} is GigaAM or Parakeet.</extracomment>
         <translation>{engine} 不使用此设置。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1808"/>
+        <location filename="../settings_tab.py" line="1809"/>
         <source>{engine} doesn&apos;t use the glossary. Summaries still do.</source>
         <translation>{engine} 不使用术语表。摘要仍会使用。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1897"/>
+        <location filename="../settings_tab.py" line="1898"/>
         <source>The large-v3-turbo model can&apos;t translate. Pick another model, for example large-v3.</source>
         <translation>large-v3-turbo 模型不能翻译。请选择其他模型，例如 large-v3。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1935"/>
+        <location filename="../settings_tab.py" line="1936"/>
         <source>Always on with {engine}.</source>
         <extracomment>Tooltip of the VAD filter switch. {engine} is GigaAM or Parakeet.</extracomment>
         <translation>使用 {engine} 时始终开启。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1941"/>
+        <location filename="../settings_tab.py" line="1942"/>
         <source>A second language spoken in the recording. VAD filter stays on.</source>
         <translation>录音中使用的第二种语言。VAD 过滤将保持开启。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1945"/>
+        <location filename="../settings_tab.py" line="1946"/>
         <source>Always on while a second language is set.</source>
         <translation>设置了第二语言时始终开启。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2052"/>
+        <location filename="../settings_tab.py" line="2053"/>
         <source>Recommended for this PC: {model}</source>
         <translation>此电脑推荐使用：{model}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2180"/>
+        <location filename="../settings_tab.py" line="2181"/>
         <source>Delete terminology preset</source>
         <translation>删除术语预设</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2181"/>
-        <location filename="../settings_tab.py" line="2330"/>
+        <location filename="../settings_tab.py" line="2182"/>
+        <location filename="../settings_tab.py" line="2331"/>
         <source>Delete &quot;{name}&quot;? This can&apos;t be undone.</source>
         <translation>要删除“{name}”吗？此操作无法撤销。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2205"/>
+        <location filename="../settings_tab.py" line="2206"/>
         <source>{name}  ·  saved {date}</source>
         <translation>{name}  ·  保存于 {date}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2239"/>
+        <location filename="../settings_tab.py" line="2240"/>
         <source>Rename voice profile</source>
         <translation>重命名声纹档案</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2239"/>
+        <location filename="../settings_tab.py" line="2240"/>
         <source>Name</source>
         <translation>名称</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2245"/>
+        <location filename="../settings_tab.py" line="2246"/>
         <source>Couldn&apos;t rename profile</source>
         <translation>无法重命名档案</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2256"/>
+        <location filename="../settings_tab.py" line="2257"/>
         <source>Delete voice profile</source>
         <translation>删除声纹档案</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2258"/>
+        <location filename="../settings_tab.py" line="2259"/>
         <source>Delete the saved voice profile &quot;{name}&quot;? This can&apos;t be undone -- the app will no longer suggest this name for that voice in future recordings.</source>
         <translation>要删除已保存的声纹档案“{name}”吗？此操作无法撤销——此后应用将不再为该声音建议这个名字。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2329"/>
+        <location filename="../settings_tab.py" line="2330"/>
         <source>Delete PII pattern</source>
         <translation>删除 PII 模式</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2388"/>
+        <location filename="../settings_tab.py" line="2389"/>
         <source>Add summary template</source>
         <translation>添加摘要模板</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2388"/>
-        <location filename="../settings_tab.py" line="2414"/>
+        <location filename="../settings_tab.py" line="2389"/>
+        <location filename="../settings_tab.py" line="2415"/>
         <source>Markdown files (*.md)</source>
         <translation>Markdown 文件 (*.md)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2395"/>
+        <location filename="../settings_tab.py" line="2396"/>
         <source>Add template</source>
         <translation>添加模板</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2407"/>
-        <location filename="../settings_tab.py" line="2425"/>
+        <location filename="../settings_tab.py" line="2408"/>
+        <location filename="../settings_tab.py" line="2426"/>
         <source>Export template</source>
         <translation>导出模板</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2412"/>
+        <location filename="../settings_tab.py" line="2413"/>
         <source>Export summary template</source>
         <translation>导出摘要模板</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2425"/>
+        <location filename="../settings_tab.py" line="2426"/>
         <source>Couldn&apos;t save &apos;{path}&apos;: {error}</source>
         <translation>无法保存“{path}”：{error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2461"/>
+        <location filename="../settings_tab.py" line="2462"/>
         <source>Scanning (first run, ~10s)…</source>
         <translation>正在扫描（首次运行，约需 10 秒）…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2461"/>
+        <location filename="../settings_tab.py" line="2462"/>
         <source>Scanning…</source>
         <translation>正在扫描…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2506"/>
+        <location filename="../settings_tab.py" line="2507"/>
         <source>Failed to run: {error}</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan could not be started. {error} is the operating system&apos;s error text.</extracomment>
         <translation>运行失败：{error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2510"/>
+        <location filename="../settings_tab.py" line="2511"/>
         <source>empty output</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan ended without printing a result. Shown after &quot;Error: &quot;.</extracomment>
         <translation>输出为空</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2513"/>
+        <location filename="../settings_tab.py" line="2514"/>
         <source>Error: {error}</source>
         <translation>错误：{error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2523"/>
+        <location filename="../settings_tab.py" line="2524"/>
         <source>{gpu} · CUDA not working</source>
         <translation>{gpu} · CUDA 不可用</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2525"/>
+        <location filename="../settings_tab.py" line="2526"/>
         <source>No CUDA detected</source>
         <translation>未检测到 CUDA</translation>
     </message>
     <message numerus="yes">
-        <location filename="../settings_tab.py" line="2530"/>
+        <location filename="../settings_tab.py" line="2531"/>
         <source>%n thread(s)</source>
         <extracomment>Settings -&gt; System, the CPU row: the number of logical processor threads.</extracomment>
         <translation>
@@ -2053,62 +2053,62 @@ This can happen if another Scribby window saved a profile with the same name at 
         </translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2563"/>
+        <location filename="../settings_tab.py" line="2564"/>
         <source>Installed version: {version}</source>
         <extracomment>Settings -&gt; General -&gt; Updates, first row. {version} is the installed Scribby version, digits and dots like 0.1.0.</extracomment>
         <translation>已安装版本：{version}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2569"/>
+        <location filename="../settings_tab.py" line="2570"/>
         <source>Turn off Offline mode to check for updates.</source>
         <extracomment>Caption under the installed version while Offline mode is on (the &quot;Check for updates&quot; button is disabled then).</extracomment>
         <translation>请关闭离线模式以检查更新。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2574"/>
+        <location filename="../settings_tab.py" line="2575"/>
         <source>Asks GitHub for the latest version number. GitHub sees your IP address and that the request is from Scribby; no files or settings are sent.</source>
         <extracomment>Caption under the installed version: what the check sends. GitHub is the site that hosts Scribby, keep the name as is. Must stay literally true: the request carries the IP address (as every connection does) and a fixed &quot;Scribby&quot; User-Agent, nothing else.</extracomment>
         <translation>向 GitHub 查询最新版本号。GitHub 会看到你的 IP 地址，并知道该请求来自 Scribby；不会发送任何文件或设置。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2582"/>
+        <location filename="../settings_tab.py" line="2583"/>
         <source>Version {version} is available.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result. {version} is the newer version, digits and dots like 0.2.0.</extracomment>
         <translation>版本 {version} 现已可用。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2585"/>
+        <location filename="../settings_tab.py" line="2586"/>
         <source>You have the latest version.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: nothing newer exists.</extracomment>
         <translation>你使用的是最新版本。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2589"/>
+        <location filename="../settings_tab.py" line="2590"/>
         <source>No releases have been published yet.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: the project has not published any release on GitHub yet.</extracomment>
         <translation>尚未发布任何版本。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2592"/>
+        <location filename="../settings_tab.py" line="2593"/>
         <source>Couldn&apos;t check for updates. Try again later.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: no network, GitHub did not answer, or the answer could not be read.</extracomment>
         <translation>无法检查更新。请稍后重试。</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2625"/>
+        <location filename="../settings_tab.py" line="2626"/>
         <source>Checking for updates…</source>
         <extracomment>Settings -&gt; General -&gt; Updates, while a check the user started runs.</extracomment>
         <translation>正在检查更新…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2520"/>
-        <location filename="../settings_tab.py" line="2528"/>
+        <location filename="../settings_tab.py" line="2521"/>
+        <location filename="../settings_tab.py" line="2529"/>
         <source>{gb} GB</source>
         <translation>{gb} GB</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2535"/>
-        <location filename="../settings_tab.py" line="2861"/>
+        <location filename="../settings_tab.py" line="2536"/>
+        <location filename="../settings_tab.py" line="2862"/>
         <source>CUDA not detected</source>
         <translation>未检测到 CUDA</translation>
     </message>
