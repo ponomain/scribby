@@ -27,8 +27,8 @@ from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QCoreApplication, QEvent, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QFontDatabase, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextFormat,
-    QTextLayout, QTextOption,
+    QColor, QFont, QFontDatabase, QFontMetricsF, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument,
+    QTextFormat, QTextLayout, QTextOption,
 )
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -551,7 +551,10 @@ class ElidingLabel(QLabel):
 
     def sizeHint(self):
         hint = super().sizeHint()
-        return QSize(self._chrome_width() + self.fontMetrics().horizontalAdvance(self._full_text), hint.height())
+        # Rounded up: QFontMetrics rounds to nearest, and on a scaled display
+        # a label a fraction of a pixel too narrow elides or wraps its text.
+        advance = math.ceil(QFontMetricsF(self.font()).horizontalAdvance(self._full_text))
+        return QSize(self._chrome_width() + advance, hint.height())
 
     def minimumSizeHint(self):
         hint = super().minimumSizeHint()
