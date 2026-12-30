@@ -72,7 +72,7 @@ def test_bar_close_hides_and_persists_nothing(window, real_store, qapp):
 
 def test_bar_not_shown_at_start_from_latest_seen(window, real_store, _update_check_never_networks):
     data = json.loads(real_store.read_text(encoding="utf-8"))
-    data["update_latest_seen"] = "0.2.0"
+    data["update_latest_seen"] = "99.0.0"
     data["update_next_check"] = (datetime.now(timezone.utc) + timedelta(days=3)).isoformat(timespec="seconds")
     real_store.write_text(json.dumps(data), encoding="utf-8")
     win = window()

@@ -7,6 +7,8 @@ may include breaking changes (command-line flags, the `_result.json` format).
 
 ## [Unreleased]
 
+## [0.2.0]
+
 ### Added
 
 - The Whisper model `large-v3-turbo` (about 1.6 GB), in Settings and as
