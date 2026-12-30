@@ -51,13 +51,19 @@ Parakeet. On the development GPU both were about 4 times as fast as `large-v3`.
 
 Both detect the language themselves. The model size, beam size, second
 language, translation, glossary and VAD settings are unavailable with them and
-come back when you return to Whisper. "Language" and "Precision" stay
-available, but apply only to Whisper and Live. Speaker labels
+come back when Whisper is used. "Precision" stays available, but applies only
+to Whisper and Live. Speaker labels
 and subtitles work as with Whisper, but uncertain words are not marked in the
 transcript, because these models report no confidence.
 
+If the chosen engine does not recognize the "Language" you set, or the second
+language, the run uses Whisper with the model and other Whisper settings from
+this tab. The main window says so before you start. "Engine" keeps your choice,
+and "Auto-detect" never switches to Whisper.
+
 The Live window always uses Whisper while you speak. The transcript made from
-the finished recording uses the model selected here.
+the finished recording uses the engine selected here, or Whisper if that engine
+does not recognize the language.
 
 ### Terms and language
 

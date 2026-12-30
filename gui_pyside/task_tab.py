@@ -4393,6 +4393,9 @@ class TaskTab(QWidget):
 
     def _revalidate(self):
         warnings = []
+        fallback = self.settings_tab.whisper_fallback_note()
+        if fallback:
+            warnings.append("ℹ " + fallback)
         system = self.settings_tab.system or {}
         sc = self.settings_tab.collect()
         model, compute, beam, device = params.effective_model(sc), sc["compute_type"], sc["beam_size"], sc["device"]

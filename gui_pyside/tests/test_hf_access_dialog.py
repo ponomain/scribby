@@ -566,6 +566,8 @@ def test_about_text_licences_match_notice_md(make):
     for spec in summarize.MODEL_CATALOG.values():
         assert hf_access_dialog.SUMMARY_LICENCE in row(spec.repo_id)
         assert spec.label.split(" (")[0] in about, "the dialog names every summary model"
+    for spec in params.ONNX_MODELS.values():
+        assert spec.label in about
     for licence in (hf_access_dialog.PYANNOTE_LICENCE, hf_access_dialog.WHISPER_LICENCE,
                     hf_access_dialog.SUMMARY_LICENCE):
         assert f"{licence} licence" in about

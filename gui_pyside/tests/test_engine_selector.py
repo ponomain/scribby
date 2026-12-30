@@ -5,10 +5,16 @@ import pytest
 import glossaries
 import params
 import store
+import task_tab
+from gui_test_helpers import FakeTranscribeWorker, audio
 
 
 def _pick(st, engine):
     st.engine_seg.setCurrent(engine, emit=True)
+
+
+def _pick_language(st, code):
+    st.lang_combo.setCurrentIndex(st.lang_combo.findData(code))
 
 
 @pytest.fixture
@@ -16,7 +22,7 @@ def busy_whisper_settings(main_window, monkeypatch):
     """Every Whisper-only option in use."""
     monkeypatch.setattr(glossaries, "get_glossary_text", lambda key: "Kubernetes")
     st = main_window.settings_tab
-    st.lang_combo.setCurrentIndex(st.lang_combo.findData("de"))
+    _pick_language(st, "de")
     st.translate_switch.setChecked(True, emit=True)
     st.vad_switch.setChecked(False, emit=True)
     return main_window
@@ -91,11 +97,77 @@ def test_whisper_memory_warning_gives_advice_that_helps(main_window, model, vram
 def test_build_args_for_onnx_engine(busy_whisper_settings):
     task = busy_whisper_settings.task_tab
     task.audio_path = r"C:\a.wav"
-    _pick(busy_whisper_settings.settings_tab, "gigaam-v4")
+    _pick(busy_whisper_settings.settings_tab, "parakeet-v3")
     args = task._build_args()
     options = {a.split("=")[0] for a in args if a.startswith("--") and a != "--"}
-    assert args[args.index("--model") + 1] == "gigaam-v4"
+    assert args[args.index("--model") + 1] == "parakeet-v3"
     assert options <= {"--model", "--device", "--output-dir", "--speakers", "--min-speakers", "--max-speakers"}
+
+
+def _recognition(args):
+    return args[args.index("--model"):]
+
+
+@pytest.mark.parametrize("start", ["file", "queue", "live"])
+def test_language_the_engine_does_not_know_runs_whisper(busy_whisper_settings, monkeypatch, tmp_path, start):
+    monkeypatch.setattr(FakeTranscribeWorker, "instances", [])
+    monkeypatch.setattr(task_tab, "TranscribeWorker", FakeTranscribeWorker)
+    st, task = busy_whisper_settings.settings_tab, busy_whisper_settings.task_tab
+    task.speakers_control.set_state("exact", 1)  # needs no token
+    clip = task.audio_path = audio(tmp_path)
+    as_whisper = _recognition(task._build_args())
+    _pick(st, "gigaam-v4")
+
+    if start == "file":
+        task._on_run_clicked()
+    elif start == "live":
+        task._on_live_session_finished(clip)
+    else:
+        task._batch_queue = [task_tab.QueuedFile(clip, dict(st.collect()))]
+        _pick_language(st, "ru")
+        task._maybe_advance_queue()
+
+    assert "translate" in as_whisper and "de" in as_whisper
+    assert [_recognition(worker.args) for worker in FakeTranscribeWorker.instances] == [as_whisper]
+
+
+@pytest.mark.parametrize("engine, language, second, unknown", [
+    ("gigaam-v4", "de", "", "German"),
+    ("gigaam-v4", "ru", "de", "German"),
+    ("gigaam-v4", "ru", "en", None),
+    ("gigaam-v4", "auto", "", None),
+    ("parakeet-v3", "de", "", None),
+    ("parakeet-v3", "hi", "", "Hindi"),
+])
+def test_main_screen_says_when_whisper_replaces_the_engine(
+        main_window, no_live_workers, engine, language, second, unknown):
+    st, task = main_window.settings_tab, main_window.task_tab
+    _pick_language(st, language)
+    if second:
+        st.second_lang_switch.setChecked(True, emit=True)
+        st.second_lang_combo.setCurrentIndex(st.second_lang_combo.findData(second))
+    _pick(st, engine)
+    name = params.ENGINE_NAMES[engine]
+    notes = [w for w in task.hw_warnings if "this run uses Whisper" in w]
+    assert notes == ([f"ℹ {name} doesn't recognize {unknown}, so this run uses Whisper."] if unknown else [])
+    assert st.model_combo.isEnabled() is bool(unknown)
+    assert no_live_workers["engine"] == engine
+    _pick_language(st, "en")
+    st.second_lang_switch.setChecked(False, emit=True)
+    assert not any("this run uses Whisper" in w for w in task.hw_warnings)
+
+
+def test_whisper_fallback_keeps_to_the_memory_limits(main_window):
+    st = main_window.settings_tab
+    st.system = {"cuda_available": True, "vram_gb": 4.0}
+    st._set_device("cuda")
+    st.model_combo.setCurrentIndex(params.MODELS.index("large-v3"))
+    _pick(st, "gigaam-v4")
+    st.compute_combo.setCurrentIndex(params.COMPUTE_TYPES.index("float16"))  # fits Live's small model
+    st.compute_combo.activated.emit(st.compute_combo.currentIndex())
+    _pick_language(st, "de")
+    now = st.collect()
+    assert (params.effective_model(now), now["compute_type"]) == ("large-v3", "int8_float16")
 
 
 def test_unknown_engine_falls_back_to_whisper(qapp, no_live_workers, monkeypatch):

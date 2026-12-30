@@ -1,7 +1,7 @@
 # Security policy
 
 Scribby is a one-person, volunteer project. This policy says what to expect;
-it is not a service-level agreement. Only the latest released `0.1.x` version
+it is not a service-level agreement. Only the latest released version
 receives security fixes. Scribby is pre-1.0, and fixes may change behaviour.
 
 ## Reporting a vulnerability

@@ -1905,7 +1905,7 @@ class SettingsTab(QWidget):
 
     def _precision_model(self):
         """The Whisper model that "Precision" applies to."""
-        return self._selected_model() if self._whisper_selected() else LIVE_MODEL
+        return self._selected_model() if self._run_uses_whisper() else LIVE_MODEL
 
     def _model_fits(self, model):
         return model == params.MODELS[0] or params.fits_memory(model, "int8", self._device(), self.system)
@@ -1949,32 +1949,55 @@ class SettingsTab(QWidget):
         self._sync_bilingual()
         self._sync_translate()
 
-    def _whisper_selected(self):
-        return self.engine_seg.currentKey() == "whisper"
+    def _unrecognized_language(self):
+        return params.unrecognized_language({
+            "engine": self.engine_seg.currentKey(),
+            "language": self.lang_combo.currentData(),
+            "second_language": self._effective_second_language(),
+        })
+
+    def _run_uses_whisper(self):
+        """Also true for GigaAM or Parakeet with a language they don't
+        recognize, so the Whisper settings of that run can be changed."""
+        return self.engine_seg.currentKey() == "whisper" or self._unrecognized_language() is not None
+
+    def whisper_fallback_note(self):
+        """Why the next run uses Whisper and not the chosen engine, or ""."""
+        code = self._unrecognized_language()
+        if code is None:
+            return ""
+        #: Shown before a run, on the Task tab and in Settings. {engine} is GigaAM
+        #: or Parakeet, {language} a name from the "Languages" context.
+        return self.tr("{engine} doesn't recognize {language}, so this run uses Whisper.").format(
+            engine=params.ENGINE_NAMES[self.engine_seg.currentKey()],
+            language=params.language_display_name(code))
 
     def _engine_caption(self):
-        if self._whisper_selected():
+        if self.engine_seg.currentKey() == "whisper":
             return self.tr("About 100 languages.")
         #: Under the choice of recognition model in Settings -> Recognition.
         gigaam = self.tr("Russian and English. No terms glossary or translation.")
         parakeet = self.tr(
             "25 European languages; no Chinese, Hindi or Arabic. No terms glossary or translation.")
         text = gigaam if self.engine_seg.currentKey() == "gigaam-v4" else parakeet
-        return text + "\n" + self._whisper_and_live_note()
+        return text + "\n" + (self.whisper_fallback_note() or self._whisper_and_live_note())
 
     def _whisper_and_live_note(self):
         #: Shown while GigaAM or Parakeet is selected; {engine} is its name.
         #: "Language" and "Precision" are the names of two settings on the
         #: same page; "Live mode" is the live microphone transcription.
-        return self.tr("With {engine}, Language and Precision affect only Live mode.").format(
+        return self.tr(
+            "With {engine}, Language and Precision affect only Live mode. If {engine} doesn't recognize "
+            "the chosen language, Whisper is used instead.").format(
             engine=params.ENGINE_NAMES[self.engine_seg.currentKey()])
 
     def _sync_engine(self):
         """Turns off the controls GigaAM and Parakeet don't use. Their values
         stay, so they are back with Whisper. Language and Precision stay on:
-        Live mode uses them. The second language, VAD and translation
-        switches are handled in _sync_bilingual/_sync_translate."""
-        blocked = not self._whisper_selected()
+        Live mode uses them, and Language can switch the run to Whisper. The
+        second language, VAD and translation switches are handled in
+        _sync_bilingual/_sync_translate."""
+        blocked = not self._run_uses_whisper()
         engine = params.ENGINE_NAMES[self.engine_seg.currentKey()]
 
         def tip(text):
@@ -2006,11 +2029,11 @@ class SettingsTab(QWidget):
             "beam_size": self.beam_slider.display_values[self.beam_slider.index()],
             "language": self.lang_combo.currentData() or "auto",
             "second_language": self._effective_second_language(),
-            "translate": (self._whisper_selected() and self._selected_model() != params.TURBO_MODEL
+            "translate": (self._run_uses_whisper() and self._selected_model() != params.TURBO_MODEL
                           and self.translate_switch.isChecked()),
             "prompt_preset": self.preset_combo.currentData() or "none",
             "device": self.device_seg.currentKey() or "cpu",
-            "vad": (not self._whisper_selected() or bool(self._effective_second_language())
+            "vad": (not self._run_uses_whisper() or bool(self._effective_second_language())
                     or self.vad_switch.isChecked()),
             "speaker_id_enabled": self.speaker_id_switch.isChecked(),
             "pii_masking_enabled": self.pii_masking_switch.isChecked(),
@@ -2070,7 +2093,7 @@ class SettingsTab(QWidget):
     def _sync_translate(self):
         """Turns the translation switch off and disables it while Turbo,
         GigaAM or Parakeet is selected; then restores the user's choice."""
-        whisper = self._whisper_selected()
+        whisper = self._run_uses_whisper()
         blocked = not whisper or self._selected_model() == params.TURBO_MODEL
         if blocked != self._translate_blocked:
             self._translate_blocked = blocked
@@ -2094,7 +2117,7 @@ class SettingsTab(QWidget):
         GigaAM and Parakeet disable all three and also force VAD on."""
         if not self._bilingual_ready:
             return
-        whisper = self._whisper_selected()
+        whisper = self._run_uses_whisper()
         primary = self.lang_combo.currentData() or "auto"
         auto = primary == "auto"
         if not auto and (self.second_lang_combo.currentData() or "") == primary:
@@ -2115,7 +2138,7 @@ class SettingsTab(QWidget):
         self._apply_bilingual_tooltips()
 
     def _apply_bilingual_tooltips(self):
-        if not self._whisper_selected():
+        if not self._run_uses_whisper():
             engine = params.ENGINE_NAMES[self.engine_seg.currentKey()]
             tip = wrap_tooltip(self.tr("{engine} doesn't use this setting.").format(engine=engine))
             self.second_lang_switch.setToolTip(tip)

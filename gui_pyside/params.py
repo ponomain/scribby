@@ -253,11 +253,23 @@ ONNX_MEMORY_GB = {
 ONNX_GPU_HEADROOM_GB = 0.5
 
 
+def unrecognized_language(sc):
+    """The first chosen language that the selected GigaAM or Parakeet does not
+    recognize, or None. "auto" is never one: the engine detects the language."""
+    spec = ONNX_MODELS.get(sc.get("engine"))
+    language = sc.get("language") or "auto"
+    if spec is None or language == "auto":
+        return None
+    chosen = (language, sc.get("second_language"))
+    return next((code for code in chosen if code and code not in spec.languages), None)
+
+
 def effective_model(sc):
     """The --model value of a run. ``sc["model"]`` is only the Whisper size:
-    it stays set while GigaAM or Parakeet is selected."""
+    it stays set while GigaAM or Parakeet is selected, and is used when that
+    engine does not recognize the chosen language."""
     engine = sc.get("engine")
-    return engine if engine in ONNX_MODELS else sc["model"]
+    return engine if engine in ONNX_MODELS and not unrecognized_language(sc) else sc["model"]
 
 
 def download_mb(model, device):

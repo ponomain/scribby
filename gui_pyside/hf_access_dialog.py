@@ -525,9 +525,10 @@ class HfAccessDialog(QDialog):
             "pyannote under the CC-BY-4.0 licence. Hugging Face lists it as “gated”: you accept its "
             "conditions with your own account and Scribby downloads it from Hugging Face to your PC. "
             "Scribby doesn't include or redistribute it."))
-        #: Model, licence and format names (Whisper, MIT, faster-whisper, Qwen3.5-9B, Qwen3.5-4B, Qwen2.5-7B-Instruct, Vikhr-Qwen-2.5-1.5B-Instruct, Apache-2.0) stay as they are.
+        #: Model, licence and format names (Whisper, MIT, faster-whisper, GigaAM, Parakeet, CC-BY-4.0, Qwen3.5-9B, Qwen3.5-4B, Qwen2.5-7B-Instruct, Vikhr-Qwen-2.5-1.5B-Instruct, Apache-2.0) stay as they are.
         self.about_labels[1].setText(self.tr(
-            "Speech recognition uses Whisper models (MIT licence) in the faster-whisper format. The optional "
+            "Speech recognition uses Whisper models (MIT licence) in the faster-whisper format, or GigaAM "
+            "(MIT licence) or Parakeet (CC-BY-4.0 licence) if you choose them in Settings. The optional "
             "summaries use Qwen3.5-9B, Qwen3.5-4B, Qwen2.5-7B-Instruct or Vikhr-Qwen-2.5-1.5B-Instruct model "
             "files (Apache-2.0 licence). These download without any token."))
         self.about_labels[2].setText(self.tr(
