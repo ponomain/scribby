@@ -16,7 +16,9 @@ may include breaking changes (command-line flags, the `_result.json` format).
 - The speech models GigaAM (Russian and English) and Parakeet (25 European
   languages), in Settings, Recognition and as `--model gigaam-v4` and
   `--model parakeet-v3`: about 4 times as fast as `large-v3` on the development
-  GPU. They have no glossary and no translation. Whisper stays the default, and
+  GPU. On the development computer's 24-core CPU, a minute of speech takes
+  GigaAM about 0.7 s and Parakeet about 1.6 s.
+  They have no glossary and no translation. Whisper stays the default, and
   Live transcribes with Whisper. An existing installation needs `setup.ps1` run
   again for the new packages.
 - The summary models Qwen3.5-9B (about 6.2 GB) and Qwen3.5-4B (about 3 GB).

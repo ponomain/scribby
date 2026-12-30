@@ -164,12 +164,16 @@ def load_model(spec, model_dir, device):
     # Its messages go to stderr as UTF-16, unreadable in the run log; errors
     # still come as exceptions.
     onnxruntime.set_default_logger_severity(4)
+    # By default idle onnxruntime threads spin instead of sleeping: that made
+    # GigaAM 2.7 and Parakeet 4.3 times slower on a 24-core CPU.
+    options = onnxruntime.SessionOptions()
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     providers = ["CUDAExecutionProvider"] if device == "cuda" else []
     # On a fallback onnxruntime prints a block per session, with the computer's name.
     with contextlib.redirect_stdout(io.StringIO()) as notes:
         model = onnx_asr.load_model(
             spec.asr_id, model_dir, quantization=spec.quantization(device),
-            providers=[*providers, "CPUExecutionProvider"],
+            providers=[*providers, "CPUExecutionProvider"], sess_options=options,
         ).with_timestamps()
     if notes.getvalue():
         _logger.debug("onnxruntime while loading: %s", notes.getvalue())
