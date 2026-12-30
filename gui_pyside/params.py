@@ -278,6 +278,15 @@ def estimate_memory_gb(model, compute_type, device="cuda", detect_speakers=True)
     return round(params * per_param + (MEMORY_OVERHEAD_NO_DETECTION_GB if alone else MEMORY_OVERHEAD_GB), 1)
 
 
+def fits_memory(model, compute_type, device, system):
+    """Whether a run without speaker detection fits in all of the GPU's memory,
+    or in all of the RAM on the CPU. True while that amount is unknown."""
+    total = (system or {}).get("vram_gb" if device == "cuda" else "ram_gb")
+    if isinstance(total, bool) or not isinstance(total, (int, float)) or not total > 0:
+        return True
+    return estimate_memory_gb(model, compute_type, device, detect_speakers=False) <= total
+
+
 def model_cached(model, device="cuda"):
     """True if the faster-whisper `model` (a MODELS name) has a downloaded
     model.bin in the Hugging Face cache; for GigaAM and Parakeet, every file
@@ -304,8 +313,8 @@ def model_cached(model, device="cuda"):
 
 def recommend_settings(system):
     rec = {"device": "cpu", "model": "small", "compute_type": "int8", "beam_size": 5}
-    if system and system.get("cuda_available") and system.get("vram_gb"):
-        vram = system["vram_gb"]
+    vram = (system or {}).get("vram_gb") or 0
+    if system and system.get("cuda_available") and vram >= estimate_memory_gb("base", "int8", "cuda"):
         rec["device"] = "cuda"
         if vram >= 10:
             rec.update({"model": "large-v3", "compute_type": "float16"})
@@ -319,7 +328,8 @@ def recommend_settings(system):
             rec.update({"model": "base", "compute_type": "int8"})
     else:
         ram = (system or {}).get("ram_gb") or 8
-        if ram >= 16:
+        # Part of a 16 GB computer's RAM can be reserved by hardware.
+        if ram >= 13.5:
             rec.update({"model": "small", "compute_type": "int8", "beam_size": 3})
         else:
             rec.update({"model": "base", "compute_type": "int8", "beam_size": 1})

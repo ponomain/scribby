@@ -18,10 +18,16 @@ output. From source, `setup.ps1 -CreateShortcut` creates the shortcuts.
 On the first start Scribby scans the computer for about 10 seconds ("Scanning
 (first run, ~10s)" in Settings, General, System) and picks the Whisper model
 from your GPU's memory: `large-v3` with 7 GB or more, `medium` with 5 to 7 GB,
-`small` with 3.5 to 5 GB, `base` below that. Without a working CUDA GPU it
-picks `small` with 16 GB of RAM or more and `base` otherwise. You can change
-the model in Settings, Recognition. The "Model" list shows the download size of
-each model and marks the ones already downloaded.
+`small` with 3.5 to 5 GB, `base` with 2.6 to 3.5 GB. With less, or without a
+working CUDA GPU, it uses the CPU and picks `small` with 13.5 GB of RAM or more
+and `base` otherwise. You can change the model in Settings, Recognition. The
+"Model" list shows the download size of each model and marks the ones already
+downloaded.
+
+Models and precisions that need more than all of your GPU's memory (on the CPU,
+all of the RAM) are greyed out and marked "won't fit" with the amount they need.
+If your saved choice is one of them, Scribby uses the nearest lighter option and
+returns to your choice when it fits again, for example with another GPU.
 
 On the CPU, `int8_float16` and `float16` in the "Precision" list are
 unavailable, and Scribby uses `int8` instead of them. Your choice comes back

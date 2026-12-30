@@ -21,9 +21,13 @@ CPU_SMALL = {"device": "cpu", "model": "small", "compute_type": "int8", "beam_si
     ({"ram_gb": None}, CPU_LOW),
     ({"ram_gb": 0}, CPU_LOW),
     ({"ram_gb": False}, CPU_LOW),
-    ({"ram_gb": 15.9}, CPU_LOW),
-    ({"ram_gb": 16}, CPU_SMALL),
+    ({"ram_gb": 13.4}, CPU_LOW),
+    ({"ram_gb": 13.5}, CPU_SMALL),
+    ({"ram_gb": 15.9}, CPU_SMALL),
     ({"ram_gb": 128}, CPU_SMALL),  # no CPU tier above "small", whatever the RAM
+    # 2.5 GB is too little for base int8 with speaker detection.
+    ({"cuda_available": True, "vram_gb": 2.5, "ram_gb": 8}, CPU_LOW),
+    ({"cuda_available": True, "vram_gb": 2.5, "ram_gb": 16}, CPU_SMALL),
 ])
 def test_recommend_settings_on_cpu_by_ram(system, expected):
     assert params.recommend_settings(system) == expected
@@ -49,7 +53,7 @@ def test_recommend_settings_cuda_available_without_vram_uses_ram_path():
     (4.99, "small", "int8_float16"),
     (3.5, "small", "int8_float16"),
     (3.49, "base", "int8"),
-    (0.5, "base", "int8"),
+    (2.6, "base", "int8"),
 ])
 def test_recommend_settings_on_cuda_by_vram(vram, model, compute_type):
     rec = params.recommend_settings({"cuda_available": True, "vram_gb": vram})

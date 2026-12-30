@@ -1429,725 +1429,731 @@ This can happen if another Scribby window saved a profile with the same name at 
 <context>
     <name>SettingsTab</name>
     <message>
-        <location filename="../settings_tab.py" line="800"/>
+        <location filename="../settings_tab.py" line="802"/>
         <source>Computation precision, trading quality for speed/memory. int8 = most economical, noticeable quality loss. int8_float16 = economical, minimal quality loss (usual GPU choice). float16 = more accurate, more VRAM. float32 = max accuracy, very memory-hungry. On CPU only int8 makes sense.</source>
         <translation>دقة الحساب، وهي مفاضلة بين الجودة والسرعة/الذاكرة. int8 = الأكثر اقتصادًا، مع فقدان ملحوظ في الجودة. int8_float16 = اقتصادي، مع فقدان طفيف في الجودة (الخيار المعتاد لوحدات معالجة الرسومات). float16 = أدق، ويستهلك ذاكرة رسومات أكبر. float32 = أقصى دقة، ويستهلك ذاكرة كبيرة جدًا. على المعالج (CPU) لا يُجدي سوى int8.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="807"/>
+        <location filename="../settings_tab.py" line="809"/>
         <source>How many transcription candidates the model considers before picking the best one. 1 = fast but more errors. 5 = default, good balance. 8-10 = slightly more accurate but noticeably slower.</source>
         <translation>عدد مرشحات التفريغ النصي التي يدرسها النموذج قبل اختيار الأفضل. 1 = سريع لكن مع أخطاء أكثر. 5 = القيمة الافتراضية، وتوازن جيد. 8-10 = أدق قليلًا لكن أبطأ بشكل ملحوظ.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="812"/>
+        <location filename="../settings_tab.py" line="814"/>
         <source>Language spoken in the recording. Specifying it is more accurate than auto. auto = model detects it itself, useful when unknown in advance, but can be less accurate on mixed speech. Type to search the full list (faster-whisper&apos;s ~100 supported languages).</source>
         <translation>اللغة المنطوقة في التسجيل. تحديدها أدق من auto. auto = يكتشفها النموذج بنفسه، وهو مفيد عندما تكون اللغة غير معروفة مسبقًا، لكنه قد يكون أقل دقة في الكلام المختلط. اكتب للبحث في القائمة الكاملة (نحو 100 لغة يدعمها faster-whisper).</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="826"/>
+        <location filename="../settings_tab.py" line="828"/>
         <source>Where to run computation. cuda = NVIDIA GPU, several times faster. cpu = works everywhere but slowly. If cuda is unavailable, no suitable GPU was found or drivers/libraries are misconfigured.</source>
         <translation>أين تُجرى العملية الحسابية. cuda = وحدة معالجة رسومات من NVIDIA، أسرع بعدة مرات. cpu = يعمل في كل مكان لكن ببطء. إذا كان cuda غير متاح، فهذا يعني أنه لم يُعثر على وحدة معالجة رسومات مناسبة أو أن برامج التشغيل/المكتبات مهيأة بشكل غير صحيح.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="832"/>
+        <location filename="../settings_tab.py" line="834"/>
         <source>Cuts out silent stretches before recognition. Speeds up processing and removes hallucinated text during pauses. Usually best left on.</source>
         <translation>يزيل المقاطع الصامتة قبل التعرّف. يسرّع المعالجة ويزيل النصوص المتوهَّمة أثناء فترات التوقف. الأفضل عادةً إبقاؤه مفعّلًا.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="837"/>
+        <location filename="../settings_tab.py" line="839"/>
         <source>Use when the recording has speech in two languages: Scribby picks one of the two for each speech segment. Set the main language in &apos;Language&apos; (not auto). Needs the VAD filter (kept on automatically) and is slower, about 1.4x on large-v3, more on smaller models. Live mode uses only the main language.</source>
         <translation>استخدمه عندما يحتوي التسجيل على كلام بلغتين: يختار Scribby إحدى اللغتين لكل مقطع كلام. حدّد اللغة الرئيسية في &quot;اللغة&quot; (وليس الكشف التلقائي). يتطلب مرشّح VAD (يبقى مفعّلًا تلقائيًا) وهو أبطأ: نحو 1.4 ضعف على large-v3، وأكثر على النماذج الأصغر. يستخدم وضع التفريغ الفوري اللغة الرئيسية فقط.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="844"/>
+        <location filename="../settings_tab.py" line="846"/>
         <source>Translates the speech to English text instead of transcribing it in its original language (faster-whisper&apos;s own task=translate, not a separate translation pass). Output filenames get an &apos;_en&apos; suffix, so a translated run never overwrites a plain transcription of the same file.</source>
         <translation>يترجم الكلام إلى نص إنجليزي بدلًا من تفريغه بلغته الأصلية (وضع task=translate الخاص بـ faster-whisper نفسه، وليس خطوة ترجمة منفصلة). تُضاف اللاحقة &quot;_en&quot; إلى أسماء ملفات الإخراج، لذا لا يستبدل التشغيل المترجَم أبدًا التفريغ النصي العادي لنفس الملف.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="851"/>
+        <location filename="../settings_tab.py" line="853"/>
         <source>After a run, suggests renaming a detected speaker to a name you&apos;ve previously confirmed (e.g. &apos;Speaker 1&apos; -&gt; &apos;Nikolai&apos;), based on voice similarity -- never automatic, always a suggestion you confirm in the Rename speakers dialog. When on, the app computes and can save a voice profile for EVERY speaker in a recording you confirm, not just your own voice -- other participants may not know this is happening. Getting their consent is your responsibility, the same way it already is for recording the conversation at all. Off by default. Saved profiles are listed below and can be deleted at any time, including after turning this off.</source>
         <translation>بعد كل تشغيل، يقترح إعادة تسمية متحدث تم اكتشافه بالاسم الذي سبق أن أكّدته (مثل تغيير &quot;Speaker 1&quot; إلى &quot;Nikolai&quot;)، استنادًا إلى تشابه الصوت — لن يحدث ذلك تلقائيًا أبدًا، بل يكون دائمًا اقتراحًا تؤكده في مربع حوار إعادة تسمية المتحدثين. عند التفعيل، يحسب التطبيق ويمكن أن يحفظ ملف تعريف صوتي لكل متحدث في التسجيل تؤكّده، وليس فقط لصوتك — وقد لا يعلم المشاركون الآخرون بحدوث ذلك. الحصول على موافقتهم مسؤوليتك، تمامًا كما هي الحال بالفعل بالنسبة لتسجيل المحادثة نفسها. معطَّل افتراضيًا. ملفات التعريف المحفوظة مُدرجة أدناه ويمكن حذفها في أي وقت، حتى بعد تعطيل هذه الميزة.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="877"/>
+        <location filename="../settings_tab.py" line="879"/>
         <source>After transcription finishes, also generate a text summary using a local LLM (llama.cpp). Runs after speech recognition/diarization are done and their GPU memory is freed, so it doesn&apos;t compete with them for VRAM. Needs a one-time model download (see &apos;Summary model&apos; below for sizes).</source>
         <translation>بعد انتهاء التفريغ النصي، يُولّد أيضًا ملخصًا نصيًا باستخدام نموذج لغوي كبير محلي (llama.cpp). يعمل بعد انتهاء التعرّف على الكلام/فصل المتحدثين وتحرير ذاكرة وحدة معالجة الرسومات الخاصة بهما، لذا لا يتنافس معهما على ذاكرة الرسومات (VRAM). يتطلب تنزيل النموذج مرة واحدة (راجع &quot;نموذج الملخص&quot; أدناه لمعرفة الأحجام).</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="890"/>
+        <location filename="../settings_tab.py" line="892"/>
         <source>Which local LLM to use for the summary. Hover an item in the list for what it&apos;s best for.</source>
         <translation>أي نموذج لغوي محلي يُستخدم للملخص. مرّر المؤشر فوق عنصر في القائمة لمعرفة ما الذي يناسبه أكثر.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="896"/>
+        <location filename="../settings_tab.py" line="898"/>
         <source>The section structure the summary is written to (Overview, Key topics, Decisions, ...). &apos;Add template...&apos; lets you use your own structure from a .md file; &apos;Export&apos; saves the selected template&apos;s markdown so you can inspect or edit it.</source>
         <translation>بنية الأقسام التي يُكتب بها الملخص (Overview، Key topics، Decisions، ...). &quot;إضافة قالب...&quot; يتيح لك استخدام بنيتك الخاصة من ملف .md؛ و&quot;تصدير&quot; يحفظ نص Markdown الخاص بالقالب المحدَّد حتى تتمكن من فحصه أو تعديله.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="918"/>
-        <location filename="../settings_tab.py" line="2944"/>
+        <location filename="../settings_tab.py" line="920"/>
+        <location filename="../settings_tab.py" line="3003"/>
         <source>Settings</source>
         <translation>الإعدادات</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="926"/>
-        <location filename="../settings_tab.py" line="961"/>
-        <location filename="../settings_tab.py" line="2946"/>
-        <location filename="../settings_tab.py" line="2951"/>
+        <location filename="../settings_tab.py" line="928"/>
+        <location filename="../settings_tab.py" line="963"/>
+        <location filename="../settings_tab.py" line="3005"/>
+        <location filename="../settings_tab.py" line="3010"/>
         <source>Recognition</source>
         <translation>التعرّف</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="926"/>
-        <location filename="../settings_tab.py" line="2946"/>
+        <location filename="../settings_tab.py" line="928"/>
+        <location filename="../settings_tab.py" line="3005"/>
         <source>Privacy</source>
         <translation>الخصوصية</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="927"/>
-        <location filename="../settings_tab.py" line="1288"/>
-        <location filename="../settings_tab.py" line="2947"/>
-        <location filename="../settings_tab.py" line="3019"/>
+        <location filename="../settings_tab.py" line="929"/>
+        <location filename="../settings_tab.py" line="1290"/>
+        <location filename="../settings_tab.py" line="3006"/>
+        <location filename="../settings_tab.py" line="3076"/>
         <source>Summarization</source>
         <translation>توليد الملخص</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="927"/>
-        <location filename="../settings_tab.py" line="2947"/>
+        <location filename="../settings_tab.py" line="929"/>
+        <location filename="../settings_tab.py" line="3006"/>
         <source>General</source>
         <translation>عام</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="971"/>
-        <location filename="../settings_tab.py" line="2952"/>
+        <location filename="../settings_tab.py" line="975"/>
+        <location filename="../settings_tab.py" line="3011"/>
         <source>Engine</source>
         <extracomment>Settings -&gt; Recognition: the choice between Whisper, GigaAM and Parakeet.</extracomment>
         <translation>المحرّك</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="988"/>
-        <location filename="../settings_tab.py" line="2957"/>
+        <location filename="../settings_tab.py" line="990"/>
+        <location filename="../settings_tab.py" line="3014"/>
         <source>Model</source>
         <translation>النموذج</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="990"/>
-        <location filename="../settings_tab.py" line="2959"/>
+        <location filename="../settings_tab.py" line="992"/>
+        <location filename="../settings_tab.py" line="3016"/>
         <source>Precision</source>
         <translation>الدقة</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="997"/>
-        <location filename="../settings_tab.py" line="2961"/>
+        <location filename="../settings_tab.py" line="999"/>
+        <location filename="../settings_tab.py" line="3018"/>
         <source>Beam size</source>
         <translation>حجم الحزمة (beam size)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1057"/>
-        <location filename="../settings_tab.py" line="2965"/>
+        <location filename="../settings_tab.py" line="1059"/>
+        <location filename="../settings_tab.py" line="3022"/>
         <source>Language</source>
         <translation>اللغة</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1068"/>
-        <location filename="../settings_tab.py" line="2967"/>
+        <location filename="../settings_tab.py" line="1070"/>
+        <location filename="../settings_tab.py" line="3024"/>
         <source>Second language</source>
         <translation>اللغة الثانية</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1069"/>
-        <location filename="../settings_tab.py" line="2968"/>
+        <location filename="../settings_tab.py" line="1071"/>
+        <location filename="../settings_tab.py" line="3025"/>
         <source>The recording has speech in two languages</source>
         <translation>يحتوي التسجيل على كلام بلغتين</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1073"/>
-        <location filename="../settings_tab.py" line="2970"/>
+        <location filename="../settings_tab.py" line="1075"/>
+        <location filename="../settings_tab.py" line="3027"/>
         <source>Other language</source>
         <translation>لغة أخرى</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1083"/>
-        <location filename="../settings_tab.py" line="2974"/>
+        <location filename="../settings_tab.py" line="1085"/>
+        <location filename="../settings_tab.py" line="3031"/>
         <source>Translate to English</source>
         <translation>ترجمة إلى الإنجليزية</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1084"/>
-        <location filename="../settings_tab.py" line="2975"/>
+        <location filename="../settings_tab.py" line="1086"/>
+        <location filename="../settings_tab.py" line="3032"/>
         <source>Output text in English instead of the spoken language</source>
         <translation>إخراج النص بالإنجليزية بدلًا من اللغة المنطوقة</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1091"/>
-        <location filename="../settings_tab.py" line="2977"/>
+        <location filename="../settings_tab.py" line="1093"/>
+        <location filename="../settings_tab.py" line="3034"/>
         <source>Terms glossary</source>
         <translation>قائمة مصطلحات</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1095"/>
+        <location filename="../settings_tab.py" line="1097"/>
         <source>GPU (cuda)</source>
         <translation>GPU (cuda)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1095"/>
-        <location filename="../settings_tab.py" line="1543"/>
-        <location filename="../settings_tab.py" line="3050"/>
+        <location filename="../settings_tab.py" line="1097"/>
+        <location filename="../settings_tab.py" line="1545"/>
+        <location filename="../settings_tab.py" line="3107"/>
         <source>CPU</source>
         <translation>المعالج (CPU)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1097"/>
-        <location filename="../settings_tab.py" line="2979"/>
+        <location filename="../settings_tab.py" line="1099"/>
+        <location filename="../settings_tab.py" line="3036"/>
         <source>Device</source>
         <translation>الجهاز</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1104"/>
-        <location filename="../settings_tab.py" line="2982"/>
+        <location filename="../settings_tab.py" line="1106"/>
+        <location filename="../settings_tab.py" line="3039"/>
         <source>VAD filter</source>
         <translation>مرشّح VAD</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1104"/>
-        <location filename="../settings_tab.py" line="2983"/>
+        <location filename="../settings_tab.py" line="1106"/>
+        <location filename="../settings_tab.py" line="3040"/>
         <source>Skip stretches without speech</source>
         <translation>تخطّي المقاطع الخالية من الكلام</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1111"/>
-        <location filename="../settings_tab.py" line="2985"/>
+        <location filename="../settings_tab.py" line="1113"/>
+        <location filename="../settings_tab.py" line="3042"/>
         <source>Reset to recommended</source>
         <translation>إعادة الضبط إلى القيم الموصى بها</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1119"/>
-        <location filename="../settings_tab.py" line="1693"/>
-        <location filename="../settings_tab.py" line="2987"/>
+        <location filename="../settings_tab.py" line="1121"/>
+        <location filename="../settings_tab.py" line="1695"/>
+        <location filename="../settings_tab.py" line="3044"/>
         <source>Terminology presets</source>
         <translation>قوالب المصطلحات</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1135"/>
-        <location filename="../settings_tab.py" line="1266"/>
-        <location filename="../settings_tab.py" line="2988"/>
-        <location filename="../settings_tab.py" line="3015"/>
+        <location filename="../settings_tab.py" line="1137"/>
+        <location filename="../settings_tab.py" line="1268"/>
+        <location filename="../settings_tab.py" line="3045"/>
+        <location filename="../settings_tab.py" line="3072"/>
         <source>New…</source>
         <translation>جديد…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1138"/>
-        <location filename="../settings_tab.py" line="1269"/>
-        <location filename="../settings_tab.py" line="2989"/>
-        <location filename="../settings_tab.py" line="3016"/>
+        <location filename="../settings_tab.py" line="1140"/>
+        <location filename="../settings_tab.py" line="1271"/>
+        <location filename="../settings_tab.py" line="3046"/>
+        <location filename="../settings_tab.py" line="3073"/>
         <source>Edit…</source>
         <translation>تعديل…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1141"/>
-        <location filename="../settings_tab.py" line="1209"/>
-        <location filename="../settings_tab.py" line="1272"/>
-        <location filename="../settings_tab.py" line="2990"/>
-        <location filename="../settings_tab.py" line="3005"/>
-        <location filename="../settings_tab.py" line="3017"/>
+        <location filename="../settings_tab.py" line="1143"/>
+        <location filename="../settings_tab.py" line="1211"/>
+        <location filename="../settings_tab.py" line="1274"/>
+        <location filename="../settings_tab.py" line="3047"/>
+        <location filename="../settings_tab.py" line="3062"/>
+        <location filename="../settings_tab.py" line="3074"/>
         <source>Delete</source>
         <translation>حذف</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1163"/>
-        <location filename="../settings_tab.py" line="1694"/>
-        <location filename="../settings_tab.py" line="2993"/>
+        <location filename="../settings_tab.py" line="1165"/>
+        <location filename="../settings_tab.py" line="1696"/>
+        <location filename="../settings_tab.py" line="3050"/>
         <source>Voice identification</source>
         <translation>التعرّف على الصوت</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1174"/>
-        <location filename="../settings_tab.py" line="2994"/>
+        <location filename="../settings_tab.py" line="1176"/>
+        <location filename="../settings_tab.py" line="3051"/>
         <source>Recognize speakers across recordings</source>
         <translation>التعرّف على المتحدثين عبر التسجيلات</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1175"/>
-        <location filename="../settings_tab.py" line="2995"/>
+        <location filename="../settings_tab.py" line="1177"/>
+        <location filename="../settings_tab.py" line="3052"/>
         <source>Saves a voice profile for everyone in the recording, not just you</source>
         <translation>يحفظ ملف تعريف صوتي لكل شخص في التسجيل، وليس فقط لك</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1206"/>
-        <location filename="../settings_tab.py" line="3004"/>
+        <location filename="../settings_tab.py" line="1208"/>
+        <location filename="../settings_tab.py" line="3061"/>
         <source>Rename…</source>
         <translation>إعادة تسمية…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1231"/>
-        <location filename="../settings_tab.py" line="1695"/>
-        <location filename="../settings_tab.py" line="3008"/>
+        <location filename="../settings_tab.py" line="1233"/>
+        <location filename="../settings_tab.py" line="1697"/>
+        <location filename="../settings_tab.py" line="3065"/>
         <source>PII masking</source>
         <translation>إخفاء البيانات الشخصية</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1242"/>
-        <location filename="../settings_tab.py" line="3009"/>
+        <location filename="../settings_tab.py" line="1244"/>
+        <location filename="../settings_tab.py" line="3066"/>
         <source>Mask PII in redacted export</source>
         <translation>إخفاء البيانات الشخصية في التصدير المنقَّح</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1243"/>
-        <location filename="../settings_tab.py" line="3010"/>
+        <location filename="../settings_tab.py" line="1245"/>
+        <location filename="../settings_tab.py" line="3067"/>
         <source>Phone/email/card/ID numbers -- built-in patterns plus your own</source>
         <translation>أرقام الهواتف/البريد الإلكتروني/البطاقات/الهوية — أنماط مدمجة إضافةً إلى أنماطك الخاصة</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1253"/>
-        <location filename="../settings_tab.py" line="3013"/>
+        <location filename="../settings_tab.py" line="1255"/>
+        <location filename="../settings_tab.py" line="3070"/>
         <source>Custom patterns (e.g. case numbers, patient IDs) applied in addition to the built-in detectors above.</source>
         <translation>أنماط مخصَّصة (مثل أرقام القضايا ومعرّفات المرضى) تُطبَّق إضافةً إلى الكاشفات المدمجة أعلاه.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1299"/>
-        <location filename="../settings_tab.py" line="3020"/>
+        <location filename="../settings_tab.py" line="1301"/>
+        <location filename="../settings_tab.py" line="3077"/>
         <location filename="../task_tab.py" line="1576"/>
         <source>Generate summary</source>
         <translation>توليد ملخص</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1300"/>
-        <location filename="../settings_tab.py" line="3021"/>
+        <location filename="../settings_tab.py" line="1302"/>
+        <location filename="../settings_tab.py" line="3078"/>
         <source>Local LLM, runs after transcription</source>
         <translation>نموذج لغوي محلي، يعمل بعد التفريغ النصي</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1347"/>
-        <location filename="../settings_tab.py" line="3023"/>
+        <location filename="../settings_tab.py" line="1349"/>
+        <location filename="../settings_tab.py" line="3080"/>
         <source>Summary model</source>
         <translation>نموذج الملخص</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1348"/>
-        <location filename="../settings_tab.py" line="2178"/>
+        <location filename="../settings_tab.py" line="1350"/>
+        <location filename="../settings_tab.py" line="2239"/>
         <source>Picked automatically for this PC</source>
         <translation>تم اختياره تلقائيًا لهذا الكمبيوتر</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1390"/>
-        <location filename="../settings_tab.py" line="3028"/>
+        <location filename="../settings_tab.py" line="1392"/>
+        <location filename="../settings_tab.py" line="3085"/>
         <source>Add template…</source>
         <translation>إضافة قالب…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1393"/>
-        <location filename="../settings_tab.py" line="3029"/>
+        <location filename="../settings_tab.py" line="1395"/>
+        <location filename="../settings_tab.py" line="3086"/>
         <source>Export</source>
         <translation>تصدير</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1379"/>
-        <location filename="../settings_tab.py" line="3026"/>
+        <location filename="../settings_tab.py" line="1381"/>
+        <location filename="../settings_tab.py" line="3083"/>
         <source>Summary template</source>
         <translation>قالب الملخص</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="818"/>
+        <location filename="../settings_tab.py" line="820"/>
         <source>Hints the model about expected terminology, so English terms don&apos;t turn into phonetic mush. none = no hint. In a file, the hint affects only the first 30 seconds of speech, unless &apos;Language&apos; is Chinese or Auto-detect and no &apos;Second language&apos; is set. Also used by summarization (see &apos;Summary model&apos; below) if enabled, so the summary doesn&apos;t mangle the same terms.</source>
         <translation>يعطي النموذج تلميحًا عن المصطلحات المتوقعة، حتى لا تتحول المصطلحات الإنجليزية إلى تخمين صوتي غير دقيق. none = بلا تلميح. في الملف، لا يؤثر التلميح إلا في أول 30 ثانية من الكلام، ما لم تكن &quot;اللغة&quot; مضبوطة على &quot;الصينية&quot; أو &quot;الكشف التلقائي&quot; دون تعيين &quot;اللغة الثانية&quot;. يُستخدم أيضًا في توليد الملخص (راجع &quot;نموذج الملخص&quot; أدناه) إذا كان مفعّلًا، حتى لا يشوّه الملخص المصطلحات نفسها.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="864"/>
+        <location filename="../settings_tab.py" line="866"/>
         <source>Regex-only first pass over common, well-structured PII shapes -- phone numbers, email addresses, credit/debit card numbers, and SSN/passport-shaped national IDs -- plus any custom patterns you add below. This is a best-effort detector, not a guarantee: it can both miss real PII in an unusual format and flag ordinary numbers (a date, a case number) that happen to look like one of these shapes -- always review a redacted export before sharing it. When on, a new &apos;Export redacted&apos; button appears next to the other export buttons; it never changes the existing TXT/SRT/VTT/DOCX/PDF exports, which always stay the full, unredacted transcript.</source>
         <translation>تمريرة أولى قائمة فقط على التعبيرات النمطية تغطي أشكال البيانات الشخصية الشائعة والمنظَّمة جيدًا — أرقام الهواتف وعناوين البريد الإلكتروني وأرقام بطاقات الائتمان/الخصم وأرقام الهوية الوطنية على غرار SSN/جواز السفر — إضافةً إلى أي أنماط مخصَّصة تضيفها أدناه. هذا كاشف يبذل أفضل جهد ممكن، وليس ضمانًا: فقد يفوّت بيانات شخصية حقيقية بتنسيق غير مألوف، وقد يُعلّم أيضًا أرقامًا عادية (تاريخًا، رقم قضية) تشبه صدفةً أحد هذه الأشكال — راجع دائمًا التصدير المُنقَّح قبل مشاركته. عند التفعيل، يظهر زر جديد &quot;تصدير منقَّح&quot; بجانب أزرار التصدير الأخرى؛ ولا يغيّر أبدًا عمليات التصدير الحالية بصيغ TXT/SRT/VTT/DOCX/PDF، التي تبقى دائمًا التفريغ النصي الكامل غير المنقَّح.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="905"/>
+        <location filename="../settings_tab.py" line="907"/>
         <source>Use only models that are already downloaded. Scribby will not contact Hugging Face or GitHub: no downloads, no online integrity checks and no update check. A model that isn&apos;t downloaded yet stops the run with an error until you turn this off.</source>
         <extracomment>Tooltip of Settings -&gt; General -&gt; &quot;Offline mode&quot;. Hugging Face is the model hosting site, GitHub hosts Scribby&apos;s releases (the update check); keep both names as is.</extracomment>
         <translation>استخدم النماذج التي تم تنزيلها مسبقًا فقط. لن يتصل Scribby بـ Hugging Face أو GitHub: لا تنزيلات ولا عمليات تحقق من السلامة عبر الإنترنت ولا تحقق من وجود تحديثات. النموذج الذي لم يُنزَّل بعد يوقف التشغيل بخطأ إلى أن تعطِّل هذا الوضع.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1189"/>
-        <location filename="../settings_tab.py" line="2998"/>
+        <location filename="../settings_tab.py" line="1191"/>
+        <location filename="../settings_tab.py" line="3055"/>
         <source>Saved voice profiles. These identify real people. Deleting a profile also removes that voice from the _speakers.json file it was saved from (if Scribby recorded that file). Other _speakers.json files next to your transcripts keep every speaker&apos;s voice until you delete them -- turning this feature off doesn&apos;t delete them.</source>
         <translation>ملفات تعريف الصوت المحفوظة. تُحدِّد هوية أشخاص حقيقيين. يؤدي حذف ملف تعريف إلى إزالة ذلك الصوت أيضًا من ملف ‎_speakers.json الذي حُفظ منه (إذا كان Scribby قد سجّل مسار ذلك الملف). أما ملفات ‎_speakers.json الأخرى الموجودة بجوار تفريغاتك النصية فتحتفظ بصوت كل متحدث إلى أن تحذف هذه الملفات — ولا يؤدي إيقاف هذه الميزة إلى حذفها.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1412"/>
-        <location filename="../settings_tab.py" line="1422"/>
-        <location filename="../settings_tab.py" line="3031"/>
-        <location filename="../settings_tab.py" line="3032"/>
+        <location filename="../settings_tab.py" line="1414"/>
+        <location filename="../settings_tab.py" line="1424"/>
+        <location filename="../settings_tab.py" line="3088"/>
+        <location filename="../settings_tab.py" line="3089"/>
         <source>Appearance</source>
         <translation>المظهر</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1432"/>
-        <location filename="../settings_tab.py" line="3033"/>
+        <location filename="../settings_tab.py" line="1434"/>
+        <location filename="../settings_tab.py" line="3090"/>
         <source>Interface language</source>
         <translation>لغة الواجهة</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1446"/>
-        <location filename="../settings_tab.py" line="3035"/>
+        <location filename="../settings_tab.py" line="1448"/>
+        <location filename="../settings_tab.py" line="3092"/>
         <source>Network</source>
         <extracomment>Settings -&gt; General section header (the Offline mode switch).</extracomment>
         <translation>الشبكة</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1456"/>
-        <location filename="../settings_tab.py" line="3036"/>
+        <location filename="../settings_tab.py" line="1458"/>
+        <location filename="../settings_tab.py" line="3093"/>
         <source>Offline mode</source>
         <translation>وضع عدم الاتصال</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1458"/>
-        <location filename="../settings_tab.py" line="3037"/>
+        <location filename="../settings_tab.py" line="1460"/>
+        <location filename="../settings_tab.py" line="3094"/>
         <source>Use only downloaded models, never go online</source>
         <extracomment>Caption under the &quot;Offline mode&quot; switch.</extracomment>
         <translation>استخدام النماذج التي تم تنزيلها فقط، دون الاتصال بالإنترنت أبدًا</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1477"/>
-        <location filename="../settings_tab.py" line="3040"/>
+        <location filename="../settings_tab.py" line="1479"/>
+        <location filename="../settings_tab.py" line="3097"/>
         <source>Updates</source>
         <extracomment>Settings -&gt; General section header: the installed version and the check for a newer Scribby release.</extracomment>
         <translation>التحديثات</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1487"/>
-        <location filename="../settings_tab.py" line="3042"/>
+        <location filename="../settings_tab.py" line="1489"/>
+        <location filename="../settings_tab.py" line="3099"/>
         <source>Check for updates</source>
         <extracomment>Settings -&gt; General -&gt; Updates button: asks GitHub whether a newer Scribby release exists.</extracomment>
         <translation>التحقق من وجود تحديثات</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1510"/>
-        <location filename="../settings_tab.py" line="3043"/>
+        <location filename="../settings_tab.py" line="1512"/>
+        <location filename="../settings_tab.py" line="3100"/>
         <source>Open release page</source>
         <extracomment>Settings -&gt; General -&gt; Updates link shown with a newer version: opens the Scribby releases page on GitHub in the browser.</extracomment>
         <translation>فتح صفحة الإصدار</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1521"/>
-        <location filename="../settings_tab.py" line="3044"/>
+        <location filename="../settings_tab.py" line="1523"/>
+        <location filename="../settings_tab.py" line="3101"/>
         <source>Check every week</source>
         <extracomment>Settings -&gt; General -&gt; Updates switch: the automatic check.</extracomment>
         <translation>التحقق كل أسبوع</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1523"/>
-        <location filename="../settings_tab.py" line="3045"/>
+        <location filename="../settings_tab.py" line="1525"/>
+        <location filename="../settings_tab.py" line="3102"/>
         <source>When Scribby starts, at most once a week. Never in Offline mode.</source>
         <extracomment>Caption under &quot;Check every week&quot;.</extracomment>
         <translation>عند بدء تشغيل Scribby، مرة واحدة في الأسبوع على الأكثر. ولا يحدث ذلك أبدًا في وضع عدم الاتصال.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1533"/>
-        <location filename="../settings_tab.py" line="3048"/>
+        <location filename="../settings_tab.py" line="1535"/>
+        <location filename="../settings_tab.py" line="3105"/>
         <source>System</source>
         <translation>النظام</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1533"/>
-        <location filename="../settings_tab.py" line="3049"/>
+        <location filename="../settings_tab.py" line="1535"/>
+        <location filename="../settings_tab.py" line="3106"/>
         <source>Rescan</source>
         <translation>إعادة الفحص</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1543"/>
-        <location filename="../settings_tab.py" line="3050"/>
+        <location filename="../settings_tab.py" line="1545"/>
+        <location filename="../settings_tab.py" line="3107"/>
         <source>GPU</source>
         <translation>GPU</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1543"/>
-        <location filename="../settings_tab.py" line="3050"/>
+        <location filename="../settings_tab.py" line="1545"/>
+        <location filename="../settings_tab.py" line="3107"/>
         <source>RAM</source>
         <translation>RAM</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1670"/>
+        <location filename="../settings_tab.py" line="1672"/>
         <source>Dark theme</source>
         <extracomment>Screen-reader name of the Appearance switch (&quot;checked&quot; means dark).</extracomment>
         <translation>السمة الداكنة</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1678"/>
+        <location filename="../settings_tab.py" line="1680"/>
         <source>Help</source>
         <extracomment>Screen-reader name of the &quot;?&quot; help buttons next to setting labels; the button&apos;s description is the help text itself.</extracomment>
         <translation>مساعدة</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2023"/>
+        <location filename="../settings_tab.py" line="2083"/>
         <source>{engine} can&apos;t translate. Set Engine to Whisper.</source>
         <extracomment>Tooltip. &quot;Engine&quot; is the name of the choice above.</extracomment>
         <translation>لا يستطيع ⁦{engine}⁩ الترجمة. اضبط &quot;المحرّك&quot; على ⁦Whisper⁩.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2250"/>
+        <location filename="../settings_tab.py" line="2311"/>
         <source>None</source>
         <translation>بلا</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2068"/>
+        <location filename="../settings_tab.py" line="2128"/>
         <source>Pick a specific Language first: two languages can&apos;t be combined with Auto-detect.</source>
         <translation>اختر لغة محددة أولًا: لا يمكن استخدام لغة ثانية مع الكشف التلقائي عن اللغة.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="792"/>
+        <location filename="../settings_tab.py" line="794"/>
         <source>Speech recognition model size. Bigger = more accurate but slower and more memory-hungry. tiny/base = rough draft, small/medium = good balance, large-v2/large-v3 = max accuracy, needs a powerful GPU. large-v3-turbo = much faster than large-v3, but it can&apos;t translate to English and is weak on Hindi. With Language on Auto-detect, Scribby can&apos;t warn you about Hindi in advance.</source>
         <translation>حجم نموذج التعرّف على الكلام. الأكبر = أدق لكنه أبطأ وأكثر استهلاكًا للذاكرة. tiny/base = مسودة تقريبية، small/medium = توازن جيد، large-v2/large-v3 = أقصى دقة، ويحتاج إلى وحدة معالجة رسومات قوية. ⁦large-v3-turbo⁩ = أسرع بكثير من ⁦large-v3⁩، لكنه لا يترجم إلى الإنجليزية وضعيف في الهندية. عند ضبط &quot;اللغة&quot; على &quot;الكشف التلقائي&quot;، لا يستطيع Scribby تنبيهك مسبقًا بشأن الهندية.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1899"/>
+        <location filename="../settings_tab.py" line="1959"/>
         <source>Russian and English. No terms glossary or translation.</source>
         <extracomment>Under the choice of recognition model in Settings -&gt; Recognition.</extracomment>
         <translation>الروسية والإنجليزية. من دون قائمة مصطلحات أو ترجمة.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1901"/>
+        <location filename="../settings_tab.py" line="1961"/>
         <source>25 European languages; no Chinese, Hindi or Arabic. No terms glossary or translation.</source>
         <translation>25 لغة أوروبية؛ لا تشمل الصينية أو الهندية أو العربية. من دون قائمة مصطلحات أو ترجمة.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1897"/>
+        <location filename="../settings_tab.py" line="1957"/>
         <source>About 100 languages.</source>
         <translation>نحو 100 لغة.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1832"/>
+        <location filename="../settings_tab.py" line="1834"/>
         <source>Can&apos;t translate to English; on Hindi it can skip sentences.</source>
         <extracomment>Settings -&gt; Recognition, under &quot;Model&quot; while large-v3-turbo is selected.</extracomment>
         <translation>لا يترجم إلى الإنجليزية، وقد يتخطى جملًا في الهندية.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1837"/>
+        <location filename="../settings_tab.py" line="1839"/>
         <source>rough draft</source>
         <extracomment>Follows a model name in the &quot;Model&quot; list: &quot;tiny — rough draft · 75 MB&quot;.</extracomment>
         <translation>مسودة تقريبية</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1840"/>
+        <location filename="../settings_tab.py" line="1842"/>
         <source>balanced</source>
         <extracomment>Follows a model name in the &quot;Model&quot; list: &quot;small — balanced · 484 MB&quot; (between speed and accuracy).</extracomment>
         <translation>متوازن</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1844"/>
+        <location filename="../settings_tab.py" line="1846"/>
         <source>previous large version</source>
         <extracomment>Follows the model name &quot;large-v2&quot; in the &quot;Model&quot; list.</extracomment>
         <translation>إصدار large السابق</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1846"/>
+        <location filename="../settings_tab.py" line="1848"/>
         <source>most accurate</source>
         <extracomment>Follows the model name &quot;large-v3&quot; in the &quot;Model&quot; list.</extracomment>
         <translation>الأدق</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1848"/>
+        <location filename="../settings_tab.py" line="1850"/>
         <source>fast, no translation, weak on Hindi</source>
         <extracomment>Follows the model name &quot;large-v3-turbo&quot; in the &quot;Model&quot; list. Keep it short.</extracomment>
         <translation>سريع، دون ترجمة، ضعيف في الهندية</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1854"/>
+        <location filename="../settings_tab.py" line="1856"/>
         <source>{mb} MB</source>
         <extracomment>Download size of a model, e.g. &quot;484 MB&quot;.</extracomment>
         <translation>{mb} ميغابايت</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1862"/>
+        <location filename="../settings_tab.py" line="1864"/>
         <source>downloaded</source>
         <extracomment>Last part of an item in the &quot;Model&quot; list: this model is already on this computer.</extracomment>
         <translation>تم تنزيله</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1868"/>
+        <location filename="../settings_tab.py" line="1872"/>
         <source>Economy (int8)</source>
         <extracomment>Item of the &quot;Precision&quot; list. Keep the value in brackets as is.</extracomment>
         <translation>اقتصادية (int8)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1870"/>
+        <location filename="../settings_tab.py" line="1874"/>
         <source>Balanced (int8_float16)</source>
         <extracomment>Item of the &quot;Precision&quot; list. Keep the value in brackets as is.</extracomment>
         <translation>متوازنة (int8_float16)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1872"/>
+        <location filename="../settings_tab.py" line="1876"/>
         <source>High (float16)</source>
         <extracomment>Item of the &quot;Precision&quot; list. Keep the value in brackets as is.</extracomment>
         <translation>عالية (float16)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1874"/>
+        <location filename="../settings_tab.py" line="1878"/>
         <source>Maximum (float32)</source>
         <extracomment>Item of the &quot;Precision&quot; list. Keep the value in brackets as is.</extracomment>
         <translation>قصوى (float32)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1889"/>
+        <location filename="../settings_tab.py" line="1888"/>
+        <source>won&apos;t fit (~{gb} GB)</source>
+        <extracomment>Settings -&gt; Recognition: why a model or a precision can&apos;t be picked, e.g. &quot;won&apos;t fit (~4.1 GB)&quot;. {gb} is the video memory it needs, or the RAM on the CPU.</extracomment>
+        <translation>لن تكفي الذاكرة (~⁦{gb}⁩ غيغابايت)</translation>
+    </message>
+    <message>
+        <location filename="../settings_tab.py" line="1937"/>
         <source>Not supported on CPU.</source>
         <translation>غير مدعومة على CPU.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1909"/>
+        <location filename="../settings_tab.py" line="1969"/>
         <source>With {engine}, Language and Precision affect only Live mode.</source>
         <extracomment>Shown while GigaAM or Parakeet is selected; {engine} is its name. &quot;Language&quot; and &quot;Precision&quot; are the names of two settings on the same page; &quot;Live mode&quot; is the live microphone transcription.</extracomment>
         <translation>مع ⁦{engine}⁩، يؤثر إعدادا &quot;اللغة&quot; و&quot;الدقة&quot; في وضع التفريغ الفوري فقط.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1924"/>
-        <location filename="../settings_tab.py" line="2060"/>
+        <location filename="../settings_tab.py" line="1984"/>
+        <location filename="../settings_tab.py" line="2120"/>
         <source>{engine} doesn&apos;t use this setting.</source>
         <extracomment>Tooltip of a turned-off setting. {engine} is GigaAM or Parakeet.</extracomment>
         <translation>لا يستخدم ⁦{engine}⁩ هذا الإعداد.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1937"/>
+        <location filename="../settings_tab.py" line="1997"/>
         <source>{engine} doesn&apos;t use the glossary. Summaries still do.</source>
         <translation>لا يستخدم ⁦{engine}⁩ قائمة المصطلحات. لكنها ما زالت تُستخدم في الملخصات.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2026"/>
+        <location filename="../settings_tab.py" line="2086"/>
         <source>The large-v3-turbo model can&apos;t translate. Pick another model, for example large-v3.</source>
         <translation>لا يستطيع النموذج ⁦large-v3-turbo⁩ الترجمة. اختر نموذجًا آخر، مثل ⁦large-v3⁩.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2064"/>
+        <location filename="../settings_tab.py" line="2124"/>
         <source>Always on with {engine}.</source>
         <extracomment>Tooltip of the VAD filter switch. {engine} is GigaAM or Parakeet.</extracomment>
         <translation>قيد التشغيل دائمًا مع ⁦{engine}⁩.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2070"/>
+        <location filename="../settings_tab.py" line="2130"/>
         <source>A second language spoken in the recording. VAD filter stays on.</source>
         <translation>لغة ثانية يتم التحدث بها في التسجيل. يبقى مرشّح VAD قيد التشغيل.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2074"/>
+        <location filename="../settings_tab.py" line="2134"/>
         <source>Always on while a second language is set.</source>
         <translation>قيد التشغيل دائمًا ما دامت لغة ثانية محددة.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2182"/>
+        <location filename="../settings_tab.py" line="2243"/>
         <source>Recommended for this PC: {model}</source>
         <translation>الموصى به لهذا الكمبيوتر: ⁦{model}⁩</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2311"/>
+        <location filename="../settings_tab.py" line="2372"/>
         <source>Delete terminology preset</source>
         <translation>حذف قالب المصطلحات</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2312"/>
-        <location filename="../settings_tab.py" line="2461"/>
+        <location filename="../settings_tab.py" line="2373"/>
+        <location filename="../settings_tab.py" line="2522"/>
         <source>Delete &quot;{name}&quot;? This can&apos;t be undone.</source>
         <translation>هل تريد حذف &quot;{name}&quot;؟ لا يمكن التراجع عن هذا الإجراء.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2336"/>
+        <location filename="../settings_tab.py" line="2397"/>
         <source>{name}  ·  saved {date}</source>
         <translation>{name}  ·  حُفظ في {date}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2370"/>
+        <location filename="../settings_tab.py" line="2431"/>
         <source>Rename voice profile</source>
         <translation>إعادة تسمية ملف تعريف الصوت</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2370"/>
+        <location filename="../settings_tab.py" line="2431"/>
         <source>Name</source>
         <translation>الاسم</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2376"/>
+        <location filename="../settings_tab.py" line="2437"/>
         <source>Couldn&apos;t rename profile</source>
         <translation>تعذّرت إعادة تسمية ملف التعريف</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2387"/>
+        <location filename="../settings_tab.py" line="2448"/>
         <source>Delete voice profile</source>
         <translation>حذف ملف تعريف الصوت</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2389"/>
+        <location filename="../settings_tab.py" line="2450"/>
         <source>Delete the saved voice profile &quot;{name}&quot;? This can&apos;t be undone -- the app will no longer suggest this name for that voice in future recordings.</source>
         <translation>هل تريد حذف ملف تعريف الصوت المحفوظ &quot;{name}&quot;؟ لا يمكن التراجع عن هذا الإجراء — لن يقترح التطبيق بعد الآن هذا الاسم لهذا الصوت في التسجيلات المستقبلية.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2460"/>
+        <location filename="../settings_tab.py" line="2521"/>
         <source>Delete PII pattern</source>
         <translation>حذف نمط PII</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2519"/>
+        <location filename="../settings_tab.py" line="2580"/>
         <source>Add summary template</source>
         <translation>إضافة قالب ملخص</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2519"/>
-        <location filename="../settings_tab.py" line="2545"/>
+        <location filename="../settings_tab.py" line="2580"/>
+        <location filename="../settings_tab.py" line="2606"/>
         <source>Markdown files (*.md)</source>
         <translation>ملفات Markdown ‏(*.md)</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2526"/>
+        <location filename="../settings_tab.py" line="2587"/>
         <source>Add template</source>
         <translation>إضافة قالب</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2538"/>
-        <location filename="../settings_tab.py" line="2556"/>
+        <location filename="../settings_tab.py" line="2599"/>
+        <location filename="../settings_tab.py" line="2617"/>
         <source>Export template</source>
         <translation>تصدير القالب</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2543"/>
+        <location filename="../settings_tab.py" line="2604"/>
         <source>Export summary template</source>
         <translation>تصدير قالب الملخص</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2556"/>
+        <location filename="../settings_tab.py" line="2617"/>
         <source>Couldn&apos;t save &apos;{path}&apos;: {error}</source>
         <translation>تعذّر حفظ &quot;{path}&quot;: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2592"/>
+        <location filename="../settings_tab.py" line="2650"/>
         <source>Scanning (first run, ~10s)…</source>
         <translation>جارٍ الفحص (التشغيل الأول، نحو 10 ثوانٍ)…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2592"/>
+        <location filename="../settings_tab.py" line="2650"/>
         <source>Scanning…</source>
         <translation>جارٍ الفحص…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2637"/>
+        <location filename="../settings_tab.py" line="2696"/>
         <source>Failed to run: {error}</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan could not be started. {error} is the operating system&apos;s error text.</extracomment>
         <translation>تعذّر التشغيل: ⁦{error}⁩</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2641"/>
+        <location filename="../settings_tab.py" line="2700"/>
         <source>empty output</source>
         <extracomment>Settings -&gt; System, the GPU row after the hardware scan ended without printing a result. Shown after &quot;Error: &quot;.</extracomment>
         <translation>لا يوجد ناتج</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2644"/>
+        <location filename="../settings_tab.py" line="2703"/>
         <source>Error: {error}</source>
         <translation>خطأ: {error}</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2654"/>
+        <location filename="../settings_tab.py" line="2713"/>
         <source>{gpu} · CUDA not working</source>
         <translation>{gpu} · CUDA لا يعمل</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2656"/>
+        <location filename="../settings_tab.py" line="2715"/>
         <source>No CUDA detected</source>
         <translation>لم يُكتشف CUDA</translation>
     </message>
     <message numerus="yes">
-        <location filename="../settings_tab.py" line="2661"/>
+        <location filename="../settings_tab.py" line="2720"/>
         <source>%n thread(s)</source>
         <extracomment>Settings -&gt; System, the CPU row: the number of logical processor threads.</extracomment>
         <translation>
@@ -2160,64 +2166,64 @@ This can happen if another Scribby window saved a profile with the same name at 
         </translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2680"/>
+        <location filename="../settings_tab.py" line="2739"/>
         <source>Installed version: {version}</source>
         <extracomment>Settings -&gt; General -&gt; Updates, first row. {version} is the installed Scribby version, digits and dots like 0.1.0.</extracomment>
         <translation>الإصدار المثبَّت: ⁦{version}⁩</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2686"/>
+        <location filename="../settings_tab.py" line="2745"/>
         <source>Turn off Offline mode to check for updates.</source>
         <extracomment>Caption under the installed version while Offline mode is on (the &quot;Check for updates&quot; button is disabled then).</extracomment>
         <translation>عطِّل وضع عدم الاتصال للتحقق من وجود تحديثات.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2691"/>
+        <location filename="../settings_tab.py" line="2750"/>
         <source>Asks GitHub for the latest version number. GitHub sees your IP address and that the request is from Scribby; no files or settings are sent.</source>
         <extracomment>Caption under the installed version: what the check sends. GitHub is the site that hosts Scribby, keep the name as is. Must stay literally true: the request carries the IP address (as every connection does) and a fixed &quot;Scribby&quot; User-Agent, nothing else.</extracomment>
         <translation>يطلب من GitHub رقم أحدث إصدار. يرى GitHub عنوان IP الخاص بك ويعرف أن الطلب صادر من Scribby؛ ولا تُرسَل أي ملفات أو إعدادات.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2699"/>
+        <location filename="../settings_tab.py" line="2758"/>
         <source>Version {version} is available.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result. {version} is the newer version, digits and dots like 0.2.0.</extracomment>
         <translation>الإصدار ⁦{version}⁩ متاح.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2702"/>
+        <location filename="../settings_tab.py" line="2761"/>
         <source>You have the latest version.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: nothing newer exists.</extracomment>
         <translation>لديك أحدث إصدار.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2706"/>
+        <location filename="../settings_tab.py" line="2765"/>
         <source>No releases have been published yet.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: the project has not published any release on GitHub yet.</extracomment>
         <translation>لم يُنشر أي إصدار بعد.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2709"/>
+        <location filename="../settings_tab.py" line="2768"/>
         <source>Couldn&apos;t check for updates. Try again later.</source>
         <extracomment>Settings -&gt; General -&gt; Updates result: no network, GitHub did not answer, or the answer could not be read.</extracomment>
         <translation>تعذَّر التحقق من وجود تحديثات. حاول مرة أخرى لاحقًا.</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2742"/>
+        <location filename="../settings_tab.py" line="2801"/>
         <source>Checking for updates…</source>
         <extracomment>Settings -&gt; General -&gt; Updates, while a check the user started runs.</extracomment>
         <translation>جارٍ التحقق من وجود تحديثات…</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="1857"/>
-        <location filename="../settings_tab.py" line="2651"/>
-        <location filename="../settings_tab.py" line="2659"/>
+        <location filename="../settings_tab.py" line="1859"/>
+        <location filename="../settings_tab.py" line="2710"/>
+        <location filename="../settings_tab.py" line="2718"/>
         <source>{gb} GB</source>
         <extracomment>Download size of a model, e.g. &quot;1.5 GB&quot;.</extracomment>
         <translation>{gb} غيغابايت</translation>
     </message>
     <message>
-        <location filename="../settings_tab.py" line="2666"/>
-        <location filename="../settings_tab.py" line="2981"/>
+        <location filename="../settings_tab.py" line="2725"/>
+        <location filename="../settings_tab.py" line="3038"/>
         <source>CUDA not detected</source>
         <translation>لم يُكتشف CUDA</translation>
     </message>

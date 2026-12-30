@@ -87,6 +87,7 @@ gui_pyside/tests/test_export_redacted.py
 gui_pyside/tests/test_first_run_defaults.py
 gui_pyside/tests/test_focus_ring_buttons.py
 gui_pyside/tests/test_glossaries.py
+gui_pyside/tests/test_hardware_limits.py
 gui_pyside/tests/test_hf_access.py
 gui_pyside/tests/test_hf_access_dialog.py
 gui_pyside/tests/test_hf_access_gate.py

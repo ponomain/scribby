@@ -69,7 +69,7 @@ from widgets import (
     Card, FocusRingButton, HelpIcon, LinkButton, SectionHeader, SegmentedControl, ThemeDayNightToggle, ToggleSwitch,
     row_divider, set_focus_ring_tokens, wrap_tooltip,
 )
-from workers import BASE_DIR, SystemScanWorker, UpdateCheckWorker
+from workers import BASE_DIR, LIVE_MODEL, SystemScanWorker, UpdateCheckWorker
 
 # summarize.py lives at the project root (BASE_DIR, same one workers.py
 # computes for SCRIPT_PATH), parallel to transcribe_with_speakers.py, not
@@ -720,7 +720,9 @@ class SettingsTab(QWidget):
         # while Turbo is selected, the user's own choice stays on disk.
         self._translate_user = False
         self._translate_blocked = False
-        # And for precision: the CPU can't run some of them and shows int8.
+        # And for what the CPU can't run or the memory can't hold, see _sync_limits.
+        self._engine_user = "whisper"
+        self._model_user = "medium"
         self._compute_user = "int8"
         self._bilingual_ready = False
         # Last second-language code picked before the switch went off; kept
@@ -966,6 +968,8 @@ class SettingsTab(QWidget):
         rec_lay.setContentsMargins(18, 9, 18, 9)
         rec_lay.setSpacing(9)
         self.engine_seg = SegmentedControl(list(params.ENGINE_NAMES.items()), tok)
+        # Before _on_param_change, which persists the pick; same for the two lists below.
+        self.engine_seg.currentChanged.connect(self._on_engine_picked)
         self.engine_seg.currentChanged.connect(self._on_param_change)
         #: Settings -> Recognition: the choice between Whisper, GigaAM and Parakeet.
         self.engine_row = self._param_row(self.tr("Engine"), self.engine_seg, sub=self._engine_caption())
@@ -978,11 +982,9 @@ class SettingsTab(QWidget):
         for combo, values in ((self.model_combo, params.MODELS), (self.compute_combo, params.COMPUTE_TYPES)):
             for value in values:
                 combo.addItem(value, userData=value)
-        self._set_model_texts()
-        self._set_compute_texts()
         self.model_combo.popupOpening.connect(self._set_model_texts)
+        self.model_combo.currentIndexChanged.connect(self._on_model_picked)
         self.model_combo.currentIndexChanged.connect(self._on_param_change)
-        # Before _on_param_change, which persists the pick.
         self.compute_combo.currentIndexChanged.connect(self._on_compute_picked)
         self.compute_combo.currentIndexChanged.connect(self._on_param_change)
         self.model_row = self._param_row(self.tr("Model"), self.model_combo, sub=self._turbo_note(),
@@ -1748,12 +1750,13 @@ class SettingsTab(QWidget):
     def _load_from_settings(self):
         s = self.settings
         self._bilingual_ready = False  # no persisting from half-loaded widgets, see _on_param_change
+        # These three are shown by _set_device below.
         engine = s.get("engine")
-        self.engine_seg.setCurrent(engine if engine in params.ENGINE_NAMES else "whisper")
-        _select_silently(self.model_combo, s.get("model", "medium"))
-        self._sync_engine()
+        self._engine_user = engine if engine in params.ENGINE_NAMES else "whisper"
+        model = s.get("model", "medium")
+        self._model_user = model if model in params.MODELS else params.MODELS[0]
         compute = s.get("compute_type", "int8_float16")
-        self._compute_user = compute if compute in params.COMPUTE_TYPES else "int8"  # shown by _set_device below
+        self._compute_user = compute if compute in params.COMPUTE_TYPES else "int8"
         beam = s.get("beam_size", 5)
         self.beam_slider.set_by_value(beam if beam in params.BEAM_SIZES else 5)
         # findData(), not a hardcoded {"ru": 0, "en": 1, "auto": 2} index
@@ -1783,7 +1786,6 @@ class SettingsTab(QWidget):
         self._translate_blocked = False
         self.translate_switch.setEnabled(True)
         self.translate_switch.setChecked(self._translate_user)
-        self._sync_translate()
         ui_lang_idx = self.ui_lang_combo.findData(s.get("ui_language", i18n.DEFAULT_UI_LOCALE))
         self.ui_lang_combo.setCurrentIndex(ui_lang_idx if ui_lang_idx >= 0 else 0)
         self._reload_preset_combo(select_key=s.get("prompt_preset", "none"))
@@ -1860,6 +1862,8 @@ class SettingsTab(QWidget):
             if params.model_cached(model):
                 #: Last part of an item in the "Model" list: this model is already on this computer.
                 text += " · " + self.tr("downloaded")
+            if not self._model_fits(model):
+                text += " · " + self._wont_fit_note(model, "int8")
             self.model_combo.setItemText(i, text)
 
     def _set_compute_texts(self):
@@ -1873,21 +1877,77 @@ class SettingsTab(QWidget):
             #: Item of the "Precision" list. Keep the value in brackets as is.
             self.tr("Maximum (float32)"),
         )
-        for i, text in enumerate(texts):
+        for i, (value, text) in enumerate(zip(params.COMPUTE_TYPES, texts)):
+            if value not in self._cpu_unsupported() and not self._compute_fits(value):
+                text += " · " + self._wont_fit_note(self._precision_model(), value)
             self.compute_combo.setItemText(i, text)
+
+    def _wont_fit_note(self, model, compute_type):
+        #: Settings -> Recognition: why a model or a precision can't be picked, e.g.
+        #: "won't fit (~4.1 GB)". {gb} is the video memory it needs, or the RAM on the CPU.
+        return self.tr("won't fit (~{gb} GB)").format(
+            gb=i18n.format_decimal(params.estimate_memory_gb(model, compute_type, self._device(), False)))
+
+    def _on_engine_picked(self, key):
+        self._engine_user = key
+
+    def _on_model_picked(self, *_args):
+        self._model_user = self.model_combo.currentData()
 
     def _on_compute_picked(self, *_args):
         self._compute_user = self.compute_combo.currentData()
 
-    def _sync_compute(self):
-        """On the CPU, turns off the precisions it can't run and shows int8 in
-        their place; on the GPU, the user's choice is back."""
-        off = () if self.device_seg.currentKey() == "cuda" else params.CPU_UNSUPPORTED_COMPUTE
+    def _device(self):
+        return self.device_seg.currentKey() or "cpu"
+
+    def _cpu_unsupported(self):
+        return () if self._device() == "cuda" else params.CPU_UNSUPPORTED_COMPUTE
+
+    def _precision_model(self):
+        """The Whisper model that "Precision" applies to."""
+        return self._selected_model() if self._whisper_selected() else LIVE_MODEL
+
+    def _model_fits(self, model):
+        return model == params.MODELS[0] or params.fits_memory(model, "int8", self._device(), self.system)
+
+    def _compute_fits(self, compute_type):
+        return compute_type == "int8" or params.fits_memory(
+            self._precision_model(), compute_type, self._device(), self.system)
+
+    def _sync_limits(self):
+        """Greys out what this computer can't run and shows the nearest option
+        that works in place of a greyed one. The user's own choice stays in
+        _engine_user, _model_user and _compute_user and is back once it fits."""
+        fitting = [key for key in params.ENGINE_NAMES
+                   if key == "whisper" or params.fits_memory(key, "", self._device(), self.system)]
+        self.engine_seg.setCurrent(self._engine_user if self._engine_user in fitting else "whisper")
+        for key, name in params.ENGINE_NAMES.items():
+            self.engine_seg.setKeyEnabled(key, key in fitting)
+            self.engine_seg.setKeyToolTip(key, "" if key in fitting else f"{name} — {self._wont_fit_note(key, '')}")
+
+        self._limit_combo(self.model_combo, params.MODELS, self._model_user, self._model_fits)
+        self._set_model_texts()
+
+        off = self._cpu_unsupported()
+        self._limit_combo(self.compute_combo, params.COMPUTE_TYPES, self._compute_user,
+                          lambda value: value not in off and self._compute_fits(value))
+        self._set_compute_texts()
         for i, value in enumerate(params.COMPUTE_TYPES):
-            self.compute_combo.model().item(i).setEnabled(value not in off)
             self.compute_combo.setItemData(
                 i, self.tr("Not supported on CPU.") if value in off else "", Qt.ItemDataRole.ToolTipRole)
-        _select_silently(self.compute_combo, "int8" if self._compute_user in off else self._compute_user)
+
+    @staticmethod
+    def _limit_combo(combo, values, wanted, allowed):
+        """The first of `values` must always be allowed: it is the last resort."""
+        for i, value in enumerate(values):
+            combo.model().item(i).setEnabled(allowed(value))
+        _select_silently(combo, next(v for v in reversed(values[:values.index(wanted) + 1]) if allowed(v)))
+
+    def _sync_recognition(self):
+        self._sync_limits()
+        self._sync_engine()
+        self._sync_bilingual()
+        self._sync_translate()
 
     def _whisper_selected(self):
         return self.engine_seg.currentKey() == "whisper"
@@ -2089,7 +2149,10 @@ class SettingsTab(QWidget):
         s.update(self.collect())
         s["vad"] = self._vad_user  # the user's own VAD choice, not the forced-on value
         s["translate"] = self._translate_user  # likewise, not the value Turbo forces off
-        s["compute_type"] = self._compute_user  # likewise, not the int8 shown on the CPU
+        # Likewise, not what _sync_limits shows in place of a greyed option.
+        s["engine"] = self._engine_user
+        s["model"] = self._model_user
+        s["compute_type"] = self._compute_user
         # collect() reports the model a run uses; on disk, automatic stays ""
         # so it keeps following the hardware (see store.DEFAULT_SETTINGS).
         if self._summary_model_auto:
@@ -2106,9 +2169,7 @@ class SettingsTab(QWidget):
     def _on_param_change(self, *_args):
         if not self._bilingual_ready:
             return  # still inside _load_from_settings(): widgets are half-populated, don't persist that
-        self._sync_engine()
-        self._sync_bilingual()
-        self._sync_translate()
+        self._sync_recognition()
         self._persist()
         self.paramsChanged.emit()
 
@@ -2225,7 +2286,7 @@ class SettingsTab(QWidget):
 
     def _set_device(self, device, persist=True):
         self.device_seg.setCurrent(device)
-        self._sync_compute()
+        self._sync_recognition()
         if persist:
             self._persist()
         self.paramsChanged.emit()
@@ -2572,13 +2633,10 @@ class SettingsTab(QWidget):
         if not self.system:
             return
         rec = params.recommend_settings(self.system)
-        self.engine_seg.setCurrent("whisper")
-        _select_silently(self.model_combo, rec["model"])
-        # Neither call above emits a signal.
-        self._sync_engine()
-        self._sync_bilingual()
-        self._sync_translate()
-        self._compute_user = rec["compute_type"]  # shown by _set_device below
+        # Shown by _set_device below.
+        self._engine_user = "whisper"
+        self._model_user = rec["model"]
+        self._compute_user = rec["compute_type"]
         beam = rec["beam_size"]
         self.beam_slider.set_by_value(beam if beam in params.BEAM_SIZES else params.BEAM_SIZES[0])
         self._set_device(rec["device"])
@@ -2615,6 +2673,7 @@ class SettingsTab(QWidget):
         self.hdr_system.link.setEnabled(True)
         self.system = result
         self._render_system(result)
+        self._sync_recognition()
         if first_run:
             self.apply_recommended()
         # A new scan (first run, Rescan, a GPU change) may change which
@@ -2950,10 +3009,8 @@ class SettingsTab(QWidget):
                 self.settings_seg._buttons[key].setText(text)
         self.hdr_recognition.title.setText(self.tr("Recognition").upper())
         self.engine_row._label.setText(self.tr("Engine"))
-        self._set_model_texts()
-        self._set_compute_texts()
+        self._sync_limits()
         self._sync_engine()
-        self._sync_compute()
         self.model_row._label.setText(self.tr("Model"))
         self.model_row._help_icon.setToolTip(self._help_texts["model"])
         self.compute_row._label.setText(self.tr("Precision"))

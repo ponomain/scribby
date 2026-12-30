@@ -42,6 +42,11 @@ may include breaking changes (command-line flags, the `_result.json` format).
   changes, except when translating to English. Words in a pause between speakers
   go to the nearest one, so the "Unknown" label is now rare.
 - Without a GPU, speaker detection is several times as fast.
+- Models and precisions that don't fit in this computer's memory are greyed out
+  in Settings, Recognition. A saved choice that doesn't fit is kept, and a
+  lighter one is used instead.
+- The recommended settings use the CPU when the GPU has less than 2.6 GB of
+  memory, and the `small` model on a CPU with 13.5 GB of RAM or more (was 16).
 
 ### Fixed
 

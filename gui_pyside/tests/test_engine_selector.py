@@ -72,7 +72,8 @@ def test_small_graphics_card_is_warned_about(main_window, engine, vram, warned):
 @pytest.mark.parametrize("model, vram, speakers, expected, absent", [
     ("large-v3", 4.0, 2, ["lighter model", "Exact", "~2.9 GB"], ["CPU"]),
     ("large-v3", 4.0, 1, [], ["GB of video memory", "VRAM"]),
-    ("large-v3", 2.6, 2, ["lighter model"], ["Exact"]),
+    # int8_float16 can't be picked here, so the advice is about int8.
+    ("large-v3", 2.6, 2, ["lighter model", "Exact", "~2.5 GB"], ["~2.9 GB"]),
     ("tiny", 2.0, 2, ["Whisper needs", "Device to CPU", "Exact"], ["lighter model"]),
 ])
 def test_whisper_memory_warning_gives_advice_that_helps(main_window, model, vram, speakers, expected, absent):
