@@ -7,7 +7,7 @@ may include breaking changes (command-line flags, the `_result.json` format).
 
 ## [Unreleased]
 
-## [0.2.0]
+## [0.2.0] - 2027-01-01
 
 ### Added
 
