@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 356" width="760" height="356" role="img" aria-label="Wrong words on the GPU" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<rect width="760" height="356" rx="8" fill="#ffffff"/>
+<text x="20.0" y="30.0" font-size="17" fill="#191919" font-weight="600">Wrong words on the GPU</text>
+<text x="20.0" y="51.0" font-size="13" fill="#666666">Percent. The thin line is the 95% interval; where intervals overlap, do not rank models.</text>
+<rect x="20" y="65" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="38.0" y="75.5" font-size="13" fill="#666666">Russian</text>
+<rect x="210" y="65" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="228.0" y="75.5" font-size="13" fill="#666666">English</text>
+<line x1="190.0" y1="92" x2="190.0" y2="332" stroke="#e7e7e7"/>
+<text x="190.0" y="348.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<line x1="335.5" y1="92" x2="335.5" y2="332" stroke="#e7e7e7"/>
+<text x="335.5" y="348.0" font-size="12" fill="#666666" text-anchor="middle">5</text>
+<line x1="480.9" y1="92" x2="480.9" y2="332" stroke="#e7e7e7"/>
+<text x="480.9" y="348.0" font-size="12" fill="#666666" text-anchor="middle">10</text>
+<line x1="626.4" y1="92" x2="626.4" y2="332" stroke="#e7e7e7"/>
+<text x="626.4" y="348.0" font-size="12" fill="#666666" text-anchor="middle">15</text>
+<text x="178.0" y="119.5" font-size="13" fill="#191919" text-anchor="end">Whisper large-v3</text>
+<path d="M190 100H334.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#257de0"/>
+<path d="M274.4 107.0H408.2M274.4 104.0v6M408.2 104.0v6" stroke="#191919" stroke-width="1.5" fill="none"/>
+<rect x="414.2" y="100" width="28" height="14" fill="#ffffff"/>
+<text x="416.2" y="111.5" font-size="13" fill="#191919">5.1</text>
+<path d="M190 116H340.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#f47230"/>
+<path d="M286.0 123.0H416.9M286.0 120.0v6M416.9 120.0v6" stroke="#191919" stroke-width="1.5" fill="none"/>
+<rect x="422.9" y="116" width="28" height="14" fill="#ffffff"/>
+<text x="424.9" y="127.5" font-size="13" fill="#191919">5.3</text>
+<text x="178.0" y="167.5" font-size="13" fill="#191919" text-anchor="end">Whisper large-v3-turbo</text>
+<path d="M190 148H314.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#257de0"/>
+<path d="M245.3 155.0H411.1M245.3 152.0v6M411.1 152.0v6" stroke="#191919" stroke-width="1.5" fill="none"/>
+<rect x="417.1" y="148" width="28" height="14" fill="#ffffff"/>
+<text x="419.1" y="159.5" font-size="13" fill="#191919">4.4</text>
+<path d="M190 164H415.8a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#f47230"/>
+<path d="M286.0 171.0H670.0M286.0 168.0v6M670.0 168.0v6" stroke="#191919" stroke-width="1.5" fill="none"/>
+<rect x="676.0" y="164" width="28" height="14" fill="#ffffff"/>
+<text x="678.0" y="175.5" font-size="13" fill="#191919">7.9</text>
+<text x="178.0" y="215.5" font-size="13" fill="#191919" text-anchor="end">Whisper small</text>
+<path d="M190 196H494.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#257de0"/>
+<path d="M387.8 203.0H643.8M387.8 200.0v6M643.8 200.0v6" stroke="#191919" stroke-width="1.5" fill="none"/>
+<rect x="649.8" y="196" width="36" height="14" fill="#ffffff"/>
+<text x="651.8" y="207.5" font-size="13" fill="#191919">10.6</text>
+<path d="M190 212H436.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#f47230"/>
+<path d="M358.7 219.0H539.1M358.7 216.0v6M539.1 216.0v6" stroke="#191919" stroke-width="1.5" fill="none"/>
+<rect x="545.1" y="212" width="28" height="14" fill="#ffffff"/>
+<text x="547.1" y="223.5" font-size="13" fill="#191919">8.6</text>
+<text x="178.0" y="263.5" font-size="13" fill="#191919" text-anchor="end">Parakeet v3</text>
+<path d="M190 244H375.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#257de0"/>
+<path d="M265.6 251.0H498.4M265.6 248.0v6M498.4 248.0v6" stroke="#191919" stroke-width="1.5" fill="none"/>
+<rect x="504.4" y="244" width="28" height="14" fill="#ffffff"/>
+<text x="506.4" y="255.5" font-size="13" fill="#191919">6.5</text>
+<path d="M190 260H375.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#f47230"/>
+<path d="M277.3 267.0H550.7M277.3 264.0v6M550.7 264.0v6" stroke="#191919" stroke-width="1.5" fill="none"/>
+<rect x="556.7" y="260" width="28" height="14" fill="#ffffff"/>
+<text x="558.7" y="271.5" font-size="13" fill="#191919">6.5</text>
+<text x="178.0" y="311.5" font-size="13" fill="#191919" text-anchor="end">GigaAM v4</text>
+<path d="M190 292H264.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#257de0"/>
+<path d="M222.0 299.0H320.9M222.0 296.0v6M320.9 296.0v6" stroke="#191919" stroke-width="1.5" fill="none"/>
+<rect x="326.9" y="292" width="28" height="14" fill="#ffffff"/>
+<text x="328.9" y="303.5" font-size="13" fill="#191919">2.7</text>
+<path d="M190 308H334.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#f47230"/>
+<path d="M283.1 315.0H402.4M283.1 312.0v6M402.4 312.0v6" stroke="#191919" stroke-width="1.5" fill="none"/>
+<rect x="408.4" y="308" width="28" height="14" fill="#ffffff"/>
+<text x="410.4" y="319.5" font-size="13" fill="#191919">5.1</text>
+<line x1="190" y1="92" x2="190" y2="332" stroke="#c2c2c2"/>
+</svg>

@@ -36,13 +36,14 @@ when you switch "Device" to the GPU.
 Scribby never picks `large-v3-turbo` itself. On the development GPU it was
 about 3 times as fast as `large-v3` and used half the GPU memory. It cannot
 translate to English, so "Translate to English" is unavailable with it. On
-Hindi it makes more mistakes than `large-v3` and can skip whole sentences. The
+Hindi it can make more mistakes than `large-v3` and skip whole sentences. The
 main window warns you when the language is Hindi, but not with "Auto-detect".
 
 ### GigaAM and Parakeet
 
 "Engine" at the top of the same tab switches from Whisper to GigaAM or
-Parakeet. On the development GPU both were about 4 times as fast as `large-v3`.
+Parakeet. On the development GPU both were 3 to 4 times as fast as `large-v3`
+([benchmarks](benchmarks.md)).
 
 | Model | Languages |
 |---|---|

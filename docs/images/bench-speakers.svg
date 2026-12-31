@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 204" width="760" height="204" role="img" aria-label="Words given to the wrong speaker" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<rect width="760" height="204" rx="8" fill="#ffffff"/>
+<text x="20.0" y="30.0" font-size="17" fill="#191919" font-weight="600">Words given to the wrong speaker</text>
+<text x="20.0" y="51.0" font-size="13" fill="#666666">Percent of compared words, four English meetings, GPU.</text>
+<text x="178.0" y="87.5" font-size="13" fill="#191919" text-anchor="end">Whisper large-v3</text>
+<path d="M190 76H638.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#257de0"/>
+<rect x="648.6" y="76" width="28" height="14" fill="#ffffff"/>
+<text x="650.6" y="87.5" font-size="13" fill="#191919">3.3</text>
+<text x="178.0" y="119.5" font-size="13" fill="#191919" text-anchor="end">Whisper large-v3-turbo</text>
+<path d="M190 108H570.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#257de0"/>
+<rect x="580.0" y="108" width="28" height="14" fill="#ffffff"/>
+<text x="582.0" y="119.5" font-size="13" fill="#191919">2.8</text>
+<text x="178.0" y="151.5" font-size="13" fill="#191919" text-anchor="end">Parakeet v3</text>
+<path d="M190 140H666.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#257de0"/>
+<rect x="676.0" y="140" width="28" height="14" fill="#ffffff"/>
+<text x="678.0" y="151.5" font-size="13" fill="#191919">3.5</text>
+<text x="178.0" y="183.5" font-size="13" fill="#191919" text-anchor="end">GigaAM v4</text>
+<path d="M190 172H474.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#257de0"/>
+<rect x="484.0" y="172" width="28" height="14" fill="#ffffff"/>
+<text x="486.0" y="183.5" font-size="13" fill="#191919">2.1</text>
+<line x1="190" y1="68" x2="190" y2="196" stroke="#c2c2c2"/>
+</svg>

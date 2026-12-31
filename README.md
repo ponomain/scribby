@@ -46,6 +46,8 @@ command-line engine. Your audio and transcripts are not sent anywhere.
 - A second-language mode for recordings that mix two spoken languages, and nine
   interface languages: English and eight machine-translated ones.
 
+Speed, GPU memory and error rates of the models: [docs/benchmarks.md](docs/benchmarks.md).
+
 Scribby goes online only for installation, model downloads and Hugging Face
 checks, and a weekly update check; there is no telemetry. Offline mode
 (Settings, General) stops all network use. Details: [docs/privacy.md](docs/privacy.md).
