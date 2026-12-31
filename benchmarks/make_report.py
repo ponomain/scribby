@@ -18,14 +18,18 @@ IMAGES = REPO / "docs" / "images"
 NAMES = {"large-v3": "Whisper large-v3", "large-v3-turbo": "Whisper large-v3-turbo", "small": "Whisper small",
          "parakeet-v3": "Parakeet v3", "gigaam-v4": "GigaAM v4"}
 LANGUAGES = {"en": "English", "ru": "Russian", "de": "German", "es": "Spanish", "fr": "French",
-             "pt": "Portuguese", "ar": "Arabic", "hi": "Hindi", "zh": "Chinese"}
+             "pt": "Portuguese", "id": "Indonesian", "ar": "Arabic", "bn": "Bengali", "ur": "Urdu",
+             "hi": "Hindi", "ja": "Japanese", "zh": "Chinese"}
 # The one precision per device that the charts and the first table show
 MAIN = {("cuda", "float16"), ("cuda", "fp16"), ("cuda", "fp32"), ("cpu", "int8"), ("cpu", "fp16")}
 DEVICES = {"cuda": "GPU", "cpu": "CPU"}
 NOT_MEASURED = "–"
 
 COLORS = ("#257de0", "#f47230")
-SURFACE, INK, MUTED, GRID, AXIS = "#ffffff", "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+SURFACE, INK, MUTED, EMPTY, AXIS = "#ffffff", "#191919", "#666666", "#f3f3f3", "#c2c2c2"
+# (up to this percentage, cell color, text color)
+HEAT = [(5, "#cce3fd", INK), (10, "#9dc8f7", INK), (20, "#6aabf1", INK), (40, "#338ced", INK),
+        (float("inf"), "#1757ac", SURFACE)]
 WIDTH, LEFT, RIGHT, BAR = 760, 190, 90, 14
 
 
@@ -38,54 +42,84 @@ def gb(mb):
     return NOT_MEASURED if mb is None else f"{mb / 1024:.1f}"
 
 
-def bar_chart(title, subtitle, groups, series, digits, ticks=()):
-    """Horizontal bars. groups: [(label, [value or None, or (value, low, high)])], one value per series."""
+def text(x, y, content, size=13, color=INK, extra=""):
+    return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{color}"{extra}>{escape(content)}</text>'
+
+
+def svg(title, subtitle, height, body):
+    return "\n".join([
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" '
+        f'height="{height}" role="img" aria-label="{escape(title)}" '
+        'font-family="system-ui, -apple-system, \'Segoe UI\', sans-serif">',
+        f'<rect width="{WIDTH}" height="{height}" rx="8" fill="{SURFACE}"/>',
+        text(20, 30, title, 17, extra=' font-weight="600"'), text(20, 51, subtitle, 13, MUTED),
+        *body, "</svg>"]) + "\n"
+
+
+def bar_chart(title, subtitle, groups, series):
+    """Horizontal bars. groups: [(label, [value or None])], one value per series."""
     top = 92 if len(series) > 1 else 68
     pitch = len(series) * (BAR + 2) + 16
-    height = top + pitch * len(groups) + (24 if ticks else 8)
-    bars = [[value if isinstance(value, tuple) else (value, value, value) for value in values]
-            for _, values in groups]
-    largest = max(high for row in bars for _, _, high in row if high is not None)
-    scale = (WIDTH - LEFT - RIGHT) / max(largest, *ticks, 0)
-
-    def text(x, y, content, size=13, color=INK, extra=""):
-        return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{color}"{extra}>{escape(content)}</text>'
-
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" '
-           f'height="{height}" role="img" aria-label="{escape(title)}" '
-           'font-family="system-ui, -apple-system, \'Segoe UI\', sans-serif">',
-           f'<rect width="{WIDTH}" height="{height}" rx="8" fill="{SURFACE}"/>',
-           text(20, 30, title, 17, extra=' font-weight="600"'), text(20, 51, subtitle, 13, MUTED)]
+    scale = (WIDTH - LEFT - RIGHT) / max(v for _, values in groups for v in values if v is not None)
+    out = []
     if len(series) > 1:
         for k, name in enumerate(series):
             x = 20 + 190 * k
             out += [f'<rect x="{x}" y="65" width="12" height="12" rx="3" fill="{COLORS[k]}"/>',
                     text(x + 18, 75.5, name, 13, MUTED)]
-    bottom = top + pitch * len(groups)
-    for tick in ticks:
-        x = LEFT + tick * scale
-        out += [f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom}" stroke="{GRID}"/>',
-                text(x, bottom + 16, str(tick), 12, MUTED, ' text-anchor="middle"')]
-    for g, ((label, _), row) in enumerate(zip(groups, bars)):
+    for g, (label, values) in enumerate(groups):
         y = top + pitch * g + 8
         out.append(text(LEFT - 12, y + (pitch - 16) / 2 + 3.5, label, extra=' text-anchor="end"'))
-        for k, (value, low, high) in enumerate(row):
+        for k, value in enumerate(values):
             y0 = y + k * (BAR + 2)
             if value is None:
                 out.append(text(LEFT + 8, y0 + 11.5, "not measured", 12, MUTED))
                 continue
             end = LEFT + value * scale
-            out.append(f'<path d="M{LEFT} {y0}H{end - 4:.1f}a4 4 0 0 1 4 4v{BAR - 8}a4 4 0 0 1 -4 4H{LEFT}z" '
-                       f'fill="{COLORS[k]}"/>')
-            if high > low:
-                x1, x2, middle = LEFT + low * scale, LEFT + high * scale, y0 + BAR / 2
-                out.append(f'<path d="M{x1:.1f} {middle}H{x2:.1f}M{x1:.1f} {middle - 3}v6M{x2:.1f} {middle - 3}v6" '
-                           f'stroke="{INK}" stroke-width="1.5" fill="none"/>')
-            label, x = f"{value:.{digits}f}", LEFT + high * scale + 8
-            out += [f'<rect x="{x - 2:.1f}" y="{y0}" width="{8 * len(label) + 4}" height="{BAR}" fill="{SURFACE}"/>',
-                    text(x, y0 + 11.5, label)]  # the rectangle hides a gridline behind the number
-    out += [f'<line x1="{LEFT}" y1="{top}" x2="{LEFT}" y2="{bottom}" stroke="{AXIS}"/>', "</svg>"]
-    return "\n".join(out) + "\n"
+            out += [f'<path d="M{LEFT} {y0}H{end - 4:.1f}a4 4 0 0 1 4 4v{BAR - 8}a4 4 0 0 1 -4 4H{LEFT}z" '
+                    f'fill="{COLORS[k]}"/>', text(end + 8, y0 + 11.5, f"{value:.1f}")]
+    bottom = top + pitch * len(groups)
+    out.append(f'<line x1="{LEFT}" y1="{top}" x2="{LEFT}" y2="{bottom}" stroke="{AXIS}"/>')
+    return svg(title, subtitle, bottom + 8, out)
+
+
+def heat_table(title, subtitle, columns, sections):
+    """A colored table of percentages. columns: [(line, line)], sections:
+    [(heading, [(label, [(value, (low, high)) or None])])], one value per column."""
+    left, row_height = 116, 38
+    width = (WIDTH - 20 - left) / len(columns)
+    out, low = [], 0
+    for k, (high, color, _) in enumerate(HEAT):
+        name = f"{low} to {high}%" if high < float("inf") else f"over {low}%"
+        out += [f'<rect x="{20 + 110 * k}" y="65" width="12" height="12" rx="3" fill="{color}"/>',
+                text(38 + 110 * k, 75.5, name, 13, MUTED)]
+        low = high
+    for k, lines in enumerate(columns):
+        out += [text(left + width * (k + 0.5), 104 + 16 * i, line, extra=' text-anchor="middle"')
+                for i, line in enumerate(lines)]
+    y = 128
+    for heading, rows in sections:
+        out.append(text(20, y + 16, heading, 13, extra=' font-weight="600"'))
+        y += 26
+        for label, cells in rows:
+            out.append(text(20, y + 23, label))
+            for k, cell in enumerate(cells):
+                x, middle = left + width * k, left + width * (k + 0.5)
+                # value <= high of a step, so 5.0 has the color of "0 to 5%"
+                _, color, ink = (next(step for step in HEAT if cell[0] <= step[0]) if cell
+                                 else (None, EMPTY, MUTED))
+                out.append(f'<rect x="{x + 1:.1f}" y="{y + 1}" width="{width - 2:.1f}" height="{row_height - 2}" '
+                           f'rx="3" fill="{color}"/>')
+                centered = ' text-anchor="middle"'
+                if cell:
+                    value, (interval_low, interval_high) = cell
+                    out += [text(middle, y + 17, f"{value:.1f}", 14, ink, centered + ' font-weight="600"'),
+                            text(middle, y + 31, f"{interval_low:.1f} to {interval_high:.1f}", 11, ink, centered)]
+                else:
+                    out.append(text(middle, y + 23, "not measured", 12, ink, centered))
+            y += row_height
+        y += 10
+    return svg(title, subtitle, y + 2, out)
 
 
 def report(results):
@@ -116,9 +150,13 @@ def report(results):
         return f"{row['error_rate']:.1f}" if row else NOT_MEASURED
 
     blocks, images = {}, {}
-    environment = results["environment"]["speech"]
+    environments = list(results["environments"].values())
+    environment = environments[0]
+    if any(other[key] != environment[key] for other in environments for key in ("gpu", "cpu", "ram_gb", "os")):
+        raise ValueError("the page describes one machine, the results come from several")
+    dates = " and ".join(sorted({e["date"] for e in environments}))
     blocks["machine"] = (
-        f"Measured on {environment['date']} on a laptop with an {environment['gpu']} "
+        f"Measured on {dates} on a laptop with an {environment['gpu']} "
         f"({environment['gpu_memory_mb'] / 1024:.0f} GB), an {environment['cpu']} "
         f"({environment['cpu_cores']} cores), {environment['ram_gb']:.0f} GB of RAM and "
         f"{environment['os'].split(' (')[0]}.")
@@ -162,20 +200,26 @@ def report(results):
     images["bench-speed.svg"] = bar_chart(
         "Recognition time, GPU and CPU",
         "Seconds per minute of audio, Russian and English. Shorter is faster.",
-        [(NAMES[m], [seconds(main[m, d]) for d in DEVICES]) for m in NAMES], ["GPU", "CPU"], 1)
+        [(NAMES[m], [seconds(main[m, d]) for d in DEVICES]) for m in NAMES], ["GPU", "CPU"])
     images["bench-memory.svg"] = bar_chart(
         "Peak GPU memory", "GB above idle, Whisper at float16.",
         [(NAMES[m], [mb if mb is None else mb / 1024 for mb in (memory(main[m, "cuda"]), memory_with_speakers(m))])
-         for m in NAMES], ["Recognition only", "With speaker labels"], 1)
-    images["bench-errors.svg"] = bar_chart(
-        "Wrong words on the GPU",
-        "Percent. The thin line is the 95% interval; where intervals overlap, do not rank models.",
-        [(NAMES[m], [(r["error_rate"], *r["ci95"]) for r in
-                     (speech[(*main[m, "cuda"], language)] for language in ("ru", "en"))]) for m in NAMES],
-        ["Russian", "English"], 1, ticks=(0, 5, 10, 15))
+         for m in NAMES], ["Recognition only", "With speaker labels"])
+    metrics = {r["language"]: r["metric"] for r in results["speech"]}
+
+    def error_cells(language):
+        rows = [speech.get((*main[m, "cuda"], language)) for m in NAMES]
+        return [row and (row["error_rate"], row["ci95"]) for row in rows]
+
+    images["bench-errors.svg"] = heat_table(
+        f"Recognition errors on the GPU, {len(LANGUAGES)} languages",
+        "Percent, Whisper at float16. Small numbers: 95% interval. Where intervals overlap, do not rank models.",
+        [NAMES[m].split(" ") for m in NAMES],
+        [(heading, [(name, error_cells(code)) for code, name in LANGUAGES.items() if metrics[code] == metric])
+         for heading, metric in (("Wrong words", "WER"), ("Wrong characters: not comparable with wrong words", "CER"))])
     images["bench-speakers.svg"] = bar_chart(
         "Words given to the wrong speaker", "Percent of compared words, four English meetings, GPU.",
-        [(NAMES[m], [speakers[m]["wrong_speaker_rate"]]) for m in ranked], ["Wrong speaker"], 1)
+        [(NAMES[m], [speakers[m]["wrong_speaker_rate"]]) for m in ranked], ["Wrong speaker"])
     return blocks, images
 
 

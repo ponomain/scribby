@@ -9,13 +9,17 @@ from bisect import bisect_left, bisect_right
 
 import numpy as np
 
-CHAR_LANGUAGES = frozenset({"zh", "hi"})  # scored by characters (CER), the rest by words (WER)
+CHAR_LANGUAGES = frozenset({"zh", "hi", "ja"})  # scored by characters (CER), the rest by words (WER)
 
 _AR_DIACRITICS = re.compile("[\u064b-\u065f\u0670\u0640]")
 _AR_LETTERS = str.maketrans({
     "\u0623": "\u0627", "\u0625": "\u0627", "\u0622": "\u0627", "\u0671": "\u0627",
     "\u0649": "\u064a", "\u0629": "\u0647", "\u0624": "\u0648", "\u0626": "\u064a"})
 _HI_SIGNS = str.maketrans({"\u093c": None, "\u0901": "\u0902"})  # nukta; chandrabindu to anusvara
+# Arabic yeh, kaf and heh in place of the Urdu letters, and two spellings of a hamza
+_UR_LETTERS = str.maketrans({
+    "\u064a": "\u06cc", "\u0649": "\u06cc", "\u0626": "\u06cc", "\u0643": "\u06a9",
+    "\u0647": "\u06c1", "\u06c2": "\u06c1", "\u0623": "\u0627", "\u0624": "\u0648"})
 # Whisper sometimes writes "zh" in traditional characters: the frequent ones.
 _ZH_SIMPLIFIED = str.maketrans(
     "們這個為說時來國會對學發經過還開關門問題實現與從後裡將當動種點長頭見間應東車無變電話機"
@@ -24,7 +28,8 @@ _ZH_SIMPLIFIED = str.maketrans(
     "样产业体议认进义气处区员岁万总书报线联系级网际务价统计术历华两边农专职运达远选参备队")
 
 # A model writes "12" or "twelve" depending on its style, so numbers in either
-# form are left out of both texts. Forms that are also articles (un, uma, ein) stay.
+# form are left out of both texts. Forms that are also articles or other frequent
+# words (un, uma, ein; "not" in Bengali, "the same" in Urdu) stay.
 _NUMBER_WORDS = {
     "en": r"zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|"
           r"twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|"
@@ -48,9 +53,17 @@ _NUMBER_WORDS = {
           r"\w+надцат(ь|и|ый|ого|ом|ая|ой|ые|ых)|(двад|трид)цат(ь|и|ый|ого|ом|ая|ой)|"
           r"сорока?|\w+десяти?|девяност[оа]|ст[оа]|двести|триста|четыреста|\w+сот|"
           r"тысяч\w*|миллион\w*|миллиард\w*",
+    "id": r"nol|satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|belas|puluh|"
+          r"seratus|ratus|seribu|ribu|sejuta|juta|miliar|triliun",
+    "bn": r"(শূন্য|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট|দশ|এগারো|বারো|তেরো|চৌদ্দ|পনেরো|ষোলো|সতেরো|আঠারো|"
+          r"উনিশ|বিশ|কুড়ি|ত্রিশ|চল্লিশ|পঞ্চাশ|ষাট|সত্তর|আশি|নব্বই|শো|শত|হাজার|লাখ|লক্ষ|কোটি)(টি|টা|জন)?|"
+          r"দু(টি|টো|জন)",
+    "ur": r"(دو|تین|چار|پانچ|چھ|سات|آٹھ|نو|دس|گیارہ|بارہ|تیرہ|چودہ|پندرہ|سولہ|سترہ|اٹھارہ|انیس|"
+          r"بیس|تیس|چالیس|پچاس|ساٹھ|ستر|نوے|سو|ہزار|لاکھ|کروڑ|ارب)(واں|ویں)?",
 }
-_NUMBER_RE = {language: re.compile(words) for language, words in _NUMBER_WORDS.items()}
-_ZH_NUMBERS = frozenset("零〇一二三四五六七八九十百千万亿两")
+_NUMBER_RE = {language: re.compile(unicodedata.normalize("NFKC", words)) for language, words in _NUMBER_WORDS.items()}
+_HAN_NUMBERS = frozenset("零〇一二三四五六七八九十百千万亿两億")
+_NO_SPACES = ("zh", "ja")
 
 
 def tokens(language, text):
@@ -64,12 +77,16 @@ def tokens(language, text):
         text = text.translate(_HI_SIGNS)
     elif language == "zh":
         text = text.translate(_ZH_SIMPLIFIED)
-    text = "".join(" " if unicodedata.category(c)[0] in "PSZ" else c for c in text)
+    elif language == "ur":
+        text = _AR_DIACRITICS.sub("", text).translate(_UR_LETTERS)
+    # Marks (category M) stay: they are the vowels of Bengali and Hindi.
+    text = "".join(" " if unicodedata.category(c)[0] in "PSZ" else c for c in text
+                   if unicodedata.category(c) != "Cf")  # invisible joiners and direction marks
     # Before the split into characters: "2010" and Latin words are whole here.
     words = [word for word in text.split() if not any(c.isdigit() for c in word)] \
-        if language != "zh" else re.sub(r"\d+", " ", text).split()
+        if language not in _NO_SPACES else re.sub(r"\d+", " ", text).split()
     if language in CHAR_LANGUAGES:
-        return [c for c in "".join(words) if language != "zh" or c not in _ZH_NUMBERS]
+        return [c for c in "".join(words) if language not in _NO_SPACES or c not in _HAN_NUMBERS]
     numbers = _NUMBER_RE.get(language)
     return [word for word in words if not (numbers and numbers.fullmatch(word))]
 

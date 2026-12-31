@@ -20,7 +20,7 @@ METHOD = {
                              "of the runs. The silence added between FLEURS clips is not counted as audio. Model load, decoding and speaker detection are not included; the "
                              "first GPU computation of the process is.",
     "load_s": "Model load, including the program's file check. The files are usually in the Windows disk cache.",
-    "error_rate": "Percent of wrong words (WER) or, for zh and hi, characters (CER): substitutions, deletions "
+    "error_rate": "Percent of wrong words (WER) or, for zh, ja and hi, characters (CER): substitutions, deletions "
                   "and insertions over the reference length. Case, punctuation and numbers are left out. "
                   "ci95 is a bootstrap over clips.",
     "peak_vram_above_idle_mb": "Peak memory of the whole GPU, read every 100 ms, minus the median before the "
@@ -76,6 +76,7 @@ def speech_rows(work, recordings):
             **{key: _median(runs, key) for key in SPEECH_NUMBERS if key != "recognition_s"},
             "recognition_s_runs": [run["recognition_s"] for run in runs],
             "same_text_in_all_runs": len(counted) == 1,
+            "environments": sorted({run["environment"] for run in runs}),
         })
     return rows
 
@@ -134,6 +135,7 @@ def speaker_rows(work, meetings):
             "compared_words": compared,
             "reference_words": sum(row["reference_words"] for row in by_meeting),
             "recognition_s_per_min": round(seconds / minutes, 2),
+            "environments": sorted({run["environment"] for run in runs}),
             "meetings": by_meeting})
     return rows
 
@@ -143,10 +145,9 @@ def main():
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=Path(__file__).with_name("results.json"))
     args = parser.parse_args()
-    results = {"method": METHOD, "environment": {}, "datasets": {}}
+    results = {"method": METHOD, "environments": {}, "datasets": {}}
     if (args.work / "fleurs.json").exists():
         recordings = _read(args.work / "fleurs.json")
-        results["environment"]["speech"] = _read(args.work / "environment_speech.json")
         results["datasets"]["fleurs"] = {
             "name": "google/fleurs, test split: read-aloud sentences",
             "preparation": "The first clips of the archive up to 3 minutes per language, brought to the same "
@@ -162,13 +163,14 @@ def main():
         results["speech"] = rows
     if (args.work / "ami.json").exists():
         meetings = _read(args.work / "ami.json")
-        results["environment"]["speakers"] = _read(args.work / "environment_speakers.json")
         results["datasets"]["ami"] = {
             "name": "AMI Meeting Corpus: English meetings of four people, headset microphones mixed into one track",
             "reference": "Manual annotations 1.7, words with times and speakers",
             "meetings": {name: {"audio_min": round(meeting["audio_s"] / 60, 1), "speakers": len(meeting["words"])}
                          for name, meeting in meetings.items()}}
         results["speakers"] = speaker_rows(args.work, meetings)
+    used = {name for row in [*results.get("speech", []), *results.get("speakers", [])] for name in row["environments"]}
+    results["environments"] = {name: _read(args.work / "environments" / f"{name}.json") for name in sorted(used)}
     args.out.write_text(json.dumps(results, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"Wrote {args.out}")
 

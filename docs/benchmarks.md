@@ -5,7 +5,7 @@ memory they need, and how many mistakes they make.
 
 <!-- generated:machine -->
 
-Measured on 2026-12-30 on a laptop with an NVIDIA GeForce RTX 5070 Ti Laptop GPU (12 GB), an Intel(R) Core(TM) Ultra 9 275HX (24 cores), 31 GB of RAM and Windows 11.
+Measured on 2026-12-30 and 2026-12-31 on a laptop with an NVIDIA GeForce RTX 5070 Ti Laptop GPU (12 GB), an Intel(R) Core(TM) Ultra 9 275HX (24 cores), 31 GB of RAM and Windows 11.
 
 <!-- /generated -->
 
@@ -33,6 +33,9 @@ A dash means not measured.
 
 - Language comes first: GigaAM recognizes only Russian and English, Parakeet
   [25 languages](using.md#gigaam-and-parakeet).
+- In Bengali no Whisper model gave a usable transcript: about 80 to 100% of the
+  words were wrong. In Urdu `large-v3` and `large-v3-turbo` got about one word
+  in five wrong, `small` one in three ([recognition errors](#recognition-errors)).
 - On the CPU, GigaAM and Parakeet were much faster than Whisper. Running
   without a GPU is [not a supported setup](install.md#requirements).
 - Whisper `large-v3` and `large-v3-turbo` gain the most from a GPU.
@@ -50,7 +53,8 @@ not included. GPU times include the warm-up of the first GPU computation, which
 weighs more in a short recording like these than in a long one.
 
 Speed is compared on Russian and English because every model was measured on
-both.
+both. Whisper can be much slower in other languages: `large-v3` on the GPU at
+`float16` took 3.1 s per minute in English, 9.3 in Bengali and 18.5 in Hindi.
 
 ## GPU memory
 
@@ -76,14 +80,14 @@ languages the model was measured on. On the CPU Whisper kept only about 4 of the
 | Model | Device | Precision | Recognition, s/min | Model load, s | GPU memory, GB | RAM, GB | CPU cores busy |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Whisper large-v3 | GPU | `float16` | 3.4 | 3.0 | 4.2 | 3.8 | 2 |
-| Whisper large-v3 | GPU | `int8_float16` | 4.2 | 4.8 | 2.3 | 4.0 | 1 |
+| Whisper large-v3 | GPU | `int8_float16` | 4.2 | 4.9 | 2.3 | 4.0 | 2 |
 | Whisper large-v3 | CPU | `int8` | 26.6 | 4.6 | – | 5.0 | 4 |
 | Whisper large-v3-turbo | GPU | `float16` | 1.3 | 1.6 | 2.3 | 2.4 | 2 |
 | Whisper large-v3-turbo | GPU | `int8_float16` | 1.4 | 2.6 | 1.3 | 2.7 | 2 |
-| Whisper large-v3-turbo | CPU | `int8` | 12.0 | 2.4 | – | 2.6 | 4 |
+| Whisper large-v3-turbo | CPU | `int8` | 12.0 | 2.5 | – | 2.6 | 4 |
 | Whisper small | GPU | `float16` | 1.7 | 0.6 | 0.8 | 1.5 | 2 |
 | Whisper small | GPU | `int8_float16` | 1.9 | 0.9 | 0.6 | 1.5 | 2 |
-| Whisper small | CPU | `int8` | 5.6 | 0.8 | – | 1.7 | 4 |
+| Whisper small | CPU | `int8` | 5.6 | 0.9 | – | 1.7 | 4 |
 | Parakeet v3 | GPU | `fp16` | 1.1 | 1.8 | 2.6 | 2.3 | 1 |
 | Parakeet v3 | CPU | `fp16` | 1.3 | 3.2 | – | 4.1 | 11 |
 | GigaAM v4 | GPU | `fp32` | 0.9 | 1.6 | 1.3 | 1.8 | 1 |
@@ -93,30 +97,32 @@ languages the model was measured on. On the CPU Whisper kept only about 4 of the
 
 ## Recognition errors
 
-![Bar chart of the percentage of wrong words in Russian and English for five models, with 95% intervals](images/bench-errors.svg)
+![Table chart of the percentage of errors in 13 languages for five models on the GPU, with 95% intervals](images/bench-errors.svg)
 
 The error rate is the number of wrong, missing and extra words as a percentage
-of the words in the reference text. For Hindi (`hi`) and Chinese (`zh`) it
-counts characters, so those two columns cannot be compared with the others.
-Upper and lower case, punctuation and numbers are left out.
+of the words in the reference text. For Hindi (`hi`), Japanese (`ja`) and
+Chinese (`zh`) it counts characters, so those columns cannot be compared with
+the others. Upper and lower case, punctuation and numbers are left out. A word
+written another way than in the reference, for example in kana instead of
+kanji, counts as an error.
 
 <!-- generated:errors -->
 
-| Model | Device | Precision | en | ru | de | es | fr | pt | ar | hi | zh |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Whisper large-v3 | GPU | `float16` | 5.3 | 5.1 | 6.2 | 2.8 | 7.1 | 3.8 | 7.5 | 16.7 | 11.5 |
-| Whisper large-v3 | GPU | `int8_float16` | 8.6 | 4.1 | 2.4 | 2.8 | 7.1 | 3.8 | 7.8 | 8.6 | 10.8 |
-| Whisper large-v3 | CPU | `int8` | 8.6 | 4.4 | 6.5 | 2.8 | 7.5 | 3.8 | 6.0 | 8.1 | 11.2 |
-| Whisper large-v3-turbo | GPU | `float16` | 7.9 | 4.4 | 3.4 | 2.8 | 6.8 | 4.1 | 7.2 | 16.8 | 8.4 |
-| Whisper large-v3-turbo | GPU | `int8_float16` | 5.8 | 4.8 | 3.8 | 2.3 | 7.3 | 4.1 | 7.2 | 17.0 | 8.6 |
-| Whisper large-v3-turbo | CPU | `int8` | 5.3 | 4.1 | 4.1 | 2.3 | 6.8 | 4.4 | 7.2 | 9.6 | 8.8 |
-| Whisper small | GPU | `float16` | 8.6 | 10.6 | 7.2 | 4.1 | 15.2 | 7.0 | 20.4 | 36.8 | 13.7 |
-| Whisper small | GPU | `int8_float16` | 7.9 | 11.3 | 6.5 | 6.2 | 14.8 | 15.5 | 21.6 | 36.8 | 12.1 |
-| Whisper small | CPU | `int8` | 8.1 | 11.6 | 6.9 | 4.4 | 16.0 | 15.0 | 19.5 | 34.0 | 14.8 |
-| Parakeet v3 | GPU | `fp16` | 6.5 | 6.5 | 3.4 | 2.1 | 6.4 | 7.0 | – | – | – |
-| Parakeet v3 | CPU | `fp16` | 6.5 | 6.5 | 3.4 | 2.1 | 6.6 | 7.0 | – | – | – |
-| GigaAM v4 | GPU | `fp32` | 5.1 | 2.7 | – | – | – | – | – | – | – |
-| GigaAM v4 | CPU | `int8` | 5.8 | 3.1 | – | – | – | – | – | – | – |
+| Model | Device | Precision | en | ru | de | es | fr | pt | id | ar | bn | ur | hi | ja | zh |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Whisper large-v3 | GPU | `float16` | 5.3 | 5.1 | 6.2 | 2.8 | 7.1 | 3.8 | 7.0 | 7.5 | 85.7 | 20.6 | 16.7 | 4.2 | 11.5 |
+| Whisper large-v3 | GPU | `int8_float16` | 8.6 | 4.1 | 2.4 | 2.8 | 7.1 | 3.8 | 7.3 | 7.8 | 79.6 | 20.8 | 8.6 | 5.8 | 10.8 |
+| Whisper large-v3 | CPU | `int8` | 8.6 | 4.4 | 6.5 | 2.8 | 7.5 | 3.8 | 6.7 | 6.0 | 85.4 | 20.5 | 8.1 | 5.0 | 11.2 |
+| Whisper large-v3-turbo | GPU | `float16` | 7.9 | 4.4 | 3.4 | 2.8 | 6.8 | 4.1 | 8.5 | 7.2 | 86.4 | 21.6 | 16.8 | 5.4 | 8.4 |
+| Whisper large-v3-turbo | GPU | `int8_float16` | 5.8 | 4.8 | 3.8 | 2.3 | 7.3 | 4.1 | 8.2 | 7.2 | 84.8 | 21.7 | 17.0 | 5.7 | 8.6 |
+| Whisper large-v3-turbo | CPU | `int8` | 5.3 | 4.1 | 4.1 | 2.3 | 6.8 | 4.4 | 8.8 | 7.2 | 88.6 | 21.6 | 9.6 | 5.4 | 8.8 |
+| Whisper small | GPU | `float16` | 8.6 | 10.6 | 7.2 | 4.1 | 15.2 | 7.0 | 15.5 | 20.4 | 100.0 | 35.3 | 36.8 | 11.2 | 13.7 |
+| Whisper small | GPU | `int8_float16` | 7.9 | 11.3 | 6.5 | 6.2 | 14.8 | 15.5 | 16.4 | 21.6 | 100.0 | 35.9 | 36.8 | 10.8 | 12.1 |
+| Whisper small | CPU | `int8` | 8.1 | 11.6 | 6.9 | 4.4 | 16.0 | 15.0 | 14.6 | 19.5 | 100.0 | 35.2 | 34.0 | 10.7 | 14.8 |
+| Parakeet v3 | GPU | `fp16` | 6.5 | 6.5 | 3.4 | 2.1 | 6.4 | 7.0 | – | – | – | – | – | – | – |
+| Parakeet v3 | CPU | `fp16` | 6.5 | 6.5 | 3.4 | 2.1 | 6.6 | 7.0 | – | – | – | – | – | – | – |
+| GigaAM v4 | GPU | `fp32` | 5.1 | 2.7 | – | – | – | – | – | – | – | – | – | – | – |
+| GigaAM v4 | CPU | `int8` | 5.8 | 3.1 | – | – | – | – | – | – | – | – | – | – | – |
 
 <!-- /generated -->
 
@@ -171,8 +177,12 @@ CC BY 4.0.
 | `es` | Spanish | `es_419` | 17 | 3.1 | 389 words |
 | `fr` | French | `fr_fr` | 17 | 3.4 | 532 words |
 | `pt` | Portuguese | `pt_br` | 13 | 3.0 | 341 words |
+| `id` | Indonesian | `id_id` | 16 | 3.3 | 329 words |
 | `ar` | Arabic | `ar_eg` | 16 | 3.3 | 334 words |
+| `bn` | Bengali | `bn_in` | 14 | 3.2 | 280 words |
+| `ur` | Urdu | `ur_pk` | 19 | 3.2 | 529 words |
 | `hi` | Hindi | `hi_in` | 15 | 3.0 | 1626 characters |
+| `ja` | Japanese | `ja_jp` | 16 | 3.2 | 739 characters |
 | `zh` | Chinese | `cmn_hans_cn` | 17 | 3.1 | 547 characters |
 
 <!-- /generated -->
@@ -198,7 +208,7 @@ Every measurement is a separate start of `transcribe_with_speakers.py`, the
 program the GUI runs, with its default beam size and voice activity detection.
 The language was given and no glossary was used. The FLEURS recordings were run
 twice: times and memory are medians, error rates are averages. Package versions,
-the driver version and the commit are in
+the driver version and the commit of every measurement are in
 [results.json](../benchmarks/results.json).
 
 ## Repeating the measurements
@@ -216,7 +226,8 @@ the project folder.
 
 2. Measure speed, memory and errors. The work folder receives transcripts and
    must be outside the project folder. If the run is interrupted, repeat the
-   command: finished measurements are skipped.
+   command: finished measurements are skipped. Both this command and the
+   download take `--languages`, for example `--languages bn ja`.
 
    ```powershell
    venv312\Scripts\python.exe benchmarks\run.py speech --fleurs C:\bench\fleurs --work C:\bench\work

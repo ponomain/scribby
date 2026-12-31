@@ -5,7 +5,9 @@ GUI starts, with its default beam size and VAD. Times come from the program's
 own output lines:
   load         "Loading speech recognition model" to "Recognizing speech"
   recognition  "Recognizing speech" to the last "[PROGRESS]transcribe" line
-Finished measurements are skipped, so an interrupted run can be continued.
+Finished measurements are skipped, so an interrupted run can be continued and
+languages can be added later. Every measurement names the environment it was
+made in, a file in the environments folder.
 score.py turns the work folder into results.json.
 
     python benchmarks/run.py speech   --fleurs DIR --work DIR
@@ -46,7 +48,8 @@ CLIP_LEVEL_DB = -25.0
 
 # FLEURS folder -> Scribby's --language
 FLEURS = {"en_us": "en", "es_419": "es", "fr_fr": "fr", "pt_br": "pt", "de_de": "de",
-          "ru_ru": "ru", "ar_eg": "ar", "hi_in": "hi", "cmn_hans_cn": "zh"}
+          "ru_ru": "ru", "ar_eg": "ar", "hi_in": "hi", "cmn_hans_cn": "zh", "bn_in": "bn",
+          "id_id": "id", "ur_pk": "ur", "ja_jp": "ja"}
 MEETINGS = ("ES2004a", "ES2004b", "IS1009a", "TS3003a")
 _ALL = tuple(FLEURS.values())
 _PARAKEET = ("en", "es", "fr", "pt", "de", "ru")
@@ -238,7 +241,7 @@ def environment():
     }
 
 
-def run_all(jobs, work, repeats):
+def run_all(jobs, work, repeats, environment_name):
     """jobs: [(name, audio, model, device, precision, language, speakers)]. Every
     job once, then every job again, so slow drift spreads over all of them."""
     gpu = GpuMemory() if any(job[3] == "cuda" for job in jobs) else None
@@ -258,7 +261,7 @@ def run_all(jobs, work, repeats):
                 continue
             (result,) = output_dir.glob("**/*_result.json")
             record = {"recording": name, "model": model, "device": device, "precision": precision,
-                      "language": language, "repeat": repeat, **numbers,
+                      "language": language, "repeat": repeat, "environment": environment_name, **numbers,
                       "result": str(result.relative_to(work))}
             target.write_text(json.dumps(record, indent=1), encoding="utf-8")
             print(f"{target.stem}: load {numbers['load_s']} s, recognition {numbers['recognition_s']} s, "
@@ -308,7 +311,10 @@ def main():
     (work / "runs").mkdir(parents=True, exist_ok=True)
     _offline_without_token(work)
     _keep_awake()
-    (work / f"environment_{args.stage}.json").write_text(json.dumps(environment(), indent=1), encoding="utf-8")
+    now = environment()
+    environment_name = f"{now['date']}-{now['app_commit'][:7]}"
+    (work / "environments").mkdir(exist_ok=True)
+    (work / "environments" / f"{environment_name}.json").write_text(json.dumps(now, indent=1), encoding="utf-8")
 
     def wanted(model, device, precision):
         return ((not args.models or model in args.models) and (not args.devices or device in args.devices)
@@ -317,11 +323,14 @@ def main():
     jobs = []
     if args.stage == "speech":
         (work / "audio").mkdir(exist_ok=True)
-        recordings = {}
+        described = work / "fleurs.json"
+        recordings = json.loads(described.read_text(encoding="utf-8")) if described.exists() else {}
         for folder, language in FLEURS.items():
+            if args.languages and language not in args.languages:
+                continue
             description = join_clips(args.fleurs / folder, work / "audio" / f"{language}.wav")
             recordings[language] = {"fleurs_config": folder, **description}
-        (work / "fleurs.json").write_text(json.dumps(recordings, ensure_ascii=False), encoding="utf-8")
+        described.write_text(json.dumps(recordings, ensure_ascii=False), encoding="utf-8")
         for model, device, precision, languages in SPEECH:
             jobs += [(language, work / "audio" / f"{language}.wav", model, device, precision, language, 1)
                      for language in languages if wanted(model, device, precision)
@@ -338,7 +347,7 @@ def main():
         (work / "ami.json").write_text(json.dumps(meetings), encoding="utf-8")
         jobs = [(meeting, args.ami_audio / f"{meeting}.Mix-Headset.wav", *row, "en", None)
                 for row in SPEAKERS if wanted(*row) for meeting in args.meetings]
-    return 1 if run_all(jobs, work, args.repeats) else 0
+    return 1 if run_all(jobs, work, args.repeats, environment_name) else 0
 
 
 if __name__ == "__main__":

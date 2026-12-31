@@ -45,6 +45,9 @@ def fetch(language, out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, required=True)
-    folder = parser.parse_args().out
-    for name in FLEURS:
-        fetch(name, folder / name)
+    parser.add_argument("--languages", nargs="+", choices=FLEURS.values(), default=list(FLEURS.values()),
+                        help="only these languages")
+    args = parser.parse_args()
+    for config, language in FLEURS.items():
+        if language in args.languages:
+            fetch(config, args.out / config)
