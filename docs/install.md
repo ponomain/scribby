@@ -28,10 +28,10 @@ administrator, and `setup.ps1` warns, because the environments would then
 belong to the administrator account.
 
 Without an NVIDIA GPU the installer warns and lets you continue, and Scribby
-runs on the processor (the GUI picks CPU settings). This is not a supported
-scenario: it is much slower and only partly tested. Setup finishes and the GUI
-starts with CPU settings, but transcription and summaries on the CPU have not
-been tested. The engine has `--device cpu`.
+runs on the processor (the engine has `--device cpu`). This is not a supported
+scenario: it is much slower and only partly tested. Setup finishes, the GUI
+starts with CPU settings and transcription was measured on one fast processor
+([benchmarks](benchmarks.md)), but summaries on the CPU have not been tested.
 
 ### Python
 
