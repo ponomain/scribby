@@ -7,6 +7,67 @@ may include breaking changes (command-line flags, the `_result.json` format).
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
+### Added
+
+- The Whisper model `large-v3-turbo` (about 1.6 GB), in Settings and as
+  `--model large-v3-turbo`: about 3 times as fast as `large-v3` on the
+  development GPU, with half the GPU memory. It cannot translate to English and
+  can make more mistakes on Hindi. The default model stays the same.
+- The speech models GigaAM (Russian and English) and Parakeet (25 European
+  languages), in Settings, Recognition and as `--model gigaam-v4` and
+  `--model parakeet-v3`: 3 to 4 times as fast as `large-v3` on the development
+  GPU. On the development computer's 24-core CPU, a minute of speech takes
+  GigaAM about 0.8 s and Parakeet about 1.3 s.
+  They have no glossary and no translation. If the chosen one does not recognize
+  the language set in Settings, the run uses Whisper, and the main window says so
+  before you start. Whisper stays the default, and
+  Live transcribes with Whisper. An existing installation needs `setup.ps1` run
+  again for the new packages.
+- The summary models Qwen3.5-9B (about 6.2 GB) and Qwen3.5-4B (about 3 GB).
+- [Benchmarks](docs/benchmarks.md) of the speech models: speed on a GPU and a
+  CPU, GPU memory, and error rates in 13 languages.
+
+### Changed
+
+- The automatic summary model is Qwen3.5-9B with about 7.8 GB of VRAM or more
+  and Qwen3.5-4B with about 5.4 to 7.8 GB. If you never picked a summary model,
+  the next summary downloads the new one, even when Qwen2.5-7B or Vikhr is
+  already on disk. In Offline mode no summary is made until the new model is
+  downloaded; to use a model that is already on disk, pick it in Settings,
+  Summarization. A model you picked yourself stays selected.
+- After a successful run, a "Transcript ready" card holds "Open transcript",
+  "Rename speakers…", the DOCX, PDF and redacted exports, and "Open folder",
+  which was called "Open result". The card also shows the summary's progress,
+  and the log is collapsed under "Details". If the transcript has no text, the
+  card is titled "The transcript is empty".
+- Before the first run, the main window no longer shows the progress bar, the
+  result buttons or the log.
+- The "Stop" button shows a square. Faint grey text, and the green lines in the
+  log in the light theme, have more contrast.
+- The speaker is assigned word by word, and a line is split wherever the speaker
+  changes, except when translating to English. Words in a pause between speakers
+  go to the nearest one, so the "Unknown" label is now rare.
+- Without a GPU, speaker detection is several times as fast.
+- Models and precisions that don't fit in this computer's memory are greyed out
+  in Settings, Recognition. A saved choice that doesn't fit is kept, and a
+  lighter one is used instead.
+- The recommended settings use the CPU when the GPU has less than 2.6 GB of
+  memory, and the `small` model on a CPU with 13.5 GB of RAM or more (was 16).
+
+### Fixed
+
+- Setup and the uninstaller create and remove shortcuts even when a path has
+  characters outside the Windows ANSI code page.
+- Cards in Settings keep their rounded corners.
+
+### Security
+
+- A `_source.json` file larger than 4 KB in the output folder is ignored, so a
+  huge file planted in a shared folder cannot freeze the window or make saving
+  the results fail.
+
 ## [0.1.2] - 2026-12-28
 
 ### Changed

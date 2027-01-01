@@ -276,7 +276,7 @@ def test_unchecked_token_checks_on_start_with_stop_shown(main_window, tmp_path, 
     (check,) = FakeCheckWorker.instances
     assert check.started and check.token is None and check.offline is False
     assert FakeTranscribeWorker.instances == []
-    assert tt._is_busy() and tt.run_btn.text() == "❚❚  Stop"
+    assert tt._is_busy() and tt.run_btn.text() == "■  Stop"
     assert tt.status_label.text() == "Checking access to the speaker model…"
     check.finish(AccessResult(AccessState.VERIFIED, source="env"))
     assert len(FakeTranscribeWorker.instances) == 1 and dialogs.opened == []

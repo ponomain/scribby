@@ -19,9 +19,9 @@ import pytest
 
 from uninstall_harness import (
     FAKE_APPDATA_FILES, FAKE_CHUNK_DIR, FAKE_INSTALLER_LOG, FAKE_LIVE_FILES, FAKE_MODEL, FAKE_PYTHON_FILES,
-    FAKE_SETUP_LOG, POWERSHELL, PROJECT_ROOT, PYTHON_MARKER, call_ps, fake_install, hold_open, make_junction,
-    make_sandbox, make_shortcut, registry_values, run_uninstall, run_uninstall_in_console,
-    shortcut_can_hold, snapshot, write_private_python, write_root_markers,
+    FAKE_SETUP_LOG, LIST_SEPARATOR, POWERSHELL, PROJECT_ROOT, PYTHON_MARKER, call_ps, fake_install, hold_open,
+    make_junction, make_sandbox, make_shortcut, ps_quote, registry_values, run_uninstall, run_uninstall_in_console,
+    snapshot, write_private_python, write_root_markers,
 )
 
 pytestmark = [
@@ -434,6 +434,22 @@ def test_foreign_shortcut_kept(sb):  # spec case 7
     assert str(sb.desktop / "Scribby.lnk") in _kept_block(r.stdout)
 
 
+def test_own_shortcuts_after_an_older_version_ran_in_the_same_window(sb):
+    # 0.1.2 left these types in the session, without ShortcutFile.
+    shutil.copyfile(PROJECT_ROOT / "setup.ps1", sb.root / "setup.ps1")
+    (sb.root / "venv_gui" / "Scripts" / "pythonw.exe").write_bytes(b"")
+    links = [sb.programs / "Scribby.lnk", sb.desktop / "Scribby.lnk"]
+    before = ("Add-Type 'namespace ScribbySetup { public class ShortcutAppId {} } "
+              "namespace ScribbyUninstall { public class ReparseTag {} public class TreeWalk {} }'; "
+              f"& {ps_quote(sb.root / 'setup.ps1')} -ShortcutsOnly -CreateShortcut "
+              f"-ShortcutDirs {ps_quote(LIST_SEPARATOR.join(str(p.parent) for p in links))}")
+    r = run_uninstall(sb, "-Yes", before=before)
+    assert r.returncode == 0, _out(r)
+    for lnk in links:
+        assert f"Created {lnk}" in r.stdout, r.stdout
+        assert not lnk.exists(), r.stdout
+
+
 def test_registry_json_filtered(sb):  # spec case 13
     values = registry_values(sb)
     values["Store"].append(f"{str(sb.root).upper()}\\VENV_GUI\\Scripts\\pythonw.exe")
@@ -653,12 +669,13 @@ def test_cwd_inside_root_reports_could_not_delete(sb):  # Review Focus 1
     assert sb.root.exists()
 
 
-@pytest.mark.parametrize("name", ["Scr [1] ibby", "O'Brien $x", "\u0418\u0432\u0430\u043d Scribby"])
-def test_unusual_root_names(tmp_path, name):  # Review Focus 3
-    sb = make_sandbox(tmp_path, root_name=name)
-    # No shortcuts where the ANSI code page lacks the name's letters (Cyrillic
-    # on an English Windows): the rest of the removal is still checked.
-    fake_install(sb, shortcuts=shortcut_can_hold(sb.root))
+@pytest.mark.parametrize("parent,name", [
+    ("", "Scr [1] ibby"), ("", "O'Brien $x"), ("", "\u0416\u6f22 Scribby"),
+    ("\u0416\u6f22", "Scribby"),  # a user name: %TEMP% too, so Add-Type cannot compile
+])
+def test_unusual_root_names(tmp_path, parent, name):  # Review Focus 3
+    sb = make_sandbox(tmp_path / parent, root_name=name)
+    fake_install(sb)
     dry = run_uninstall(sb, "-DryRun")
     assert dry.returncode == 0, _out(dry)
     assert ENTRY_LINE in dry.stdout.splitlines()

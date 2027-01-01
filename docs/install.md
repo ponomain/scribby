@@ -28,10 +28,10 @@ administrator, and `setup.ps1` warns, because the environments would then
 belong to the administrator account.
 
 Without an NVIDIA GPU the installer warns and lets you continue, and Scribby
-runs on the processor (the GUI picks CPU settings). This is not a supported
-scenario: it is much slower and only partly tested. Setup finishes and the GUI
-starts with CPU settings, but transcription and summaries on the CPU have not
-been tested. The engine has `--device cpu`.
+runs on the processor (the engine has `--device cpu`). This is not a supported
+scenario: it is much slower and only partly tested. Setup finishes, the GUI
+starts with CPU settings and transcription was measured on one fast processor
+([benchmarks](benchmarks.md)), but summaries on the CPU have not been tested.
 
 ### Python
 
@@ -65,9 +65,14 @@ to the Scribby folder:
 | Model | Download |
 |---|---|
 | Whisper `large-v3` | about 2.9 GB |
+| Whisper `large-v3-turbo` | about 1.6 GB |
 | Whisper `medium` | about 1.5 GB |
 | Whisper `small` | about 0.5 GB |
+| GigaAM (optional) | about 0.95 GB for the GPU, 0.25 GB for the CPU |
+| Parakeet (optional) | about 1.5 GB |
 | Speaker identification (pyannote) | tens of MB |
+| Summary model Qwen3.5-9B (optional) | about 6.2 GB |
+| Summary model Qwen3.5-4B (optional) | about 3 GB |
 | Summary model Qwen2.5-7B (optional) | about 4.7 GB |
 | Summary model Vikhr 1.5B (optional) | about 1 GB |
 
@@ -218,8 +223,11 @@ finishes, with a warning, and Scribby starts in its previous language.
   this step fails, setup continues with a warning and only summaries are
   unavailable; run `setup.ps1` again to retry.
 - It checks Windows, Python, the NVIDIA driver, free space and connectivity
-  first. Afterwards it runs `pip check` and imports PyTorch, PySide6,
-  `llama_cpp` and the two cuBLAS DLLs.
+  first. Afterwards it runs `pip check`, imports PyTorch, PySide6,
+  `llama_cpp` and the two cuBLAS DLLs, and warns if ONNX Runtime, which runs
+  GigaAM and Parakeet, has no CUDA support. If that support was lost after the
+  installation and the GPU works, running `setup.ps1` again reinstalls
+  `onnxruntime-gpu` from PyPI.
 
 | Option | Effect |
 |---|---|

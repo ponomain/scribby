@@ -144,12 +144,15 @@ def _ast_constant(path, name):
 
 
 def test_model_table_covers_every_scribby_repo():
+    import onnx_recognizer
     import summarize
     models = _ast_constant(PROJECT_ROOT / "gui_pyside" / "params.py", "MODELS")
-    want = {f"Systran/faster-whisper-{m}" for m in models}
+    overrides = _ast_constant(PROJECT_ROOT / "gui_pyside" / "params.py", "WHISPER_REPO_OVERRIDES")
+    want = {overrides.get(m, f"Systran/faster-whisper-{m}") for m in models}
     want |= {_ast_constant(PROJECT_ROOT / "transcribe_with_speakers.py", "DIARIZATION_REPO_ID")}
     want |= {_ast_constant(PROJECT_ROOT / "hf_access.py", "DIARIZATION_REPO_ID")}
     want |= {s.repo_id for s in summarize.MODEL_CATALOG.values()}
+    want |= {s.repo_id for s in onnx_recognizer.ONNX_MODELS.values()}
     want |= {"Qwen/Qwen2.5-3B-Instruct-GGUF", "pyannote/speaker-diarization-3.1", "pyannote/segmentation-3.0"}
     table = ps_table("MODEL REPOS")
     assert want <= table

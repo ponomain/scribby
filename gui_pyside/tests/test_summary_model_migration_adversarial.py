@@ -238,14 +238,14 @@ def test_settings_file_from_before_this_release_loads_and_follows_the_gpu(make_w
     win = make_window()
     st = win.settings_tab
     assert st.summary_model_is_auto()
-    assert st.collect()["summary_model"] == "qwen7b"
+    assert st.collect()["summary_model"] == "qwen35_9b"
     (note,) = _notes(win)
-    assert summarize.MODEL_CATALOG["qwen7b"].label in note
+    assert summarize.MODEL_CATALOG["qwen35_9b"].label in note
     assert _on_disk(real_store) == AUTO
 
     again = make_window()  # next start: still automatic, no note
     assert again.settings_tab.summary_model_is_auto()
-    assert again.settings_tab.collect()["summary_model"] == "qwen7b"
+    assert again.settings_tab.collect()["summary_model"] == "qwen35_9b"
     assert _notes(again) == []
 
 
@@ -268,7 +268,7 @@ def test_automatic_choice_is_stored_as_auto_not_as_the_model(make_window, real_s
     win = make_window()
     win.settings_tab.summary_switch.setChecked(True)  # any unrelated persist
     assert _on_disk(real_store) == AUTO
-    assert win.settings_tab.collect()["summary_model"] == "qwen7b"
+    assert win.settings_tab.collect()["summary_model"] == "qwen35_9b"
 
 
 @pytest.mark.parametrize("vram", ["12", None])
@@ -306,7 +306,7 @@ def test_migration_triggers_no_download_and_no_network(make_window, real_store, 
     _write_settings(real_store, "qwen3b", generate_summary=True, system=_system(12))
     win = make_window()
     win.task_tab._revalidate()
-    assert win.settings_tab.collect()["summary_model"] == "qwen7b"
+    assert win.settings_tab.collect()["summary_model"] == "qwen35_9b"
     win.settings_tab._on_scan_done(_system(4), False, None)
     win.task_tab._revalidate()
 

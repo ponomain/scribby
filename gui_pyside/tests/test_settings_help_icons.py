@@ -11,6 +11,8 @@ def _row_help_icons(tab):
     """The _param_row()-built rows that are expected to carry a help icon,
     keyed the same way HELP_TEXT is."""
     return {
+        "model": tab.model_row._help_icon,
+        "precision": tab.compute_row._help_icon,
         "language": tab.lang_combo.parent()._help_icon,
         "second_language": tab.second_lang_switch.parent()._help_icon,
         "translate": tab.translate_switch.parent()._help_icon,
@@ -30,8 +32,6 @@ def test_all_settings_have_a_help_icon_with_nonempty_tooltip(qapp, no_live_worke
     tab = SettingsTab(lambda: "")
 
     slider_icons = {
-        "model": tab.model_slider.help_icon,
-        "precision": tab.compute_slider.help_icon,
         "beam_size": tab.beam_slider.help_icon,
     }
     row_icons = _row_help_icons(tab)
@@ -71,8 +71,7 @@ def test_every_help_icon_follows_a_ui_language_switch(qapp, no_live_workers):
             return False
 
     tab = SettingsTab(lambda: "")
-    icons = {"model": tab.model_slider.help_icon, "precision": tab.compute_slider.help_icon,
-             "beam_size": tab.beam_slider.help_icon, **_row_help_icons(tab)}
+    icons = {"beam_size": tab.beam_slider.help_icon, **_row_help_icons(tab)}
     tr = _T()
     qapp.installTranslator(tr)
     try:

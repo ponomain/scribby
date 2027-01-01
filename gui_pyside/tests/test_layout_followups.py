@@ -31,6 +31,8 @@ from PySide6.QtCore import QMargins, QPoint, QRect, QSize, QTranslator
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
+from gui_test_helpers import show_done_card
+
 LAPTOP_AVAILABLE = QRect(0, 0, 1366, 728)        # 1366x768 minus a 40 px taskbar
 WIN_FRAME = QMargins(8, 31, 8, 8)                 # typical Windows 11 frame at 100%
 PREFERRED = QSize(932, 800)
@@ -149,6 +151,7 @@ def test_card_rows_show_the_card_colour_not_the_page_colour(main_window, qapp, d
     win = main_window
     win._on_theme_toggled(dark)
     win.resize(1100, 800)
+    show_done_card(win.task_tab, details=True)
     win.show()
     _settle(qapp)
     tt = win.task_tab
@@ -156,11 +159,12 @@ def test_card_rows_show_the_card_colour_not_the_page_colour(main_window, qapp, d
     img = tt.grab().toImage()
 
     save_row = tt.output_browse_btn.parentWidget()
-    result_head = tt.rename_speakers_btn.parentWidget()
+    result_head = tt.result_title.parentWidget()
     samples = {
         "Save to row (empty middle)": save_row.mapTo(tt, QPoint(save_row.width() // 2, 4)),
         "Log header (empty middle)": result_head.mapTo(tt, QPoint(result_head.width() // 3, 3)),
-        "Log body (empty page)": tt.result_stack.mapTo(tt, QPoint(10, 10)),
+        "Log body (left of the text)": tt.log_text.mapTo(tt, QPoint(10, 10)),
+        "Result card title row (empty end)": tt.done_card.mapTo(tt, QPoint(tt.done_card.width() - 20, 20)),
         "Speakers stepper value": tt.speakers_control.stepper.value_lbl.mapTo(tt, QPoint(1, 1)),
     }
     wrong = {name: img.pixelColor(p).name() for name, p in samples.items() if img.pixelColor(p) != card}
@@ -174,17 +178,18 @@ def test_card_rounded_corners_are_not_covered_by_rows(main_window, qapp, dark):
     win = main_window
     win._on_theme_toggled(dark)
     win.resize(1100, 800)
+    show_done_card(win.task_tab, details=True)
     win.show()
     _settle(qapp)
     tt = win.task_tab
     bg = QColor(th.tokens(dark)["bg"])
     img = tt.grab().toImage()
-    for card in (tt.list_card, tt.result_card):
+    for name, card in (("list", tt.list_card), ("log", tt.result_card), ("result", tt.done_card)):
         # 1 px inside the bounding box at each corner: outside an 8 px
         # radius, so the page shows through unless a row paints over it.
         for x, y in ((1, 1), (card.width() - 2, 1), (1, card.height() - 2), (card.width() - 2, card.height() - 2)):
             p = card.mapTo(tt, QPoint(x, y))
-            assert img.pixelColor(p) == bg, f"{card is tt.list_card and 'list' or 'log'} card corner ({x},{y}) covered"
+            assert img.pixelColor(p) == bg, f"{name} card corner ({x},{y}) covered"
 
 
 # ------------------------------------------------------------------ 4. Speakers control

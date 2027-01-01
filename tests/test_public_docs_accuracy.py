@@ -379,7 +379,10 @@ def test_privacy_doc_says_offline_mode_stops_all_runtime_network_use():
 # ---------------------------------------------------------------- model pinning
 
 def test_every_whisper_size_is_pinned_to_a_commit_sha():
+    from onnx_recognizer import ONNX_MODELS
+
     choices, pins = _whisper_sizes_and_pins()
+    pins |= {spec.key: spec.revision for spec in ONNX_MODELS.values()}
     bad = [c for c in choices if not re.fullmatch(r"[0-9a-f]{40}", pins.get(c) or "")]
     assert not bad, f"--model choices without a 40-hex revision pin: {bad}"
 

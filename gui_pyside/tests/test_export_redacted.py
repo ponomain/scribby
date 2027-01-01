@@ -67,16 +67,16 @@ def test_expected_redacted_path_follows_the_docx_naming_and_differs_from_the_txt
 # ---------------------------------------------------------------- visibility gating (hidden, not disabled)
 
 def test_export_redacted_button_is_shown_only_while_masking_is_on(main_window):
-    # isVisibleTo(tt): the window is never shown, so isVisible() is always False.
+    # isVisibleTo(card): the card itself is hidden until a run succeeds.
     tt = main_window.task_tab
     assert tt.settings_tab.collect()["pii_masking_enabled"] is False
-    assert tt.export_redacted_btn.isVisibleTo(tt) is False
+    assert tt.export_redacted_btn.isVisibleTo(tt.done_card) is False
 
     _enable_pii_masking(tt)
-    assert tt.export_redacted_btn.isVisibleTo(tt) is True
+    assert tt.export_redacted_btn.isVisibleTo(tt.done_card) is True
 
     tt.settings_tab.pii_masking_switch.setChecked(False, emit=True)
-    assert tt.export_redacted_btn.isVisibleTo(tt) is False
+    assert tt.export_redacted_btn.isVisibleTo(tt.done_card) is False
 
 
 # ---------------------------------------------------------------- enabled gating (mirrors DOCX/PDF)

@@ -245,6 +245,21 @@ def test_results_without_a_readable_source_mark_are_never_reused(tmp_path, lefto
     assert _resolve(source, tmp_path / "out") == expected
 
 
+def test_oversized_source_mark_is_ignored_and_keeps_old_results(tmp_path):
+    source = tmp_path / "meeting.mp3"
+    source.write_bytes(b"audio")
+    folder = tmp_path / "out" / "meeting"
+    folder.mkdir(parents=True)
+    # The right fingerprint, so only the size can make the mark unusable.
+    mark = json.dumps(output_naming.source_fingerprint(str(source))) + " " * 4096
+    (folder / "meeting_source.json").write_text(mark)
+    (folder / "meeting_result.json").write_text("[]")
+
+    assert _resolve(source, tmp_path / "out") == "meeting (2)"
+    assert (folder / "meeting_source.json").read_text() == mark
+    assert (folder / "meeting_result.json").read_text() == "[]"
+
+
 def test_a_source_goes_back_to_its_own_number_and_changed_content_gets_a_new_one(tmp_path):
     source = tmp_path / "meeting.mp3"
     source.write_bytes(b"a" * 5_000_000)

@@ -21,9 +21,13 @@ CPU_SMALL = {"device": "cpu", "model": "small", "compute_type": "int8", "beam_si
     ({"ram_gb": None}, CPU_LOW),
     ({"ram_gb": 0}, CPU_LOW),
     ({"ram_gb": False}, CPU_LOW),
-    ({"ram_gb": 15.9}, CPU_LOW),
-    ({"ram_gb": 16}, CPU_SMALL),
+    ({"ram_gb": 13.4}, CPU_LOW),
+    ({"ram_gb": 13.5}, CPU_SMALL),
+    ({"ram_gb": 15.9}, CPU_SMALL),
     ({"ram_gb": 128}, CPU_SMALL),  # no CPU tier above "small", whatever the RAM
+    # 2.5 GB is too little for base int8 with speaker detection.
+    ({"cuda_available": True, "vram_gb": 2.5, "ram_gb": 8}, CPU_LOW),
+    ({"cuda_available": True, "vram_gb": 2.5, "ram_gb": 16}, CPU_SMALL),
 ])
 def test_recommend_settings_on_cpu_by_ram(system, expected):
     assert params.recommend_settings(system) == expected
@@ -49,7 +53,7 @@ def test_recommend_settings_cuda_available_without_vram_uses_ram_path():
     (4.99, "small", "int8_float16"),
     (3.5, "small", "int8_float16"),
     (3.49, "base", "int8"),
-    (0.5, "base", "int8"),
+    (2.6, "base", "int8"),
 ])
 def test_recommend_settings_on_cuda_by_vram(vram, model, compute_type):
     rec = params.recommend_settings({"cuda_available": True, "vram_gb": vram})
@@ -63,6 +67,16 @@ def test_estimate_memory_gb_known_model_and_compute_type():
     assert params.estimate_memory_gb("tiny", "int8") == round(0.039 * 1.0 + 2.5, 1)
     # large-v3: 1.55B params * float16 (2.0 B/param) + 2.5 GB overhead
     assert params.estimate_memory_gb("large-v3", "float16") == round(1.55 * 2.0 + 2.5, 1)
+
+
+@pytest.mark.parametrize("model, compute_type, with_detection, without", [
+    ("small", "int8_float16", 2.3, 0.7),
+    ("large-v3", "int8_float16", 3.8, 2.4),
+    ("large-v3", "float16", 5.6, 4.1),
+])
+def test_whisper_gpu_estimate_covers_the_measured_peak(model, compute_type, with_detection, without):
+    assert with_detection <= params.estimate_memory_gb(model, compute_type) <= with_detection + 0.7
+    assert without <= params.estimate_memory_gb(model, compute_type, detect_speakers=False) <= without + 0.7
 
 
 def test_estimate_memory_gb_unknown_model_falls_back_to_largest():

@@ -180,7 +180,7 @@ def test_live_session_passes_the_offline_switch(main_window, monkeypatch, tmp_pa
     monkeypatch.setattr(tt, "_live_consent_already_acknowledged", lambda: True)
     # The live model is cached here: offline + uncached blocks the start
     # (test_live_engine_failure.py).
-    monkeypatch.setattr(task_tab.params, "model_cached", lambda model: True)
+    monkeypatch.setattr(task_tab.params, "model_cached", lambda model, device="cuda": True)
     main_window.settings_tab.offline_switch.setChecked(True, emit=True)
     tt._on_open_live_window()
     tt._live_window.live_panel.start_stop_btn.click()
@@ -347,7 +347,7 @@ def test_token_banner_hidden_in_offline_mode(main_window, monkeypatch):
 
 
 def test_missing_whisper_model_offline_is_a_blocking_warning(main_window, monkeypatch):
-    monkeypatch.setattr(task_tab.params, "model_cached", lambda model: False)
+    monkeypatch.setattr(task_tab.params, "model_cached", lambda model, device="cuda": False)
     tt = main_window.task_tab
     main_window.settings_tab.offline_switch.setChecked(True, emit=True)
     (warning,) = [w for w in tt.hw_warnings if "isn't downloaded" in w]
@@ -360,7 +360,7 @@ def test_missing_whisper_model_offline_is_a_blocking_warning(main_window, monkey
 
 
 def test_missing_summary_model_offline_warns_that_no_summary_will_be_made(main_window, monkeypatch):
-    monkeypatch.setattr(task_tab.params, "model_cached", lambda model: True)
+    monkeypatch.setattr(task_tab.params, "model_cached", lambda model, device="cuda": True)
     st = main_window.settings_tab
     monkeypatch.setattr(st, "summary_model_pending_download", lambda: ("Fake model", 1.0))
     st.summary_switch.setChecked(True, emit=True)

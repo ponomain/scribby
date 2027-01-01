@@ -21,6 +21,8 @@ import pytest
 from PySide6.QtCore import QMargins, QPoint, QRect, QSize
 from PySide6.QtGui import QColor
 
+from gui_test_helpers import show_done_card
+
 LAPTOP_AVAILABLE = QRect(0, 0, 1366, 728)  # 1366x768 at 100 %, minus a 40 px taskbar
 SMALL_LAPTOP = QRect(0, 0, 1093, 576)   # 1366x768 at 125 %, minus the taskbar
 WIN_FRAME = QMargins(8, 31, 8, 8)
@@ -82,6 +84,8 @@ def test_the_page_scrolls_instead_of_squeezing_on_the_small_screen(main_window, 
     win = _place_small(main_window, qapp)
     scroll, tt = win.page_scroll, win.task_tab
     bar = scroll.verticalScrollBar()
+    tt._append_log_line("Loading model...")
+    _settle(qapp)
 
     assert tt.height() > scroll.viewport().height(), "precondition: the page is taller than this screen"
     assert bar.maximum() == tt.height() - scroll.viewport().height(), "the whole page is in scroll range"
@@ -89,18 +93,26 @@ def test_the_page_scrolls_instead_of_squeezing_on_the_small_screen(main_window, 
     assert tt.width() == scroll.viewport().width(), "vertical only: no horizontal overflow"
     for card in (tt.dropzone, tt.list_card, tt.result_card):
         assert card.height() >= card.minimumSizeHint().height(), f"{type(card).__name__} squeezed"
-    assert tt.result_stack.height() == tt.result_stack.minimumHeight(), "Log body squeezed"
+    assert tt.log_text.height() == tt.log_text.minimumHeight(), "Log body squeezed"
 
-    bar.setValue(bar.maximum())
+    def assert_reachable(*widgets):
+        bar.setValue(bar.maximum())
+        _settle(qapp)
+        for w in widgets:
+            assert scroll.viewport().rect().contains(_in_viewport(scroll, w)), (
+                f"{w.objectName() or type(w).__name__} not reachable even scrolled to the bottom")
+
+    assert_reachable(tt.result_card)
+    show_done_card(tt)
     _settle(qapp)
-    for w in (tt.result_card, tt.open_transcript_btn, tt.rename_speakers_btn):
-        assert scroll.viewport().rect().contains(_in_viewport(scroll, w)), (
-            f"{w.objectName() or type(w).__name__} not reachable even scrolled to the bottom")
+    assert_reachable(tt.open_transcript_btn, tt.rename_speakers_btn, tt.done_card.details_btn, tt.run_btn)
 
 
 def test_the_overlay_scrollbar_does_not_cover_page_content(main_window, qapp):
     win = _place_small(main_window, qapp)
     scroll, tt = win.page_scroll, win.task_tab
+    tt._append_log_line("Loading model...")
+    _settle(qapp)
     bar_left = scroll.vScrollBar.geometry().left()
 
     for w in (tt.list_card, tt.result_card, tt.dropzone, tt.progress_bar):
@@ -108,10 +120,12 @@ def test_the_overlay_scrollbar_does_not_cover_page_content(main_window, qapp):
         assert right < bar_left, f"{type(w).__name__} ends at x={right}, under the scrollbar at x={bar_left}"
 
 
-def test_default_size_on_a_large_screen_has_no_scrollbar(whisper_model_cached, main_window, qapp):
+@pytest.mark.parametrize("page", ["log", "card"])
+def test_default_size_on_a_large_screen_has_no_scrollbar(whisper_model_cached, main_window, qapp, page):
     from main import DEFAULT_WINDOW_SIZE, place_on_screen
 
     win = main_window
+    show_done_card(win.task_tab) if page == "card" else win.task_tab._append_log_line("Loading model...")
     place_on_screen(win, available=QRect(0, 0, 1920, 1040))
     win.show()
     _settle(qapp)

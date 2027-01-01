@@ -18,7 +18,7 @@ TRANSLATIONS_DIR = os.path.join(GUI_PYSIDE_DIR, "translations")
 SOURCE_FILES = [
     "main.py", "settings_tab.py", "task_tab.py", "params.py",
     "workers.py", "glossaries.py", "pii_patterns.py", "speaker_profiles.py",
-    "summary_errors.py", "hf_access_dialog.py",
+    "summary_errors.py", "hf_access_dialog.py", "done_card.py",
 ]
 
 # PySide6's real binaries, not the Scripts/pyside6-lupdate.exe wrapper, which

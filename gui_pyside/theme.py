@@ -22,7 +22,7 @@ STOP = "#c42b1c"            # Stop button + titlebar close-hover, fixed
 STOP_HOVER = "#d13a2b"
 STOP_ACTIVE = "#a02216"
 FILE_ICON_GRAD = ("#3aa0ff", "#0058c8")
-SUCCESS = "#54ce7f"         # final log line on success
+SUCCESS_DARK, SUCCESS_LIGHT = "#54ce7f", "#1f7a45"  # final log line on success
 
 S1_FG_DARK, S1_FG_LIGHT = "#8ecbff", "#0a5ea8"
 S2_FG_DARK, S2_FG_LIGHT = "#a6e3b8", "#1f7a45"
@@ -73,7 +73,7 @@ def tokens(dark: bool) -> dict:
     t.update(
         acc_solid=ACC_SOLID, acc_solid_hover=ACC_SOLID_HOVER, acc_solid_active=ACC_SOLID_ACTIVE,
         stop=STOP, stop_hover=STOP_HOVER, stop_active=STOP_ACTIVE,
-        file_icon_grad=FILE_ICON_GRAD, success=SUCCESS,
+        file_icon_grad=FILE_ICON_GRAD, success=SUCCESS_DARK if dark else SUCCESS_LIGHT,
         s1_bg=S1_BG, s2_bg=S2_BG, sn_bg=SN_BG,
     )
     t["hover"] = rgba(t["fg"], 0.06)

@@ -18,9 +18,55 @@ output. From source, `setup.ps1 -CreateShortcut` creates the shortcuts.
 On the first start Scribby scans the computer for about 10 seconds ("Scanning
 (first run, ~10s)" in Settings, General, System) and picks the Whisper model
 from your GPU's memory: `large-v3` with 7 GB or more, `medium` with 5 to 7 GB,
-`small` with 3.5 to 5 GB, `base` below that. Without a working CUDA GPU it
-picks `small` with 16 GB of RAM or more and `base` otherwise. You can change
-the model in Settings, Recognition.
+`small` with 3.5 to 5 GB, `base` with 2.6 to 3.5 GB. With less, or without a
+working CUDA GPU, it uses the CPU and picks `small` with 13.5 GB of RAM or more
+and `base` otherwise. You can change the model in Settings, Recognition. The
+"Model" list shows the download size of each model and marks the ones already
+downloaded.
+
+Models and precisions that need more than all of your GPU's memory (on the CPU,
+all of the RAM) are greyed out and marked "won't fit" with the amount they need.
+If your saved choice is one of them, Scribby uses the nearest lighter option and
+returns to your choice when it fits again, for example with another GPU.
+
+On the CPU, `int8_float16` and `float16` in the "Precision" list are
+unavailable, and Scribby uses `int8` instead of them. Your choice comes back
+when you switch "Device" to the GPU.
+
+Scribby never picks `large-v3-turbo` itself. On the development GPU it was
+about 3 times as fast as `large-v3` and used half the GPU memory. It cannot
+translate to English, so "Translate to English" is unavailable with it. On
+Hindi it can make more mistakes than `large-v3` and skip whole sentences. The
+main window warns you when the language is Hindi, but not with "Auto-detect".
+
+### GigaAM and Parakeet
+
+"Engine" at the top of the same tab switches from Whisper to GigaAM or
+Parakeet. On the development GPU both were 3 to 4 times as fast as `large-v3`
+([benchmarks](benchmarks.md)).
+
+| Model | Languages |
+|---|---|
+| GigaAM | Russian and English |
+| Parakeet | Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Ukrainian |
+
+Both detect the language themselves. The model size, beam size, second
+language, translation, glossary and VAD settings are unavailable with them and
+come back when Whisper is used. "Precision" stays available, but applies only
+to Whisper and Live. Speaker labels
+and subtitles work as with Whisper, but uncertain words are not marked in the
+transcript, because these models report no confidence.
+
+If the chosen engine does not recognize the "Language" you set, or the second
+language, the run uses Whisper with the model and other Whisper settings from
+this tab. The main window says so before you start. "Engine" keeps your choice,
+and "Auto-detect" never switches to Whisper.
+
+The Live window always uses Whisper while you speak. The transcript made from
+the finished recording uses the engine selected here, or Whisper if that engine
+does not recognize the language.
+
+### Terms and language
 
 Terminology presets, lists of names and jargon that help the model spell them,
 are created under "Terminology presets" on the same tab; none exist until you
@@ -59,9 +105,11 @@ Check two settings before the first run:
    folder.
 3. Press "Start". A model that is not downloaded yet is downloaded first (the
    window says which one and how big it is), so the first run takes a while.
-4. When the status says "Done", use "Open result" (the folder), "Open
-   transcript" (the text, with search and a speaker filter) or the export
-   buttons.
+4. After a successful run, a "Transcript ready" card appears. With several
+   files it appears after the last one and, with summaries on, also while a
+   finished file is being summarized. Use "Open transcript" (the text, with
+   search and a speaker filter), "Rename speakers…", the export buttons or "Open
+   folder". "Details" on the card opens the log.
 
 ## Result files
 
@@ -108,10 +156,17 @@ If the transcript has fewer than two speakers, its lines have no speaker label.
 Summaries are off by default. Switch on "Generate summary" in Settings,
 Summarization; the summary is made after the transcription finishes and shown
 on the "Summary" tab of the transcript window. The summary model is downloaded the first time you make
-one, and the window shows its size. Scribby picks Qwen2.5-7B (about 4.7 GB)
-when the GPU has about 7.8 GB of VRAM or more, otherwise Vikhr 1.5B (about
-1 GB), which is also used when VRAM is unknown. "Summary model" in the same
-tab picks one yourself. Summaries are made only in the GUI. Their limits are in
+one, and the window shows its size. Scribby picks it by the GPU's memory:
+
+| VRAM | Summary model | Download |
+|---|---|---|
+| about 7.8 GB or more | Qwen3.5-9B | about 6.2 GB |
+| about 5.4 to 7.8 GB | Qwen3.5-4B | about 3 GB |
+| less, or unknown | Vikhr 1.5B | about 1 GB |
+
+"Summary model" in the same tab picks one yourself. It also offers Qwen2.5-7B
+(about 4.7 GB), which made fewer errors in Russian than Qwen3.5-9B in our
+tests. Summaries are made only in the GUI. Their limits are in
 [troubleshooting.md](troubleshooting.md#summaries).
 
 ## Command line
@@ -136,7 +191,16 @@ The defaults are `--model large-v3` and `--language ru`, unlike the GUI's. Pass
 `--language en`, another code or `auto` for other speech. `--prompt` passes
 names and jargon to the model, for example `--prompt "Kubernetes, gRPC"`, with
 the same 30-second limit as a terminology preset; presets exist only in the
-GUI. The engine names and writes TXT, SRT, VTT and JSON as in
+GUI. `--task translate` translates to English and stops with an error if the
+model is `large-v3-turbo`.
+
+`--model gigaam-v4` and `--model parakeet-v3` select
+[GigaAM and Parakeet](#gigaam-and-parakeet). They stop with an error if you add
+`--task translate`, `--prompt`, `--second-language`, `--no-vad` or a
+`--language` they do not support, and ignore `--compute-type` and
+`--beam-size`.
+
+The engine names and writes TXT, SRT, VTT and JSON as in
 [Result files](#result-files); DOCX, PDF and summaries come only from the GUI.
 `--version` prints the version (the main window title shows it too), and
 `--detect-hardware` prints the GPU, VRAM and RAM as JSON without transcribing.

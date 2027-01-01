@@ -1,7 +1,7 @@
 # Security policy
 
 Scribby is a one-person, volunteer project. This policy says what to expect;
-it is not a service-level agreement. Only the latest released `0.1.x` version
+it is not a service-level agreement. Only the latest released version
 receives security fixes. Scribby is pre-1.0, and fixes may change behaviour.
 
 ## Reporting a vulnerability
@@ -100,7 +100,8 @@ integrity check), and for the access check the GUI makes when you press Start
 with speaker labels on (once, while the token is unchecked and the model is not
 downloaded yet) or click "Check my setup" or "Save and check" in the
 speaker-identification dialog. It is not logged or shown, and not sent to the
-public Whisper and summary-model repositories.
+public repositories of the Whisper, GigaAM (`istupakov/gigaam-v4-onnx`),
+Parakeet (`istupakov/parakeet-tdt-0.6b-v3-onnx`) and summary models.
 
 Scribby keeps no copy in its own settings. A token pasted into the dialog is
 saved by Hugging Face's own login code to the standard token file and

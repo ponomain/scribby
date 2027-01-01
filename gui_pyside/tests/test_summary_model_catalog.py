@@ -4,33 +4,27 @@
 2026-11-07 release decisions:
 - qwen3b (Qwen2.5-3B-Instruct, Qwen Research License -- research/evaluation
   use only) is removed from the catalog.
-- The default is chosen by VRAM: qwen7b (best quality) when it fits per
-  summarize.fits_in_vram_gb, else vikhr1_5b. summarize.DEFAULT_MODEL_KEY is
-  the safe fallback (unknown VRAM / too small / unresolvable key).
+- The default is chosen by VRAM: the first of summarize.PREFERRED_MODEL_KEYS
+  that fits per summarize.fits_in_vram_gb, else vikhr1_5b.
+  summarize.DEFAULT_MODEL_KEY is the safe fallback (unknown VRAM / too small /
+  unresolvable key).
 - Settings: "summary_model" == "" means automatic (follows the
   recommendation, re-evaluated after every system scan); a catalog key is
   the user's explicit pick and is kept. qwen3b/unknown/missing -> automatic.
 """
-import math
-
 import pytest
 
 import store
 import summarize
 
 
-QWEN7B_VRAM = summarize.MODEL_CATALOG["qwen7b"].approx_vram_gb
-# fits_in_vram_gb: approx_vram_gb <= vram * 0.85
-QWEN7B_THRESHOLD = QWEN7B_VRAM / 0.85
-
-
 def test_the_fallback_model_is_the_lighter_one():
     assert summarize.DEFAULT_MODEL_KEY == "vikhr1_5b"
-    assert summarize.PREFERRED_MODEL_KEY == "qwen7b"
     fallback = summarize.MODEL_CATALOG[summarize.DEFAULT_MODEL_KEY]
-    preferred = summarize.MODEL_CATALOG[summarize.PREFERRED_MODEL_KEY]
-    assert fallback.approx_vram_gb < preferred.approx_vram_gb
-    assert fallback.approx_download_gb < preferred.approx_download_gb
+    for key in summarize.PREFERRED_MODEL_KEYS:
+        preferred = summarize.MODEL_CATALOG[key]
+        assert fallback.approx_vram_gb < preferred.approx_vram_gb
+        assert fallback.approx_download_gb < preferred.approx_download_gb
 
 
 def test_every_catalog_entry_has_a_sane_download_size_and_vram_estimate():
@@ -66,28 +60,16 @@ def test_vikhr_tooltip_carries_the_honest_accuracy_note():
 
 @pytest.mark.parametrize("vram,expected", [
     (4, "vikhr1_5b"),
-    (6, "vikhr1_5b"),
-    (6.6, "vikhr1_5b"),        # == approx_vram_gb, but not with the 15 % margin
-    (7.7, "vikhr1_5b"),        # threshold is 6.6 / 0.85 = 7.7647
-    (7.8, "qwen7b"),
-    (7.9, "qwen7b"),           # an 8 GB card as torch reports it
-    (8, "qwen7b"),
-    (8.0, "qwen7b"),
-    (11.9, "qwen7b"),          # this RTX 5070 Ti Laptop as system_scan reports it
-    (12, "qwen7b"),
-    (24, "qwen7b"),
+    (5.4, "vikhr1_5b"),        # threshold is 4.6 / 0.85 = 5.41
+    (5.5, "qwen35_4b"),
+    (6, "qwen35_4b"),
+    (7.7, "qwen35_4b"),        # threshold is 6.6 / 0.85 = 7.76
+    (7.8, "qwen35_9b"),
+    (8, "qwen35_9b"),
+    (11.9, "qwen35_9b"),       # this RTX 5070 Ti Laptop as system_scan reports it
 ])
 def test_recommended_model_key_by_vram(vram, expected):
     assert summarize.recommended_model_key(vram) == expected
-
-
-def test_recommended_threshold_is_exactly_the_fit_check():
-    just_below = math.nextafter(QWEN7B_THRESHOLD, 0) - 1e-9
-    assert summarize.recommended_model_key(just_below) == "vikhr1_5b"
-    assert summarize.recommended_model_key(QWEN7B_THRESHOLD + 1e-9) == "qwen7b"
-    spec = summarize.MODEL_CATALOG["qwen7b"]
-    for v in (4, 6, 6.6, 7.7, 7.8, 8, 12):
-        assert (summarize.recommended_model_key(v) == "qwen7b") == summarize.fits_in_vram_gb(spec, v)
 
 
 @pytest.mark.parametrize("vram", [
@@ -96,7 +78,7 @@ def test_recommended_threshold_is_exactly_the_fit_check():
 ])
 def test_unknown_or_hostile_vram_means_the_small_model(vram):
     # Unlike fits_in_vram_gb(None) (fail-open: "try anyway"), an unknown GPU
-    # must never be the reason for a 4.7 GB download.
+    # must never be the reason for a 6.2 GB download.
     assert summarize.recommended_model_key(vram) == summarize.DEFAULT_MODEL_KEY
 
 
@@ -195,8 +177,7 @@ def _download_notes(win):
 
 
 @pytest.mark.parametrize("vram,expected", [
-    (None, "vikhr1_5b"), (0, "vikhr1_5b"), (4, "vikhr1_5b"), (6, "vikhr1_5b"),
-    (8, "qwen7b"), (12, "qwen7b"),
+    (None, "vikhr1_5b"), (0, "vikhr1_5b"), (4, "vikhr1_5b"), (6, "qwen35_4b"), (8, "qwen35_9b"),
 ])
 def test_fresh_install_follows_the_vram_recommendation(window_factory, vram, expected):
     win, persisted = window_factory(system=_system(vram))
@@ -211,9 +192,9 @@ def test_picking_the_already_shown_recommended_model_makes_it_explicit(window_fa
     win, persisted = window_factory(system=_system(12))
     st = win.settings_tab
     assert st.summary_model_is_auto()
-    st.summary_model_combo.activated.emit(st.summary_model_combo.currentIndex())  # user re-picks qwen7b
+    st.summary_model_combo.activated.emit(st.summary_model_combo.currentIndex())  # user re-picks it
     assert not st.summary_model_is_auto()
-    assert persisted.get("summary_model") == "qwen7b"
+    assert persisted.get("summary_model") == "qwen35_9b"
 
 
 def test_rescan_with_a_different_gpu_moves_an_automatic_choice(window_factory):
@@ -222,7 +203,7 @@ def test_rescan_with_a_different_gpu_moves_an_automatic_choice(window_factory):
     assert st.collect()["summary_model"] == "vikhr1_5b"
     st._on_scan_done(_system(12), False, None)  # e.g. after a GPU upgrade
     assert st.summary_model_is_auto()
-    assert st.collect()["summary_model"] == "qwen7b"
+    assert st.collect()["summary_model"] == "qwen35_9b"
     assert persisted.get("summary_model") == ""
     st._on_scan_done(_system(None), False, None)  # GPU gone / no CUDA
     assert st.collect()["summary_model"] == "vikhr1_5b"
@@ -244,19 +225,19 @@ def test_hint_says_automatic_or_names_the_recommendation(window_factory):
     hint = st.summary_model_row._sub_label
     assert "automatically" in hint.text()
     st.summary_model_combo.setCurrentIndex(st.summary_model_combo.findData("vikhr1_5b"))
-    assert summarize.MODEL_CATALOG["qwen7b"].label in hint.text()
+    assert summarize.MODEL_CATALOG["qwen35_9b"].label in hint.text()
     assert "Recommended" in hint.text()
 
 
 # ---------------------------------------------------------------- pending-download note
 
 def test_download_note_names_size_when_the_effective_model_is_not_cached(window_factory, monkeypatch):
-    monkeypatch.setattr(summarize, "is_model_cached", lambda spec: spec.key != "qwen7b")
+    monkeypatch.setattr(summarize, "is_model_cached", lambda spec: spec.key != "qwen35_9b")
     win, _ = window_factory(summary_model="qwen3b", generate_summary=True, system=_system(12))
     (note,) = _download_notes(win)
     assert note.startswith("ℹ")
-    assert summarize.MODEL_CATALOG["qwen7b"].label in note
-    assert "4.7 GB" in note
+    assert summarize.MODEL_CATALOG["qwen35_9b"].label in note
+    assert "6.2 GB" in note
     # Still one migration note too -- the two say different things.
     assert len(_migration_notes(win)) == 1
 

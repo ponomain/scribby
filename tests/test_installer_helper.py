@@ -85,7 +85,7 @@ def system32(tmp_path):
 def preflight(env, root, system32, **over):
     drive = _drive(root)
     opts = {
-        "MinDriverMajor": 580, "MinFreeGbApp": 13, "MinFreeGbProfile": 9, "NoNvidiaPolicy": "warn",
+        "MinDriverMajor": 580, "MinFreeGbApp": 13, "MinFreeGbProfile": 14, "NoNvidiaPolicy": "warn",
         "NvidiaSmiOutput": GOOD_SMI, "FreeGbJson": json.dumps({drive: 500}), "ProcessesJson": "[]",
         "LongPathsEnabled": 1, "System32Dir": system32,
     }
@@ -137,7 +137,7 @@ def test_preflight_disk_blocks_with_numbers(env, root, system32):
 
 def test_preflight_profile_disk_warns(env, root, system32):
     drive = _drive(root)
-    # Same drive for the app and the profile: the warning needs room for both (13 + 9).
+    # Same drive for the app and the profile: the warning needs room for both (13 + 14).
     lines = preflight(env, root, system32, FreeGbJson=json.dumps({drive: 20.5}))
     assert lines == [f"WARN|disk_profile|20.5|{drive}", "END"]
 

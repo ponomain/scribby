@@ -25,7 +25,7 @@ Scribby transcribes audio and video recordings and labels who is speaking
 command-line engine. Your audio and transcripts are not sent anywhere.
 
 > [!NOTE]
-> **This is an early release, v0.1.2.** The installer is not
+> **This is an early release, v0.2.0.** The installer is not
 > code-signed, so Windows SmartScreen will warn
 > ([what to do](docs/install.md#windows-smartscreen-warning)). Scribby was
 > tested on one GPU model only ([Requirements](docs/install.md#requirements)).
@@ -34,7 +34,8 @@ command-line engine. Your audio and transcripts are not sent anywhere.
 ## What it does
 
 - Transcription with [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
-  (Whisper `tiny` to `large-v3`), with optional glossary presets for names and jargon.
+  (Whisper `tiny` to `large-v3`), with optional glossary presets for names and
+  jargon, or with [GigaAM or Parakeet](docs/using.md#gigaam-and-parakeet).
 - Speaker labels with [pyannote.audio](https://github.com/pyannote/pyannote-audio);
   speakers can be renamed afterwards.
 - A batch queue, Live mode for the default microphone, and exports to TXT, SRT,
@@ -44,6 +45,8 @@ command-line engine. Your audio and transcripts are not sent anywhere.
   into a separate `.redacted.txt` file (a first pass, not a guarantee).
 - A second-language mode for recordings that mix two spoken languages, and nine
   interface languages: English and eight machine-translated ones.
+
+Speed, GPU memory and error rates of the models: [docs/benchmarks.md](docs/benchmarks.md).
 
 Scribby goes online only for installation, model downloads and Hugging Face
 checks, and a weekly update check; there is no telemetry. Offline mode

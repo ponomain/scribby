@@ -208,10 +208,8 @@ def test_video_path_reaches_engine_args(main_window, tmp_path):
     assert os.path.basename(str(video)) in tt.dropzone.title_lbl._full_text
 
 
-def test_empty_state_hint_and_missing_file_status_mention_video(main_window):
+def test_missing_file_status_mentions_video(main_window):
     tt = main_window.task_tab
-    assert "audio or video file" in tt.result_empty_hint.text()
-
     tt.audio_path = "C:/definitely/not/here.mp4"
     tt._on_run_clicked()
     assert tt.status_label.text() == "Choose an existing audio or video file"

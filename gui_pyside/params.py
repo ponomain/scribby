@@ -11,6 +11,12 @@ that's still true now that this is the only GUI.
 """
 import functools
 import os
+import sys
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from onnx_recognizer import ONNX_MODELS  # noqa: E402  -- project root, loads no heavy package
 
 
 def QT_TRANSLATE_NOOP(_context, text):
@@ -19,8 +25,16 @@ def QT_TRANSLATE_NOOP(_context, text):
     return text
 
 
-MODELS = ["tiny", "base", "small", "medium", "large-v2", "large-v3"]
+MODELS = ["tiny", "base", "small", "medium", "large-v2", "large-v3", "large-v3-turbo"]
+# Copy of the engine's table; tests/test_whisper_turbo.py compares them.
+WHISPER_REPO_OVERRIDES = {"large-v3-turbo": "dropbox-dash/faster-whisper-large-v3-turbo"}
+# Was not trained to translate and is weak on Hindi (CER 20.9% against 7.7% for large-v3).
+TURBO_MODEL = "large-v3-turbo"
+# Settings -> Recognition. Product names, the same in every UI language.
+ENGINE_NAMES = {"whisper": "Whisper", **{key: spec.label for key, spec in ONNX_MODELS.items()}}
 COMPUTE_TYPES = ["int8", "int8_float16", "float16", "float32"]
+# The engine refuses these with --device cpu.
+CPU_UNSUPPORTED_COMPUTE = ("int8_float16", "float16")
 BEAM_SIZES = [1, 2, 3, 5, 8, 10]
 
 # Spoken-language list. Code set (everything except "auto") is
@@ -211,25 +225,84 @@ def sorted_language_codes(locale_name="en", include_auto=True):
 # / _model_cached, same duplication rationale as above).
 MODEL_PARAMS_B = {
     "tiny": 0.039, "base": 0.074, "small": 0.244,
-    "medium": 0.769, "large-v2": 1.55, "large-v3": 1.55,
+    "medium": 0.769, "large-v3-turbo": 0.81, "large-v2": 1.55, "large-v3": 1.55,
 }
 BYTES_PER_PARAM = {"int8": 1.0, "int8_float16": 1.2, "float16": 2.0, "float32": 4.0}
+# The Whisper model stays in GPU memory while speaker detection runs, so the
+# two add up. Measured in GB on 2026-12-29 with PyTorch capped at 1750 MiB, where
+# detection still passes (1500 fails): small int8_float16 2.3, large-v3 int8_float16 3.8,
+# float16 5.6; without detection 0.7, 2.4 and 4.1.
 MEMORY_OVERHEAD_GB = 2.5
+MEMORY_OVERHEAD_NO_DETECTION_GB = 1.0
 MODEL_DOWNLOAD_MB = {
     "tiny": 75, "base": 145, "small": 484,
-    "medium": 1500, "large-v2": 3000, "large-v3": 3000,
+    "medium": 1500, "large-v3-turbo": 1600, "large-v2": 3000, "large-v3": 3000,
 }
 
 
-def estimate_memory_gb(model, compute_type):
+# Peak use during recognition, measured on 2026-12-29. "cuda": pieces of up to
+# 30 s (GigaAM 26); speaker detection starts after the model is freed and needs less (2.1).
+# "cpu": RAM of the engine process (Whisper medium int8, measured the same way,
+# took 3.2 GB; the formula below gives 3.3).
+ONNX_MEMORY_GB = {
+    "gigaam-v4": {"cuda": 2.5, "cpu": 1.3},
+    "parakeet-v3": {"cuda": 2.6, "cpu": 4.1},
+}
+# The cuda numbers leave out what Windows and other programs already hold,
+# 0.25 GB on an idle laptop and more with a browser open.
+ONNX_GPU_HEADROOM_GB = 0.5
+
+
+def unrecognized_language(sc):
+    """The first chosen language that the selected GigaAM or Parakeet does not
+    recognize, or None. "auto" is never one: the engine detects the language."""
+    spec = ONNX_MODELS.get(sc.get("engine"))
+    language = sc.get("language") or "auto"
+    if spec is None or language == "auto":
+        return None
+    chosen = (language, sc.get("second_language"))
+    return next((code for code in chosen if code and code not in spec.languages), None)
+
+
+def effective_model(sc):
+    """The --model value of a run. ``sc["model"]`` is only the Whisper size:
+    it stays set while GigaAM or Parakeet is selected, and is used when that
+    engine does not recognize the chosen language."""
+    engine = sc.get("engine")
+    return engine if engine in ONNX_MODELS and not unrecognized_language(sc) else sc["model"]
+
+
+def download_mb(model, device):
+    if model in ONNX_MODELS:
+        return round(ONNX_MODELS[model].download_gb(device) * 1000)
+    return MODEL_DOWNLOAD_MB.get(model, 0)
+
+
+def estimate_memory_gb(model, compute_type, device="cuda", detect_speakers=True):
+    """``detect_speakers`` matters only for Whisper on the GPU: RAM was not
+    measured without detection."""
+    if model in ONNX_MODELS:
+        headroom = ONNX_GPU_HEADROOM_GB if device == "cuda" else 0
+        return round(ONNX_MEMORY_GB[model][device] + headroom, 1)
     params = MODEL_PARAMS_B.get(model, 1.55)
     per_param = BYTES_PER_PARAM.get(compute_type, 2.0)
-    return round(params * per_param + MEMORY_OVERHEAD_GB, 1)
+    alone = device == "cuda" and not detect_speakers
+    return round(params * per_param + (MEMORY_OVERHEAD_NO_DETECTION_GB if alone else MEMORY_OVERHEAD_GB), 1)
 
 
-def model_cached(model):
+def fits_memory(model, compute_type, device, system):
+    """Whether a run without speaker detection fits in all of the GPU's memory,
+    or in all of the RAM on the CPU. True while that amount is unknown."""
+    total = (system or {}).get("vram_gb" if device == "cuda" else "ram_gb")
+    if isinstance(total, bool) or not isinstance(total, (int, float)) or not total > 0:
+        return True
+    return estimate_memory_gb(model, compute_type, device, detect_speakers=False) <= total
+
+
+def model_cached(model, device="cuda"):
     """True if the faster-whisper `model` (a MODELS name) has a downloaded
-    model.bin in the Hugging Face cache. Local only, no network. The cache
+    model.bin in the Hugging Face cache; for GigaAM and Parakeet, every file
+    that `device` needs. Local only, no network. The cache
     folder comes from huggingface_hub.constants.HF_HUB_CACHE, which honours
     HF_HOME/HF_HUB_CACHE (the old hardcoded ~\\.cache\\huggingface\\hub did
     not), and the repo folder is matched exactly: a substring match let
@@ -237,8 +310,13 @@ def model_cached(model):
     try:
         from huggingface_hub import constants  # lazy: keeps this module light
 
-        repo_dir = os.path.join(constants.HF_HUB_CACHE, f"models--Systran--faster-whisper-{model}")
+        spec = ONNX_MODELS.get(model)
+        repo_id = spec.repo_id if spec else WHISPER_REPO_OVERRIDES.get(model, f"Systran/faster-whisper-{model}")
+        repo_dir = os.path.join(constants.HF_HUB_CACHE, "models--" + repo_id.replace("/", "--"))
         snapshots = os.path.join(repo_dir, "snapshots")
+        if spec:
+            return all(os.path.isfile(os.path.join(snapshots, spec.revision, name))
+                       for name in spec.files(device))
         return any(os.path.isfile(os.path.join(snapshots, name, "model.bin"))
                    for name in os.listdir(snapshots))
     except Exception:
@@ -247,8 +325,8 @@ def model_cached(model):
 
 def recommend_settings(system):
     rec = {"device": "cpu", "model": "small", "compute_type": "int8", "beam_size": 5}
-    if system and system.get("cuda_available") and system.get("vram_gb"):
-        vram = system["vram_gb"]
+    vram = (system or {}).get("vram_gb") or 0
+    if system and system.get("cuda_available") and vram >= estimate_memory_gb("base", "int8", "cuda"):
         rec["device"] = "cuda"
         if vram >= 10:
             rec.update({"model": "large-v3", "compute_type": "float16"})
@@ -262,7 +340,8 @@ def recommend_settings(system):
             rec.update({"model": "base", "compute_type": "int8"})
     else:
         ram = (system or {}).get("ram_gb") or 8
-        if ram >= 16:
+        # Part of a 16 GB computer's RAM can be reserved by hardware.
+        if ram >= 13.5:
             rec.update({"model": "small", "compute_type": "int8", "beam_size": 3})
         else:
             rec.update({"model": "base", "compute_type": "int8", "beam_size": 1})

@@ -9,6 +9,11 @@ A recording with exactly one speaker needs no token: set Speakers to "Exact"
 and 1 in the GUI, or use `--speakers 1` on the command line. Speaker
 identification is then skipped, and the transcript has no speaker labels.
 
+Scribby assigns the speaker word by word and splits a line wherever the speaker
+changes, but a change of only one or two words inside a line is ignored. When
+you translate to English, lines are not split: each gets the speaker of most of
+its words.
+
 ## Getting a token
 
 1. Create a free account at <https://huggingface.co/join>.

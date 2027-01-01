@@ -17,9 +17,12 @@
 #   venv312\Scripts\python.exe -m pip install pip==26.2.1
 #   venv312\Scripts\python.exe -m pip install --no-deps --index-url https://download.pytorch.org/whl/cu130 torch==2.13.0+cu130 torchaudio==2.11.0+cu130
 #   venv312\Scripts\python.exe -m pip install -r requirements-engine.txt
+#   venv312\Scripts\python.exe -m pip install --no-deps --force-reinstall onnxruntime-gpu==1.32.0
 #   venv312\Scripts\python.exe -m pip check
 #
-# Why two steps: the +cu130 local version exists only on
+# The forced reinstall is explained at the onnxruntime pins in section 3.
+#
+# Why PyTorch goes first: the +cu130 local version exists only on
 # https://download.pytorch.org/whl/cu130 (verified: torch 2.13.0+cu130 and
 # torchaudio 2.11.0+cu130 cp312 win_amd64 wheels are listed there). Using that
 # index as an EXTRA index for the whole file would let pip prefer
@@ -90,8 +93,20 @@ pyannote-audio==4.0.7
 # bypasses it by decoding with PyAV. It is the plain PyPI
 # build (0.16.0), not the +cu130 one from the PyTorch index -- keep it that
 # way (this is why the PyTorch index is not used as an extra index).
+# onnx-asr: GigaAM and Parakeet recognition (onnx_recognizer.py).
+# onnxruntime and onnxruntime-gpu are both needed, always at the same version:
+# faster-whisper requires the distribution named onnxruntime (pip check fails
+# without it), and only onnxruntime-gpu has the CUDA provider. Both unpack into
+# the same onnxruntime folder, so the one installed last wins, and pip does not
+# promise an order inside this file: hence the forced reinstall of
+# onnxruntime-gpu after it. If CUDA disappears from onnxruntime, repeat that
+# command: a plain install answers "already satisfied" and pip check sees
+# nothing. 1.32.0 uses the CUDA 13 libraries that ship with torch.
 # --------------------------------------------------------------------------
 faster-whisper==1.2.1
+onnx-asr==0.13.0
+onnxruntime==1.32.0
+onnxruntime-gpu==1.32.0
 huggingface_hub==1.30.0
 psutil==7.2.2
 packaging==26.3
@@ -146,7 +161,6 @@ mpmath==1.3.0
 multidict==6.9.1
 narwhals==2.25.0
 networkx==3.6.1
-onnxruntime==1.29.0
 opentelemetry-api==1.44.0
 opentelemetry-exporter-otlp==1.44.0
 opentelemetry-exporter-otlp-proto-common==1.44.0

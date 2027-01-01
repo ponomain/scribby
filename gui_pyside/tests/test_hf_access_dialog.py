@@ -17,6 +17,8 @@ from PySide6.QtWidgets import QDialog, QLineEdit, QWidget
 import hf_access
 import hf_access_dialog
 import i18n
+import params
+import summarize
 import theme as th
 from hf_access import AccessResult, AccessState
 from hf_access_dialog import HfAccessDialog
@@ -551,15 +553,21 @@ def test_large_screen_needs_no_scroll(qapp, monkeypatch):
 
 def test_about_text_licences_match_notice_md(make):
     notice = open(os.path.join(REPO_ROOT, "NOTICE.md"), encoding="utf-8").read()
-    rows = {name: next(line for line in notice.splitlines() if line.startswith("|") and key in line)
-            for name, key in (("pyannote", hf_access.DIARIZATION_REPO_ID), ("whisper", "faster-whisper-"),
-                              ("qwen", "Qwen2.5-7B-Instruct-GGUF"), ("vikhr", "Vikhr-Qwen-2.5-1.5B"))}
-    assert hf_access_dialog.PYANNOTE_LICENCE in rows["pyannote"]
-    assert hf_access.MODEL_URL in rows["pyannote"], "attribution URL"
-    assert hf_access_dialog.WHISPER_LICENCE in rows["whisper"]
-    assert hf_access_dialog.SUMMARY_LICENCE in rows["qwen"] and hf_access_dialog.SUMMARY_LICENCE in rows["vikhr"]
+
+    def row(key):
+        return next(line for line in notice.splitlines() if line.startswith("|") and key in line)
+
+    assert hf_access_dialog.PYANNOTE_LICENCE in row(hf_access.DIARIZATION_REPO_ID)
+    assert hf_access.MODEL_URL in row(hf_access.DIARIZATION_REPO_ID), "attribution URL"
+    for repo in ("Systran/faster-whisper-", *params.WHISPER_REPO_OVERRIDES.values()):
+        assert hf_access_dialog.WHISPER_LICENCE in row(repo)
     dlg = make()
     about = "\n".join(lbl.text() for lbl in dlg.about_labels)
+    for spec in summarize.MODEL_CATALOG.values():
+        assert hf_access_dialog.SUMMARY_LICENCE in row(spec.repo_id)
+        assert spec.label.split(" (")[0] in about, "the dialog names every summary model"
+    for spec in params.ONNX_MODELS.values():
+        assert spec.label in about
     for licence in (hf_access_dialog.PYANNOTE_LICENCE, hf_access_dialog.WHISPER_LICENCE,
                     hf_access_dialog.SUMMARY_LICENCE):
         assert f"{licence} licence" in about

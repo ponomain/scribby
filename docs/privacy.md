@@ -9,15 +9,15 @@ The network is used only for these things:
 
 | What | Where | When |
 |---|---|---|
-| Model downloads (Whisper, pyannote pipeline, summary models) | `huggingface.co` | First use of each model; later runs use the local cache |
+| Model downloads (Whisper, GigaAM, Parakeet, pyannote pipeline, summary models) | `huggingface.co` | First use of each model; later runs use the local cache |
 | Hugging Face token, access and model-hash checks | `huggingface.co` | Diarizing runs and model loads (a hash that was already verified is not re-checked online). In the GUI also: one access check when you press Start with speaker labels on and a token that has not been checked yet (skipped once the speaker model is downloaded), and the check (plus, for a pasted token, Hugging Face's own token validation) when you click "Check my setup" or "Save and check" in the speaker-identification dialog. If the token comes from the token file that a browser-based `hf auth login` wrote, Scribby may first renew that sign-in with a request to `huggingface.co`, because such a token expires. That request comes right before the token is sent, never in Offline mode and never for a token from the `HF_TOKEN` environment variable |
 | Package installs by `pip` | `pypi.org` / `files.pythonhosted.org`, `download.pytorch.org` (the PyTorch index; its wheel files are served from `download-r2.pytorch.org`), `github.com` (the llama-cpp-python wheel; GitHub redirects the download to `release-assets.githubusercontent.com`) | Installation (`setup.ps1`, which the installer runs) only |
 | Download of the private Python (installer only) | `github.com`, which redirects to `release-assets.githubusercontent.com`; before it starts, the installer also checks that `pypi.org`, `download.pytorch.org`, `github.com` and `release-assets.githubusercontent.com` answer (it does not continue until they do) and that `download-r2.pytorch.org` answers (if not, it only warns that the speech engine download may fail) | Installation (the installer `.exe`) only; the download is SHA256-checked |
 | Update check (GUI only) | `api.github.com` | When the GUI starts, at most once a week (a failed check is tried again after a day), while "Check every week" is on; and when you press "Check for updates". Never in Offline mode |
 
 Your Hugging Face token ([how to set it up](speaker-labels.md)) is sent only
-to Hugging Face, for the gated pyannote pipeline and the checks in the table. The Whisper and summary models are
-public and are downloaded without a token.
+to Hugging Face, for the gated pyannote pipeline and the checks in the table. The other speech models and the
+summary models are public and are downloaded without a token.
 
 The speaker-identification dialog has three link buttons (sign up, the model
 page, your token settings). They open those `huggingface.co` pages in your own

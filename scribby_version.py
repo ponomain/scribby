@@ -27,7 +27,7 @@ This is the application's version only. A future machine-readable output
 (for example a `--json` mode) will carry its own separate schema version.
 """
 
-__version__ = "0.1.2"
+__version__ = "0.2.0"
 
 
 def version_text() -> str:

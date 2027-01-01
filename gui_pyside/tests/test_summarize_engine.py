@@ -280,6 +280,21 @@ def test_one_huge_live_transcript_row_is_split_to_fit_a_small_context():
     assert result
 
 
+def test_raised_output_limits_leave_room_for_the_text_in_the_fallback_context(monkeypatch):
+    """The full 1600 tokens next to a 2400-token prompt would make the reduce
+    budget negative in a 4096 context, and the run would fail. The chunk limit
+    stays at 600: Qwen3.5-4B's chunk summaries were cut off at 341."""
+    monkeypatch.setattr(summarize, "_prompt_overhead_tokens", lambda llm, tmpl: 2400)
+    llm = SmallContextLlama(n_ctx=4096)
+    transcript = "\n".join(f"Speaker 1: {' '.join(['w'] * 900)}" for _ in range(3))
+
+    assert summarize._map_reduce_summarize(llm, transcript, _spec(max_tokens_final=1600, max_tokens_chunk=600), None)
+
+    assert all(2400 + len(user.split()) + limit <= 4096
+               for (_, user), limit in zip(llm.calls, llm.max_tokens_seen))
+    assert llm.max_tokens_seen[0] == 600, "the first call summarizes a chunk"
+
+
 def test_prompt_too_big_for_the_context_raises_a_clear_error_instead_of_overflowing():
     llm = SmallContextLlama(n_ctx=400)
     spec = summarize.MODEL_CATALOG[summarize.DEFAULT_MODEL_KEY]
@@ -468,6 +483,56 @@ def test_summarize_transcript_writes_output_and_returns_text(monkeypatch, tmp_pa
     assert result
     assert out_path.read_text(encoding="utf-8") == result + "\n"
     assert llm.closed, "the loaded model must be closed after use to free VRAM promptly"
+
+
+class ThinkingLlama(FakeLlama):
+    """The parts of llama_cpp.Llama that _disable_thinking() reads."""
+
+    chat_handler = None
+    _model = SimpleNamespace(token_get_text=lambda token: "<eos>")
+
+    def __init__(self, metadata):
+        super().__init__()
+        self.metadata = metadata
+
+    def token_eos(self):
+        return 7
+
+
+@pytest.fixture
+def summarize_with(monkeypatch, tmp_path):
+    """Runs summarize_transcript() on `llm`; llama_cpp's formatter echoes what it is called with."""
+    formats = SimpleNamespace(
+        Jinja2ChatFormatter=lambda template, **_: lambda **kwargs: (template, kwargs),
+        chat_formatter_to_chat_completion_handler=lambda formatter: formatter)
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(llama_chat_format=formats))
+    monkeypatch.setattr(summarize, "ensure_llama_runtime", lambda: None)
+    monkeypatch.setattr(summarize, "download_model", lambda *a, **k: tmp_path / "model.gguf")
+
+    def run(llm, model_key):
+        monkeypatch.setattr(summarize, "load_model", lambda *a, **k: llm)
+        return summarize.summarize_transcript(ROWS, model_key, tmp_path / "out.txt")
+
+    return run
+
+
+@pytest.mark.parametrize("model_key,switched_off", [
+    ("qwen35_9b", True), ("qwen35_4b", True), ("qwen7b", False), ("vikhr1_5b", False),
+])
+def test_thinking_is_switched_off_only_for_models_that_think(summarize_with, model_key, switched_off):
+    llm = ThinkingLlama({"tokenizer.chat_template": "TEMPLATE"})
+    summarize_with(llm, model_key)
+    if switched_off:
+        assert llm.chat_handler(messages=[]) == ("TEMPLATE", {"messages": [], "enable_thinking": False})
+    else:
+        assert llm.chat_handler is None
+
+
+def test_thinking_model_without_a_chat_template_is_an_error(summarize_with):
+    llm = ThinkingLlama({})
+    with pytest.raises(summarize.SummarizationError, match="no chat template"):
+        summarize_with(llm, "qwen35_9b")
+    assert llm.calls == [] and llm.closed
 
 
 @pytest.mark.parametrize("failing_call", ["overhead_probe", "real_completion"])

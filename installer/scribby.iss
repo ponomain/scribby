@@ -33,7 +33,7 @@
 ; Preflight thresholds; NoNvidiaPolicy decided by task 7 (no NVIDIA = warning).
 #define NoNvidiaPolicy "warn"
 #define MinFreeGbApp "13"
-#define MinFreeGbProfile "9"
+#define MinFreeGbProfile "14"
 
 [Setup]
 ; Never change AppId: it ties every later install to the same unins000.dat.

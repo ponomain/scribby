@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" width="760" height="340" role="img" aria-label="Peak GPU memory" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<rect x="0.5" y="0.5" width="759" height="339" rx="8" fill="#212126" stroke="#35353b"/>
+<text x="20.0" y="30.0" font-size="17" fill="#f3f3f3" font-weight="600">Peak GPU memory</text>
+<text x="20.0" y="51.0" font-size="13" fill="#a4a4ac">GB above idle, Whisper at float16.</text>
+<rect x="20" y="65" width="12" height="12" rx="3" fill="#2e8bd6"/>
+<text x="38.0" y="75.5" font-size="13" fill="#a4a4ac">Recognition only</text>
+<rect x="210" y="65" width="12" height="12" rx="3" fill="#bd8200"/>
+<text x="228.0" y="75.5" font-size="13" fill="#a4a4ac">With speaker labels</text>
+<text x="178.0" y="119.5" font-size="13" fill="#f3f3f3" text-anchor="end">Whisper large-v3</text>
+<path d="M190 100H442.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#2e8bd6"/>
+<text x="454.5" y="111.5" font-size="13" fill="#f3f3f3">4.2</text>
+<path d="M190 116H666.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#bd8200"/>
+<text x="678.0" y="127.5" font-size="13" fill="#f3f3f3">7.8</text>
+<text x="178.0" y="167.5" font-size="13" fill="#f3f3f3" text-anchor="end">Whisper large-v3-turbo</text>
+<path d="M190 148H327.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#2e8bd6"/>
+<text x="339.9" y="159.5" font-size="13" fill="#f3f3f3">2.3</text>
+<path d="M190 164H558.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#bd8200"/>
+<text x="570.9" y="175.5" font-size="13" fill="#f3f3f3">6.1</text>
+<text x="178.0" y="215.5" font-size="13" fill="#f3f3f3" text-anchor="end">Whisper small</text>
+<path d="M190 196H237.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#2e8bd6"/>
+<text x="249.0" y="207.5" font-size="13" fill="#f3f3f3">0.8</text>
+<text x="198.0" y="223.5" font-size="12" fill="#a4a4ac">not measured</text>
+<text x="178.0" y="263.5" font-size="13" fill="#f3f3f3" text-anchor="end">Parakeet v3</text>
+<path d="M190 244H342.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#2e8bd6"/>
+<text x="354.2" y="255.5" font-size="13" fill="#f3f3f3">2.6</text>
+<path d="M190 260H433.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#bd8200"/>
+<text x="445.2" y="271.5" font-size="13" fill="#f3f3f3">4.0</text>
+<text x="178.0" y="311.5" font-size="13" fill="#f3f3f3" text-anchor="end">GigaAM v4</text>
+<path d="M190 292H268.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#2e8bd6"/>
+<text x="280.2" y="303.5" font-size="13" fill="#f3f3f3">1.3</text>
+<path d="M190 308H433.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4H190z" fill="#bd8200"/>
+<text x="445.3" y="319.5" font-size="13" fill="#f3f3f3">4.0</text>
+<line x1="190" y1="92" x2="190" y2="332" stroke="#3f3f46"/>
+</svg>

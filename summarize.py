@@ -252,18 +252,61 @@ class SummaryModelSpec:
     # in a task with no single "correct" creative answer).
     temperature: float
     # Rough total VRAM this model needs once fully offloaded to GPU at
-    # N_CTX, weights + KV cache + compute buffers. Both are set from
-    # measured peaks: Vikhr 1.5B ~1.7GB at n_ctx=8192, Qwen2.5-7B ~6.6GB on
+    # N_CTX, weights + KV cache + compute buffers. All are set from
+    # measured peaks: Vikhr 1.5B ~1.7GB at n_ctx=8192, Qwen2.5-7B ~6.6GB,
+    # Qwen3.5-9B 6.1GiB and Qwen3.5-4B 4.0GiB above idle, on
     # the RTX 5070 Ti Laptop. Used only for the pre-flight fits_in_vram_gb
     # check below -- a rough "does this obviously not fit" gate, not a
     # precision budget.
     approx_vram_gb: float
+    # The model's chat template starts a reasoning block unless it is told
+    # not to (Qwen3.5 4B/9B); see _disable_thinking().
+    disable_thinking: bool = False
+    # Output limits at N_CTX; a smaller context lowers them (_output_limits).
+    max_tokens_final: int = 800
+    max_tokens_chunk: int = 300
 
 
 MODEL_CATALOG = {
+    "qwen35_9b": SummaryModelSpec(
+        key="qwen35_9b",
+        label="Qwen3.5-9B (best quality)",
+        repo_id="bartowski/Qwen_Qwen3.5-9B-GGUF",
+        filenames=("Qwen_Qwen3.5-9B-Q4_K_M.gguf",),
+        sha256s=("d784ce9eda1a5a7b51e8f705a9e6310844bf4f173654d115823c775fdea56d43",),
+        revision="182be2fd6c7bc44887d88a91cb03ff009cc9f549",
+        approx_download_gb=6.2,
+        tooltip=(
+            "Best quality: the most complete summaries. "
+            "~6.2 GB download, needs ~8 GB of graphics memory."
+        ),
+        temperature=0.4,
+        approx_vram_gb=6.6,
+        disable_thinking=True,
+        max_tokens_final=1600,
+        max_tokens_chunk=600,
+    ),
+    "qwen35_4b": SummaryModelSpec(
+        key="qwen35_4b",
+        label="Qwen3.5-4B (for 6 GB graphics cards)",
+        repo_id="ggml-org/Qwen3.5-4B-GGUF",
+        filenames=("Qwen3.5-4B-Q4_K_M.gguf",),
+        sha256s=("217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",),
+        revision="8d43d974efc48399cb58957ad49c8b26bf5a109c",
+        approx_download_gb=3.0,
+        tooltip=(
+            "Nearly as complete as Qwen3.5-9B, with more factual errors. "
+            "~3.0 GB download, needs ~6 GB of graphics memory."
+        ),
+        temperature=0.4,
+        approx_vram_gb=4.6,
+        disable_thinking=True,
+        max_tokens_final=1600,
+        max_tokens_chunk=600,
+    ),
     "qwen7b": SummaryModelSpec(
         key="qwen7b",
-        label="Qwen2.5-7B-Instruct (best quality)",
+        label="Qwen2.5-7B-Instruct (fewer errors in Russian)",
         repo_id="Qwen/Qwen2.5-7B-Instruct-GGUF",
         filenames=(
             "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf",
@@ -276,8 +319,8 @@ MODEL_CATALOG = {
         revision="bb5d59e06d9551d752d08b292a50eb208b07ab1f",
         approx_download_gb=4.7,
         tooltip=(
-            "Best quality. For long (up to ~1h) mixed Russian/English technical "
-            "recordings. ~4.7 GB download, needs ~8 GB of graphics memory."
+            "Shorter summaries than Qwen3.5-9B, but fewer factual errors in "
+            "Russian. ~4.7 GB download, needs ~8 GB of graphics memory."
         ),
         temperature=0.4,
         approx_vram_gb=6.6,
@@ -303,21 +346,16 @@ MODEL_CATALOG = {
         approx_vram_gb=1.8,
     ),
 }
-# Both remaining entries are Apache-2.0. Which one a user gets by default
-# depends on the GPU (user decision 2026-11-07, see recommended_model_key):
-# PREFERRED_MODEL_KEY whenever it fits, otherwise DEFAULT_MODEL_KEY.
+# Every entry is Apache-2.0. Which one a user gets by default depends on the
+# GPU (see recommended_model_key).
 #
 # DEFAULT_MODEL_KEY is the *safe fallback*: the model used when VRAM is
-# unknown (no scan yet, CPU-only) or too small for the preferred one, and
+# unknown (no scan yet, CPU-only) or too small for the preferred ones, and
 # what resolve_model_key() returns for a missing/retired/garbage key. It
-# fits almost any GPU and is the cheapest first download. It is no longer
-# "the model every new user gets" -- on a GPU with enough memory that is
-# PREFERRED_MODEL_KEY.
+# fits almost any GPU and is the cheapest first download.
 DEFAULT_MODEL_KEY = "vikhr1_5b"
-# Best quality (QA 2026-11-07: clearly more faithful than vikhr1_5b), at the
-# cost of a ~4.7 GB first download and ~6.6 GB VRAM peak measured on the
-# RTX 5070 Ti Laptop (9-12 s per summary vs 3.4-4.6 s).
-PREFERRED_MODEL_KEY = "qwen7b"
+# Automatic choice, best first: the first one that fits the GPU wins.
+PREFERRED_MODEL_KEYS = ("qwen35_9b", "qwen35_4b")
 
 # Keys that used to be in MODEL_CATALOG, mapped to the model name the GUI
 # shows in its one-time "this model was removed" note. A settings.json saved
@@ -668,8 +706,6 @@ def _glossary_instruction(glossary_text: Optional[str]) -> str:
 # past this, never silent truncation.
 N_CTX = 8192
 
-MAX_TOKENS_FINAL = 800
-MAX_TOKENS_CHUNK = 300
 # Fixed safety margin subtracted from N_CTX before computing how much raw
 # transcript text a single call can hold -- covers the system/instruction
 # prompt overhead (measured per-call via the model's own tokenizer, see
@@ -984,10 +1020,10 @@ def fits_in_vram_gb(spec: SummaryModelSpec, vram_gb: Optional[float]) -> bool:
 
 
 def recommended_model_key(vram_gb) -> str:
-    """The summary model to use when the user hasn't picked one: the
-    preferred (best-quality) model if fits_in_vram_gb() says it fits in
-    `vram_gb` -- with today's catalog numbers that is total VRAM >= ~7.76 GB
-    (approx_vram_gb 6.6 / the 0.85 margin) -- else DEFAULT_MODEL_KEY.
+    """The summary model to use when the user hasn't picked one: the first of
+    PREFERRED_MODEL_KEYS that fits_in_vram_gb() says fits in `vram_gb` (total
+    VRAM >= ~7.76 GB for qwen35_9b, >= ~5.41 GB for qwen35_4b), else
+    DEFAULT_MODEL_KEY.
 
     `vram_gb` is system_scan.py's "vram_gb" (total VRAM of GPU 0, read via
     torch). Anything that isn't a positive finite number -- None (no CUDA
@@ -995,7 +1031,7 @@ def recommended_model_key(vram_gb) -> str:
     from a hand-edited settings.json -- means "unknown" and gets the small
     model. Deliberately NOT fits_in_vram_gb's fail-open None handling: that
     one decides whether to *attempt* a model the user already chose; here an
-    unknown GPU must not cost a 4.7 GB download of a model that then falls
+    unknown GPU must not cost a 6.2 GB download of a model that then falls
     back to CPU (load_model's last rung) and takes minutes per summary.
 
     Only "vram_gb" is consulted, not system["cuda_available"], for the same
@@ -1007,8 +1043,10 @@ def recommended_model_key(vram_gb) -> str:
         return DEFAULT_MODEL_KEY
     if not math.isfinite(vram_gb) or vram_gb <= 0:
         return DEFAULT_MODEL_KEY
-    preferred = MODEL_CATALOG[PREFERRED_MODEL_KEY]
-    return PREFERRED_MODEL_KEY if fits_in_vram_gb(preferred, vram_gb) else DEFAULT_MODEL_KEY
+    for key in PREFERRED_MODEL_KEYS:
+        if fits_in_vram_gb(MODEL_CATALOG[key], vram_gb):
+            return key
+    return DEFAULT_MODEL_KEY
 
 
 def is_model_cached(spec: SummaryModelSpec) -> bool:
@@ -1359,6 +1397,25 @@ def load_model(model_path: Path, n_gpu_layers: int = -1, n_ctx: int = N_CTX):
     raise _error(SummarizationError, "model_load_failed", error=str(last_error))
 
 
+def _disable_thinking(llm) -> None:
+    """Makes every chat call on `llm` render the GGUF's own template with
+    enable_thinking=False. llama-cpp-python 0.3.35 has no parameter for it: a
+    chat_handler is the only way to pass a template variable. A model without
+    a template is an error, because its summary would hold the reasoning."""
+    # Unit tests replace llama_chat_format: after changing the llama-cpp-python
+    # wheel or a model revision, check real output for <think> (limits_run.py on the stand).
+    template =llm.metadata.get("tokenizer.chat_template")
+    if not template:
+        raise _error(SummarizationError, "model_load_failed", error="the model file has no chat template")
+    from llama_cpp import llama_chat_format
+
+    eos = llm.token_eos()
+    formatter = llama_chat_format.Jinja2ChatFormatter(
+        template=template, eos_token=llm._model.token_get_text(eos), bos_token="", stop_token_ids=[eos])
+    llm.chat_handler = llama_chat_format.chat_formatter_to_chat_completion_handler(
+        lambda **kwargs: formatter(**{**kwargs, "enable_thinking": False}))
+
+
 def _prompt_overhead_tokens(llm, system_prompt_template: str) -> int:
     """Real token count of the fixed parts of a chat prompt (system message
     plus chat-template scaffolding), measured with the model's own loaded
@@ -1432,6 +1489,17 @@ def _context_size(llm) -> int:
     except (TypeError, ValueError):
         return N_CTX
     return value if value > 0 else N_CTX
+
+
+def _output_limits(spec: SummaryModelSpec, n_ctx: int) -> tuple:
+    """(final, chunk) output token limits for the context really loaded. They
+    shrink with the context to leave room for the text next to a large
+    template, but never below the class defaults. A 4096 context
+    (load_model()'s fallback) still gives chunks 600 tokens: at 341,
+    Qwen3.5-4B's chunk summaries were cut off."""
+    final = min(spec.max_tokens_final, max(SummaryModelSpec.max_tokens_final, n_ctx // 4))
+    chunk = min(spec.max_tokens_chunk, max(SummaryModelSpec.max_tokens_chunk, n_ctx // 6))
+    return final, chunk
 
 
 def _split_long_line(line: str, llm, budget_tokens: int):
@@ -1648,16 +1716,17 @@ def _map_reduce_summarize(
     n_ctx = _context_size(llm)
     if n_ctx != N_CTX:
         logger.info("Summary model runs with a %s-token context (requested %s); budgets follow it.", n_ctx, N_CTX)
+    max_final, max_chunk = _output_limits(spec, n_ctx)
     final_notes_tokens = _count_tokens(llm, final_notes) if final_notes else 0
     chunk_notes_tokens = _count_tokens(llm, chunk_notes) if chunk_notes else 0
     overhead = _prompt_overhead_tokens(llm, summary_prompt)
-    budget = n_ctx - overhead - final_notes_tokens - MAX_TOKENS_FINAL - SAFETY_MARGIN_TOKENS
+    budget = n_ctx - overhead - final_notes_tokens - max_final - SAFETY_MARGIN_TOKENS
     full_tokens = _count_tokens(llm, transcript_text)
 
     if full_tokens <= budget:
         _emit(progress_callback, "summarize", 50.0)
         _check_cancelled(cancel_check)
-        result = _complete(llm, summary_prompt, transcript_text, MAX_TOKENS_FINAL, spec.temperature,
+        result = _complete(llm, summary_prompt, transcript_text, max_final, spec.temperature,
                            notes=final_notes)
         _emit(progress_callback, "summarize", 100.0)
         return result
@@ -1666,7 +1735,7 @@ def _map_reduce_summarize(
     # (summarize the summaries), repeating the reduce step if even the
     # partial summaries don't all fit in one final call.
     chunk_overhead = _prompt_overhead_tokens(llm, chunk_prompt)
-    chunk_budget = n_ctx - chunk_overhead - chunk_notes_tokens - MAX_TOKENS_CHUNK - SAFETY_MARGIN_TOKENS
+    chunk_budget = n_ctx - chunk_overhead - chunk_notes_tokens - max_chunk - SAFETY_MARGIN_TOKENS
     if chunk_budget <= 0:
         raise _no_room_error(n_ctx)
     chunks = _chunk_lines(transcript_text.split("\n"), llm, chunk_budget)
@@ -1675,12 +1744,12 @@ def _map_reduce_summarize(
     for i, chunk in enumerate(chunks):
         _check_cancelled(cancel_check)  # only *between* chunks -- see SummarizationCancelled's docstring
         _emit(progress_callback, "summarize", 5.0 + 65.0 * i / max(1, len(chunks)))
-        summaries.append(_complete(llm, chunk_prompt, chunk, MAX_TOKENS_CHUNK, spec.temperature,
+        summaries.append(_complete(llm, chunk_prompt, chunk, max_chunk, spec.temperature,
                                    notes=chunk_notes))
     _emit(progress_callback, "summarize", 70.0)
 
     reduce_overhead = _prompt_overhead_tokens(llm, reduce_prompt)
-    reduce_budget = n_ctx - reduce_overhead - final_notes_tokens - MAX_TOKENS_FINAL - SAFETY_MARGIN_TOKENS
+    reduce_budget = n_ctx - reduce_overhead - final_notes_tokens - max_final - SAFETY_MARGIN_TOKENS
     level = 0
     previous_joined_tokens = None
     while True:
@@ -1689,7 +1758,7 @@ def _map_reduce_summarize(
         _check_cancelled(cancel_check)
         if joined_tokens <= reduce_budget or len(summaries) == 1:
             _emit(progress_callback, "summarize", 90.0)
-            final = _complete(llm, reduce_prompt, joined, MAX_TOKENS_FINAL, spec.temperature, notes=final_notes)
+            final = _complete(llm, reduce_prompt, joined, max_final, spec.temperature, notes=final_notes)
             _emit(progress_callback, "summarize", 100.0)
             return final
         # A level that didn't shrink the text means the reduce budget is
@@ -1704,7 +1773,7 @@ def _map_reduce_summarize(
         batches = _chunk_lines(
             [f"Part {i + 1}:\n{s}" for i, s in enumerate(summaries)], llm, reduce_budget,
         )
-        summaries = [_complete(llm, reduce_prompt, b, MAX_TOKENS_FINAL, spec.temperature, notes=final_notes)
+        summaries = [_complete(llm, reduce_prompt, b, max_final, spec.temperature, notes=final_notes)
                      for b in batches]
         _emit(progress_callback, "summarize", min(89.0, 70.0 + 10.0 * level))
 
@@ -1781,6 +1850,8 @@ def summarize_transcript(
     _emit(progress_callback, "load", 100.0)
 
     try:
+        if spec.disable_thinking:
+            _disable_thinking(llm)
         summary = _map_reduce_summarize(
             llm, transcript_text, spec, progress_callback, cancel_check=cancel_check,
             summary_prompt=summary_prompt, chunk_prompt=chunk_prompt, reduce_prompt=reduce_prompt,

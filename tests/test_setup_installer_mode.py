@@ -107,6 +107,52 @@ def test_stage_lines_absent_without_flag(sb):
     assert "[STAGE]" not in _out(r)
 
 
+def test_onnxruntime_gpu_is_installed_last_at_one_version(sb):
+    """Both packages unpack into one folder: another order or version loses CUDA."""
+    pins = dict(re.findall(r"(?m)^(onnxruntime(?:-gpu)?)==(\S+)$",
+                           (sb.root / "requirements-engine.txt").read_text(encoding="utf-8")))
+    assert pins["onnxruntime"] == pins["onnxruntime-gpu"]
+    repair = f"--force-reinstall onnxruntime-gpu=={pins['onnxruntime-gpu']}"
+    assert repair in (PROJECT_ROOT / "docs" / "troubleshooting.md").read_text(encoding="utf-8")
+    out = _out(_run_setup(sb, "-DryRun"))
+    assert 0 < out.index("requirements-engine.txt --disable") < out.index(repair), out
+
+
+@pytest.mark.parametrize("gpu, pip_exit, pip_runs, said", [
+    (True, 0, 1, "ONNX Runtime has CUDA support"),
+    (True, 1, 2, "Reinstalling onnxruntime-gpu=="),  # retried by the second run
+    (False, 0, 0, "ONNX Runtime has no CUDA support"),
+], ids=["repaired", "pip-fails", "no-gpu"])
+def test_second_run_repairs_onnxruntime_without_cuda(sb, gpu, pip_exit, pip_runs, said):
+    """A finished venv where onnxruntime was installed over onnxruntime-gpu.
+    torch, onnxruntime and pip in it are stand-ins."""
+    assert _run_setup(sb, "-VenvOnly", "-SkipGui").returncode == 0
+    site = sb.root / "venv312" / "Lib" / "site-packages"
+    dll = site / "onnxruntime" / "capi" / "onnxruntime_providers_cuda.dll"
+    dll.parent.mkdir(parents=True)
+    (site / "onnxruntime" / "__init__.py").write_text(
+        "def get_available_providers(): return ['CUDAExecutionProvider']\n", encoding="ascii")
+    (site / "torch.py").write_text(
+        "import types\n__version__ = '0'\n"
+        f"cuda = types.SimpleNamespace(is_available=lambda: {gpu})\n", encoding="ascii")
+    calls = sb.base / "pip-calls.txt"
+    (site / "pip" / "__main__.py").write_text(
+        f"import sys\nopen({str(calls)!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+        f"if {pip_exit}: sys.exit({pip_exit})\nopen({str(dll)!r}, 'w').close()\n", encoding="utf-8")
+    requirements = hashlib.sha256((sb.root / "requirements-engine.txt").read_bytes()).hexdigest()
+    (sb.root / "venv312" / "scribby-setup-complete.txt").write_text(
+        f"requirements-sha256={requirements}\n", encoding="ascii")
+
+    dry = _run_setup(sb, "-DryRun", "-SkipGui")
+    assert dry.returncode == 0 and not calls.exists(), _out(dry)
+    for _ in range(2):
+        r = _run_setup(sb, "-SkipGui")
+        assert r.returncode == 0 and said in _out(r), _out(r)
+    commands = calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+    assert len(commands) == pip_runs
+    assert all("--no-deps --force-reinstall onnxruntime-gpu==" in c for c in commands), commands
+
+
 def test_from_installer_hides_manual_hints(sb):
     fake = _fake_python(sb)
     plain = _run_setup(sb, "-DryRun", python=fake)

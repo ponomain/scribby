@@ -23,8 +23,19 @@ assets/icon/scribby-48.png
 assets/icon/scribby-64.png
 assets/icon/scribby.ico
 assets/icon/scribby.svg
+benchmarks/fetch_fleurs.py
+benchmarks/make_report.py
+benchmarks/results.json
+benchmarks/run.py
+benchmarks/score.py
+benchmarks/scoring.py
+docs/benchmarks.md
 docs/features.md
 docs/getting-started.md
+docs/images/bench-errors.svg
+docs/images/bench-memory.svg
+docs/images/bench-speakers.svg
+docs/images/bench-speed.svg
 docs/images/features-languages.png
 docs/images/features-live.png
 docs/images/features-queue.png
@@ -47,6 +58,7 @@ docs/uninstall.md
 docs/using.md
 gui_pyside/consent_dialog.py
 gui_pyside/dialog_dirs.py
+gui_pyside/done_card.py
 gui_pyside/glossaries.py
 gui_pyside/hf_access_dialog.py
 gui_pyside/i18n.py
@@ -78,12 +90,15 @@ gui_pyside/tests/test_decimal_format.py
 gui_pyside/tests/test_dialog_resize.py
 gui_pyside/tests/test_display_bidi_sites.py
 gui_pyside/tests/test_docx_export.py
+gui_pyside/tests/test_done_card.py
 gui_pyside/tests/test_dropzone_clear.py
 gui_pyside/tests/test_engine_args.py
+gui_pyside/tests/test_engine_selector.py
 gui_pyside/tests/test_export_redacted.py
 gui_pyside/tests/test_first_run_defaults.py
 gui_pyside/tests/test_focus_ring_buttons.py
 gui_pyside/tests/test_glossaries.py
+gui_pyside/tests/test_hardware_limits.py
 gui_pyside/tests/test_hf_access.py
 gui_pyside/tests/test_hf_access_dialog.py
 gui_pyside/tests/test_hf_access_gate.py
@@ -111,6 +126,7 @@ gui_pyside/tests/test_live_workers.py
 gui_pyside/tests/test_main_window_min_width.py
 gui_pyside/tests/test_malformed_settings_startup.py
 gui_pyside/tests/test_model_download_bar.py
+gui_pyside/tests/test_model_lists.py
 gui_pyside/tests/test_offline_mode.py
 gui_pyside/tests/test_params.py
 gui_pyside/tests/test_pdf_export.py
@@ -125,6 +141,7 @@ gui_pyside/tests/test_result_exports_wiring.py
 gui_pyside/tests/test_result_panel.py
 gui_pyside/tests/test_run_snapshot.py
 gui_pyside/tests/test_second_language.py
+gui_pyside/tests/test_settings_card_corners.py
 gui_pyside/tests/test_settings_glossary_section.py
 gui_pyside/tests/test_settings_help_icons.py
 gui_pyside/tests/test_settings_language_section.py
@@ -152,12 +169,14 @@ gui_pyside/tests/test_summary_model_migration_adversarial.py
 gui_pyside/tests/test_summary_prompt_structure.py
 gui_pyside/tests/test_t16_gui_fixes.py
 gui_pyside/tests/test_taskstatus_layout.py
+gui_pyside/tests/test_theme_contrast.py
 gui_pyside/tests/test_theme_toggle_spam.py
 gui_pyside/tests/test_toggle_switch_a11y.py
 gui_pyside/tests/test_transcript_export.py
 gui_pyside/tests/test_transcript_rows.py
 gui_pyside/tests/test_transcript_window.py
 gui_pyside/tests/test_transcript_window_retranslate.py
+gui_pyside/tests/test_turbo_model.py
 gui_pyside/tests/test_update_check_worker.py
 gui_pyside/tests/test_update_notice_bar.py
 gui_pyside/tests/test_version_title.py
@@ -205,6 +224,7 @@ installer/lang/scribby-zh_CN.isl
 installer/scribby.iss
 installer/set_ui_language.py
 make_uninstall_manifest.py
+onnx_recognizer.py
 output_naming.py
 pytest.ini
 requirements-engine.txt
@@ -212,6 +232,7 @@ requirements-gui.txt
 run_transcribe.ps1
 scribby_version.py
 setup.ps1
+speaker_embeddings.py
 summarize.py
 summary_templates/default.md
 system_scan.py
@@ -224,6 +245,8 @@ tests/installer_texts.py
 tests/iss_helpers.py
 tests/test_adversarial_input_gaps.py
 tests/test_argv_injection.py
+tests/test_benchmark_report.py
+tests/test_benchmark_scoring.py
 tests/test_bilingual.py
 tests/test_cli_validation.py
 tests/test_device_label_and_dll_fix.py
@@ -247,6 +270,8 @@ tests/test_launcher_env_leak.py
 tests/test_live_session.py
 tests/test_model_download_lines.py
 tests/test_offline_mode.py
+tests/test_onnx_engine.py
+tests/test_onnx_recognizer.py
 tests/test_public_docs_accuracy.py
 tests/test_pyannote_telemetry.py
 tests/test_release_portability.py
@@ -270,6 +295,8 @@ tests/test_uninstall_walker.py
 tests/test_update_check.py
 tests/test_version.py
 tests/test_video_input.py
+tests/test_whisper_turbo.py
+tests/test_word_speakers.py
 tests/test_word_timestamps.py
 tests/uninstall_harness.py
 transcribe_with_speakers.py

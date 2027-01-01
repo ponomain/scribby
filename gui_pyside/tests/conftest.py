@@ -408,7 +408,7 @@ def whisper_model_cached(monkeypatch):
     page no longer fits the default window. Request before main_window."""
     import params
 
-    monkeypatch.setattr(params, "model_cached", lambda model: True)
+    monkeypatch.setattr(params, "model_cached", lambda model, device="cuda": True)
 
 
 @pytest.fixture

@@ -17,12 +17,13 @@ Regressions pinned here:
   NO_TOKEN."""
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QFontMetricsF
 from PySide6.QtWidgets import QLabel, QMessageBox
 
 import i18n
 from hf_access import AccessResult, AccessState
 from hf_access_dialog import HfAccessDialog
-from task_tab import QueuedFile, WrappingStatusLabel
+from task_tab import ElidingLabel, QueuedFile, WrappingStatusLabel
 from test_hf_access_gate import (  # noqa: F401 -- fixtures are used by name
     NOT_STARTED, FakeCheckWorker, FakeTranscribeWorker, _audio, _ready, dialogs, fakes, uncached,
 )
@@ -82,6 +83,24 @@ def test_first_run_messages_wrap_and_are_never_elided(main_window, qapp, platfor
         i18n.install_locale(qapp, "en", translators)
 
 
+@pytest.mark.parametrize("label_class", [ElidingLabel, WrappingStatusLabel])
+def test_label_at_its_size_hint_shows_the_whole_text_on_one_line(qapp, label_class):
+    text = "Ready to start"
+    lbl = label_class()
+    # Offscreen glyphs are whole pixels wide; the spacing adds the fraction
+    # that a scaled display gives.
+    font = lbl.font()
+    font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.02)
+    lbl.setFont(font)
+    advance = QFontMetricsF(lbl.font()).horizontalAdvance(text)
+    assert 0 < advance % 1 < 0.5, "precondition: rounding the width would cut it"
+    lbl.setText(text)
+    lbl.resize(lbl.sizeHint())
+    lbl.show()
+    _settle(qapp)
+    assert QLabel.text(lbl) == text
+
+
 def test_status_label_is_plain_text(main_window):
     assert main_window.task_tab.status_label.textFormat() is Qt.TextFormat.PlainText
 
@@ -93,7 +112,8 @@ def _busy(tt):
 
 
 def _idle(tt):
-    return (not tt.check_busy_bar.isVisibleTo(tt) and tt.progress_bar.isVisibleTo(tt)
+    # The progress bar itself is only on the page once a run has started.
+    return (not tt.check_busy_bar.isVisibleTo(tt) and tt.progress_bar.isVisibleTo(tt) == (tt._worker is not None)
             and not tt.check_busy_bar.isStarted())
 
 
