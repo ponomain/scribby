@@ -11,6 +11,7 @@
     <a href="https://github.com/ponomain/scribby/releases/latest">Download</a> ·
     <a href="docs/getting-started.md">Getting started</a> ·
     <a href="docs/features.md">Features</a> ·
+    <a href="docs/benchmarks.md">Benchmarks</a> ·
     <a href="docs/install.md">Installation</a> ·
     <a href="docs/using.md">Using Scribby</a>
   </p>
@@ -46,8 +47,6 @@ command-line engine. Your audio and transcripts are not sent anywhere.
 - A second-language mode for recordings that mix two spoken languages, and nine
   interface languages: English and eight machine-translated ones.
 
-Speed, GPU memory and error rates of the models: [docs/benchmarks.md](docs/benchmarks.md).
-
 Scribby goes online only for installation, model downloads and Hugging Face
 checks, and a weekly update check; there is no telemetry. Offline mode
 (Settings, General) stops all network use. Details: [docs/privacy.md](docs/privacy.md).
@@ -55,6 +54,14 @@ checks, and a weekly update check; there is no telemetry. Offline mode
 ![Summary tab with a meeting summary](docs/images/summary.png)
 
 ![General settings with Offline mode turned on](docs/images/offline-mode.png)
+
+## Benchmarks
+
+![Bar chart of recognition time per minute of audio for five models on the GPU and on the CPU](docs/images/bench-speed.svg)
+
+These times are from one laptop with an RTX 5070 Ti Laptop GPU. GPU memory,
+error rates in 13 languages, wrong speaker labels and the method are in
+[docs/benchmarks.md](docs/benchmarks.md).
 
 ## Requirements
 
