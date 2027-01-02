@@ -12,4 +12,16 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://ponomain.github.io/scribby/ru/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ponomain.github.io/scribby/"/>
   </url>
+  <url>
+    <loc>https://ponomain.github.io/scribby/benchmarks.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ponomain.github.io/scribby/benchmarks.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://ponomain.github.io/scribby/ru/benchmarks.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ponomain.github.io/scribby/benchmarks.html"/>
+  </url>
+  <url>
+    <loc>https://ponomain.github.io/scribby/ru/benchmarks.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ponomain.github.io/scribby/benchmarks.html"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://ponomain.github.io/scribby/ru/benchmarks.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ponomain.github.io/scribby/benchmarks.html"/>
+  </url>
 </urlset>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scribby: сравнение Whisper, Parakeet и GigaAM на видеокарте и процессоре</title>
+<meta name="description" content="Скорость, расход видеопамяти, ошибки распознавания и ошибки в метках говорящих у пяти моделей Scribby. Замеры на одном ноутбуке с Windows 11.">
+<link rel="canonical" href="https://ponomain.github.io/scribby/ru/benchmarks.html">
+<link rel="alternate" hreflang="en" href="https://ponomain.github.io/scribby/benchmarks.html">
+<link rel="alternate" hreflang="ru" href="https://ponomain.github.io/scribby/ru/benchmarks.html">
+<link rel="alternate" hreflang="x-default" href="https://ponomain.github.io/scribby/benchmarks.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Scribby">
+<meta property="og:title" content="Scribby: сравнение Whisper, Parakeet и GigaAM на видеокарте и процессоре">
+<meta property="og:description" content="Скорость, расход видеопамяти, ошибки распознавания и ошибки в метках говорящих у пяти моделей. Замеры на одном ноутбуке с Windows 11.">
+<meta property="og:url" content="https://ponomain.github.io/scribby/ru/benchmarks.html">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:image" content="https://ponomain.github.io/scribby/images/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Окно расшифровки в Scribby: время и метка говорящего у каждой реплики">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Scribby: сравнение Whisper, Parakeet и GigaAM на видеокарте и процессоре">
+<meta name="twitter:description" content="Скорость, расход видеопамяти, ошибки распознавания и ошибки в метках говорящих у пяти моделей. Замеры на одном ноутбуке с Windows 11.">
+<meta name="twitter:image" content="https://ponomain.github.io/scribby/images/og-image.png">
+<link rel="icon" type="image/png" href="../images/icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <span class="brand"><img src="../images/icon.png" width="32" height="32" alt="">Scribby</span>
+  <a href="index.html">Главная</a>
+  <a href="https://github.com/ponomain/scribby">GitHub</a>
+  <a href="../benchmarks.html" lang="en" hreflang="en">English</a>
+</header>
+
+<main>
+<h1>Замеры: какую модель распознавания выбрать</h1>
+<p class="lead">Насколько быстро работают модели распознавания в Scribby, сколько видеопамяти им нужно и как часто они ошибаются.</p>
+<!-- generated:machine -->
+
+<p>Измерено 30.12.2026 и 31.12.2026 на ноутбуке: видеокарта NVIDIA GeForce RTX 5070 Ti Laptop GPU (12 ГБ), процессор Intel(R) Core(TM) Ultra 9 275HX (ядер: 24), 31 ГБ оперативной памяти, Windows 11.</p>
+
+<!-- /generated -->
+<p>Все замеры сделаны на одном компьютере с быстрым процессором. На более слабом время будет другим, особенно при работе на процессоре.</p>
+
+<h2>Как выбрать модель</h2>
+<ul>
+  <li>Начните с языка: GigaAM распознаёт только русский и английский, Parakeet — <a href="https://github.com/ponomain/scribby/blob/main/docs/using.md#gigaam-and-parakeet" hreflang="en">25 языков</a>.</li>
+  <li>На бенгальском ни одна модель Whisper не дала пригодной расшифровки. На урду <code>large-v3</code> и <code>large-v3-turbo</code> ошиблись примерно в каждом пятом слове, <code>small</code> — в каждом третьем.</li>
+  <li>На процессоре GigaAM и Parakeet оказались намного быстрее Whisper. Работа без видеокарты <a href="https://github.com/ponomain/scribby/blob/main/docs/install.md#requirements" hreflang="en">официально не поддерживается</a>.</li>
+  <li>Больше всего от видеокарты выигрывают Whisper <code>large-v3</code> и <code>large-v3-turbo</code>.</li>
+  <li>Если видеопамяти мало, выберите для Whisper точность <code>int8_float16</code>: с ней он занимает меньше (<a href="https://github.com/ponomain/scribby/blob/main/docs/benchmarks.md#all-settings" hreflang="en">все настройки</a>).</li>
+</ul>
+
+<div class="scroll" role="region" aria-label="Сводная таблица" tabindex="0">
+<!-- generated:summary -->
+
+<table>
+<thead><tr><th>Модель</th><th class="number">Видеокарта, с/мин</th><th class="number">Процессор, с/мин</th><th class="number">Видеопамять, ГБ</th><th class="number">С метками говорящих, ГБ</th><th class="number">Ошибки, русский, %</th><th class="number">Ошибки, английский, %</th></tr></thead>
+<tbody>
+<tr><td>Whisper large-v3</td><td class="number">3,4</td><td class="number">26,6</td><td class="number">4,2</td><td class="number">7,8</td><td class="number">5,1</td><td class="number">5,3</td></tr>
+<tr><td>Whisper large-v3-turbo</td><td class="number">1,3</td><td class="number">12,0</td><td class="number">2,3</td><td class="number">6,1</td><td class="number">4,4</td><td class="number">7,9</td></tr>
+<tr><td>Whisper small</td><td class="number">1,7</td><td class="number">5,6</td><td class="number">0,8</td><td class="number">–</td><td class="number">10,6</td><td class="number">8,6</td></tr>
+<tr><td>Parakeet v3</td><td class="number">1,1</td><td class="number">1,3</td><td class="number">2,6</td><td class="number">4,0</td><td class="number">6,5</td><td class="number">6,5</td></tr>
+<tr><td>GigaAM v4</td><td class="number">0,9</td><td class="number">0,8</td><td class="number">1,3</td><td class="number">4,0</td><td class="number">2,7</td><td class="number">5,1</td></tr>
+</tbody>
+</table>
+
+<!-- /generated -->
+</div>
+<p class="note">Время — секунды распознавания на минуту записи: чем меньше, тем быстрее. Ошибки указаны для видеокарты. Whisper работает с точностью <code>float16</code> на видеокарте и <code>int8</code> на процессоре. Прочерк: не измеряли. Whisper <code>tiny</code>, <code>base</code> и <code>medium</code> не измеряли.</p>
+
+<h2>Скорость</h2>
+<div class="scroll chart" role="region" aria-label="График скорости" tabindex="0">
+<img src="../images/bench-speed-ru.svg" alt="Столбчатая диаграмма: время распознавания минуты записи у пяти моделей на видеокарте и на процессоре">
+</div>
+<p>Это время только самого распознавания, без загрузки модели и разделения по спикерам. На других языках Whisper бывает намного медленнее, чем на русском и английском: <code>large-v3</code> на видеокарте медленнее работал на бенгальском и ещё медленнее на хинди.</p>
+
+<h2>Видеопамять</h2>
+<div class="scroll chart" role="region" aria-label="График расхода видеопамяти" tabindex="0">
+<img src="../images/bench-memory-ru.svg" loading="lazy" alt="Столбчатая диаграмма: пиковый расход видеопамяти у пяти моделей, только распознавание и с метками говорящих">
+</div>
+<p>Показан пиковый расход всей видеокарты за вычетом того, что было занято до запуска. «Только распознавание» — замеры на русском и английском, на некоторых других языках Whisper занимал больше. Разделение по спикерам берёт больше памяти, когда её больше свободно, поэтому значения «С метками говорящих» — не минимум, который нужен видеокарте.</p>
+
+<h2>Ошибки распознавания</h2>
+<div class="scroll chart" role="region" aria-label="График ошибок распознавания" tabindex="0">
+<img src="../images/bench-errors-ru.svg" loading="lazy" alt="Цветная таблица: процент ошибок на 13 языках у пяти моделей на видеокарте, с 95% интервалами">
+</div>
+<p>Процент ошибок — это число неверных, пропущенных и лишних слов по отношению к числу слов в эталонном тексте. Для хинди, японского и китайского считаются символы, поэтому с остальными языками их сравнивать нельзя. Регистр букв, знаки препинания и числа не учитываются.</p>
+<p>На каждый язык приходится всего около 3 минут речи, и одно пропущенное предложение сдвигает результат на несколько процентных пунктов. Если значения близки, не делайте по ним вывод, какая модель или точность лучше.</p>
+<div class="scroll" role="region" aria-label="Таблица ошибок распознавания, проценты" tabindex="0">
+<!-- generated:errors -->
+
+<table>
+<thead><tr><th>Модель</th><th>Устройство</th><th>Точность</th><th class="number">en</th><th class="number">ru</th><th class="number">de</th><th class="number">es</th><th class="number">fr</th><th class="number">pt</th><th class="number">id</th><th class="number">ar</th><th class="number">bn</th><th class="number">ur</th><th class="number">hi</th><th class="number">ja</th><th class="number">zh</th></tr></thead>
+<tbody>
+<tr><td>Whisper large-v3</td><td>Видеокарта</td><td><code>float16</code></td><td class="number">5,3</td><td class="number">5,1</td><td class="number">6,2</td><td class="number">2,8</td><td class="number">7,1</td><td class="number">3,8</td><td class="number">7,0</td><td class="number">7,5</td><td class="number">85,7</td><td class="number">20,6</td><td class="number">16,7</td><td class="number">4,2</td><td class="number">11,5</td></tr>
+<tr><td>Whisper large-v3</td><td>Видеокарта</td><td><code>int8_float16</code></td><td class="number">8,6</td><td class="number">4,1</td><td class="number">2,4</td><td class="number">2,8</td><td class="number">7,1</td><td class="number">3,8</td><td class="number">7,3</td><td class="number">7,8</td><td class="number">79,6</td><td class="number">20,8</td><td class="number">8,6</td><td class="number">5,8</td><td class="number">10,8</td></tr>
+<tr><td>Whisper large-v3</td><td>Процессор</td><td><code>int8</code></td><td class="number">8,6</td><td class="number">4,4</td><td class="number">6,5</td><td class="number">2,8</td><td class="number">7,5</td><td class="number">3,8</td><td class="number">6,7</td><td class="number">6,0</td><td class="number">85,4</td><td class="number">20,5</td><td class="number">8,1</td><td class="number">5,0</td><td class="number">11,2</td></tr>
+<tr><td>Whisper large-v3-turbo</td><td>Видеокарта</td><td><code>float16</code></td><td class="number">7,9</td><td class="number">4,4</td><td class="number">3,4</td><td class="number">2,8</td><td class="number">6,8</td><td class="number">4,1</td><td class="number">8,5</td><td class="number">7,2</td><td class="number">86,4</td><td class="number">21,6</td><td class="number">16,8</td><td class="number">5,4</td><td class="number">8,4</td></tr>
+<tr><td>Whisper large-v3-turbo</td><td>Видеокарта</td><td><code>int8_float16</code></td><td class="number">5,8</td><td class="number">4,8</td><td class="number">3,8</td><td class="number">2,3</td><td class="number">7,3</td><td class="number">4,1</td><td class="number">8,2</td><td class="number">7,2</td><td class="number">84,8</td><td class="number">21,7</td><td class="number">17,0</td><td class="number">5,7</td><td class="number">8,6</td></tr>
+<tr><td>Whisper large-v3-turbo</td><td>Процессор</td><td><code>int8</code></td><td class="number">5,3</td><td class="number">4,1</td><td class="number">4,1</td><td class="number">2,3</td><td class="number">6,8</td><td class="number">4,4</td><td class="number">8,8</td><td class="number">7,2</td><td class="number">88,6</td><td class="number">21,6</td><td class="number">9,6</td><td class="number">5,4</td><td class="number">8,8</td></tr>
+<tr><td>Whisper small</td><td>Видеокарта</td><td><code>float16</code></td><td class="number">8,6</td><td class="number">10,6</td><td class="number">7,2</td><td class="number">4,1</td><td class="number">15,2</td><td class="number">7,0</td><td class="number">15,5</td><td class="number">20,4</td><td class="number">100,0</td><td class="number">35,3</td><td class="number">36,8</td><td class="number">11,2</td><td class="number">13,7</td></tr>
+<tr><td>Whisper small</td><td>Видеокарта</td><td><code>int8_float16</code></td><td class="number">7,9</td><td class="number">11,3</td><td class="number">6,5</td><td class="number">6,2</td><td class="number">14,8</td><td class="number">15,5</td><td class="number">16,4</td><td class="number">21,6</td><td class="number">100,0</td><td class="number">35,9</td><td class="number">36,8</td><td class="number">10,8</td><td class="number">12,1</td></tr>
+<tr><td>Whisper small</td><td>Процессор</td><td><code>int8</code></td><td class="number">8,1</td><td class="number">11,6</td><td class="number">6,9</td><td class="number">4,4</td><td class="number">16,0</td><td class="number">15,0</td><td class="number">14,6</td><td class="number">19,5</td><td class="number">100,0</td><td class="number">35,2</td><td class="number">34,0</td><td class="number">10,7</td><td class="number">14,8</td></tr>
+<tr><td>Parakeet v3</td><td>Видеокарта</td><td><code>fp16</code></td><td class="number">6,5</td><td class="number">6,5</td><td class="number">3,4</td><td class="number">2,1</td><td class="number">6,4</td><td class="number">7,0</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td></tr>
+<tr><td>Parakeet v3</td><td>Процессор</td><td><code>fp16</code></td><td class="number">6,5</td><td class="number">6,5</td><td class="number">3,4</td><td class="number">2,1</td><td class="number">6,6</td><td class="number">7,0</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td></tr>
+<tr><td>GigaAM v4</td><td>Видеокарта</td><td><code>fp32</code></td><td class="number">5,1</td><td class="number">2,7</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td></tr>
+<tr><td>GigaAM v4</td><td>Процессор</td><td><code>int8</code></td><td class="number">5,8</td><td class="number">3,1</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td></tr>
+</tbody>
+</table>
+
+<!-- /generated -->
+</div>
+<p class="note">Ошибки в процентах. Прочерк: не измеряли. en — английский, ru — русский, de — немецкий, es — испанский, fr — французский, pt — португальский, id — индонезийский, ar — арабский, bn — бенгальский, ur — урду, hi — хинди, ja — японский, zh — китайский.</p>
+
+<h2>Ошибки в метках говорящих</h2>
+<div class="scroll chart" role="region" aria-label="График ошибок в метках говорящих" tabindex="0">
+<img src="../images/bench-speakers-ru.svg" loading="lazy" alt="Столбчатая диаграмма: процент слов, приписанных не тому говорящему, у четырёх моделей">
+</div>
+<p>Записи — четыре встречи на английском, в каждой по четыре участника. Число говорящих программе не сообщали. Слова, которые модель пропустила или распознала неверно, ошибкой в метках не считаются. Четырёх встреч мало, чтобы выбирать между моделями с близкими значениями.</p>
+
+<h2>На каких записях измеряли</h2>
+<p>Самих записей нет ни в репозитории, ни на этом сайте.</p>
+<ul>
+  <li><a href="https://huggingface.co/datasets/google/fleurs" hreflang="en">FLEURS</a> — предложения, прочитанные вслух; по ним измерены скорость и ошибки распознавания. Conneau et al., <a href="https://arxiv.org/abs/2205.12446" hreflang="en">arXiv 2205.12446</a>, лицензия CC BY 4.0. Фрагменты каждого языка приведены к одной громкости и склеены в одну запись, после каждого добавлено 3 секунды тишины.</li>
+  <li><a href="https://groups.inf.ed.ac.uk/ami/corpus/" hreflang="en">AMI Meeting Corpus</a> — записи встреч для проверки меток говорящих: микрофоны гарнитур, сведённые в одну дорожку, и ручная разметка. Лицензия CC BY 4.0.</li>
+</ul>
+
+<h2>Как измеряли</h2>
+<p>Каждый замер — отдельный запуск той же программы, которую запускает окно Scribby, со стандартными настройками ширины луча (beam size) и определения речи. Язык указывали заранее, список терминов не использовали. Записи FLEURS прогоняли дважды: для времени и памяти взята медиана, для ошибок — среднее. Каждую встречу обработали один раз.</p>
+<p>Остальные таблицы и инструкция, как повторить замеры, есть на <a href="https://github.com/ponomain/scribby/blob/main/docs/benchmarks.md" hreflang="en">полной странице на GitHub</a> (на английском). Все значения с 95% интервалами лежат в файле <a href="https://github.com/ponomain/scribby/blob/main/benchmarks/results.json">results.json</a>.</p>
+</main>
+
+<footer>
+  <p><a href="https://github.com/ponomain/scribby/releases/latest">Скачать</a> · <a href="https://github.com/ponomain/scribby#readme" hreflang="en">Документация (на английском)</a> · <a href="https://github.com/ponomain/scribby/blob/main/docs/troubleshooting.md" hreflang="en">Решение проблем (на английском)</a> · <a href="https://github.com/ponomain/scribby/issues">Сообщить об ошибке</a></p>
+  <p class="note">Scribby распространяется по лицензии GPL-3.0-or-later. На этой странице нет cookie, аналитики и сторонних ресурсов.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scribby benchmarks: Whisper, Parakeet and GigaAM on GPU and CPU</title>
+<meta name="description" content="Speed, GPU memory, recognition errors and speaker mistakes of the five speech models in Scribby, measured on one Windows 11 laptop.">
+<link rel="canonical" href="https://ponomain.github.io/scribby/benchmarks.html">
+<link rel="alternate" hreflang="en" href="https://ponomain.github.io/scribby/benchmarks.html">
+<link rel="alternate" hreflang="ru" href="https://ponomain.github.io/scribby/ru/benchmarks.html">
+<link rel="alternate" hreflang="x-default" href="https://ponomain.github.io/scribby/benchmarks.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Scribby">
+<meta property="og:title" content="Scribby benchmarks: Whisper, Parakeet and GigaAM on GPU and CPU">
+<meta property="og:description" content="Speed, GPU memory, recognition errors and speaker mistakes of five speech models, measured on one Windows 11 laptop.">
+<meta property="og:url" content="https://ponomain.github.io/scribby/benchmarks.html">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:image" content="https://ponomain.github.io/scribby/images/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Scribby transcript window with timestamps and speaker labels">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Scribby benchmarks: Whisper, Parakeet and GigaAM on GPU and CPU">
+<meta name="twitter:description" content="Speed, GPU memory, recognition errors and speaker mistakes of five speech models, measured on one Windows 11 laptop.">
+<meta name="twitter:image" content="https://ponomain.github.io/scribby/images/og-image.png">
+<link rel="icon" type="image/png" href="images/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <span class="brand"><img src="images/icon.png" width="32" height="32" alt="">Scribby</span>
+  <a href="index.html">Home</a>
+  <a href="https://github.com/ponomain/scribby">GitHub</a>
+  <a href="ru/benchmarks.html" lang="ru" hreflang="ru">Русский</a>
+</header>
+
+<main>
+<h1>Benchmarks: which speech model to choose</h1>
+<p class="lead">How fast Scribby's recognition models are, how much GPU memory they need and how many mistakes they make.</p>
+<!-- generated:machine -->
+
+<p>Measured on 2026-12-30 and 2026-12-31 on a laptop with an NVIDIA GeForce RTX 5070 Ti Laptop GPU (12 GB), an Intel(R) Core(TM) Ultra 9 275HX (24 cores), 31 GB of RAM and Windows 11.</p>
+
+<!-- /generated -->
+<p>These are results from one machine with a fast processor. A slower computer will give different times, above all on the CPU.</p>
+
+<h2>Choosing a model</h2>
+<ul>
+  <li>Start with the language: GigaAM recognizes only Russian and English, Parakeet <a href="https://github.com/ponomain/scribby/blob/main/docs/using.md#gigaam-and-parakeet">25 languages</a>.</li>
+  <li>In Bengali no Whisper model gave a usable transcript. In Urdu <code>large-v3</code> and <code>large-v3-turbo</code> got about one word in five wrong, <code>small</code> one in three.</li>
+  <li>On the CPU, GigaAM and Parakeet were much faster than Whisper. Running without a GPU is <a href="https://github.com/ponomain/scribby/blob/main/docs/install.md#requirements">not a supported setup</a>.</li>
+  <li>Whisper <code>large-v3</code> and <code>large-v3-turbo</code> gain the most from a GPU.</li>
+  <li>If GPU memory is short, <code>int8_float16</code> lowers Whisper's use of it (<a href="https://github.com/ponomain/scribby/blob/main/docs/benchmarks.md#all-settings">all settings</a>).</li>
+</ul>
+
+<div class="scroll" role="region" aria-label="Summary table" tabindex="0">
+<!-- generated:summary -->
+
+<table>
+<thead><tr><th>Model</th><th class="number">GPU, s/min</th><th class="number">CPU, s/min</th><th class="number">GPU memory, GB</th><th class="number">With speaker labels, GB</th><th class="number">Errors ru, %</th><th class="number">Errors en, %</th></tr></thead>
+<tbody>
+<tr><td>Whisper large-v3</td><td class="number">3.4</td><td class="number">26.6</td><td class="number">4.2</td><td class="number">7.8</td><td class="number">5.1</td><td class="number">5.3</td></tr>
+<tr><td>Whisper large-v3-turbo</td><td class="number">1.3</td><td class="number">12.0</td><td class="number">2.3</td><td class="number">6.1</td><td class="number">4.4</td><td class="number">7.9</td></tr>
+<tr><td>Whisper small</td><td class="number">1.7</td><td class="number">5.6</td><td class="number">0.8</td><td class="number">–</td><td class="number">10.6</td><td class="number">8.6</td></tr>
+<tr><td>Parakeet v3</td><td class="number">1.1</td><td class="number">1.3</td><td class="number">2.6</td><td class="number">4.0</td><td class="number">6.5</td><td class="number">6.5</td></tr>
+<tr><td>GigaAM v4</td><td class="number">0.9</td><td class="number">0.8</td><td class="number">1.3</td><td class="number">4.0</td><td class="number">2.7</td><td class="number">5.1</td></tr>
+</tbody>
+</table>
+
+<!-- /generated -->
+</div>
+<p class="note">Times are seconds of recognition per minute of audio, so lower is faster. Errors are for the GPU. Whisper runs at <code>float16</code> on the GPU and <code>int8</code> on the CPU. A dash means not measured. Whisper <code>tiny</code>, <code>base</code> and <code>medium</code> were not measured.</p>
+
+<h2>Speed</h2>
+<div class="scroll chart" role="region" aria-label="Speed chart" tabindex="0">
+<img src="images/bench-speed.svg" alt="Bar chart of recognition time per minute of audio for five models on the GPU and on the CPU">
+</div>
+<p>The times cover recognition only, without loading the model or detecting speakers. Whisper can be much slower in languages other than Russian and English: on the GPU <code>large-v3</code> was slower in Bengali and slower still in Hindi.</p>
+
+<h2>GPU memory</h2>
+<div class="scroll chart" role="region" aria-label="GPU memory chart" tabindex="0">
+<img src="images/bench-memory.svg" loading="lazy" alt="Bar chart of peak GPU memory for five models, for recognition only and with speaker labels">
+</div>
+<p>This is the peak for the whole GPU minus what was in use before the start. "Recognition only" covers Russian and English; in some other languages Whisper used more. Speaker detection takes more memory when more is free, so the "With speaker labels" figures are not the least a card needs.</p>
+
+<h2>Recognition errors</h2>
+<div class="scroll chart" role="region" aria-label="Recognition errors chart" tabindex="0">
+<img src="images/bench-errors.svg" loading="lazy" alt="Table chart of the percentage of errors in 13 languages for five models on the GPU, with 95% intervals">
+</div>
+<p>The error rate is the number of wrong, missing and extra words as a percentage of the words in the reference text. For Hindi, Japanese and Chinese it counts characters, so those values cannot be compared with the others. Upper and lower case, punctuation and numbers are left out.</p>
+<p>Each language has only about 3 minutes of speech, and one skipped sentence moves the rate by several points. Do not rank models or precisions whose values are close.</p>
+<div class="scroll" role="region" aria-label="Recognition errors table, percent" tabindex="0">
+<!-- generated:errors -->
+
+<table>
+<thead><tr><th>Model</th><th>Device</th><th>Precision</th><th class="number">en</th><th class="number">ru</th><th class="number">de</th><th class="number">es</th><th class="number">fr</th><th class="number">pt</th><th class="number">id</th><th class="number">ar</th><th class="number">bn</th><th class="number">ur</th><th class="number">hi</th><th class="number">ja</th><th class="number">zh</th></tr></thead>
+<tbody>
+<tr><td>Whisper large-v3</td><td>GPU</td><td><code>float16</code></td><td class="number">5.3</td><td class="number">5.1</td><td class="number">6.2</td><td class="number">2.8</td><td class="number">7.1</td><td class="number">3.8</td><td class="number">7.0</td><td class="number">7.5</td><td class="number">85.7</td><td class="number">20.6</td><td class="number">16.7</td><td class="number">4.2</td><td class="number">11.5</td></tr>
+<tr><td>Whisper large-v3</td><td>GPU</td><td><code>int8_float16</code></td><td class="number">8.6</td><td class="number">4.1</td><td class="number">2.4</td><td class="number">2.8</td><td class="number">7.1</td><td class="number">3.8</td><td class="number">7.3</td><td class="number">7.8</td><td class="number">79.6</td><td class="number">20.8</td><td class="number">8.6</td><td class="number">5.8</td><td class="number">10.8</td></tr>
+<tr><td>Whisper large-v3</td><td>CPU</td><td><code>int8</code></td><td class="number">8.6</td><td class="number">4.4</td><td class="number">6.5</td><td class="number">2.8</td><td class="number">7.5</td><td class="number">3.8</td><td class="number">6.7</td><td class="number">6.0</td><td class="number">85.4</td><td class="number">20.5</td><td class="number">8.1</td><td class="number">5.0</td><td class="number">11.2</td></tr>
+<tr><td>Whisper large-v3-turbo</td><td>GPU</td><td><code>float16</code></td><td class="number">7.9</td><td class="number">4.4</td><td class="number">3.4</td><td class="number">2.8</td><td class="number">6.8</td><td class="number">4.1</td><td class="number">8.5</td><td class="number">7.2</td><td class="number">86.4</td><td class="number">21.6</td><td class="number">16.8</td><td class="number">5.4</td><td class="number">8.4</td></tr>
+<tr><td>Whisper large-v3-turbo</td><td>GPU</td><td><code>int8_float16</code></td><td class="number">5.8</td><td class="number">4.8</td><td class="number">3.8</td><td class="number">2.3</td><td class="number">7.3</td><td class="number">4.1</td><td class="number">8.2</td><td class="number">7.2</td><td class="number">84.8</td><td class="number">21.7</td><td class="number">17.0</td><td class="number">5.7</td><td class="number">8.6</td></tr>
+<tr><td>Whisper large-v3-turbo</td><td>CPU</td><td><code>int8</code></td><td class="number">5.3</td><td class="number">4.1</td><td class="number">4.1</td><td class="number">2.3</td><td class="number">6.8</td><td class="number">4.4</td><td class="number">8.8</td><td class="number">7.2</td><td class="number">88.6</td><td class="number">21.6</td><td class="number">9.6</td><td class="number">5.4</td><td class="number">8.8</td></tr>
+<tr><td>Whisper small</td><td>GPU</td><td><code>float16</code></td><td class="number">8.6</td><td class="number">10.6</td><td class="number">7.2</td><td class="number">4.1</td><td class="number">15.2</td><td class="number">7.0</td><td class="number">15.5</td><td class="number">20.4</td><td class="number">100.0</td><td class="number">35.3</td><td class="number">36.8</td><td class="number">11.2</td><td class="number">13.7</td></tr>
+<tr><td>Whisper small</td><td>GPU</td><td><code>int8_float16</code></td><td class="number">7.9</td><td class="number">11.3</td><td class="number">6.5</td><td class="number">6.2</td><td class="number">14.8</td><td class="number">15.5</td><td class="number">16.4</td><td class="number">21.6</td><td class="number">100.0</td><td class="number">35.9</td><td class="number">36.8</td><td class="number">10.8</td><td class="number">12.1</td></tr>
+<tr><td>Whisper small</td><td>CPU</td><td><code>int8</code></td><td class="number">8.1</td><td class="number">11.6</td><td class="number">6.9</td><td class="number">4.4</td><td class="number">16.0</td><td class="number">15.0</td><td class="number">14.6</td><td class="number">19.5</td><td class="number">100.0</td><td class="number">35.2</td><td class="number">34.0</td><td class="number">10.7</td><td class="number">14.8</td></tr>
+<tr><td>Parakeet v3</td><td>GPU</td><td><code>fp16</code></td><td class="number">6.5</td><td class="number">6.5</td><td class="number">3.4</td><td class="number">2.1</td><td class="number">6.4</td><td class="number">7.0</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td></tr>
+<tr><td>Parakeet v3</td><td>CPU</td><td><code>fp16</code></td><td class="number">6.5</td><td class="number">6.5</td><td class="number">3.4</td><td class="number">2.1</td><td class="number">6.6</td><td class="number">7.0</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td></tr>
+<tr><td>GigaAM v4</td><td>GPU</td><td><code>fp32</code></td><td class="number">5.1</td><td class="number">2.7</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td></tr>
+<tr><td>GigaAM v4</td><td>CPU</td><td><code>int8</code></td><td class="number">5.8</td><td class="number">3.1</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td><td class="number">–</td></tr>
+</tbody>
+</table>
+
+<!-- /generated -->
+</div>
+<p class="note">Errors in percent. A dash means not measured. en English, ru Russian, de German, es Spanish, fr French, pt Portuguese, id Indonesian, ar Arabic, bn Bengali, ur Urdu, hi Hindi, ja Japanese, zh Chinese.</p>
+
+<h2>Wrong speaker</h2>
+<div class="scroll chart" role="region" aria-label="Wrong speaker chart" tabindex="0">
+<img src="images/bench-speakers.svg" loading="lazy" alt="Bar chart of the percentage of words given to the wrong speaker for four models">
+</div>
+<p>The recordings are four English meetings with four people each. Scribby was not told the number of speakers. Words the model missed or got wrong do not count as speaker mistakes. Four meetings are too few to rank models whose values are close.</p>
+
+<h2>Test data</h2>
+<p>The recordings are not included in the repository or on this site.</p>
+<ul>
+  <li><a href="https://huggingface.co/datasets/google/fleurs">FLEURS</a>, sentences read aloud, is used for speed and recognition errors. Conneau et al., <a href="https://arxiv.org/abs/2205.12446">arXiv 2205.12446</a>, licence CC BY 4.0. The clips of a language were brought to the same volume and joined into one recording with 3 seconds of silence after each.</li>
+  <li><a href="https://groups.inf.ed.ac.uk/ami/corpus/">AMI Meeting Corpus</a> is used for wrong speakers: the headset microphones mixed into one track, and the manual annotations. Licence CC BY 4.0.</li>
+</ul>
+
+<h2>Method</h2>
+<p>Every measurement is a separate start of the program that the Scribby window runs, with its default settings for beam size and voice activity detection. The language was given and no glossary was used. The FLEURS recordings were run twice: times and memory are medians, error rates are averages. Each meeting was run once.</p>
+<p>The <a href="https://github.com/ponomain/scribby/blob/main/docs/benchmarks.md">full benchmarks page</a> has the remaining tables and the steps to repeat the measurements. Every value with its 95% interval is in <a href="https://github.com/ponomain/scribby/blob/main/benchmarks/results.json">results.json</a>.</p>
+</main>
+
+<footer>
+  <p><a href="https://github.com/ponomain/scribby/releases/latest">Download</a> · <a href="https://github.com/ponomain/scribby#readme">Documentation</a> · <a href="https://github.com/ponomain/scribby/blob/main/docs/troubleshooting.md">Troubleshooting</a> · <a href="https://github.com/ponomain/scribby/issues">Report a bug</a></p>
+  <p class="note">Scribby is licensed under GPL-3.0-or-later. This page uses no cookies, analytics or third-party resources.</p>
+</footer>
+</body>
+</html>

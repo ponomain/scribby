@@ -31,6 +31,7 @@
 <body>
 <header>
   <span class="brand"><img src="images/icon.png" width="32" height="32" alt="">Scribby</span>
+  <a href="benchmarks.html">Benchmarks</a>
   <a href="https://github.com/ponomain/scribby">GitHub</a>
   <a href="ru/index.html" lang="ru" hreflang="ru">Русский</a>
 </header>
@@ -57,7 +58,7 @@
 
 <h2>What it does</h2>
 <ul>
-  <li>Transcribes with Whisper (faster-whisper, models from <code>tiny</code> to <code>large-v3</code>). You can add a list of names and jargon to help with spelling.</li>
+  <li>Transcribes with Whisper by default (faster-whisper, models from <code>tiny</code> to <code>large-v3</code>). You can switch to GigaAM (Russian and English) or Parakeet (25 European languages). With Whisper you can add a list of names and jargon to help with spelling; GigaAM and Parakeet have no such list and no second-language mode.</li>
   <li>Labels speakers with pyannote.audio. You can rename the speakers afterwards.</li>
   <li>Processes several files one after another and exports TXT, SRT, VTT, DOCX and PDF.</li>
   <li>Transcribes your default microphone while you speak, in Live mode.</li>
@@ -78,12 +79,12 @@
 <section class="limits" id="limits">
 <h2>Before you install</h2>
 <ul>
-  <li>This is an early release, tested on one GPU model only. Without an NVIDIA GPU, Scribby falls back to the processor, which is much slower and not supported.</li>
+  <li>This is an early release, tested on one GPU model only. Without an NVIDIA GPU, Scribby falls back to the processor, which is much slower, only partly tested and not supported.</li>
   <li>The installer is unsigned. Compare its SHA256 with the one on the Releases page before you run it (<a href="https://github.com/ponomain/scribby/blob/main/docs/install.md#windows-smartscreen-warning">how to</a>).</li>
   <li>Speaker labels need your own free Hugging Face token, and you have to accept the model's terms on the Hugging Face website (<a href="https://github.com/ponomain/scribby/blob/main/docs/speaker-labels.md">how to</a>). Transcription without speaker labels needs no account.</li>
   <li>Live mode records everyone your microphone can hear. Getting their consent is your responsibility, and Scribby does not check it (<a href="https://github.com/ponomain/scribby/blob/main/docs/live-mode.md">details</a>).</li>
   <li>The interface has nine languages. All except English are machine-translated and not reviewed by native speakers.</li>
-  <li>Summaries can be wrong. The smaller summary model can attribute a name or a decision to the wrong person.</li>
+  <li>Summaries can be wrong. The smallest summary model can attribute a name or a decision to the wrong person.</li>
   <li>Do not open recordings from sources you do not trust: the bundled media decoder has known open vulnerabilities (<a href="https://github.com/ponomain/scribby/blob/main/docs/using.md#input-formats-and-limits">details</a>).</li>
 </ul>
 </section>
@@ -121,7 +122,7 @@
 <p>The Scribby installer sets up its own Python, faster-whisper and pyannote.audio, so you do not have to assemble them yourself. On first start Scribby picks a Whisper model that suits your GPU's memory, and you can change it in the settings. There is also a <a href="https://github.com/ponomain/scribby/blob/main/docs/using.md#command-line">command-line engine</a>.</p>
 
 <h3>Does it work without an NVIDIA GPU?</h3>
-<p>It installs and starts, with a warning. Transcription then runs on the processor, which is much slower, has not been tested and is not supported.</p>
+<p>It installs and starts, with a warning. Transcription then runs on the processor, which is much slower and not supported. It was measured on one fast processor only (<a href="benchmarks.html">benchmarks</a>), and summaries on the processor have not been tested.</p>
 
 <h3>Why do speaker labels need a Hugging Face token?</h3>
 <p>The speaker model is gated: its authors ask each user to accept the terms on Hugging Face. Scribby sends your token only to Hugging Face. For a recording with one speaker, set Speakers to "Exact" and 1, and no token is needed.</p>
